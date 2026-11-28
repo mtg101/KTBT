@@ -99,17 +99,17 @@ func test_a_cards_moment_is_about_whoever_it_happens_to() -> void:
 	assert_bool(Talk.hint_taken("plant_ex_walks_past", "I'll get you a glass, how's your beer?")).is_false()
 
 
-func test_every_hand_has_two_write_ins() -> void:
+func test_every_opening_hand_has_a_write_in() -> void:
 	var dice := RandomNumberGenerator.new()
 	for k in 30:
 		dice.seed = k
 		var hand := Plants.deal(dice)
-		assert_int(hand.filter(func(card): return Plants.is_write(card)).size()).is_equal(Plants.WRITES)  # (the PD's own words, every night: two, different)
-		assert_int(Plants.WRITES).is_equal(2)
-		assert_int(hand.size()).is_equal(Plants.HAND)  # (three events, two write-ins and the sponsor's)
+		assert_int(hand.filter(func(card): return Plants.is_write(card)).size()).is_equal(Plants.WRITES)  # (the PD's own words, every night)
+		assert_int(Plants.WRITES).is_equal(1)
+		assert_int(hand.size()).is_equal(Plants.HAND)  # (two events, a write-in and the sponsor's: more come as the night goes)
 		assert_int(hand.filter(func(card): return not Plants.is_write(card) and card != Plants.ALWAYS).size()).is_equal(Plants.EVENTS)
 		assert_int(hand.count(Plants.ALWAYS)).is_equal(1)
-		assert_array(hand.map(func(card): return Plants.kind_of(card))).contains_exactly(["event", "event", "event", "write", "write", "sponsor"])
+		assert_array(hand.map(func(card): return Plants.kind_of(card))).contains_exactly(["event", "event", "write", "sponsor"])
 	for card in Plants.CARDS:
 		if Plants.is_write(card):
 			var write: Dictionary = Plants.CARDS[card]["write"]
@@ -177,3 +177,60 @@ func test_the_tropey_cards_and_write_ins() -> void:
 		var last := Plants.deal(dice)
 		var next := Plants.deal(dice, {}, last)
 		assert_int(next.filter(func(card): return Plants.is_write(card) and last.has(card)).size()).is_equal(0)
+
+
+func test_the_rest_of_the_pack_is_dealt_later() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 3
+	var hand := Plants.deal(dice, {"wet": true})
+	var pack := Plants.pack(dice, {"wet": true}, [], hand)
+	for card in pack:
+		assert_bool(hand.has(card)).is_false()  # (not dealt twice)
+		assert_str(str(card)).is_not_equal(Plants.ALWAYS)
+	assert_array(pack).not_contains(["rain", "wild_weather"])  # (it's wet already)
+	var writes := 0
+	var dealt: Array = []
+	while not pack.is_empty():
+		var card := Plants.next_from(pack, dice)
+		assert_bool(dealt.has(card)).is_false()
+		dealt.append(card)
+		writes += 1 if Plants.is_write(card) else 0
+	assert_int(writes).is_greater(0)
+	assert_str(Plants.next_from(pack, dice)).is_empty()  # (run out)
+	# Last night's go to the back of the pack.
+	var last := ["phone", "chaebol"]
+	var fresh_first := Plants.pack(dice, {}, last, [])
+	assert_bool(fresh_first.slice(fresh_first.size() - 2).has("phone")).is_true()
+
+
+func test_cards_from_what_is_happening() -> void:
+	assert_array(Plants.situations({})).is_empty()
+	var found := Plants.situations({"alone_wet": "Kim Ji-ho", "weather": "snowing", "getting_on": ["Lee Min-jun", "Park Seo-yeon"], "late_quiet": true, "full_house": true})
+	assert_array(found.map(func(f): return f["card"])).is_equal(["blind_date", "penalty", "hidden_camera", "mission"])
+	assert_str(str(found[0]["why"])).contains("Kim Ji-ho").contains("snowing")
+	assert_str(str(found[0]["who"])).is_equal("Kim Ji-ho")
+	assert_str(str(found[1]["why"])).contains("Lee Min-jun").contains("Park Seo-yeon")
+	for situation in Plants.SITUATIONS:
+		assert_bool(Plants.CARDS.has(situation["card"])).is_true()
+
+
+func test_the_new_tropey_cards() -> void:
+	# A hidden camera: they don't know; everyone else does.
+	assert_str(Plants.moment("hidden_camera", "Kim Ji-ho", "", "their bottle of soju won't open, however hard they twist it", "woman")).contains("her bottle").contains("hidden-camera prank")
+	assert_str(Plants.others_moment("hidden_camera", "Kim Ji-ho")).contains("play along")
+	assert_bool(Talk.hint_taken("plant_hidden_camera", "Wait, is this real? No way!")).is_true()
+	# A penalty game, for two.
+	assert_str(str(Plants.CARDS["penalty"]["for"])).is_equal("pair")
+	assert_str(Plants.happened("penalty", "Kim Ji-ho", "Lee Min-jun", "an arm wrestle on the counter, and the loser does aegyo for the camera")).contains("Lee Min-jun").contains("arm wrestle")
+	# A blind date: someone alone, and a stool for the date.
+	var now := {"open": true, "seated": 2, "alone": 1, "free_stools": 3}
+	assert_str(Plants.why_not("blind_date", now)).is_empty()
+	assert_str(Plants.why_not("blind_date", {"open": true, "seated": 2, "alone": 0, "free_stools": 3})).contains("alone")
+	assert_str(Plants.why_not("blind_date", {"open": true, "seated": 5, "alone": 1, "free_stools": 0})).contains("stool")
+	assert_str(Plants.why_not("blind_date", {"open": true, "seated": 2, "alone": 1, "free_stools": 3, "date_coming": true})).contains("already")
+	assert_str(Plants.met_moment("Kim Ji-ho", "Lee Min-jun")).contains("Ji-ho").contains("Min-jun").contains("blind date")
+	assert_str(Plants.met_happened("Kim Ji-ho", "Lee Min-jun")).contains("Lee Min-jun sits down")
+	# A secret mission: the PD writes it, and only its reader sees it on screen.
+	assert_bool(Plants.is_write("mission")).is_true()
+	assert_str(Plants.shown("mission", "Kim Ji-ho", "", "", "get the owner to sing")).contains("get the owner to sing")
+	assert_str(Plants.happened("mission", "Kim Ji-ho", "", "", "", "get the owner to sing")).not_contains("sing")

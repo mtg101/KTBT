@@ -3,22 +3,14 @@
 What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when something's built, it moves to [DEVLOG.md](DEVLOG.md) (and how it works, to CONCEPT.md), and a part-built item keeps only what's still to do. AI quirks are in [LLM-TUNING.md](LLM-TUNING.md).
 
 ## Next stages
-
-- **The PD, step 2: the PD's screens (stepping in and the setup).** Both are just a list of stuff now; neither gets opened (the edit suite never, 26–28 Nov).
+- **PD QTEs** need a bigger popup in the PD deck
+- **PD's screens (stepping in and the setup).** Both are just a list of stuff now; neither gets opened (the edit suite never, 26–28 Nov).
   - **A better layout for both:** laid out as an edit bay and a production meeting rather than a list, the choices grouped, what's picked at a glance.
   - **More of the show's setup:** choosing more than the rung: the niece or nephew, the season's length, the content setting, perhaps the owner's kind or the bar's look (good for sandbox play, and makes testing a feature easier).
   - **Booking a guest (섭외, 특별출연):** before the night (on the step-in screen, and a new bar's setup), the PD asks someone to come: a regular they'd like back, or a made-up celebrity cameo in disguise. Their turning up is a game fact; never a real person.
   - **Pins and the edit paying off on the night:** a pinned line a small bump on the ratings and a "clip"; at 3am a one-click choice of the editors' cut or yours, before the full suite the next day.
   - **The next-episode teaser (다음 회 예고):** at 3am, a teaser cut from tonight (the writers' or the PD's pick of moments, a line of the AI's over it), now and then a bait teaser (낚시 예고) that misleads on purpose; the next night's "Previously on…" pays it off or owns up to the troll.
-- **The PD, step 3: the camera deciding what airs, and leads.** A big moment the camera's on gets the full caption, TV box and bump; off camera it still happens, "caught on the B-cam", a little smaller (doing nothing stays fine). Leads on the desk: things worth watching, from what the game already knows (a card in play, a regular's thread, a pair hitting it off, last night's cliffhanger due), as hints for the camera and the cards. **Viewer requests:** the live chat (on the phone stream) or the comments and board (higher up) ask for things during the night ("show the cat!!", "ask her about the ring"), as leads to follow or ignore, never goals; one followed gets the viewers' cheer in the 3am comments.
-- **The PD, step 4: the cards.**
-  - **Dealt across the night:** a few at opening and one now and then after; and cards that come from what's happening ("alone and it's raining: send in a blind date?"), kept in the hand until played, never expiring.
-  - **Writing a write-in ahead:** the cue written out before sending it, so the big news can be planned well in advance of triggering it.
-  - **More tropey cards and write-in types** (13 events and 6 write-ins now): a hidden camera (몰래카메라), a mission, a penalty game (벌칙), a blind date (소개팅), and better ideas as they come.
-- **The PD, step 5: casting (캐릭터 잡기) and the devil's edit (악마의 편집).** The PD gives a customer a role for the night (the romance lead, the villain, comic relief, the mystery); their captions, spins and recap lean that way, and the AI's told how the show frames them.
-- **After the PD steps:** the guided first night (Pretending to release it) explains one control per beat, so it waits until the PD's controls have settled.
-- **Red PD lines like 'will they step in' appear in PD console when bar first opens for a night:**
-  - left over from the loading screens?
+- **PD: the camera deciding what airs, and leads.** A big moment the camera's on gets the full caption, TV box and bump; off camera it still happens, "caught on the B-cam", a little smaller (doing nothing stays fine). Leads on the desk: things worth watching, from what the game already knows (a card in play, a regular's thread, a pair hitting it off, last night's cliffhanger due), as hints for the camera and the cards. **Viewer requests:** the live chat (on the phone stream) or the comments and board (higher up) ask for things during the night ("show the cat!!", "ask her about the ring"), as leads to follow or ignore, never goals; one followed gets the viewers' cheer in the 3am comments.
 - **VM disk full keeps costing us time:**
   - How do I fix that? Setting in the desktop app? Get it to clean up? Give it more space? SOme fle or folder I can delete manually?
 
@@ -62,9 +54,9 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 - **Varying the music:** more public-domain tunes Korean TV uses, arranged in code: folk songs (Doraji taryeong, Milyang and Jindo Arirang, Ganggang-sullae, Saeya saeya) and the classical pieces variety shows love (Flight of the Bumblebee for a rush, a Chopin nocturne at 2am, Vivaldi, the Can-can), chosen by the game from the scene, never over a reaction's sting.
 - **More sound reactions:** korean TV is famous for it alongside the TV pops
-  - I just need to be in the mood to do sound...
-  - **The PD's soundboard (효과음):** a few buttons on the desk for K-TV's effects (a crow's 까악 for an awkward silence, a ding, a boing, a sad trombone), over the moment, the counter now and then noticing.
-  - **The PD picking the music (BGM 선곡):** the music under a moment chosen from the desk (sad piano under a confession, a comic tune under the cat's theft), with Varying the music above.
+  - event cards need sounds - phone ringing is obvious!
+- **The PD's soundboard (효과음):** a few buttons on the desk for K-TV's effects (a crow's 까악 for an awkward silence, a ding, a boing, a sad trombone), over the moment, the counter now and then noticing.
+- **The PD picking the music (BGM 선곡):** the music under a moment chosen from the desk (sad piano under a confession, a comic tune under the cat's theft), with Varying the music above.
 - **Instant replay (리플레이):** a moment played again slowed and zoomed, "다시 보기" on screen, as variety shows do with a great reaction.
 - **Voices:** characters speak their lines, a setting choosing **off**, **babble**, **system voices** or **AI voices**; the game picks each voice from facts it owns (gender, age, mood).
   - **Babble (first):** Animal Crossing-style syllables per word, pitched and paced per character (deeper and slower for an old ajusshi, quicker when nervous), from a few CC0 sounds. No AI, runs anywhere.

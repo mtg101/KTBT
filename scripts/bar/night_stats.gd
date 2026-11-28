@@ -196,6 +196,12 @@ var edit_log: Array = []  # each edit offered: {"spins": [{"mood", "caption"}], 
 var written: Array = []  # the PD's write-in cards: {"card", "text", "who", "what", "lines" (the replies, for the log)}
 var written_tells := {}  # card -> the words that show a line took up what the PD wrote
 var written_refused := 0  # write-ins the checks sent back
+## Tonight's hand as it was dealt (see PdDesk.tick): "opening" (the cards), "later" ([card, at]),
+## "situations" ([card, why]), "full" (deals skipped, the hand full), "empty" (the pack run out),
+## "written_ahead", "rewritten", "played_ahead" (write-ins written ahead, rewritten, then played
+## as written), "dates_sent", "dates_met" (blind dates set up, and turning up).
+var hand := {"opening": [], "later": [], "situations": [], "full": 0, "empty": 0, "written_ahead": 0, "rewritten": 0, "played_ahead": 0,
+	"dates_sent": 0, "dates_met": 0}
 const WRITTEN_LINES := 4  # replies kept for each, for the log
 var plant_watch := {}  # plant cards played: how many more lines (anyone's) to watch for it coming up
 var plant_watch_for := {}  # ...a card played for someone: watched for as long as they're here (card -> their name)
@@ -525,6 +531,29 @@ func esc_menu_text() -> String:
 
 
 ## Someone a card had just happened to, turned to first.
+## Something about tonight's hand, counted (one of the hand's number keys: "written_ahead"…).
+func record_hand(what: String) -> void:
+	hand[what] = int(hand.get(what, 0)) + 1
+
+
+## A card dealt after the opening (minutes: when), and why, for one from what's happening ("" if not).
+func record_dealt(card: String, minutes: float, reason: String) -> void:
+	if reason != "":
+		hand["situations"].append([card, reason])
+	else:
+		hand["later"].append([card, int(minutes)])
+
+
+## "4 at opening · 5 later (rain 8:45pm, …) · 1 from what's happening (blind_date) · …"
+func hand_text() -> String:
+	var later: Array = hand["later"]
+	var situations: Array = hand["situations"]
+	return "%d at opening · %d later%s · %d from what's happening%s · skipped %d (hand full), %d (pack empty) · written ahead %d (rewritten %d), played as written %d · blind dates %d/%d turned up" % [
+		hand["opening"].size(), later.size(), (" (" + ", ".join(PackedStringArray(later.map(func(l): return "%s %s" % [l[0], NightRules.clock_text(int(l[1]))]))) + ")") if not later.is_empty() else "",
+		situations.size(), (" (" + ", ".join(PackedStringArray(situations.map(func(l): return str(l[0])))) + ")") if not situations.is_empty() else "",
+		int(hand["full"]), int(hand["empty"]), int(hand["written_ahead"]), int(hand["rewritten"]), int(hand["played_ahead"]), int(hand["dates_met"]), int(hand["dates_sent"])]
+
+
 ## A card's moment (or what lingers after it) had to wait behind another's, rather than wiping it out.
 func record_card_waited(card: String) -> void:
 	cards_waited[card] = int(cards_waited.get(card, 0)) + 1
@@ -1007,6 +1036,7 @@ func panel_text(seated: int, cooking: int) -> String:
 		lines.append("Write-ins sent back by the checks: %d" % written_refused)
 	lines.append("Plants: %s" % (("played %d · turned to first %d · " % [played.size(), card_turns]) + " · ".join(PackedStringArray(played.keys().map(func(c): return "%s taken up %d/%d, came up in %d lines after, %d an hour on%s" % [c, int(played[c][2]), int(played[c][1]), int(played[c][3]), int(played[c][6]), _waited_lost(played[c])]))) if not played.is_empty() else "none played tonight"))
 	lines.append("Remembering the cards: %s" % remembering_text())
+	lines.append("The hand: %s" % hand_text())
 	lines.append("")
 	lines.append("[b]REGULARS[/b]")
 	lines.append("On the books %d (%d founding) · average pull %.2f" % [regular_pulls.size(), founding_regulars, average(regular_pulls.values())])
@@ -1321,7 +1351,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", "")},
 		"pocha_life": {"rituals": rituals.duplicate(), "table_games": table_games(), "double_takes": [int(hints_given.get("stunned", 0)), int(hints_taken.get("stunned", 0))],
 			"hwaiting_chorus": int(event_counts.get("cheered_on", 0)), "first_snow": int(event_counts.get("first_snow", 0)) > 0},
-		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate()},
+		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate()},
 			"noticed_camera": [int(hints_given.get("camera", 0)), int(hints_taken.get("camera", 0))]},
 		"menu": {"chosen_by": story.get("menu_by", ""), "its_own": story.get("menu_own", []), "board_opened": menu_opened,
 			"signatures": signature_orders(), "signatures_by": story.get("signatures_by", ""), "change": story.get("menu_change", {})},

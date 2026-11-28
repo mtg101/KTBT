@@ -20,6 +20,9 @@ const MOST_PINS := 5  # (a fourth drops the oldest: a couple of those happen too
 const SPIN_CHANCE := 0.6  # an edit offered: a spin picked (otherwise the AI's goes out)
 const STEP_IN_CHANCE := 0.6  # the next day: steps in to cut the episode
 const SCENES_CHANCE := 0.5  # ... and chooses the scenes (the recap's rewritten from them)
+const AHEAD_CHANCE := 0.5  # a write-in dealt: written ahead there and then (and played later, as written)
+const DEALT_SOONEST := 5  # a card dealt later: played this many game minutes on, at the soonest...
+const DEALT_LATEST := 60  # ... and at the latest
 
 ## The write-ins' words: what a PD might type (checked like a player's, before it's played).
 const WRITE_INS := {
@@ -34,6 +37,8 @@ const WRITE_INS := {
 		"a famous actor's opening a pocha down the road"],
 	"quiz": ["Name three dramas with a piggyback scene", "What's the spiciest thing you've ever finished?", "Which song do you always sing at noraebang?",
 		"Where in Seoul would you take someone on a first date?"],
+	"mission": ["get the owner to tell you their real age", "work the word 'pineapple' into every sentence", "get someone to pour you a drink without asking",
+		"make the person next to you laugh"],
 }
 
 var dice := RandomNumberGenerator.new()
@@ -66,11 +71,27 @@ func card_due(minutes: float) -> Dictionary:
 	if schedule.is_empty() or minutes < float(schedule[0]["at"]):
 		return {}
 	var card := str(schedule[0]["card"])
-	var text := ""
-	if WRITE_INS.has(card):
-		var words: Array = WRITE_INS[card]
-		text = str(words[dice.randi_range(0, words.size() - 1)])
-	return {"card": card, "text": text}
+	return {"card": card, "text": words_for(card)}
+
+
+## What it'd write on a write-in ("" for any other card).
+func words_for(card: String) -> String:
+	if not WRITE_INS.has(card):
+		return ""
+	var words: Array = WRITE_INS[card]
+	return str(words[dice.randi_range(0, words.size() - 1)])
+
+
+## A card dealt after the opening (see PdDesk.tick): played a little later (never after 3am).
+func dealt(card: String, now_minutes: float) -> void:
+	var at := minf(now_minutes + dice.randi_range(DEALT_SOONEST, DEALT_LATEST), GIVE_UP_AT - 1)
+	schedule.append({"card": card, "at": at})
+	schedule.sort_custom(func(a, b): return float(a["at"]) < float(b["at"]))
+
+
+## Whether it writes a write-in ahead as it's dealt.
+func writes_ahead() -> bool:
+	return dice.randf() < AHEAD_CHANCE
 
 
 ## A due card was tried: played (it's done), or not (again later, until it's too late).

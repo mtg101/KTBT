@@ -155,6 +155,14 @@ const CAPTIONS := {
 		"icon": "📰", "colour": "ff5a5a", "sound": "ding", "emergency": false, "always": true},
 	"plant_quiz": {"words": [["퀴즈!", "QUIZ TIME<!|…>"], ["정답은?!", "<THE ANSWER IS|AND THE ANSWER>…?!"]],
 		"icon": "❓", "colour": "a8b0ff", "sound": "ding", "emergency": false, "always": true},
+	"plant_hidden_camera": {"words": [["몰래카메라?!", "<IS THIS|SURELY NOT> A HIDDEN CAMERA?!"], ["몰카?!", "{name} <HAS NO IDEA|SUSPECTS NOTHING>…"]],
+		"icon": "🎥", "colour": "ff8f5a", "sound": "whoosh", "emergency": false, "always": true},
+	"plant_penalty": {"words": [["벌칙!", "PENALTY <TIME|GAME>!"], ["벌칙!", "<LOSER PAYS|NO MERCY>!"]],
+		"icon": "🎲", "colour": "8cf05a", "sound": "pop", "emergency": false, "always": true},
+	"plant_blind_date": {"words": [["소개팅?!", "A BLIND DATE<?!|… TONIGHT?!>"], ["소개팅?!", "{name}, <SET UP|ON A BLIND DATE>?!"]],
+		"icon": "💘", "colour": "ff8fc0", "sound": "sparkle", "emergency": false, "always": true},
+	"plant_mission": {"words": [["미션!", "SECRET MISSION<!|…>"], ["미션!", "{name}'S <MISSION|SECRET ORDERS>"]],
+		"icon": "🕵", "colour": "ff7eb6", "sound": "pop", "emergency": false, "always": true},
 	# A table game, taken up (see Talk.TABLE_GAMES).
 	"game_spoon_mic": {"words": [["노래 시작!", "THE SPOON MIC IS <ON|LIVE>!"], ["숟가락 마이크", "SPOON MIC, <LIVE|ON AIR>!"]],
 		"icon": "🎤", "colour": "ff8fc0", "sound": "sparkle", "emergency": false, "always": true},
@@ -208,7 +216,8 @@ const FACES := {
 	"plant_small_world": "shock", "plant_power_goes": "shock", "plant_rain": "shock", "plant_noraebang": "sad",
 	"plant_ppl": "awkward", "plant_cue_card": "awkward", "plant_interview": "awkward", "plant_round_on": "funny",
 	"plant_wild_weather": "shock", "plant_chaebol": "shock", "plant_joseon": "shock", "plant_gossip": "shock",
-	"plant_breaking_news": "shock", "plant_quiz": "awkward",
+	"plant_breaking_news": "shock", "plant_quiz": "awkward", "plant_hidden_camera": "funny", "plant_penalty": "funny",
+	"plant_blind_date": "awkward", "plant_mission": "funny",
 	# The cat: its face, and whoever's lap it's on or whose skewer it stole
 	"cat_thief": "shock", "cat_lap": "sweet", "cat_out": "funny", "cat_back": "warm",
 }

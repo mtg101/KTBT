@@ -17,7 +17,7 @@ const LATER_MINUTES := 45  # a line bringing a card up this long after it was pl
 ## sponsor's product, a cue card, the interview): never in "tonight so far".
 const BACKSTAGE := ["regular_in", "ppl", "cue_card", "interview"]
 ## Someone's own cards the owner asks about later (not a round, a quiz, the sponsor or the PD's).
-const RECALLED := ["phone", "text", "ex_walks_past", "small_world", "text_from", "chaebol", "gossip"]
+const RECALLED := ["phone", "text", "ex_walks_past", "small_world", "text_from", "chaebol", "gossip", "hidden_camera", "blind_date"]
 
 
 ## Tonight's cards still on everyone's minds at `now`: [{"card", "happened", "ago" (minutes)}],

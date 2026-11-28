@@ -276,6 +276,8 @@ var _writers_recap := {}  # last night's recap as the writers cut it (the PD's c
 var _said: Array = []  # the lines said, as said: {"id", "speaker", "text", "at", "night"} (a line's 📌 pins it: see _said_line)
 var _pd: PdDesk  # the PD's desk: tonight's hand, the writing box, the edit, the REC corner (scripts/bar/pd_desk.gd)
 var _planted_regular := ""  # the regular the PD rang tonight, until they're in (their id)
+var _blind_date: Variant = null  # the Guest a blind date's on its way for (the blind date card), until the date sits down
+const DATE_LINES := 6  # a chat of two strangers this many lines in: getting on (a penalty game's situation)
 var _lights_out := 0.0  # real seconds left of the lights being out (the lights-flicker card)
 var _lights_lines := 0  # lines still to be said in the dark (the power card), before the lights come back on
 var _lights_dark := 0.0  # real seconds they've been out
@@ -1350,9 +1352,14 @@ func _start_night() -> void:
 	_pd.camera = _camera
 	var hand := _pd.deal("%s night %d" % [Game.bar.get("id", ""), _night_number], _plant_tonight(), Game.bar.get("last_hand", []))
 	Game.bar["last_hand"] = hand.duplicate()  # (not the same cards tomorrow; saved with the night)
+	_stats.hand["opening"] = hand.duplicate()
+	DebugLog.say("Plants", "tonight's opening hand: %s (more as the night goes, the first at about %s)" % [", ".join(PackedStringArray(hand)), NightRules.clock_text(Plants.FIRST_DEAL)])
 	if _autopilot != null:
 		_autopilot.plan(hand, _clock)
+		for card in hand:
+			_autopilot_writes_ahead(str(card))
 	_planted_regular = ""
+	_blind_date = null
 	_lights_out = 0.0
 	_lights_lines = 0
 	_show_camera()
@@ -1498,6 +1505,7 @@ func _process(delta: float) -> void:
 		_clock += minutes
 		_update_clock_label()
 		_tick_minutes()
+		_deal_tick()
 		_regulars_arrive()
 		while _clock >= _next_arrival and _next_arrival < NightRules.LAST_ARRIVAL_MINUTES:
 			if _skip_arrivals > 0:
@@ -1748,7 +1756,7 @@ func _autopilot_tick() -> void:
 	var due := _autopilot.card_due(_clock)
 	if not due.is_empty():
 		var card := str(due["card"])
-		var text := str(due["text"])
+		var text := str(_pd.ahead.get(card, due["text"]))  # (written ahead: as written)
 		var played := false
 		if text != "":
 			var checked := Plants.check_written(card, text)  # (checked like a player's)
@@ -3666,6 +3674,7 @@ func _sits_down(guest: Guest, from_x: float, with: Guest) -> void:
 	_event("sat_down", sat, null, Vector2(-1, -1) if rushing else at_stool)
 	_welcome_at_door(guest)
 	_waved_over(guest)
+	_blind_date_sits(guest)
 	if regular.is_empty():  # a regular's look is known by now
 		_narrate(Text.as_sentence(str(customer["appearance"])))
 	_walk_in(guest)  # the owner doesn't wait for them to sit down: the AI's already on their order
@@ -6465,7 +6474,62 @@ func _plant_tonight() -> Dictionary:
 func _plant_now() -> Dictionary:
 	return {"open": _night_open and not _closing_early and not _last_orders, "seated": _guests.size(), "online": not _ai.offline or Hooks.write_ins_offline,
 		"pairable": _guests.any(func(g): return _pair_ok(g)),
-		"regulars_away": _regulars_away().size(), "weather_kind": _weather_kind}
+		"regulars_away": _regulars_away().size(), "weather_kind": _weather_kind,
+		"alone": _guests.filter(func(g): return _drinking_alone(g)).size(), "free_stools": _free_seats().size(), "date_coming": _blind_date != null}
+
+
+## Whether they're drinking alone: at the counter, not chatting, nobody with them (a blind date's for them).
+func _drinking_alone(guest: Variant) -> bool:
+	return _guests.has(guest) and _chat_of(guest) == null and guest.together.is_empty()
+
+
+## What's happening, for a card dealt because of it (Plants.situations): someone drinking alone
+## in the rain or snow (with time left), two strangers getting on, a quiet one after midnight, a full house.
+func _plant_scene() -> Dictionary:
+	var wet := Looks.wet(_weather_kind)
+	var lone: Array = _guests.filter(func(g): return _drinking_alone(g) and g.stay_left >= 40.0) if wet else []
+	var getting_on: Array = []
+	for chat in _chats:
+		var two: Array = _chat_voices(chat)
+		if two.size() == 2 and (two[0].together.is_empty() or two[0].together != two[1].together) and chat.transcript.filter(func(e): return not e.has("action")).size() >= DATE_LINES:
+			getting_on = [str(two[0].customer["name"]), str(two[1].customer["name"])]
+			break
+	return {"alone_wet": str(lone[0].customer["name"]) if not lone.is_empty() else "", "weather": "snowing" if _weather_kind == "snow" else "raining",
+		"getting_on": getting_on, "late_quiet": _clock >= 24 * 60 and _guests.size() >= 1 and _guests.size() <= 2,
+		"full_house": _guests.size() >= NightRules.SEATS}
+
+
+## The night goes on: the desk deals a card now and then, and one because of what's happening
+## (PdDesk.tick); each noted, counted, remembered for tomorrow's deal, and the crew's to plan.
+func _deal_tick() -> void:
+	if _pd == null or not _night_open or _closing_early or _last_orders or _stats == null:
+		return
+	if _clock < _pd.next_deal and _clock < _pd.next_look:
+		return
+	for dealt in _pd.tick(_clock, _plant_scene()):
+		var card := str(dealt["card"])
+		if card == "":
+			_stats.record_hand(str(dealt["skipped"]))
+			DebugLog.say("Plants", "no card dealt at %s: %s" % [NightRules.clock_text(int(_clock)), "the hand's full (%d waiting)" % _pd.waiting().size() if str(dealt["skipped"]) == "full" else "the pack's run out"])
+			continue
+		_stats.record_dealt(card, _clock, str(dealt["why"]))
+		Game.bar["last_hand"] = _pd.hand.duplicate()
+		DebugLog.say("Plants", "a new card on the desk at %s: %s%s" % [NightRules.clock_text(int(_clock)), card, (" (dealt because: %s)" % dealt["why"]) if str(dealt["why"]) != "" else ""])
+		_show("[i][color=#%s](A new card on the PD's desk: %s%s.)[/color][/i]\n\n" % [MUTED.to_html(false), _esc(Plants.CARDS[card]["title"]), (": " + _esc(str(dealt["why"]))) if str(dealt["why"]) != "" else ""])
+		if _autopilot != null:
+			_autopilot.dealt(card, _clock)
+			_autopilot_writes_ahead(card)
+	_update_desk()
+
+
+## The crew, now and then, write a write-in ahead as it's dealt (and play it later as written).
+func _autopilot_writes_ahead(card: String) -> void:
+	if not Plants.is_write(card) or not _autopilot.writes_ahead():
+		return
+	var words := _autopilot.words_for(card)
+	if words != "" and _pd.keep(card, words) == "":
+		_autopilot_did("writes %s ahead «%s»" % [Plants.CARDS[card]["title"], words])
+		DebugLog.say("Plants", "the crew wrote %s ahead: «%s»" % [card, words])
 
 
 ## Who a pair's card would pair someone with, or null: who they're chatting with, or (if
@@ -6622,6 +6686,11 @@ func _card_happens(card: String, text: String, aimed: Array, what: String) -> vo
 			_add_dish(buyer, "soju")
 		"sponsor":  # (on their table, label to the camera; not on their bill: the sponsor's paying)
 			_sponsor_on_table(aimed[0], Plants.sponsor_of(what))
+		"blind_date":  # (the next stranger to sit down is the date: see _blind_date_sits)
+			_blind_date = aimed[0]
+			_stats.record_hand("dates_sent")
+			_arrive(_clock)
+			DebugLog.say("Plants", "a blind date's on the way for %s: whoever sits down next" % who)
 		"lights":
 			_lights_lines = LIGHTS_OUT_LINES  # (dark for a few lines, then back on: 28 Nov, "a moment later, they're back on" settled it before anyone spoke)
 			_lights_dark = 0.0
@@ -6629,6 +6698,34 @@ func _card_happens(card: String, text: String, aimed: Array, what: String) -> vo
 	_event("plant_played", {"card": card, "name": who, "what": what, "text": text, "happened": happened_words}, about)
 	_update_desk()
 	_update_info()
+
+
+## Someone sits down while a blind date's on the way: if they're a stranger on their own (not
+## a regular, nobody with them) and whoever it's for is still here and alone, they're the date:
+## the two get talking, each told who the other is. Someone else (a regular, a pair) keeps it waiting.
+func _blind_date_sits(guest: Guest) -> void:
+	if _blind_date == null or guest == _blind_date or not guest.regular.is_empty() or not guest.together.is_empty():
+		return
+	var for_who: Guest = _blind_date
+	_blind_date = null
+	if not _guests.has(for_who) or _chat_of(for_who) != null:
+		DebugLog.say("Plants", "the blind date's here (%s), but %s's %s" % [guest.customer["name"], for_who.customer["name"], "gone" if not _guests.has(for_who) else "chatting with someone else by now"])
+		return
+	var a := str(for_who.customer["name"])
+	var b := str(guest.customer["name"])
+	var chat := Chat.new()
+	chat.people = [for_who, guest]
+	_chats.append(chat)
+	_event("chat_started", {"name": a, "friend": b}, for_who.node)
+	var said := Plants.met_happened(a, b)
+	chat.transcript.append({"action": said})
+	_plant_on(for_who, "blind_date", Plants.met_moment(a, b), said)
+	_plant_on(guest, "blind_date", Plants.met_moment(b, a), said)
+	_own_card(guest, "blind_date", said)
+	_steer_on(chat, Talk.aftermath_hint(said), Plants.lingers("blind_date"), "blind_date", true, "%s and %s" % [a, b])
+	_narrate(said)
+	_stats.record_hand("dates_met")
+	DebugLog.say("Plants", "the blind date's here: %s, for %s" % [b, a])
 
 
 ## A line said straight to camera (the PD's interview cut), set apart in the transcript like a
@@ -6989,6 +7086,7 @@ func _build_ui() -> void:
 	_pd.now = _plant_now
 	_pd.guests = func(): return _guests
 	_pd.pair_partner = _pair_partner
+	_pd.alone = _drinking_alone
 	_pd.cat = func(): return _cat
 	_pd.owner_called = func(): return _owner_display()
 	_pd.happens = _card_happens

@@ -196,3 +196,96 @@ func test_three_lines_pinned_a_fourth_drops_the_oldest() -> void:
 	assert_str(desk.night.stats.panel_text(0, 0)).contains("Pinned: 4 (1 dropped").contains("kept 2")
 	desk.deal("bar-1 night 2", {}, [])
 	assert_array(desk.pins).is_empty()  # (a new night, new pins)
+
+
+func test_cards_are_dealt_across_the_night() -> void:
+	var desk := _desk()
+	var hand := desk.deal("bar-1 night 4", {}, []).duplicate()
+	assert_int(hand.size()).is_equal(Plants.HAND)
+	assert_array(desk.tick(Plants.FIRST_DEAL - 1, {})).is_empty()  # (not yet)
+	var dealt: Array = desk.tick(Plants.FIRST_DEAL, {})
+	assert_int(dealt.size()).is_equal(1)
+	var card := str(dealt[0]["card"])
+	assert_bool(hand.has(card)).is_false()
+	assert_bool(desk.hand.has(card)).is_true()
+	assert_str(desk.cards.get_node("Plant_" + card).text).contains("✦ new")
+	assert_array(desk.tick(Plants.FIRST_DEAL + 10, {})).is_empty()  # (the next's an hour and a quarter on)
+	desk.tick(Plants.FIRST_DEAL + Plants.DEAL_EVERY + 40, {})
+	assert_str(desk.cards.get_node("Plant_" + card).text).not_contains("✦ new")  # (new for half an hour)
+	# A full hand: no more until some are played.
+	while desk.waiting().size() < Plants.HAND_MAX:
+		desk.hand.append(desk.pack.pop_front())
+	var skipped: Array = desk.tick(desk.next_deal, {})
+	assert_str(str(skipped[0]["skipped"])).is_equal("full")
+	assert_array(desk.tick(Plants.LAST_DEAL + 1, {})).is_empty()  # (none after 1:30am)
+
+
+func test_a_card_dealt_because_of_what_is_happening() -> void:
+	var desk := _desk()
+	var ji_ho := _someone("Kim Ji-ho")
+	var min_jun := _someone("Lee Min-jun")
+	_seated = [ji_ho, min_jun]
+	desk.deal("bar-1 night 5", {}, [])
+	desk.hand.erase("hidden_camera")
+	desk.pack.erase("hidden_camera")
+	desk.next_deal = 99999.0  # (just the situations, for this test)
+	var dealt: Array = desk.tick(24 * 60 + 10, {"late_quiet": true})
+	assert_str(str(dealt[0]["card"])).is_equal("hidden_camera")
+	assert_str(str(desk.why["hidden_camera"])).contains("quiet")
+	assert_str(desk.cards.get_node("Plant_hidden_camera").tooltip_text).contains("Dealt because")
+	assert_array(desk.tick(24 * 60 + 12, {"late_quiet": true})).is_empty()  # (looked for every ten minutes)
+	# For someone in particular: the card's picked for them.
+	desk.hand.erase("penalty")
+	var more: Array = desk.tick(24 * 60 + 30, {"getting_on": ["Lee Min-jun", "Kim Ji-ho"]})
+	assert_str(str(more[0]["card"])).is_equal("penalty")
+	assert_object(desk.picked["penalty"]).is_same(min_jun)
+	# At most two a night.
+	desk.hand.erase("mission")
+	assert_array(desk.tick(24 * 60 + 50, {"full_house": true})).is_empty()
+
+
+func test_a_write_in_written_ahead_is_played_later_with_one_click() -> void:
+	var desk := _desk()
+	desk.deal("bar-1 night 1", {}, [])
+	desk.hand = ["breaking_news", "phone"]
+	desk.refresh()
+	# Nobody at the counter yet: it can still be written, and kept.
+	assert_bool((desk.cards.get_node("Plant_breaking_news") as Button).disabled).is_false()
+	desk.press("breaking_news")
+	assert_bool(desk.writing_box.visible).is_true()
+	assert_str(desk.writing_problem.text).contains("keeps it for later")
+	desk.written("the subway's running all night from tomorrow")
+	assert_array(_happened).is_empty()  # (kept, not played)
+	assert_str(str(desk.ahead["breaking_news"])).is_equal("the subway's running all night from tomorrow")
+	assert_int(int(desk.night.stats.hand["written_ahead"])).is_equal(1)
+	assert_str(desk.cards.get_node("Plant_breaking_news").text).contains("written")
+	# Someone comes in: one click, and it happens, as written.
+	_seated = [_someone("Kim Ji-ho")]
+	desk.refresh()
+	desk.press("breaking_news")
+	assert_array(_happened[0].slice(0, 2)).is_equal(["breaking_news", "the subway's running all night from tomorrow"])
+	assert_int(int(desk.night.stats.hand["played_ahead"])).is_equal(1)
+	assert_bool(desk.ahead.has("breaking_news")).is_false()
+
+
+func test_a_write_in_kept_with_ctrl_enter_and_rewritten() -> void:
+	var desk := _desk()
+	desk.deal("bar-1 night 1", {}, [])
+	desk.hand = ["gossip"]
+	_seated = [_someone("Kim Ji-ho")]
+	desk.refresh()
+	desk.press("gossip")
+	assert_str(desk.writing_problem.text).contains("Ctrl+Enter")
+	desk.written("the owner used to be a famous singer", true)  # (Ctrl+Enter, or the button)
+	assert_array(_happened).is_empty()
+	assert_bool(desk.writing_box.visible).is_false()
+	# Rewritten: the box opens with what was written.
+	desk.open_writing("gossip")
+	assert_str(desk.writing_text.text).is_equal("the owner used to be a famous singer")
+	assert_str(desk.keep("gossip", "hi")).contains("a few words")  # (checked like playing it)
+	assert_str(desk.keep("gossip", "the cat's secretly a landlord")).is_empty()
+	assert_int(int(desk.night.stats.hand["rewritten"])).is_equal(1)
+	desk.close_writing()
+	desk.press("gossip")
+	assert_str(str(_happened[0][1])).is_equal("the cat's secretly a landlord")
+	assert_int(int(desk.night.stats.hand["played_ahead"])).is_equal(1)

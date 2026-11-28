@@ -18,11 +18,13 @@ const Draw = preload("res://scripts/bar/draw.gd")
 const Night = preload("res://scripts/bar/night.gd")
 const PdCamera = preload("res://scripts/bar/camera.gd")
 const MinuteGraph = preload("res://scripts/ui/minute_graph.gd")
+const NightRules = preload("res://scripts/rules/night_rules.gd")
 
 const CAMERA_RED := Color("ff4f6d")  # the camera's REC (the shock caption's red)
 const KIND_COLOURS := {"event": Ktv.MINT, "write": Ktv.PINK, "sponsor": Ktv.YELLOW}  # (the cards' stripes and tags)
 const MAX_PINS := 3  # lines kept for the episode a night ("Previously on…" is three things): a fourth drops the oldest
 const STAY_LEFT := 20.0  # game minutes someone needs left for a card picked for them (a pair: both)
+const NEW_MINUTES := 30.0  # a card dealt later says "new" on the desk for this long (game minutes)
 ## What a PD is, on the desk's title's hover.
 const PD_MEANS := "PD: the producer-director, who makes a Korean TV show: picks whose story the camera follows, and sets things up to see what happens. That's you: the tent runs itself, and nothing you do here pauses it."
 
@@ -34,7 +36,14 @@ var crew_running := false  # the crew have the desk (autoplay): a click does not
 var camera: PdCamera  # who the show's following (a new one each night)
 
 # Tonight's hand.
-var hand: Array = []  # tonight's plant cards (Plants.CARDS ids), dealt as the night opens
+var hand: Array = []  # tonight's plant cards (Plants.CARDS ids): four as the night opens, more as it goes (see tick)
+var pack: Array = []  # ... what's left to deal tonight, in order (Plants.pack)
+var next_deal := float(Plants.FIRST_DEAL)  # game minutes: when the next card's dealt
+var next_look := 0.0  # ... and when it next looks for a card from what's happening (Plants.situations)
+var dealt_at := {}  # card -> when it was dealt (game minutes; the opening hand's aren't here)
+var why := {}  # card -> why it was dealt, for a card from what's happening ("Kim Ji-ho's drinking alone…")
+var clock := 0.0  # the night's clock, as tick last saw it
+var ahead := {}  # write-in card -> what the PD's written for it ahead, to play later with one click
 var played: Array = []  # ... and the ones played
 var picked := {}  # card -> the Guest the game picked for it (with nobody on camera), until it's played
 var card_what := {}  # card -> what it is tonight (its variant), picked as it's dealt, so a write-in says it before you type
@@ -48,6 +57,7 @@ var pins: Array = []  # lines the PD's kept for the episode, oldest first: {"id"
 var now: Callable  # () -> what the cards need to know right now (Plants.why_not)
 var guests: Callable  # () -> everyone at the counter (Guests)
 var pair_partner: Callable  # (guest) -> who a pair's card would pair them with, or null
+var alone: Callable  # (guest) -> whether they're drinking alone (not chatting, nobody with them): a blind date's for them
 var cat: Callable  # () -> the tent's cat ({} if there isn't one)
 var owner_called: Callable  # () -> the owner as the desk names them ("Kim Soon-ok (Ajumma)")
 var happens: Callable  # (card, text, aimed, what): a card's played, and the tent makes it happen
@@ -184,6 +194,13 @@ func build(desk: PanelContainer) -> void:
 	writing_text.text_submitted.connect(written)
 	writing_text.gui_input.connect(writing_key)
 	writing_box.add_child(writing_text)
+	var keep_button := Button.new()
+	keep_button.name = "PlantWritingKeep"
+	keep_button.text = "Keep it for later (Ctrl+Enter)"
+	keep_button.focus_mode = Control.FOCUS_NONE
+	keep_button.tooltip_text = Text.tip("Keep what you've written on the card: one click plays it later, when you choose (right-click the card to rewrite it).")
+	keep_button.pressed.connect(func(): written(writing_text.text, true))
+	writing_box.add_child(keep_button)
 	writing_problem = Label.new()
 	writing_problem.name = "PlantWritingProblem"
 	writing_problem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -228,6 +245,12 @@ func deal(seed_text: String, tonight: Dictionary, last: Array) -> Array:
 	close_writing()
 	dice.seed = hash(seed_text)
 	hand = Plants.deal(dice, tonight, last)
+	pack = Plants.pack(dice, tonight, last, hand)
+	next_deal = float(Plants.FIRST_DEAL)
+	next_look = 0.0
+	dealt_at = {}
+	why = {}
+	ahead = {}
 	played = []
 	picked = {}
 	card_what = {}
@@ -235,6 +258,63 @@ func deal(seed_text: String, tonight: Dictionary, last: Array) -> Array:
 	for card in hand:
 		what_for(str(card))
 	return hand
+
+
+## The cards still to be played tonight.
+func waiting() -> Array:
+	return hand.filter(func(card): return not played.has(card))
+
+
+## The night goes on (minutes: the clock; scene: what's happening, for Plants.situations, its
+## names the guests'): a card now and then, and one because of what's happening. Returns what
+## happened, for the notes and the stats: [{"card", "why" ("" for one off the pack),
+## "skipped" ("full": the hand's full; "empty": the pack's run out)}].
+func tick(minutes: float, scene: Dictionary) -> Array:
+	clock = minutes
+	var out: Array = []
+	if minutes >= next_deal and minutes <= float(Plants.LAST_DEAL):
+		next_deal = minutes + Plants.DEAL_EVERY
+		if waiting().size() >= Plants.HAND_MAX:
+			out.append({"card": "", "why": "", "skipped": "full"})
+		else:
+			var card := Plants.next_from(pack, dice)
+			out.append({"card": card, "why": "", "skipped": "" if card != "" else "empty"})
+			if card != "":
+				_add(card, "")
+	if minutes >= next_look and minutes <= float(Plants.LAST_DEAL):
+		next_look = minutes + Plants.SITUATION_CHECK
+		if why.size() < Plants.SITUATIONS_MAX:
+			for found in Plants.situations(scene):
+				var card := str(found["card"])
+				if hand.has(card) or not Plants.CARDS.has(card):
+					continue
+				pack.erase(card)
+				_add(card, str(found["why"]))
+				var for_who: Variant = _guest_named(str(found["who"]))
+				if for_who != null:
+					picked[card] = for_who  # (it's for them, unless the camera says otherwise)
+				out.append({"card": card, "why": str(found["why"]), "skipped": ""})
+				break
+	if not out.is_empty():
+		refresh()
+	return out
+
+
+func _add(card: String, reason: String) -> void:
+	hand.append(card)
+	dealt_at[card] = clock
+	if reason != "":
+		why[card] = reason
+	what_for(card)
+
+
+func _guest_named(named: String) -> Variant:
+	if named == "" or not guests.is_valid():
+		return null
+	for guest in guests.call():
+		if str(guest.customer["name"]) == named:
+			return guest
+	return null
 
 
 ## What a card is tonight (its variant, picked once: "" for a card without them).
@@ -251,7 +331,8 @@ func target(card: String) -> Array:
 	var here: Array = guests.call()
 	if kind != "someone" and kind != "pair" or here.is_empty():
 		return []
-	var fits := func(g): return here.has(g) and g.stay_left >= STAY_LEFT and (kind == "someone" or pair_partner.call(g) != null)  # (not someone about to go)
+	var lone := bool(Plants.CARDS[card].get("alone", false))  # (a blind date: someone drinking alone)
+	var fits := func(g): return here.has(g) and g.stay_left >= STAY_LEFT and (kind == "someone" or pair_partner.call(g) != null) and (not lone or not alone.is_valid() or alone.call(g))  # (not someone about to go)
 	var who: Variant = camera.subject() if camera != null else null
 	if who == null or not fits.call(who):
 		who = picked.get(card)
@@ -278,6 +359,9 @@ func press(card: String) -> void:
 	if crew_running:
 		return
 	if Plants.is_write(card):
+		if ahead.has(card) and can_play(card):  # (written ahead: one click and it happens)
+			play(card, str(ahead[card]))
+			return
 		open_writing(card)
 		return
 	play(card)
@@ -299,8 +383,29 @@ func play(card: String, typed: String = "") -> void:
 	var aimed := target(card)
 	played.append(card)
 	picked.erase(card)
+	if ahead.has(card):
+		if typed == str(ahead[card]):
+			night.stats.record_hand("played_ahead")
+		ahead.erase(card)
 	happens.call(card, typed, aimed, what_for(card))
 	refresh()
+
+
+## What the PD's written for a write-in, kept to play later ("" if it's kept; otherwise why
+## not: the same checks as playing it).
+func keep(card: String, typed: String) -> String:
+	if not hand.has(card) or played.has(card) or not Plants.is_write(card):
+		return "Not a write-in in tonight's hand."
+	var checked := Plants.check_written(card, typed)
+	var problem := str(checked["problem"])
+	if problem == "" and Talk.real_brand(str(checked["text"])) != "":
+		problem = "No real brands on the show (the sponsor's the only one we plug)."
+	if problem != "":
+		return problem
+	night.stats.record_hand("rewritten" if ahead.has(card) else "written_ahead")
+	ahead[card] = str(checked["text"])
+	refresh()
+	return ""
 
 
 # --- Pinning lines -----------------------------------------------------------------------------
@@ -357,7 +462,8 @@ func refresh() -> void:
 	for kept in pins:
 		t += "[url=pin:%d][color=#%s]📌[/color] %s: [i]%s[/i]  [color=#%s]✕[/color][/url]\n" % [int(kept["id"]), red, _esc(kept["speaker"]), _esc(Text.shorten(str(kept["text"]), 48)), muted]
 	text.text = Glossary.explain_hangul(t)
-	cards_text.text = "[color=#%s][b]PLANTS[/b][/color]  [color=#%s]tonight's cards: play one, and see what comes of it[/color]" % [Ktv.ORANGE.to_html(false), muted]
+	var coming := ("  ·  the next card at about %s" % NightRules.clock_text(int(next_deal))) if next_deal <= float(Plants.LAST_DEAL) else ""
+	cards_text.text = "[color=#%s][b]PLANTS[/b][/color]  [color=#%s]%d to play%s: play one, and see what comes of it[/color]" % [Ktv.ORANGE.to_html(false), muted, waiting().size(), coming]
 	_refresh_cards()
 
 
@@ -379,25 +485,34 @@ func _refresh_cards() -> void:
 			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			button.add_theme_font_size_override("font_size", 17)
 			button.pressed.connect(press.bind(str(card)))
+			button.gui_input.connect(_card_clicked.bind(str(card)))
 			style_card(button, Plants.kind_of(str(card)))
 			cards.add_child(button)
 	var right_now: Dictionary = now.call()
 	for button in cards.get_children():
 		var card := str(button.name).trim_prefix("Plant_")
 		var done := played.has(card)
-		var why := Plants.why_not(card, right_now)
-		if why == "" and ["someone", "pair"].has(str(Plants.CARDS[card]["for"])) and target(card).is_empty():
-			why = "Nobody at the counter with time left for it."
-		button.text = "%s%s" % [Plants.CARDS[card]["title"], "  (played)" if done else ""]  # (its tag says what kind)
-		button.disabled = done or why != "" or crew_running
+		var why_not := Plants.why_not(card, right_now)
+		if why_not == "" and ["someone", "pair"].has(str(Plants.CARDS[card]["for"])) and target(card).is_empty():
+			why_not = "Nobody at the counter with time left for it."
+		var writable := Plants.is_write(card) and can_write(card)  # (a write-in can be written ahead, whenever)
+		var fresh := not done and dealt_at.has(card) and clock - float(dealt_at[card]) < NEW_MINUTES
+		button.text = "%s%s%s%s" % [Plants.CARDS[card]["title"], "  (played)" if done else "", "  ✎ written" if ahead.has(card) and not done else "", "  ✦ new" if fresh else ""]  # (its tag says what kind)
+		button.disabled = done or (why_not != "" and not writable) or crew_running
 		var tip := str(Plants.KINDS[Plants.kind_of(card)]["about"]) + "\n" + str(Plants.CARDS[card]["about"])
+		if why.has(card):
+			tip += "\nDealt because: " + str(why[card])
+		if ahead.has(card) and not done:
+			tip += "\nWritten ahead: «%s». Click to play it; right-click to rewrite it." % ahead[card]
+		elif writable:
+			tip += "\nClick to write it: play it now, or keep it for later (Ctrl+Enter)."
 		var tag := button.get_node_or_null("Kind") as Label
 		if tag != null:
 			tag.modulate.a = 0.45 if button.disabled else 1.0
 		if done:
 			tip += "\nPlayed tonight."
-		elif why != "":
-			tip += "\n" + why
+		elif why_not != "":
+			tip += "\n" + why_not
 		else:
 			tip += aim_text(card)
 			var aimed := target(card)
@@ -460,7 +575,7 @@ func aim_text(card: String) -> String:
 
 ## A write-in card: the box on the desk opens (the night carries on while the PD types).
 func open_writing(card: String) -> void:
-	if writing_box == null or played.has(card) or not hand.has(card) or Plants.why_not(card, now.call()) != "":
+	if writing_box == null or not can_write(card):
 		return
 	writing_card = card
 	var write: Dictionary = Plants.CARDS[card]["write"]
@@ -471,13 +586,29 @@ func open_writing(card: String) -> void:
 	writing_label.text = "%s  (%s)" % [write["label"], ", ".join(PackedStringArray([from, for_who].filter(func(part): return part != "")))]
 	writing_text.max_length = int(write["max"])
 	writing_text.placeholder_text = "e.g. %s" % write["hint"]
-	writing_text.text = ""
-	writing_problem.text = "Enter to play it, Esc to put it back."
+	writing_text.text = str(ahead.get(card, ""))
+	var not_now := Plants.why_not(card, now.call())
+	if not_now == "" and target(card).is_empty() and ["someone", "pair"].has(str(Plants.CARDS[card]["for"])):
+		not_now = "Nobody at the counter with time left for it."
+	writing_problem.text = ("Enter to play it now, Ctrl+Enter to keep it for later, Esc to put it back." if not_now == ""
+		else "Not now (%s): Enter keeps it for later, Esc puts it back." % not_now.trim_suffix("."))
 	writing_problem.add_theme_color_override("font_color", Ktv.MUTED)
 	writing_box.visible = true
 	writing_text.grab_focus()
 	if scroll != null:
 		scroll.ensure_control_visible.call_deferred(writing_text)
+
+
+## Whether a write-in can be written (now, or ahead): in the hand, not played, the AI on, the PD at the desk.
+func can_write(card: String) -> bool:
+	return hand.has(card) and not played.has(card) and Plants.is_write(card) and not crew_running and bool(now.call().get("online", true))
+
+
+## A right-click on a card written ahead: the box opens, to rewrite it.
+func _card_clicked(event: InputEvent, card: String) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_RIGHT and ahead.has(card) and can_write(card):
+		open_writing(card)
 
 
 func close_writing() -> void:
@@ -487,9 +618,20 @@ func close_writing() -> void:
 		writing_text.release_focus()
 
 
-## Enter in the box: checked, then played (or why not, and the card stays in the hand).
-func written(typed: String) -> void:
+## Enter in the box: checked, then played (or why not, and the card stays in the hand). Kept
+## for later instead (later: Ctrl+Enter, or the button), or when it can't be played right now.
+func written(typed: String, later: bool = false) -> void:
 	if writing_card == "":
+		return
+	var not_now := Plants.why_not(writing_card, now.call()) != "" or (target(writing_card).is_empty() and ["someone", "pair"].has(str(Plants.CARDS[writing_card]["for"])))
+	if later or not_now:
+		var problem_kept := keep(writing_card, typed)
+		if problem_kept != "":
+			writing_problem.text = problem_kept
+			writing_problem.add_theme_color_override("font_color", CAMERA_RED)
+			night.stats.written_refused += 1
+			return
+		close_writing()
 		return
 	var checked := Plants.check_written(writing_card, typed)
 	var problem := str(checked["problem"])
@@ -515,6 +657,9 @@ func writing_key(event: InputEvent) -> void:
 	if key != null and key.pressed and key.keycode == KEY_ESCAPE:
 		close_writing()
 		writing_text.accept_event()
+	elif key != null and key.pressed and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER) and key.ctrl_pressed:
+		writing_text.accept_event()
+		written(writing_text.text, true)
 
 
 # --- The edit ------------------------------------------------------------------------------------

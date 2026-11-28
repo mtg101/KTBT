@@ -1,5 +1,6 @@
 extends RefCounted
-## The PD's plant cards: six a night, dealt from a pack, each one a thing that happens at the
+## The PD's plant cards: four at opening and more as the night goes, dealt from a pack (and a
+## few because of what's happening), each one a thing that happens at the
 ## tent, never the words. A **situation** card is something that happens to someone (or two
 ## people, or the whole tent): they're told it in whichever conversation they speak in next,
 ## as what just happened, and as a moment for their line; whether anything comes of it is the
@@ -12,12 +13,34 @@ const Names = preload("res://scripts/rules/names.gd")
 const Talk = preload("res://scripts/rules/talk.gd")
 const Text = preload("res://scripts/rules/text.gd")
 
-## How many cards the PD's dealt each night: three events, two write-ins and, always, a word
-## from our sponsor (the PPL card).
-const EVENTS := 3
-const WRITES := 2
+## The opening hand, as the night opens: two events, a write-in and, always, a word from our
+## sponsor (the PPL card).
+const EVENTS := 2
+const WRITES := 1
 const HAND := EVENTS + WRITES + 1
 const ALWAYS := "ppl"
+
+## Then a card now and then (game minutes): the first at 7:30pm, one about every hour and a
+## quarter, none after 1:30am; not while this many are still waiting to be played (they never
+## expire: only the night's end takes them). About a third of them write-ins.
+const FIRST_DEAL := 19 * 60 + 30
+const DEAL_EVERY := 75.0
+const LAST_DEAL := 25 * 60 + 30
+const HAND_MAX := 6
+const WRITE_SHARE := 0.34
+
+## And a card because of what's happening ("alone and it's raining: send in a blind date?"):
+## looked for every SITUATION_CHECK game minutes, at most SITUATIONS_MAX a night, each kind once,
+## none already in the hand (a full hand doesn't stop them). when: what the tent tells it
+## (see situations); why: on the card's hover ({who}, {other}: names; {weather}: "raining").
+const SITUATION_CHECK := 10.0
+const SITUATIONS_MAX := 2
+const SITUATIONS := [
+	{"card": "blind_date", "when": "alone_wet", "why": "{who}'s drinking alone, and it's {weather} out: send in a blind date?"},
+	{"card": "penalty", "when": "getting_on", "why": "{who} and {other} are getting on: a game, and the loser takes a penalty?"},
+	{"card": "hidden_camera", "when": "late_quiet", "why": "A quiet one after midnight: time for a hidden camera?"},
+	{"card": "mission", "when": "full_house", "why": "A full house: give someone a secret mission?"},
+]
 
 ## The show's sponsors, for the PPL card (a word from our sponsor): our own, made up, never a
 ## real brand or a near-copy (see CONCEPT.md). what: as it's put on someone's table; spellings:
@@ -187,6 +210,33 @@ const CARDS := {
 		"about": "A variety show's quiz corner: the crew hold up a board with a question on a theme (the card's), and you write the question.",
 		"moment": "The show's crew have just held up a quiz board for {who}, variety-show style: a pop quiz on {what}. «{text}» {who} answers it, or guesses wildly, out loud for the counter.",
 		"happened": "The crew hold up a quiz board for {who}: a pop quiz on {what}. «{text}»"},
+	"hidden_camera": {"title": "Hidden camera", "for": "someone", "lingers": 3,
+		"about": "A hidden-camera prank (molka): something strange happens to someone, and everyone else at the counter's in on it. They don't know yet.",
+		"variants": ["the owner says, straight-faced, that tonight's bill has come to nine hundred thousand won", "their bottle of soju won't open, however hard they twist it",
+			"a fortune teller at the next stall insists they'll marry someone at this counter before spring", "a crew member in a bad wig swears they're their long-lost cousin",
+			"the owner insists they ordered live octopus, and it's on its way"],
+		"moment": "Something strange is happening to {who}: {what}. Unknown to {who}, it's a hidden-camera prank for the show, and everyone else at the counter's in on it: {who} reacts as if it's real.",
+		"others": "It's a hidden-camera prank on {who}, and everyone else at the counter's in on it: play along, straight-faced, until the crew hold up the sign.",
+		"happened": "Something strange happens to {who}: {what}. (A hidden camera: the crew are filming from behind the next stall.)"},
+	"penalty": {"title": "Penalty game", "for": "pair", "lingers": 2,
+		"about": "Two at the counter play a quick game, variety-show style, and the loser takes a penalty: a forehead flick, a bomb shot, aegyo for the camera…",
+		"variants": ["a round of rock-paper-scissors, and the loser takes a forehead flick", "an arm wrestle on the counter, and the loser does aegyo for the camera",
+			"a staring contest, and the loser sings the chorus of a trot song", "a game of chopstick-and-peanut, and the loser downs a soju-and-beer bomb shot",
+			"a who-blinks-first contest, and the loser pays for the next plate of anju"],
+		"moment": "The crew have challenged {who} and {other} to {what}: they play it, and someone loses.",
+		"happened": "The crew challenge {who} and {other} to a penalty game: {what}."},
+	"blind_date": {"title": "Blind date", "for": "someone", "lingers": 3, "fact": "blind_date", "alone": true,
+		"about": "Someone drinking alone gets set up: their blind date is on the way, and it's whoever comes in next.",
+		"variants": ["their mum", "their best friend", "a coworker who wouldn't take no for an answer", "their aunt, who's been planning this for months", "the show's PD, apparently"],
+		"moment": "{who} has just found out that {what} has set them up on a blind date, tonight, here: whoever comes in next is the date.",
+		"happened": "{who}'s phone buzzes: {what} has set them up on a blind date, and the date's on their way down to the tent.",
+		"met": "{who} and {other} have just worked out that they're each other's blind date, set up for tonight: it's awkward, and the whole counter's watching."},
+	"mission": {"title": "Secret mission", "for": "someone",
+		"write": {"label": "The mission is…", "hint": "get the owner to tell you their real age", "max": 100, "steers": 3},
+		"about": "Slip someone a secret mission card, variety-show style: you write the mission, and they try to pull it off without the others noticing (or not).",
+		"moment": "The show's PD has just slipped {who} a secret mission card: «{text}». Nobody else at the counter knows: {who} tries to carry it out in their next few lines, subtly or hopelessly.",
+		"happened": "A crew member slips {who} a folded card: a secret mission from the PD.",
+		"shown": "A crew member slips {who} a folded card: a secret mission from the PD. «{text}»"},
 }
 
 
@@ -202,13 +252,74 @@ static func dealable(card: String, tonight: Dictionary) -> bool:
 	return true
 
 
-## Tonight's hand: three events, two write-ins (the PD's own words, every night) and the
+## Tonight's opening hand: two events, a write-in (the PD's own words, every night) and the
 ## sponsor's card, all different and able to happen tonight, not last night's (unless there
 ## aren't enough without them), in the dice's order.
 static func deal(dice: RandomNumberGenerator, tonight: Dictionary = {}, last: Array = []) -> Array:
 	var possible: Array = CARDS.keys().filter(func(card): return dealable(card, tonight) and card != ALWAYS)
 	var events := _pick(possible.filter(func(card): return not is_write(card)), last, dice, EVENTS)
 	return events + _pick(possible.filter(func(card): return is_write(card)), last, dice, WRITES) + [ALWAYS]
+
+
+## The rest of tonight's pack, for the cards dealt later: every card that could happen tonight
+## and isn't dealt already (nor the sponsor's), last night's at the back, in the dice's order.
+static func pack(dice: RandomNumberGenerator, tonight: Dictionary, last: Array, dealt: Array) -> Array:
+	var left: Array = CARDS.keys().filter(func(card): return dealable(card, tonight) and card != ALWAYS and not dealt.has(card))
+	return _pick(left, last, dice, left.size())
+
+
+## The next card off the pack (a write-in about a third of the time, if there's one left; an
+## event otherwise), taken off it; "" when it's empty.
+static func next_from(pack_left: Array, dice: RandomNumberGenerator) -> String:
+	if pack_left.is_empty():
+		return ""
+	var want_write := dice.randf() < WRITE_SHARE
+	var of_kind: Array = pack_left.filter(func(c): return is_write(c) == want_write)
+	var card := str(of_kind[0] if not of_kind.is_empty() else pack_left[0])
+	pack_left.erase(card)
+	return card
+
+
+## The cards what's happening right now suggests, in SITUATIONS' order: [{"card", "why",
+## "who" (the name it's for, or ""), "other"}]. scene: {"alone_wet": the name of someone drinking
+## alone when it's wet out (or ""), "weather": "raining" or "snowing", "getting_on": two
+## strangers' names who've been chatting a while (or []), "late_quiet": after midnight with
+## only one or two in, "full_house": every stool taken}.
+static func situations(scene: Dictionary) -> Array:
+	var found: Array = []
+	for situation in SITUATIONS:
+		var who := ""
+		var other := ""
+		match str(situation["when"]):
+			"alone_wet":
+				who = str(scene.get("alone_wet", ""))
+				if who == "":
+					continue
+			"getting_on":
+				var two: Array = scene.get("getting_on", [])
+				if two.size() < 2:
+					continue
+				who = str(two[0])
+				other = str(two[1])
+			"late_quiet":
+				if not bool(scene.get("late_quiet", false)):
+					continue
+			"full_house":
+				if not bool(scene.get("full_house", false)):
+					continue
+		var why := str(situation["why"]).replace("{who}", who).replace("{other}", other).replace("{weather}", str(scene.get("weather", "raining")))
+		found.append({"card": str(situation["card"]), "why": why, "who": who, "other": other})
+	return found
+
+
+## The moment for a blind date's two, as the date sits down (who, other: full names).
+static func met_moment(who: String, other: String) -> String:
+	return str(CARDS["blind_date"]["met"]).replace("{who}", Names.given_name(who)).replace("{other}", Names.given_name(other))
+
+
+## What happened, as the date sits down (full names).
+static func met_happened(who: String, other: String) -> String:
+	return "%s sits down, looks around, and realises: %s is the blind date. So does %s." % [other, who, Names.given_name(who)]
 
 
 static func _pick(cards: Array, last: Array, dice: RandomNumberGenerator, count: int) -> Array:
@@ -260,6 +371,12 @@ static func why_not(card: String, now: Dictionary) -> String:
 		return "Needs the AI: offline, the pre-written lines can't answer what you write."
 	if card == "regular_in" and int(now.get("regulars_away", 0)) == 0:
 		return "No regulars to ring: they're all here, or on their way."
+	if bool(data.get("alone", false)) and int(now.get("alone", 1)) == 0:
+		return "Nobody drinking alone at the counter (not chatting, not with anyone)."
+	if str(data.get("fact", "")) == "blind_date" and int(now.get("free_stools", 1)) == 0:
+		return "No free stool for the date."
+	if str(data.get("fact", "")) == "blind_date" and bool(now.get("date_coming", false)):
+		return "A blind date's already on the way."
 	if str(data.get("fact", "")) == "weather" and ["rain", "drizzle", "snow"].has(str(now.get("weather_kind", ""))):
 		return "It's already wet out."
 	if card == "first_snow" and str(now.get("weather_kind", "")) == "snow":

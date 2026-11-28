@@ -1121,6 +1121,42 @@ func test_the_pds_plant_cards() -> void:
 	assert_str(scene._stats.panel_text(0, 0)).contains("Plants: played")
 
 
+func test_cards_dealt_as_the_night_goes_and_a_blind_date() -> void:
+	Hooks.stay_minutes_override = 600
+	Hooks.company_override = "chatty"
+	Hooks.chat_chance_override = 0.0  # (nobody chatting by themselves)
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	_crowd(scene, 1)
+	assert_bool(await _wait_until(func(): return scene._guests.size() == 1)).is_true()
+	var alone = scene._guests[0]
+	# 7:30pm: a new card on the desk, noted, and remembered for tomorrow's deal.
+	scene._clock = float(Plants.FIRST_DEAL)
+	scene._deal_tick()
+	assert_int(scene._pd.hand.size()).is_equal(Plants.HAND + 1)
+	assert_int(scene._stats.hand["later"].size()).is_equal(1)
+	assert_array(Game.bar["last_hand"]).is_equal(scene._pd.hand)
+	assert_str(_transcript(runner)).contains("A new card on the PD's desk")
+	assert_str(scene._stats.panel_text(0, 0)).contains("The hand: 4 at opening · 1 later")
+	# A blind date for someone drinking alone: the next stranger in is the date.
+	if not scene._pd.hand.has("blind_date"):
+		scene._pd.hand.append("blind_date")
+	scene._update_desk()
+	assert_bool((runner.find_child("Plant_blind_date") as Button).disabled).is_false()
+	scene._pd.press("blind_date")
+	assert_object(scene._blind_date).is_same(alone)
+	assert_str(alone.plant_moment).contains("blind date")
+	assert_str(Plants.why_not("blind_date", scene._plant_now())).contains("already")  # (one at a time)
+	assert_bool(await _wait_until(func(): return scene._guests.size() == 2)).is_true()
+	var date = scene._guests[1]
+	assert_object(scene._chat_of(alone)).is_not_null()
+	assert_bool(scene._chat_of(alone).people.has(date)).is_true()
+	assert_str(_transcript(runner)).contains("is the blind date")
+	assert_int(int(scene._stats.hand["dates_sent"])).is_equal(1)
+	assert_int(int(scene._stats.hand["dates_met"])).is_equal(1)
+	assert_object(scene._blind_date).is_null()
+
+
 func test_small_world_gets_two_strangers_talking() -> void:
 	Hooks.stay_minutes_override = 600
 	Hooks.company_override = "chatty"

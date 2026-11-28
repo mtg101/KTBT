@@ -671,6 +671,12 @@ const HINT_TELLS := {
 	"plant_gossip": ["did you hear", "heard", "gossip", "rumour", "rumor", "no way", "really", "is it true", "apparently", "they say", "who told"],  # (and the words the PD wrote)
 	"plant_breaking_news": ["news", "headline", "did you see", "can you believe", "really", "seriously", "alert", "no way"],
 	"plant_quiz": ["answer", "question", "quiz", "easy", "know this", "guess", "time's up", "i know", "pass", "correct", "wrong"],
+	"plant_hidden_camera": ["seriously", "are you joking", "no way", "camera", "prank", "molka", "hidden", "is this real", "bill", "won't open",
+		"fortune", "cousin", "octopus", "can't be", "you're kidding", "is this"],
+	"plant_penalty": ["penalty", "lost", "lose", "won", "win", "again", "rock", "paper", "scissors", "flick", "aegyo", "bomb", "sing", "arm wrestle",
+		"staring", "blink", "cheat", "one more", "rematch", "pay"],
+	"plant_blind_date": ["blind date", "sogaeting", "set me up", "set up", "date", "my mum", "my mom", "nervous", "who is it", "coming", "matchmaker", "awkward"],
+	"plant_mission": ["mission"],  # (and the words the PD wrote)
 	"game_spoon_mic": ["sing", "song", "microphone", "mic"], "game_apartment": ["apateu", "floor", "stack"],
 	"game_titanic": ["titanic", "sink", "sank"], "game_nunchi": ["nunchi", "stand up", "on your feet", "count to", "count us"],
 	"game_369": ["369", "three six nine", "clap"], "game_love_shot": ["love shot", "loveshot", "link arms", "arms linked", "linked arms"],
