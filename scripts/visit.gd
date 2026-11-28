@@ -74,6 +74,7 @@ const Orders = preload("res://scripts/rules/orders.gd")
 const People = preload("res://scripts/rules/people.gd")
 const Story = preload("res://scripts/rules/story.gd")
 const Ratings = preload("res://scripts/rules/ratings.gd")
+const MinuteRatings = preload("res://scripts/rules/minute_ratings.gd")
 const ShowSeasons = preload("res://scripts/rules/show_seasons.gd")
 const Ladder = preload("res://scripts/rules/ladder.gd")
 const Channels = preload("res://scripts/rules/channels.gd")
@@ -95,6 +96,7 @@ const PixelFrame = preload("res://scripts/ui/pixel_frame.gd")
 const Regulars = preload("res://scripts/rules/regulars.gd")
 const SaveStore = preload("res://scripts/save/save_store.gd")
 const NightStats = preload("res://scripts/bar/night_stats.gd")
+const MinuteLine = preload("res://scripts/bar/minute_line.gd")
 const CaptionPopup = preload("res://scripts/ui/caption.gd")
 const DiaryPage = preload("res://scripts/ui/diary_page.gd")
 const DiaryBook = preload("res://scripts/ui/diary_book.gd")
@@ -122,9 +124,8 @@ const OWNER_TEXT := Ktv.YELLOW
 const SCREEN := Vector2(1920, 1080)
 const COUNTER_ART_AT := Vector2(99, 249)  # the counter's pixel art's corner on the stage (tools/art/tent.py COUNTER: on the grid's lines)
 const STAGE_ROOM := 81.0  # the street above the tent's stage (the overpass, the tops of the blocks: street_art.gd)
-const PANELS_TOP := 533.0  # The transcript, the PD's desk and the side panel fill the screen below the tent (60 + STAGE_ROOM + 380 + 12).
-const SIDE_WIDTH := 520.0  # the side panel on the right: who's here now, and the debug stats
-const DESK_WIDTH := 460.0  # the PD's desk, between the transcript and the side panel
+const PANELS_TOP := 533.0  # The two panels (the transcript and its tabs, the PD's desk) fill the screen below the tent (60 + STAGE_ROOM + 380 + 12).
+const PANEL_WIDTH := (SCREEN.x - 3 * 24.0) / 2.0  # the two panels under the tent, half each: the transcript and its tabs on the left, the PD's desk on the right
 
 # Where things stand in the tent (pixels, inside the stage area, which is nearly full width).
 const STAGE_SIZE := Vector2(1872, 380)
@@ -475,9 +476,9 @@ const MENU_LABEL_WIDTH := 170.0  # an option's name, so their sliders line up
 var _ratings_result := {}  # the top bar's numbers, as last worked out (for the side panel's The show)
 var _time_speed := NightRules.time_speed(0)  # how fast game time is running now (eases to the target)
 var _reading_toggle: CheckBox
-var _stats_panel: PanelContainer  # the side panel: who's here now, then the debug stats, in tabs
 var _stats_text: RichTextLabel
-var _stats_tabs: HFlowContainer  # one tab per section of the stats, and All
+var _stats_tabs: HFlowContainer  # the left panel's tabs (bar/stats_panel.gd)
+var _stats_sections: HFlowContainer  # ...and under them, on the Stats tab, a button for each section of the stats, and All
 var _stats_view: StatsPanel  # what the stats panel shows, in its tabs (scripts/bar/stats_panel.gd)
 var _log_panel: PanelContainer
 var _moment_label: Label
@@ -513,6 +514,7 @@ var _feed: Control  # the posts round the 3am diary page (ui/social_feed.gd)
 ## rating once it's in (Ratings.score, with "banner" and "record").
 var _busier := 1.0
 var _night_ratings := {}
+var _minutes := MinuteLine.new()  # tonight's minute-by-minute ratings on the PD's desk (bar/minute_line.gd)
 ## Tonight's place in the show's seasons (ShowSeasons.tonight), and, after a finale, the season
 ## just ended: its verdict, nights and ratings (ShowSeasons.verdict), for the season page.
 var _show_place := {}
@@ -1393,6 +1395,9 @@ func _start_night() -> void:
 	_stats.ratings_before = Ratings.from_log(Game.bar.get("night_log", []))
 	_events.happened.connect(func(_kind, _facts, _about, _spot): _update_ratings())
 	_update_ratings()
+	_minutes = MinuteLine.new()
+	_events.happened.connect(_minute_bump)
+	_tick_minutes()
 	if not is_equal_approx(_busier, 1.0):
 		DebugLog.say("Ratings", "night %d is %d%% %s, from the last few nights' ratings" % [_night_number, roundi(absf(_busier - 1.0) * 100.0), "busier" if _busier > 1.0 else "quieter"])
 	if not _cliffhanger.is_empty():
@@ -1492,6 +1497,7 @@ func _process(delta: float) -> void:
 		# After 3am the clock runs on while the last customers finish up.
 		_clock += minutes
 		_update_clock_label()
+		_tick_minutes()
 		_regulars_arrive()
 		while _clock >= _next_arrival and _next_arrival < NightRules.LAST_ARRIVAL_MINUTES:
 			if _skip_arrivals > 0:
@@ -1901,13 +1907,99 @@ func _last_rung() -> String:
 	return str(diary[-1]["ratings"].get("rung", Ladder.OLDER))
 
 
+# --- The minute-by-minute ratings (rules/minute_ratings.gd, bar/minute_line.gd) -------------------
+
+## The clock's moved: the line's next minutes, at tonight's score so far (it only climbs), and
+## the desk's graph if any were taken.
+func _tick_minutes() -> void:
+	if _stats == null:
+		return
+	if _minutes.tick(_clock, float(_stats.ratings_so_far.get("rating", Ratings.BASE))):
+		_show_minutes()
+
+
+## The desk's heading, hover and line, as they are now.
+func _show_minutes() -> void:
+	if _pd == null:
+		return
+	var now_level := _minutes.now_level(minf(_clock, float(NightRules.CLOSE_MINUTES)))
+	var top := _minutes.peak()
+	var total := int(Game.bar.get("show", {}).get("subscribers", 0)) if Ladder.counts_subscribers(_rung()) else -1  # (the channel's, before tonight: as the top bar's)
+	_pd.show_minutes(MinuteRatings.heading(now_level, top, _rung(), _minutes.base, total), MinuteRatings.hover(now_level, top, _rung(), _minutes.base, total), _minutes.samples, top)
+
+
+## Whether the camera's on whoever this is (a customer, the owner by name or as the desk names
+## them; a customer the followed cat's with counts).
+func _on_camera_named(who: String) -> bool:
+	var guest: Guest = _guest_named(who)
+	if guest != null:
+		return _camera.is_on(guest) or (_camera.on_cat and _camera.subject() == guest)
+	return _camera.on_owner and not _owner.is_empty() and (who == str(_owner["name"]) or who == _owner_label())
+
+
+## Something's aired (a night event): its bump on the line, if it's one that gets one.
+func _minute_bump(kind: String, facts: Dictionary, _about: Variant, _spot: Vector2) -> void:
+	if _clock > float(NightRules.CLOSE_MINUTES) or not _night_ratings.is_empty():
+		return
+	var one := {}
+	match kind:
+		"big_moment":
+			var said_by := str(facts.get("who", ""))
+			one = _minutes.add("moment", _clock, "%s's big moment" % _minute_name(said_by), _on_camera_named(said_by), int(facts.get("size", 0)))
+		"cat_stole":
+			one = _minutes.add("cat_stole", _clock, "the cat's theft", _camera.on_cat or _on_camera_named(str(facts.get("name", ""))))
+		"first_snow":
+			one = _minutes.add("first_snow", _clock, "the first snow", false, 0, "first_snow")
+		"cheered_on":
+			one = _minutes.add("cheered_on", _clock, "the whole counter cheering")
+		"table_game":
+			one = _minutes.add("table_game", _clock, "a drinking game")
+		"cliffhanger_answered":
+			one = _minutes.add("cliffhanger", _clock, "last time's cliffhanger coming true", false, 0, "cliffhanger")
+		"became_regular":
+			var newcomer := str(facts.get("name", ""))
+			one = _minutes.add("new_regular", _clock, "%s becoming a regular" % _minute_name(newcomer), _on_camera_named(newcomer))
+		"sat_down":
+			if int(facts.get("seated", 0)) >= NightRules.SEATS:
+				one = _minutes.add("full_house", _clock, "a full house", false, 0, "full_house")
+	_minute_bumped(one)
+
+
+## A PD's card taken up by someone's line: its bump, once for each card and person.
+func _minute_card(who: String, card: String) -> void:
+	if _clock > float(NightRules.CLOSE_MINUTES) or not _night_ratings.is_empty():
+		return
+	var title := str(Plants.CARDS.get(card, {}).get("title", card))
+	_minute_bumped(_minutes.add("card", _clock, "%s, on %s" % [title.left(1).to_lower() + title.substr(1), _minute_name(who)], _on_camera_named(who), 0, "card:%s:%s" % [card, who]))
+
+
+## A bump taken (or {}): logged and shown.
+func _minute_bumped(one: Dictionary) -> void:
+	if one.is_empty():
+		return
+	DebugLog.say("Ratings", "minute: " + MinuteRatings.log_text(one, _minutes.now_level(_clock)))
+	_show_minutes()
+
+
+## Someone as the line's words say them: a customer's given name, the owner as "the owner".
+func _minute_name(who: String) -> String:
+	if not _owner.is_empty() and (who == str(_owner["name"]) or who == _owner_label()):
+		return "the owner"
+	return Names.given_name(who)
+
+
 ## 3am: tonight's episode gets its ratings (Ratings.score), from what happened, the PD's cards
 ## taken up and a little luck from its own dice; a new best or a hit gets a banner on the diary
 ## page. Counted in the stats and logged.
 func _rate_night() -> void:
 	var cards: int = _stats.plants().values().filter(func(p): return int(p[2]) > 0).size()
 	var before := Ratings.from_log(Game.bar.get("night_log", []))
-	_night_ratings = Ratings.score(_events.timeline, {"cards_taken_up": cards}, _ratings_dice.randf())
+	_tick_minutes()  # (up to 3am)
+	var minute_counts := _minutes.counts()
+	_stats.minute_ratings = minute_counts
+	DebugLog.say("Ratings", "minute: %s" % (("peak %s, +%.1f to the score · %d bumps (%d on camera) · the line's highest %.2f" % [minute_counts["peak_words"],
+		float(minute_counts["points"]), _minutes.bumps.size(), int(minute_counts["on_camera"]), float(minute_counts["highest"])]) if not minute_counts["peak"].is_empty() else "nothing aired over the level tonight"))
+	_night_ratings = Ratings.score(_events.timeline, {"cards_taken_up": cards, "peak_points": minute_counts["points"], "peak_words": minute_counts["peak_words"]}, _ratings_dice.randf())
 	var rating := float(_night_ratings["rating"])
 	var rung := _rung()
 	_night_ratings["rung"] = rung  # (shown in its rung's units, wherever it's shown later)
@@ -3247,7 +3339,8 @@ func _count_time(delta: float) -> void:
 ## The stats panel, shown in its tabs (see StatsPanel).
 func _update_stats_panel() -> void:
 	if _stats_view == null:
-		_stats_view = StatsPanel.new(_stats_text, _stats_tabs, ACCENT, MUTED)
+		_stats_view = StatsPanel.new(_stats_text, _stats_tabs, ACCENT, MUTED, _stats_sections)
+		_stats_view.transcript = _transcript_view
 		_stats_view.on_diary = _open_diary
 	_stats_view.refresh(_stats, _guests.size(), _kitchen.size() + _ready_dishes.size(), _night_number, _here_text, _show_text())
 
@@ -3381,21 +3474,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pd.air_edit(key.keycode - KEY_1)
 		get_viewport().set_input_as_handled()
 		return
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_F and key.ctrl_pressed and _stats_view != null and not _transcript_view.is_visible_in_tree():
+		_stats_view.show_tab(StatsPanel.TRANSCRIPT)  # (Ctrl+F from another tab: back to the transcript, to search it)
+		_transcript_view.search.grab_focus()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		_options_button.button_pressed = not _options_button.button_pressed  # (the menu)
 
 
-## The panels under the tent: the transcript, the PD's desk, then the side panel (who's here
-## now, and the stats).
+## The panels under the tent, half each: on the left the transcript and the side panel's tabs
+## (Here now, The show, the Diary, Stats), on the right the PD's desk.
 func _layout_panels() -> void:
 	var height := SCREEN.y - PANELS_TOP - 24
-	var side_x := SCREEN.x - SIDE_WIDTH - 24
-	var desk_x := side_x - 24 - DESK_WIDTH
-	_log_panel.size = Vector2(desk_x - 48, height)
-	_desk_panel.position = Vector2(desk_x, PANELS_TOP)
-	_desk_panel.size = Vector2(DESK_WIDTH, height)
-	_stats_panel.position = Vector2(side_x, PANELS_TOP)
-	_stats_panel.size = Vector2(SIDE_WIDTH, height)
+	_log_panel.position = Vector2(24, PANELS_TOP)
+	_log_panel.size = Vector2(PANEL_WIDTH, height)
+	_desk_panel.position = Vector2(24 + PANEL_WIDTH + 24, PANELS_TOP)
+	_desk_panel.size = Vector2(PANEL_WIDTH, height)
 
 
 ## Where the owner stands to see to someone.
@@ -6731,6 +6826,8 @@ func _plant_in(transcript: Array, guest: Variant) -> void:
 func _log_card_line(who: String, hint: String, taken: bool, line: String, where: String) -> void:
 	if not hint.begins_with("plant_"):
 		return
+	if taken:
+		_minute_card(who, hint.trim_prefix("plant_"))
 	DebugLog.say("Plants", "%s's line on the %s card, %s: %s «%s»" % [who, hint.trim_prefix("plant_"), where, "taken up" if taken else "not taken up (by the words)", Text.shorten(line, 90)])
 
 
@@ -7079,12 +7176,24 @@ func _build_ui() -> void:
 	_street = Street.new(_night, _people_view, _stage)  # (people walk along in front of the tent)
 	_build_stage(_stage)
 
-	# Bottom left: what's being said
-	_log_panel = _panel(Vector2(24, PANELS_TOP), Vector2(400, SCREEN.y - PANELS_TOP - 24))  # (sized in _layout_panels)
+	# Bottom left: what's being said, and in tabs beside it who's here now, the show, the diary and
+	# tonight's debug stats (bar/stats_panel.gd).
+	_log_panel = _panel(Vector2(24, PANELS_TOP), Vector2(PANEL_WIDTH, SCREEN.y - PANELS_TOP - 24))  # (sized in _layout_panels)
+	_log_panel.name = "LeftPanel"
 	add_child(_log_panel)
+	var left_box := VBoxContainer.new()
+	left_box.name = "LeftBox"
+	left_box.add_theme_constant_override("separation", 10)
+	_log_panel.add_child(left_box)
+	_stats_tabs = HFlowContainer.new()
+	_stats_tabs.name = "StatsTabs"
+	left_box.add_child(_stats_tabs)
+	_stats_sections = HFlowContainer.new()
+	left_box.add_child(_stats_sections)
 	var log_box := TranscriptView.new()  # (its toolbar, the lines, and "↓ new lines": transcript_view.gd)
 	log_box.name = "TranscriptView"
-	_log_panel.add_child(log_box)
+	log_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_box.add_child(log_box)
 	log_box.render = _render
 	log_box.build()
 	log_box.used.connect(_on_transcript_used)
@@ -7098,16 +7207,12 @@ func _build_ui() -> void:
 	_typing_label.add_theme_color_override("font_color", MUTED)
 	log_box.add_child(_typing_label)
 
-	# Beside it, the PD's desk: the camera (and, to come, the plant cards).
-	_desk_panel = _panel(Vector2.ZERO, Vector2(DESK_WIDTH, 100))
+	# The right half: the PD's desk.
+	_desk_panel = _panel(Vector2.ZERO, Vector2(PANEL_WIDTH, 100))
 	_desk_panel.name = "PdDesk"
 	add_child(_desk_panel)
 	_pd.build(_desk_panel)
 
-	# Bottom right: who's here now, then tonight's debug stats, in tabs.
-	_stats_panel = _panel(Vector2.ZERO, Vector2(SIDE_WIDTH, 100))
-	_stats_panel.name = "StatsPanel"
-	add_child(_stats_panel)
 	_stats_text = RichTextLabel.new()
 	_stats_text.name = "StatsText"
 	_stats_text.bbcode_enabled = true
@@ -7115,13 +7220,8 @@ func _build_ui() -> void:
 	_stats_text.add_theme_font_size_override("normal_font_size", 15)
 	_stats_text.add_theme_font_size_override("bold_font_size", 15)
 	_stats_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var stats_box := VBoxContainer.new()
-	stats_box.add_theme_constant_override("separation", 10)
-	_stats_panel.add_child(stats_box)
-	_stats_tabs = HFlowContainer.new()
-	_stats_tabs.name = "StatsTabs"
-	stats_box.add_child(_stats_tabs)
-	stats_box.add_child(_stats_text)
+	_stats_text.visible = false  # (the panel opens on the transcript)
+	left_box.add_child(_stats_text)
 	_layout_panels()
 
 	# End-of-night summary, shown over everything at 3am.

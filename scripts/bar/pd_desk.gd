@@ -17,6 +17,7 @@ const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const Draw = preload("res://scripts/bar/draw.gd")
 const Night = preload("res://scripts/bar/night.gd")
 const PdCamera = preload("res://scripts/bar/camera.gd")
+const MinuteGraph = preload("res://scripts/ui/minute_graph.gd")
 
 const CAMERA_RED := Color("ff4f6d")  # the camera's REC (the shock caption's red)
 const KIND_COLOURS := {"event": Ktv.MINT, "write": Ktv.PINK, "sponsor": Ktv.YELLOW}  # (the cards' stripes and tags)
@@ -56,7 +57,8 @@ var link: Callable  # (meta): a link clicked on the desk (a pinned line's "pin:N
 # On screen.
 var panel: PanelContainer  # the desk itself
 var scroll: ScrollContainer  # ...which scrolls, so it never grows past the screen
-var text: RichTextLabel  # its heading and the camera
+var text: RichTextLabel  # its heading, the camera and the pins (the Monitor column)
+var cards_text: RichTextLabel  # the Cards column's heading
 var cards: VBoxContainer  # tonight's cards
 var writing_box: VBoxContainer
 var writing_label: Label
@@ -67,6 +69,8 @@ var edit_buttons: VBoxContainer
 var edit_bar: ProgressBar
 var edit_tween: Tween
 var rec: Label  # "● REC" and who, in the stage's top corner
+var minutes_text: RichTextLabel  # the minute-by-minute ratings' heading ("분당 시청률 · 4.2% · peak 11:42pm")
+var minutes_graph: MinuteGraph  # ...and its line (rules/minute_ratings.gd)
 
 
 func _init(tonight: Night) -> void:
@@ -75,9 +79,10 @@ func _init(tonight: Night) -> void:
 
 # --- Building it -------------------------------------------------------------------------
 
-## The desk's insides, in its panel (scrolling, so it never grows past the screen and over
-## the panels beside it): the edit (on top, where your eye is when it pops up), the heading,
-## camera and pins, the cards, and the writing box.
+## The desk's insides, in its panel (the right half under the tent; scrolling, so it never
+## grows past the screen): the edit across the top (where your eye is when it pops up), then
+## two columns: the Monitor (the minute-by-minute ratings, the heading, the camera and the
+## pins) and the Cards (tonight's hand and the writing box).
 func build(desk: PanelContainer) -> void:
 	panel = desk
 	scroll = ScrollContainer.new()
@@ -88,6 +93,26 @@ func build(desk: PanelContainer) -> void:
 	box.add_theme_constant_override("separation", 10)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(box)
+	var columns := HBoxContainer.new()
+	columns.name = "PdColumns"
+	columns.add_theme_constant_override("separation", 24)
+	columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(columns)
+	var monitor := VBoxContainer.new()
+	monitor.name = "PdMonitor"
+	monitor.add_theme_constant_override("separation", 10)
+	monitor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	monitor.size_flags_stretch_ratio = 1.0
+	monitor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	columns.add_child(monitor)
+	var card_column := VBoxContainer.new()
+	card_column.name = "PdCards"
+	card_column.add_theme_constant_override("separation", 8)
+	card_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card_column.size_flags_stretch_ratio = 1.0
+	card_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	columns.add_child(card_column)
 	text = RichTextLabel.new()
 	text.name = "PdDeskText"
 	text.bbcode_enabled = true
@@ -97,7 +122,15 @@ func build(desk: PanelContainer) -> void:
 	text.add_theme_font_size_override("normal_font_size", 17)
 	text.add_theme_font_size_override("bold_font_size", 17)
 	text.meta_clicked.connect(_on_link)
-	box.add_child(text)
+	monitor.add_child(text)
+	cards_text = RichTextLabel.new()
+	cards_text.name = "PdCardsText"
+	cards_text.bbcode_enabled = true
+	cards_text.fit_content = true
+	cards_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards_text.add_theme_font_size_override("normal_font_size", 17)
+	cards_text.add_theme_font_size_override("bold_font_size", 17)
+	card_column.add_child(cards_text)
 	edit_box = VBoxContainer.new()
 	edit_box.name = "PdEdit"
 	edit_box.visible = false
@@ -118,14 +151,30 @@ func build(desk: PanelContainer) -> void:
 	edit_box.add_child(edit_buttons)
 	box.add_child(edit_box)
 	box.move_child(edit_box, 0)  # (on top: where your eye is when it pops up)
+	var minutes_box := VBoxContainer.new()  # the minute-by-minute ratings, under the edit: the desk's monitor
+	minutes_box.name = "PdMinutes"
+	minutes_box.add_theme_constant_override("separation", 2)
+	minutes_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	minutes_text = RichTextLabel.new()
+	minutes_text.name = "PdMinutesText"
+	minutes_text.bbcode_enabled = true
+	minutes_text.fit_content = true
+	minutes_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	minutes_text.add_theme_font_size_override("normal_font_size", 15)
+	minutes_box.add_child(minutes_text)
+	minutes_graph = MinuteGraph.new()
+	minutes_graph.name = "PdMinutesGraph"
+	minutes_box.add_child(minutes_graph)
+	monitor.add_child(minutes_box)
+	monitor.move_child(minutes_box, 0)  # (the Monitor's top: the desk's own screen)
 	cards = VBoxContainer.new()
 	cards.name = "PlantCards"
 	cards.add_theme_constant_override("separation", 8)
-	box.add_child(cards)
+	card_column.add_child(cards)
 	writing_box = VBoxContainer.new()
 	writing_box.name = "PlantWriting"
 	writing_box.visible = false
-	box.add_child(writing_box)
+	card_column.add_child(writing_box)
 	writing_label = Label.new()
 	writing_label.name = "PlantWritingLabel"
 	writing_label.add_theme_color_override("font_color", Ktv.ORANGE)
@@ -139,6 +188,17 @@ func build(desk: PanelContainer) -> void:
 	writing_problem.name = "PlantWritingProblem"
 	writing_problem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	writing_box.add_child(writing_problem)
+
+
+## The minute-by-minute ratings as they are: the heading (its Hangul explained on hover), the
+## line (bar/minute_line.gd's samples) and the hover (MinuteRatings.hover).
+func show_minutes(heading: String, tip: String, line_samples: Array, peak: Dictionary) -> void:
+	if minutes_text == null:
+		return
+	minutes_text.text = Glossary.explain_hangul("[color=#%s]%s[/color]" % [Ktv.MINT.to_html(false), _esc(heading)])
+	minutes_text.tooltip_text = Text.tip(tip)
+	minutes_graph.tooltip_text = Text.tip(tip)
+	minutes_graph.show_line(line_samples, peak)
 
 
 ## A link clicked on the desk: the tent handles it (a pinned line's: let it go).
@@ -296,8 +356,8 @@ func refresh() -> void:
 	t += ("  [color=#%s]click a line's 📌 in the transcript[/color]\n" % muted) if pins.is_empty() else "\n"
 	for kept in pins:
 		t += "[url=pin:%d][color=#%s]📌[/color] %s: [i]%s[/i]  [color=#%s]✕[/color][/url]\n" % [int(kept["id"]), red, _esc(kept["speaker"]), _esc(Text.shorten(str(kept["text"]), 48)), muted]
-	t += "\n[b]Plants[/b]  [color=#%s]tonight's cards: play one, and see what comes of it[/color]" % muted
 	text.text = Glossary.explain_hangul(t)
+	cards_text.text = "[color=#%s][b]PLANTS[/b][/color]  [color=#%s]tonight's cards: play one, and see what comes of it[/color]" % [Ktv.ORANGE.to_html(false), muted]
 	_refresh_cards()
 
 

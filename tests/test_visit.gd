@@ -13,6 +13,7 @@ const Visit = preload("res://scripts/visit.gd")
 const PeopleView = preload("res://scripts/bar/people_view.gd")
 const PdCamera = preload("res://scripts/bar/camera.gd")
 const Plants = preload("res://scripts/rules/plants.gd")
+const MinuteRatings = preload("res://scripts/rules/minute_ratings.gd")
 const CardSlots = preload("res://scripts/bar/card_slots.gd")
 const TonightSoFar = preload("res://scripts/rules/tonight_so_far.gd")
 const CounterChats = preload("res://scripts/bar/counter_chats.gd")
@@ -493,23 +494,44 @@ func test_food_is_carried_over_while_the_ai_is_thinking() -> void:
 func test_the_panels_under_the_tent() -> void:
 	var runner := await _open_bar()
 	var scene = runner.scene()
-	var side := runner.find_child("StatsPanel") as Control
+	var left := runner.find_child("LeftPanel") as Control
 	var desk := runner.find_child("PdDesk") as Control
-	var transcript_panel := (runner.find_child("Transcript") as Control).get_parent().get_parent() as Control
-	# Left to right: the transcript, the PD's desk, then who's here and the stats.
-	assert_bool(side.visible and desk.visible).is_true()
-	assert_float(transcript_panel.position.x + transcript_panel.size.x).is_less(desk.position.x)
-	assert_float(desk.position.x + desk.size.x).is_less(side.position.x)
-	assert_float(side.position.x + side.size.x).is_less_equal(Visit.SCREEN.x)
-	assert_object(runner.find_child("StatsToggle")).is_null()  # (no hiding it: it's who's here too)
-	# The side panel opens on who's here now; the desk on the camera.
+	# Half each: the transcript and its tabs on the left, the PD's desk on the right.
+	assert_bool(left.visible and desk.visible).is_true()
+	assert_float(left.position.x + left.size.x).is_less(desk.position.x)
+	assert_float(desk.position.x + desk.size.x).is_less_equal(Visit.SCREEN.x)
+	assert_float(left.size.x).is_equal_approx(desk.size.x, 0.5)
+	assert_object(runner.find_child("StatsPanel")).is_null()  # (no side panel of its own any more: 28 Nov)
+	# The left panel opens on the transcript; Here now is a tab beside it.
 	var side_text := runner.find_child("StatsText") as RichTextLabel
+	var transcript_view := runner.find_child("TranscriptView") as Control
+	assert_bool(transcript_view.is_visible_in_tree()).is_true()
+	assert_bool(side_text.visible).is_false()
+	scene._stats_view.show_tab("HERE NOW")
+	assert_bool(transcript_view.visible).is_false()
+	assert_bool(side_text.visible).is_true()
 	assert_str(side_text.get_parsed_text()).contains("HERE NOW").contains("THE OWNER").contains(str(scene._owner["name"]))
+	# Ctrl+F from another tab goes back to the transcript, to search it.
+	var ctrl_f := InputEventKey.new()
+	ctrl_f.keycode = KEY_F
+	ctrl_f.ctrl_pressed = true
+	ctrl_f.pressed = true
+	scene._unhandled_input(ctrl_f)
+	assert_bool(transcript_view.visible).is_true()
+	assert_str(scene._stats_view.tab).is_equal("TRANSCRIPT")
+	# The desk in two columns: the Monitor (the ratings line, the camera, the pins) and the Cards.
+	var monitor := runner.find_child("PdMonitor") as Control
+	var card_column := runner.find_child("PdCards") as Control
+	await get_tree().process_frame
+	assert_float(monitor.position.x + monitor.size.x).is_less_equal(card_column.position.x)
+	assert_bool(monitor.is_ancestor_of(runner.find_child("PdMinutesGraph"))).is_true()
+	assert_bool(card_column.is_ancestor_of(runner.find_child("PlantCards"))).is_true()
+	assert_str((runner.find_child("PdCardsText") as RichTextLabel).get_parsed_text()).contains("PLANTS")
 	assert_str((runner.find_child("PdDeskText") as RichTextLabel).get_parsed_text()).contains("PD CONTROLS").contains("not on anyone")
 	scene._on_cat_clicked(_left_press())
 	assert_str((runner.find_child("PdDeskText") as RichTextLabel).get_parsed_text()).contains("● REC").contains(str(scene._cat["name"]))
 	# Everything on the desk at once (the edit, long spins, three pins): it scrolls, and never
-	# grows past the screen or over the side panel (it did, at 1920x1080: 17 Nov).
+	# grows past the screen (it did, at 1920x1080: 17 Nov).
 	for k in 3:
 		scene._pd.pins.append({"id": 100 + k, "speaker": "Kim Ji-ho", "text": "A long line, said at the counter late at night, that goes on and on and on for a while."})
 	scene._pd.offer_edit([{"mood": "sad", "caption": "SOMEONE GET HIM A TISSUE PLEASE NOW"}, {"mood": "funny", "caption": "NAP TIME, THEN? REALLY THOUGH, REALLY"},
@@ -518,7 +540,7 @@ func test_the_panels_under_the_tent() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_float(desk.position.y + desk.size.y).is_less_equal(Visit.SCREEN.y)
-	assert_float(desk.position.x + desk.size.x).is_less(side.position.x)
+	assert_float(desk.position.x + desk.size.x).is_less_equal(Visit.SCREEN.x)
 	scene._pd.air_edit(0)
 
 
@@ -543,13 +565,11 @@ func test_stats_count_a_visit() -> void:
 	assert_int(stats.owner_lines_each.size()).is_equal(1)
 	# The panel refreshes twice a second, so give it a moment to catch up.
 	var panel := runner.find_child("StatsText") as RichTextLabel
-	assert_str(panel.get_parsed_text()).contains("HERE NOW").not_contains("Arrived")  # (one section at a time: who's here first)
+	assert_bool(panel.visible).is_false()  # (the transcript first)
+	await _click(runner, runner.find_child("PanelTab_HERE_NOW", true, false))
+	assert_str(panel.get_parsed_text()).contains("HERE NOW").not_contains("Arrived")  # (one section at a time: who's here, then the stats)
 	await _click(runner, runner.find_child("PanelTab_STATS", true, false))
-	var sections := runner.find_child("StatsSection", true, false) as OptionButton  # (the sections, from a dropdown)
-	for k in sections.item_count:
-		if str(sections.get_item_metadata(k)) == "PEOPLE":
-			sections.select(k)
-			sections.item_selected.emit(k)
+	await _click(runner, runner.find_child("Section_PEOPLE", true, false))  # (the sections: a button each, under the tabs)
 	assert_bool(await _wait_until(func(): return panel.get_parsed_text().contains("Arrived 1"), 3000)).override_failure_message(panel.get_parsed_text()).is_true()
 	assert_str(panel.get_parsed_text()).not_contains("HIGHLIGHTS")
 
@@ -583,6 +603,7 @@ func test_names_on_screen_show_gender_symbols() -> void:
 	assert_str(label).starts_with(str(guest.customer["hangul"]))  # the Hangul first, like the sign
 	assert_str((guest.node.get_node("Tag") as Label).text).is_equal(label)
 	assert_str(_transcript(runner)).contains(label + ":")
+	runner.scene()._stats_view.show_tab("HERE NOW")
 	assert_str((runner.find_child("StatsText") as RichTextLabel).get_parsed_text()).contains(label)  # (who's here now)
 	var owner_symbol: String = Visit.gender_symbol(scene._owner["gender"])
 	assert_str((runner.find_child("Owner").get_node("Tag") as Label).text).contains(owner_symbol)
@@ -633,6 +654,7 @@ func test_a_new_bar_gets_a_cat() -> void:
 	assert_bool(CatRules.CAT_PERSONALITIES.has(cat["personality"])).is_true()
 	assert_bool(SaveStore.load_bar(str(Game.bar["id"]))["cat"].has("name")).is_true()  # saved
 	assert_bool((runner.find_child("Cat") as Control).visible).is_true()
+	runner.scene()._stats_view.show_tab("HERE NOW")
 	assert_str((runner.find_child("StatsText") as RichTextLabel).get_parsed_text()).contains("THE CAT")  # (who's here now)
 	assert_str(_transcript(runner)).contains("%s, the tent's %s cat" % [cat["name"], cat["coat"]])
 
@@ -3116,3 +3138,40 @@ func test_a_card_is_kept_in_mind_stayed_with_asked_about_later_and_said_goodbye_
 	assert_str(_transcript(runner)).contains("come back on")
 	_time_up(scene)
 	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
+
+
+func test_the_minute_ratings_on_the_desk() -> void:
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	Hooks.stay_minutes_override = 600
+	assert_object(runner.find_child("PdMinutesGraph")).is_not_null()
+	var heading := runner.find_child("PdMinutesText") as RichTextLabel
+	assert_str(heading.get_parsed_text()).contains(MinuteRatings.word(scene._rung()))
+	assert_int(scene._minutes.samples.size()).is_greater_equal(1)
+	_crowd(scene, 2)
+	assert_bool(await _wait_until(func(): return scene._guests.size() == 2)).is_true()
+	var followed = scene._guests[0]
+	var other = scene._guests[1]
+	_click_person(scene, followed)
+	# A big moment on whoever the camera's on: a bigger bump than one it isn't on.
+	scene._event("big_moment", {"who": str(followed.customer["name"]), "mood": "funny", "ai_mood": "funny", "size": 4})
+	scene._event("big_moment", {"who": str(other.customer["name"]), "mood": "sad", "ai_mood": "sad", "size": 4})
+	var bumps: Array = scene._minutes.bumps.filter(func(b): return str(b["kind"]) == "moment")
+	assert_int(bumps.size()).is_equal(2)
+	assert_bool(bool(bumps[0]["camera"])).is_true()
+	assert_bool(bool(bumps[1]["camera"])).is_false()
+	assert_float(float(bumps[0]["height"])).is_greater(float(bumps[1]["height"]))
+	# A card taken up bumps it once; one not taken up doesn't.
+	scene._log_card_line(str(other.customer["name"]), "plant_phone", true, "Who's calling at this hour?", "to the owner")
+	scene._log_card_line(str(other.customer["name"]), "plant_phone", true, "Still ringing.", "to the owner")
+	scene._log_card_line(str(followed.customer["name"]), "plant_text", false, "More soju, please.", "to the owner")
+	assert_int(scene._minutes.bumps.filter(func(b): return str(b["kind"]) == "card").size()).is_equal(1)
+	# The minutes go by: the line's sampled, and the peak's the camera's moment.
+	scene._clock += 3.0
+	scene._tick_minutes()
+	assert_str(str(scene._minutes.peak().get("why", ""))).contains("big moment")
+	assert_str(heading.get_parsed_text()).contains("peak")
+	# At 3am the peak's part of the score, and in the stats.
+	scene._rate_night()
+	assert_bool(scene._night_ratings["parts"].any(func(p): return str(p[0]).begins_with("the peak minute"))).is_true()
+	assert_str(scene._stats.minute_ratings_text()).contains("bumps 3")

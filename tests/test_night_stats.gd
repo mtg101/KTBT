@@ -622,3 +622,12 @@ func test_a_card_brought_up_an_hour_on_and_the_remembering_counted() -> void:
 	var kept: Dictionary = stats.summary({})["pd"]["remembering"]
 	assert_array(kept["stays"]).is_equal([3])
 	assert_array(kept["recalls"]["ex_walks_past"]).is_equal([1, 1])
+
+
+func test_the_minute_ratings_are_in_the_stats() -> void:
+	var stats := NightStats.new()
+	assert_str(stats.panel_text(0, 0)).contains("Minute ratings: (rated at 3am)")
+	stats.minute_ratings = {"peak": {"at": 1422, "level": 4.0, "base": 2.8, "why": "Ji-ho's big moment"}, "peak_words": "the peak minute, 11:42pm: Ji-ho's big moment",
+		"points": 0.6, "bumps": {"moment": 2, "card": 3}, "on_camera": 1, "highest": 6.2}
+	assert_str(stats.panel_text(0, 0)).contains("Minute ratings: peak minute, 11:42pm: Ji-ho's big moment (+0.6 to the score) · bumps 5: card 3 · moment 2 · on camera 1 · the line's highest 6.2")
+	assert_int(int(stats.summary({})["pd"]["minute"]["bumps"]["card"])).is_equal(3)

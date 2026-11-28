@@ -72,6 +72,9 @@ var socials := {}
 ## The ratings so far tonight (Ratings.score, before the luck: that's only known at 3am), kept
 ## up to date as things happen, and the last nights' ratings, for the panel's RATINGS section.
 var ratings_so_far := {}
+## Tonight's minute-by-minute ratings at 3am (bar/minute_line.gd counts): {"peak" (its minute),
+## "peak_words", "points" (its part of the score), "bumps" (kind -> how many), "on_camera", "highest"}.
+var minute_ratings := {}
 ## The autopilot PD's night, in an autoplay batch (Autopilot.counts): {} when a player's at the desk.
 var autopilot := {}
 ## The crew running it (autoplay: visit.gd, "Let the crew run it"), tonight: {"from" (the menu or
@@ -546,6 +549,20 @@ func record_so_far_prompt() -> void:
 	so_far_prompts += 1
 
 
+## THE PD's line for the minute-by-minute ratings: "Minute ratings: peak 11:42pm, Ji-ho's big
+## moment (+0.6 to the score) · bumps 5: moment 2, card 3 · on camera 1 · the line's highest 6.2".
+func minute_ratings_text() -> String:
+	if minute_ratings.is_empty():
+		return "Minute ratings: (rated at 3am)"
+	var kinds: Dictionary = minute_ratings.get("bumps", {})
+	var total := 0
+	for kind in kinds:
+		total += int(kinds[kind])
+	return "Minute ratings: %s · bumps %d%s · on camera %d · the line's highest %.1f" % [
+		("%s (+%.1f to the score)" % [str(minute_ratings.get("peak_words", "")).trim_prefix("the "), float(minute_ratings.get("points", 0.0))]) if str(minute_ratings.get("peak_words", "")) != "" else "nothing aired over the level",
+		total, (": " + counts_text(kinds)) if total > 0 else "", int(minute_ratings.get("on_camera", 0)), float(minute_ratings.get("highest", 0.0))]
+
+
 ## The owner asked about someone's card later on; taken: the line brought it up (by its words).
 func record_recall(card: String, taken: bool) -> void:
 	var counts: Array = recalls.get(card, [0, 0])
@@ -958,6 +975,7 @@ func panel_text(seated: int, cooking: int) -> String:
 	if not autopilot.is_empty():
 		lines.append("Autopilot PD (an autoplay batch): cards played %d · camera moves %d · pinned %d · spins picked %d · stepped in: %s" % [int(autopilot.get("cards", 0)),
 			int(autopilot.get("camera", 0)), int(autopilot.get("pins", 0)), int(autopilot.get("spins", 0)), str(autopilot.get("stepped_in", "")) if str(autopilot.get("stepped_in", "")) != "" else "no"])
+	lines.append(minute_ratings_text())
 	var follows := camera_follows()
 	lines.append("Camera: %s" % ("followed %d · %s" % [follows.size(), " · ".join(PackedStringArray(follows.map(func(f): return "%s %s" % [f["name"], ("%d min" % int(f["minutes"])) if int(f["minutes"]) >= 0 else "(still on)"])))] if not follows.is_empty() else "not used tonight"))
 	lines.append("Lines on camera %d of %d (%d%%) · noticed the camera %d/%d" % [camera_lines_on, camera_lines, percent(camera_lines_on, camera_lines),
@@ -1303,7 +1321,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", "")},
 		"pocha_life": {"rituals": rituals.duplicate(), "table_games": table_games(), "double_takes": [int(hints_given.get("stunned", 0)), int(hints_taken.get("stunned", 0))],
 			"hwaiting_chorus": int(event_counts.get("cheered_on", 0)), "first_snow": int(event_counts.get("first_snow", 0)) > 0},
-		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "log": edit_log.duplicate(true)}, "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate()},
+		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate()},
 			"noticed_camera": [int(hints_given.get("camera", 0)), int(hints_taken.get("camera", 0))]},
 		"menu": {"chosen_by": story.get("menu_by", ""), "its_own": story.get("menu_own", []), "board_opened": menu_opened,
 			"signatures": signature_orders(), "signatures_by": story.get("signatures_by", ""), "change": story.get("menu_change", {})},

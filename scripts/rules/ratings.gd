@@ -57,7 +57,8 @@ const NUDGE_MOST := 0.1
 
 
 ## Tonight's rating, from tonight's events and anything else the game knows (context:
-## "cards_taken_up", how many of the PD's cards were taken up). roll: 0 to 1, the luck.
+## "cards_taken_up", how many of the PD's cards were taken up; "peak_points" and "peak_words",
+## the minute-by-minute ratings' peak, MinuteRatings.peak_points). roll: 0 to 1, the luck.
 ## Returns {"rating" (a percent, one decimal place), "parts": [[what, points]...] (biggest
 ## first, for the hover and the log), "band" (its words)}.
 static func score(events: Array, context: Dictionary = {}, roll: float = 0.5) -> Dictionary:
@@ -106,6 +107,7 @@ static func score(events: Array, context: Dictionary = {}, roll: float = 0.5) ->
 	_add(parts, "%d of the PD's cards taken up" % cards, minf(cards * CARD_TAKEN_UP, CARDS_MOST))
 	for kind in happened:
 		_add(parts, HAPPENING_WORDS[kind], HAPPENINGS[kind])
+	_add(parts, str(context.get("peak_words", "the peak minute")), float(context.get("peak_points", 0.0)))  # (the minute-by-minute ratings' peak: rules/minute_ratings.gd)
 	parts.sort_custom(func(a, b): return float(a[1]) > float(b[1]))
 	var luck := (clampf(roll, 0.0, 1.0) - 0.5) * LUCK
 	var total := BASE + luck

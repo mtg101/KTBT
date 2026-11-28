@@ -127,3 +127,9 @@ func test_the_last_few_nights_ratings_nudge_how_busy_it_is() -> void:
 	# Busier means customers come along sooner, on average.
 	assert_int(NightRules.next_arrival_gap(22 * 60, 0.5, 1.1)).is_less(NightRules.next_arrival_gap(22 * 60, 0.5))
 	assert_int(NightRules.next_arrival_gap(22 * 60, 0.5, 0.9)).is_greater(NightRules.next_arrival_gap(22 * 60, 0.5))
+
+
+func test_the_peak_minute_is_a_small_part_of_it() -> void:
+	var result := Ratings.score([], {"peak_points": 0.6, "peak_words": "the peak minute, 11:42pm: Ji-ho's big moment"})
+	assert_float(float(result["rating"])).is_equal_approx(Ratings.BASE + 0.6, 0.001)
+	assert_bool(result["parts"].any(func(p): return str(p[0]) == "the peak minute, 11:42pm: Ji-ho's big moment")).is_true()

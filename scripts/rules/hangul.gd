@@ -175,6 +175,10 @@ const MEANINGS := {
 	"두 자릿수!": "du jarissu!: double digits (10% or more: a hit)",
 	"시청률 20% 돌파!": "sicheongnyul isip peosenteu dolpa!: ratings break 20%",
 	"돌파": "dolpa: breaking through",
+	# The minute-by-minute ratings on the PD's desk (rules/minute_ratings.gd)
+	"분당 시청률": "bundang sicheongnyul: minute-by-minute ratings, how many were watching each minute",
+	"분당 최고": "bundang choego: the peak minute, the most watched minute of the episode",
+	"분당 조회수": "bundang johoesu: minute-by-minute views, how many views the episode's on course for, minute by minute",
 	# The show's seasons (rules/show_seasons.gd)
 	"최종회": "choejonghoe: the final episode, the season's finale",
 	"시즌 결산": "sijeun gyeolsan: the season, looked back on (결산: settling up, a review)",
