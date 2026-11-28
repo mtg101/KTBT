@@ -63,6 +63,8 @@ static var memories := true
 ## true: write-in plant cards can be played in offline mode (where they're greyed out, since the
 ## canned lines can't answer what's written), so the tests can play them.
 static var write_ins_offline := false
+## >= 0: a fixed roll for when the owner asks about someone's card later (0: half an hour on, 1: an hour).
+static var recall_roll := -1.0
 ## false: no "was that a big moment?" after a spell of talk.
 static var reactions := true
 ## false: the game writes the 3am diary itself.
@@ -186,6 +188,7 @@ static func restore() -> void:
 	memories = true
 	reactions = true
 	write_ins_offline = false
+	recall_roll = -1.0
 	diaries = true
 	recaps = true
 	channels = true

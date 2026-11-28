@@ -14,6 +14,7 @@ const PeopleView = preload("res://scripts/bar/people_view.gd")
 const PdCamera = preload("res://scripts/bar/camera.gd")
 const Plants = preload("res://scripts/rules/plants.gd")
 const CardSlots = preload("res://scripts/bar/card_slots.gd")
+const TonightSoFar = preload("res://scripts/rules/tonight_so_far.gd")
 const CounterChats = preload("res://scripts/bar/counter_chats.gd")
 const Autopilot = preload("res://scripts/bar/autopilot.gd")
 const Autoplay = preload("res://scripts/autoplay.gd")
@@ -1346,9 +1347,9 @@ func test_more_of_the_pds_plant_cards() -> void:
 	assert_str(small_world).contains(Names.given_name(str(pair[1].customer["name"])))
 	assert_str(_moment_for(pair[1], "small_world")).is_not_empty()
 	assert_bool(Plants.CARDS["small_world"]["variants"].any(func(v): return small_world.contains(v))).is_true()  # (what it is, this time)
-	# The tent's lights go out: out for a moment, and back.
+	# The tent's lights go out: out for a few lines (28 Nov), then back.
 	scene._pd.press("power_goes")
-	assert_float(scene._lights_out).is_greater(0.0)
+	assert_bool(scene._lights_lines > 0 or scene._lights_out > 0.0).is_true()
 	# The whole tent's: the owner's next line reacts too, and it stays on everyone's minds a while.
 	# (now, or waiting behind a card still to come: it never wipes one out)
 	var owners: Array = [scene._night.owner_plant_card] + scene._night.owner_plant_queue.map(func(e): return str(e["card"]))
@@ -3068,3 +3069,50 @@ func test_the_owner_can_be_clicked_behind_the_counters_rows() -> void:
 		assert_int((row as Control).mouse_filter).override_failure_message(str(row.name)).is_equal(Control.MOUSE_FILTER_IGNORE)
 	var area := scene._owner_node.get_node("Hover") as Control
 	assert_int(area.mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)
+
+
+func test_a_card_is_kept_in_mind_stayed_with_asked_about_later_and_said_goodbye_to() -> void:
+	# 28 Nov: events getting forgotten: tonight so far in every prompt, the owner staying with it,
+	# asking about it later, their goodbye; and the power cut dark for a few lines.
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	Hooks.stay_minutes_override = 600
+	Hooks.recall_roll = 0.0  # (asked about half an hour on)
+	_crowd(scene, 1)
+	assert_bool(await _wait_until(func(): return scene._guests.size() == 1)).is_true()
+	var guest = scene._guests[0]
+	assert_bool(scene._moment_now(guest).has("so_far")).is_false()
+	scene._card_happens("ex_walks_past", "", [guest], "walking a dog")
+	var played: Array = scene._events.of_kind("plant_played")
+	assert_str(str(played[-1]["happened"])).contains("walking a dog")
+	assert_str(str(scene._moment_now(guest).get("so_far", ""))).contains("TONIGHT SO FAR").contains("walking a dog")
+	assert_int(scene._stats.so_far_prompts).is_greater(0)
+	# Theirs tonight, and asked about once, half an hour on.
+	assert_int(guest.own_cards.size()).is_equal(1)
+	assert_bool(scene._recall_due(guest).is_empty()).is_true()
+	scene._clock += TonightSoFar.RECALL_FROM + 1
+	assert_bool(scene._recall_due(guest).is_empty()).is_false()
+	var moment: String = guest.plant_moment
+	guest.plant_moment = ""  # (not over a card that's just happened)
+	scene._ready_recall(guest)
+	guest.plant_moment = moment
+	assert_str(guest.recall_moment).contains("walking a dog").contains("once")
+	assert_bool(scene._recall_due(guest).is_empty()).is_true()  # (once)
+	scene._recall_said(guest, "So... that ex of yours, earlier. You all right?")
+	assert_array(scene._stats.recalls["ex_walks_past"]).is_equal([1, 1])
+	guest.recall_moment = ""
+	# The owner stays with whoever a card's just happened to, after their line on it (in the night's own
+	# turns: 28 Nov, calling _talk here as well raced them on the PC).
+	assert_bool(await _wait_until(func(): return not scene._stats.card_stays.is_empty())).override_failure_message("never stayed: her line %d, card %s" % [guest.line, guest.plant_card]).is_true()
+	assert_int(int(scene._stats.card_stays[0])).override_failure_message("stays %s" % [scene._stats.card_stays]).is_greater_equal(1)
+	# The power: dark until three lines have been said, then back on, and everyone's told.
+	scene._card_happens("power_goes", "", [], "the fryer and the heater were on at once")
+	assert_int(scene._lights_lines).is_equal(scene.LIGHTS_OUT_LINES)
+	assert_str(str(scene._events.of_kind("plant_played")[-1]["happened"])).not_contains("back on")
+	for _k in scene.LIGHTS_OUT_LINES:
+		scene._line_in_the_dark()
+	assert_int(scene._lights_lines).is_equal(0)
+	assert_int(scene._stats.dark_lines).is_equal(scene.LIGHTS_OUT_LINES)
+	assert_str(_transcript(runner)).contains("come back on")
+	_time_up(scene)
+	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()

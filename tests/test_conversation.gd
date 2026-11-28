@@ -24,6 +24,7 @@ class Someone:
 	var camera_moment := ""
 	var plant_moment := ""
 	var thread_moment := ""
+	var recall_moment := ""
 	var plant_card := ""
 	var plant_happened := ""
 	var card_turn := false
@@ -336,3 +337,19 @@ func test_something_they_mentioned_last_time_is_asked_about_once() -> void:
 	var first: Dictionary = Conversation.owner_line(night, guest, 0, false, false)
 	assert_str(str(first["direction"])).contains("an exam")
 	assert_str(guest.thread_moment).is_empty()
+
+
+func test_a_card_of_theirs_earlier_is_asked_about_once_later() -> void:
+	# 28 Nov: the owner asks about it once, half an hour to an hour on (TonightSoFar.recall_note).
+	var night := Night.new()
+	var guest := Someone.new()
+	guest.recall_moment = "About 40 minutes ago: Someone walks past outside the tarp, and Ji-ho freezes: it's her ex."
+	assert_str(str(Conversation.owner_line(night, guest, 3, false, false)["direction"])).not_contains("her ex")  # (the owner's to ask)
+	var given: Dictionary = Conversation.owner_line(night, guest, 2, false, false)
+	assert_str(str(given["direction"])).contains("her ex")
+	assert_str(str(given["hint"])).is_equal("recall")
+	assert_str(guest.recall_moment).is_empty()  # (once)
+	guest.recall_moment = "About 40 minutes ago: her ex."
+	guest.plant_moment = "Her phone's just rung."
+	guest.plant_card = "phone"
+	assert_str(str(Conversation.owner_line(night, guest, 3, false, false)["hint"])).is_equal("plant_phone")  # (their line: the card just played; the recall waits for the owner's)

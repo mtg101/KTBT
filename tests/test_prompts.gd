@@ -545,3 +545,12 @@ func test_the_memory_prompt_says_what_each_verdict_means() -> void:
 	var text := _request(Prompts.memory_messages(_owner_data(), customer, [], []))
 	assert_str(text).contains("an ordinary good night")
 	assert_str(text).contains("rare")
+
+
+func test_tonight_so_far_is_in_every_lines_moment() -> void:
+	# 28 Nov: events getting forgotten; the night's cards go in the moment, which every line's prompt has.
+	var moment := _moment()
+	assert_str(_request(Prompts.dialogue_messages(_owner_data(), _customer_data(), moment, "Soju", [], false, ""))).not_contains("TONIGHT SO FAR")
+	moment["so_far"] = "TONIGHT SO FAR (in the tent):\n- About 20 minutes ago: Jae-moon's ex walked past, walking a dog."
+	assert_str(_request(Prompts.dialogue_messages(_owner_data(), _customer_data(), moment, "Soju", [], false, ""))).contains("TONIGHT SO FAR").contains("walking a dog")
+	assert_str(_request(Prompts.counter_chat_messages(_owner_data(), false, [_customer_data()], ["Soju"], moment, [], "Kim Ji-ho", "Kim Ji-ho", ""))).contains("walking a dog")

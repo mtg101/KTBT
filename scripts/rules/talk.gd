@@ -661,7 +661,8 @@ const HINT_TELLS := {
 	"plant_cue_card": ["cue card"],  # (and the words the PD wrote: see Plants.written_tells)
 	"plant_interview": ["honestly", "to be honest", "camera", "truth", "if i'm honest"],
 	"plant_text_from": ["text", "message", "phone", "read", "says"],
-	"plant_power_goes": ["lights", "light", "dark", "power", "bulb", "cable", "lead", "plug", "trip", "fuse", "battery", "blackout"],
+	"plant_power_goes": ["lights", "light", "dark", "power", "bulb", "cable", "lead", "plug", "trip", "fuse", "battery", "blackout",
+		"electricity", "electric", "back on", "can't see", "pitch", "torch", "flashlight", "candle", "generator"],
 	"plant_wild_weather": ["storm", "thunder", "lightning", "hail", "wind", "gale", "rain", "tarp", "ropes", "blow away", "weather", "umbrella", "soaked", "scary"],
 	"plant_chaebol": ["driver", "chairman", "car", "father", "mother", "mistake", "wrong person", "chaebol", "heir", "rich", "secret", "board",
 		"who was that", "young master", "family", "cards", "engagement", "gloves"],

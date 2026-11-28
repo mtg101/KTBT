@@ -70,6 +70,10 @@ static func owner_line(night: Night, guest: Variant, line: int, late: bool, wet:
 		direction = (guest.camera_moment + " " + direction).strip_edges()
 		hint = "camera"
 		guest.camera_moment = ""  # once
+	elif line > 0 and owner_speaks and guest.recall_moment != "":  # (a card of theirs earlier tonight: asked about once, later on)
+		direction = (guest.recall_moment + " " + direction).strip_edges()
+		hint = "recall"
+		guest.recall_moment = ""  # once
 	elif line > 0 and owner_speaks and guest.thread_moment != "":  # (something they mentioned last time: asked about once)
 		direction = (guest.thread_moment + " " + direction).strip_edges()
 		hint = "thread"

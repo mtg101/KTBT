@@ -45,6 +45,7 @@ const Scenery = preload("res://scripts/bar/scenery.gd")
 const StatsPanel = preload("res://scripts/bar/stats_panel.gd")
 const PdCamera = preload("res://scripts/bar/camera.gd")
 const Plants = preload("res://scripts/rules/plants.gd")
+const TonightSoFar = preload("res://scripts/rules/tonight_so_far.gd")
 const SaveUpgrades = preload("res://scripts/save/save_upgrades.gd")
 const Prompts = preload("res://scripts/ai/prompts.gd")
 const Menu = preload("res://scripts/rules/menu.gd")
@@ -200,6 +201,10 @@ class Guest:
 	var kya_done := false  # had their "Kya~!" after the first drink
 	var turned_away := false  # turned away to drink in front of an elder (once a night)
 	var card_turn := false  # the owner's already turned to them for the card that's just happened to them
+	var own_cards: Array = []  # their own cards tonight (not the show's backstage ones): {"card", "happened", "at", "recall_at" (-1: not asked about), "asked"}
+	var recall_moment := ""  # a TonightSoFar.recall_note for the owner's next line to them: a card of theirs, asked about later (once)
+	var recall_card := ""  # ... which card
+	var card_said := false  # their last line was on a card (the owner stays with it: _converse)
 	var heard_from_stove := false
 	var regular := {}  # their regular's record, if they are one (as they came in)
 	var together := {}  # came in with someone (Groups): {"kind", "pay", "names", "seated", "settled", "payer"}, the same for both
@@ -271,9 +276,16 @@ var _said: Array = []  # the lines said, as said: {"id", "speaker", "text", "at"
 var _pd: PdDesk  # the PD's desk: tonight's hand, the writing box, the edit, the REC corner (scripts/bar/pd_desk.gd)
 var _planted_regular := ""  # the regular the PD rang tonight, until they're in (their id)
 var _lights_out := 0.0  # real seconds left of the lights being out (the lights-flicker card)
+var _lights_lines := 0  # lines still to be said in the dark (the power card), before the lights come back on
+var _lights_dark := 0.0  # real seconds they've been out
+var _so_far_logged := ""  # the last "tonight so far" noted (so it's noted as it changes, not every line)
 const LIGHTS_OUT_SECONDS := 2.5
 const PLANT_STAY_LEFT := PdDesk.STAY_LEFT  # game minutes someone needs left for a card picked for them (a pair: both)
 const PLANT_REGULAR_MINUTES := 15.0  # how long a regular the PD rang takes to get here
+const CARD_STAY_EXCHANGES := 3  # the owner stays with someone a card's just happened to for this many exchanges (night 5: one line, then gone)
+const RECALL_PULL := 3  # someone the owner means to ask about their card is this much needier
+const LIGHTS_OUT_LINES := 3  # the power card: the lights stay out for this many lines (anyone's)...
+const LIGHTS_OUT_MOST := 30.0  # ... or at most this many real seconds
 var _counter_chats := CounterChats.new()  # customers chatting: who's in which chat, choosing the next spell (scripts/bar/counter_chats.gd)
 var _chats: Array:  # Chat: customer conversations going on at the counter
 	get:
@@ -1340,6 +1352,7 @@ func _start_night() -> void:
 		_autopilot.plan(hand, _clock)
 	_planted_regular = ""
 	_lights_out = 0.0
+	_lights_lines = 0
 	_show_camera()
 	_events = NightEvents.new()
 	_events.happened.connect(_stats.record_event)
@@ -1439,7 +1452,12 @@ func _start_night() -> void:
 func _process(delta: float) -> void:
 	_frame_done.emit()  # (first: whatever's waiting a frame carries on)
 	_update_light()
-	if _lights_out > 0.0:  # (a plant card: the lights flicker and go out for a moment)
+	if _lights_lines > 0:  # (the power card: dark until a few lines have been said in it)
+		_lights_dark += delta
+		_tent_view.lights_out(true)
+		if _lights_dark >= LIGHTS_OUT_MOST:
+			_lights_back_on()
+	elif _lights_out > 0.0:  # (a plant card: the lights flicker and go out for a moment)
 		_lights_out -= delta
 		_tent_view.lights_out(int(_lights_out * 8.0) % 3 != 0)  # (stuttering back on)
 	_street_lights.set_minutes(_clock)
@@ -3180,6 +3198,8 @@ func _neediness(guest: Guest) -> int:
 	var base := guest.attended - (3 if guest.company == "owner" else 0)
 	if guest.plant_moment != "":
 		base -= PLANT_PULL  # (something's just happened to them: the owner turns to them next)
+	elif not _recall_due(guest).is_empty():
+		base -= RECALL_PULL  # (the owner means to ask how it went)
 	return _camera.neediness(guest, base)
 
 
@@ -3569,7 +3589,7 @@ func _takes_order(guest: Guest, turned_up: float) -> void:
 	var craving := Talk.craving(NightRules.weather_kind(_night_weather), rough_night, guest.company == "chatty", randf(), randf())
 	var situation := (Talk.order_moment(not regular.get("usual", []).is_empty(), regular.is_empty(), _late(), randf(), randf()) + " " + craving).strip_edges()
 	var order: Dictionary = await _ai.ask_json(
-		Prompts.order_messages(_owner, customer, guest.moment, Menu.prompt_list(Menu.shuffled_ids(), _specials), guest.transcript, hungry, rough_night, situation),
+		Prompts.order_messages(_owner, customer, _moment_now(guest), Menu.prompt_list(Menu.shuffled_ids(), _specials), guest.transcript, hungry, rough_night, situation),
 		_validate_order.bind(2 if hungry else 1, 2 if rough_night else 1), {"temperature": 0.7},
 		{"purpose": "order", "title": _owner["title"], "max_mains": 2 if hungry else 1, "max_drinks": 2 if rough_night else 1})
 	_typing_label.text = ""
@@ -3879,13 +3899,29 @@ func _cat_here(guest: Guest) -> String:
 	return "with_them" if guest != null and _cat_with == guest else "tent"
 
 
+## Once their line's reacted to a card, the owner stays with it: CARD_STAY_EXCHANGES - 1 more
+## exchanges, not cut short by someone new or someone paying (night 5: one line, then straight
+## back to Kwon Soo-yeon).
 func _converse(guest: Guest, exchanges: int, interruptible: bool) -> void:
+	var stay_from := -1  # (their line when the owner started staying with their card)
 	while not guest.time_up() and not _leave_requested:
 		await _next_line(guest)
+		if guest.card_said:
+			guest.card_said = false
+			if stay_from < 0:
+				stay_from = guest.line
+				exchanges = maxi(exchanges, CARD_STAY_EXCHANGES)
+				interruptible = false
+				DebugLog.say("Plants", "the owner stays with %s for their card (%d more exchanges)" % [guest.customer["name"], CARD_STAY_EXCHANGES - 1])
 		if guest.line % 2 == 0:  # an exchange finished: the customer has just replied
 			exchanges -= 1
 			if exchanges <= 0 or (interruptible and _urgent()):
-				return
+				break
+	if stay_from >= 0:
+		@warning_ignore("integer_division")
+		var had := (guest.line - stay_from) / 2
+		_stats.record_card_stay(had)
+		DebugLog.say("Plants", "the owner stayed with %s for %d more exchanges after their card" % [guest.customer["name"], had])
 
 
 ## Something's just happened to them (a PD's card: a phone ringing, the interview's question),
@@ -3915,6 +3951,8 @@ func _next_line(guest: Guest) -> void:
 	if _their_turn_first(guest):
 		i = guest.line
 	var owner_speaks := i % 2 == 0
+	if owner_speaks and i > 0:
+		_ready_recall(guest)
 	_plant_in(guest.transcript, guest)
 	var given := Conversation.owner_line(_night, guest, i, _late(), Looks.wet(_weather_kind))  # (what this line's given: see Conversation)
 	var direction := str(given["direction"])
@@ -3934,7 +3972,7 @@ func _next_line(guest: Guest) -> void:
 	for attempt in 2:
 		var version := guest.version
 		reply = await _ai.ask_json(
-			Prompts.dialogue_messages(_owner, guest.customer, guest.moment, _table_text(guest), guest.transcript, owner_speaks, direction, _tent_cat.prompt()),
+			Prompts.dialogue_messages(_owner, guest.customer, _moment_now(guest), _table_text(guest), guest.transcript, owner_speaks, direction, _tent_cat.prompt()),
 			_validate_line.bind(speaker, alias, guest.order, [str(_owner["name"]), str(guest.customer["name"])], _tent_cat.fact(), address), {"temperature": 0.85},
 			{"purpose": "line", "title": _owner["title"], "owner_speaks": owner_speaks, "first": i == 0, "last": false})
 		if _closed():  # (the bar closed while it was waiting)
@@ -3952,6 +3990,10 @@ func _next_line(guest: Guest) -> void:
 		return
 	_log_card_line(_owner_label() if owner_speaks else str(guest.customer["name"]), hint, _stats.record_hint(hint, str(reply["line"]), _tent_cat.tells()), str(reply["line"]),
 		"to %s" % (guest.customer["name"] if owner_speaks else _owner_label()))
+	if hint == "recall":
+		_recall_said(guest, str(reply["line"]))
+	if hint.begins_with("plant_") and not owner_speaks:
+		guest.card_said = true  # (their line on a card: the owner stays with it, see _converse)
 	if i == 0 and owner_speaks:
 		_stats.record_opening("owner", str(reply["line"]))
 	await _say(guest, owner_speaks, str(reply["line"]))
@@ -3968,7 +4010,7 @@ func _goodbye(guest: Guest) -> void:
 	if _last_speaker(guest.transcript) == speaker:
 		_typing_label.text = "%s is thinking..." % _owner_display()
 		var send_off: Dictionary = await _ai.ask_json(
-			Prompts.dialogue_messages(_owner, guest.customer, guest.moment, _table_text(guest), guest.transcript, true,
+			Prompts.dialogue_messages(_owner, guest.customer, _moment_now(guest), _table_text(guest), guest.transcript, true,
 				"The customer is getting up to go: see them off. " + _address_note(guest), _tent_cat.prompt()),
 			_validate_line.bind(owner_name, str(_owner["title"]), guest.order, [owner_name, speaker], _tent_cat.fact(), _address(null, guest)), {"temperature": 0.85},
 			{"purpose": "line", "title": _owner["title"], "owner_speaks": true, "first": false, "last": false})
@@ -3982,12 +4024,17 @@ func _goodbye(guest: Guest) -> void:
 	var still_here: Array = [] if chat == null else chat.people.filter(func(g): return g != guest and _guests.has(g))
 	var partners: Array = still_here.map(func(g): return str(g.customer["name"]))
 	var direction := "This is the customer's last line: they're paying up and heading back out into the night."
+	var their_cards := TonightSoFar.goodbye_note(guest.own_cards.map(func(c): return str(c["happened"])))
+	if their_cards != "":  # (their own card tonight can come up as they go)
+		direction += " " + their_cards
+		_stats.record_card_goodbye()
+		DebugLog.say("Plants", "%s's goodbye is told about their card%s tonight (%s)" % [guest.customer["name"], "s" if guest.own_cards.size() > 1 else "", ", ".join(PackedStringArray(guest.own_cards.map(func(c): return str(c["card"]))))])
 	if not still_here.is_empty():
 		# By name only if it was said in their chat: otherwise as they look.
 		direction += " They also say goodbye to %s, who they were chatting with." % " and ".join(PackedStringArray(still_here.map(func(g): return _known_as(g, chat))))
 	_typing_label.text = "%s is reaching for their wallet..." % speaker
 	var reply: Dictionary = await _ai.ask_json(
-		Prompts.dialogue_messages(_owner, guest.customer, guest.moment, _table_text(guest), guest.transcript, false, direction + " " + _address_note(guest), _tent_cat.prompt()),
+		Prompts.dialogue_messages(_owner, guest.customer, _moment_now(guest), _table_text(guest), guest.transcript, false, direction + " " + _address_note(guest), _tent_cat.prompt()),
 		_validate_line.bind(speaker, "", guest.order, [owner_name, speaker] + partners, _tent_cat.fact(), _address(guest, null)), {"temperature": 0.85},
 		{"purpose": "line", "title": _owner["title"], "owner_speaks": false, "first": false, "last": true})
 	_typing_label.text = ""
@@ -4017,7 +4064,7 @@ static func _last_speaker(transcript: Array) -> String:
 func _extra_order(guest: Guest) -> bool:
 	_typing_label.text = "%s is eyeing the menu again..." % guest.customer["name"]
 	var extra: Dictionary = await _ai.ask_json(
-		Prompts.extra_order_messages(_owner, guest.customer, guest.moment, Menu.prompt_list(Menu.shuffled_ids(), _specials), guest.transcript, _table_text(guest)),
+		Prompts.extra_order_messages(_owner, guest.customer, _moment_now(guest), Menu.prompt_list(Menu.shuffled_ids(), _specials), guest.transcript, _table_text(guest)),
 		_validate_extra_order.bind(guest.order.duplicate()), {"temperature": 0.7},
 		{"purpose": "extra_order", "title": _owner["title"], "table": guest.order.duplicate()})
 	_typing_label.text = ""
@@ -4254,7 +4301,7 @@ func _chat_line(chat: Chat, speaker: String, addressee: String, first: bool) -> 
 		var version := _chat_version(chat)
 		tables = chat.people.map(func(person): return _table_text(person))
 		reply = await _ai.ask_json(
-			Prompts.counter_chat_messages(_owner, chat.owner_in, people, tables, moment, chat.transcript, speaker, addressee, direction, _tent_cat.prompt()),
+			Prompts.counter_chat_messages(_owner, chat.owner_in, people, tables, _with_so_far(moment, _chat_since(chat)), chat.transcript, speaker, addressee, direction, _tent_cat.prompt()),
 			_validate_line.bind(speaker, str(_owner["title"]) if owner_speaks else "", items, names, _tent_cat.fact(), address), {"temperature": 0.85},
 			{"purpose": "chat_line", "owner_speaks": owner_speaks, "first": first})
 		if _closed():  # (the bar closed while it was waiting)
@@ -4281,7 +4328,8 @@ func _chat_line(chat: Chat, speaker: String, addressee: String, first: bool) -> 
 	_stats.record_written_line(speaker, chat.people.map(func(g): return str(g.customer["name"])), line)
 	_log_card_line(speaker, hint, _stats.record_hint(hint, line, _tent_cat.tells()), line,
 		"in a chat with %s" % ", ".join(PackedStringArray(chat.people.map(func(g): return str(g.customer["name"])).filter(func(n): return n != speaker) + ([_owner_label()] if chat.owner_in and not owner_speaks else []))))
-	_stats.record_line(line, names)
+	_stats.record_line(line, names, _clock)
+	_line_in_the_dark()
 	if guest != null:
 		_night_lines.append({"speaker": speaker, "text": line})
 	if guest != null and guest.to_camera:  # (the PD's interview cut: straight to camera)
@@ -4806,7 +4854,8 @@ func _say(guest: Guest, owner_speaks: bool, text: String) -> void:
 	await _wait_for_reader()
 	guest.transcript.append({"speaker": str(_owner["name"]) if owner_speaks else str(guest.customer["name"]), "text": text})
 	_stats.owner_lines += 1
-	_stats.record_line(text, [_owner["name"], guest.customer["name"]])
+	_stats.record_line(text, [_owner["name"], guest.customer["name"]], _clock)
+	_line_in_the_dark()
 	_stats.record_written_line(str(_owner["name"]) if owner_speaks else str(guest.customer["name"]), [str(guest.customer["name"])], text)
 	_stats.record_camera_line(_camera.on_camera([guest], true))  # (the owner's conversation)
 	if not owner_speaks:
@@ -6374,6 +6423,7 @@ func _card_happens(card: String, text: String, aimed: Array, what: String) -> vo
 	var data: Dictionary = Plants.CARDS[card]
 	var who := ""
 	var about: Variant = null  # (who the caption goes over: nobody in particular, unless it happened to someone)
+	var happened_words := ""  # (what happened, as everyone saw it: for "tonight so far")
 	match str(data["for"]):
 		"someone":
 			var target: Variant = aimed[0]
@@ -6386,6 +6436,8 @@ func _card_happens(card: String, text: String, aimed: Array, what: String) -> vo
 					if other != target:
 						_plant_on(other, card, Plants.others_moment(card, who, for_ai), Plants.happened(card, who, "", what, gender, for_ai))
 			about = target.node
+			happened_words = Plants.happened(card, who, "", what, gender, for_ai)
+			_own_card(target, card, happened_words)
 			if text != "":
 				_show("[color=#%s][b]%s[/b][/color] [i]%s[/i]\n\n" % [CAMERA_RED.to_html(false), _esc("[PD]"), Glossary.explain(_esc(Plants.shown(card, who, what, gender, text)), _names_here())])
 			else:
@@ -6416,6 +6468,9 @@ func _card_happens(card: String, text: String, aimed: Array, what: String) -> vo
 				_event("chat_started", {"name": str(a.customer["name"]), "friend": str(b.customer["name"])}, a.node)
 				chat.transcript.append({"action": "%s turns to %s, a stranger a few stools along, and starts a conversation." % [a.customer["name"], b.customer["name"]]})
 			var said := Plants.happened(card, str(a.customer["name"]), str(b.customer["name"]), what)
+			happened_words = said
+			_own_card(a, card, said)
+			_own_card(b, card, said)
 			_plant_on(a, card, Plants.moment(card, str(a.customer["name"]), str(b.customer["name"]), what), said)
 			_plant_on(b, card, Plants.moment(card, str(b.customer["name"]), str(a.customer["name"]), what), said)
 			about = a.node
@@ -6424,6 +6479,7 @@ func _card_happens(card: String, text: String, aimed: Array, what: String) -> vo
 			if Plants.lingers(card) > 0 and pair_chat != null:  # (it's what they talk about for a while)
 				_steer_on(pair_chat, Talk.aftermath_hint(said), Plants.lingers(card), card, true, who)
 		"tent":
+			happened_words = Plants.happened(card, "", "", what)
 			for guest in _guests:
 				_plant_on(guest, card, Plants.moment(card, str(guest.customer["name"]), "", what), Plants.happened(card, "", "", what))
 			for chat in _chats:
@@ -6472,9 +6528,10 @@ func _card_happens(card: String, text: String, aimed: Array, what: String) -> vo
 		"sponsor":  # (on their table, label to the camera; not on their bill: the sponsor's paying)
 			_sponsor_on_table(aimed[0], Plants.sponsor_of(what))
 		"lights":
-			_lights_out = LIGHTS_OUT_SECONDS
+			_lights_lines = LIGHTS_OUT_LINES  # (dark for a few lines, then back on: 28 Nov, "a moment later, they're back on" settled it before anyone spoke)
+			_lights_dark = 0.0
 			_narrate(Plants.happened(card, "", "", what))
-	_event("plant_played", {"card": card, "name": who, "what": what, "text": text}, about)
+	_event("plant_played", {"card": card, "name": who, "what": what, "text": text, "happened": happened_words}, about)
 	_update_desk()
 	_update_info()
 
@@ -6519,6 +6576,102 @@ func _plant_on(guest: Variant, card: String, moment: String, what: String) -> vo
 		DebugLog.say("Plants", "%s's %s card dropped: too many waiting" % [guest.customer["name"], slot["dropped"]])
 		_stats.record_card_lost(str(slot["dropped"]))
 	_plant_in(guest.transcript, guest)
+
+
+## Tonight's moment for someone's next line's prompt: their own (the time) with tonight so far,
+## the cards they've been here for (TonightSoFar.text).
+func _moment_now(guest: Guest) -> Dictionary:
+	return _with_so_far(guest.moment, float(guest.arrived_minutes))
+
+
+## A moment with tonight so far put in (since: when the earliest of them came in), noted when
+## it changes and counted.
+func _with_so_far(moment: Dictionary, since: float) -> Dictionary:
+	var so_far := TonightSoFar.text(_events.timeline if _events != null else [], _clock, since)
+	if so_far == "":
+		return moment
+	var given := moment.duplicate()
+	given["so_far"] = so_far
+	_stats.record_so_far_prompt()
+	var cards := " · ".join(PackedStringArray(TonightSoFar.recent(_events.timeline, _clock, since).map(func(c): return "%s %s" % [c["card"], TonightSoFar.ago_words(int(c["ago"]))])))
+	if cards != _so_far_logged:
+		_so_far_logged = cards
+		DebugLog.say("Plants", "tonight so far, in the prompts: %s" % cards)
+	return given
+
+
+## When the earliest of a chat came in (they've all been here since then, or near enough).
+func _chat_since(chat: Variant) -> float:
+	var since := _clock
+	for person in chat.people:
+		since = minf(since, float(person.arrived_minutes))
+	return since
+
+
+## A card's happened to them: kept as theirs tonight (their goodbye can mention it), and if it's
+## the kind to ask about, the owner asks once, half an hour to an hour on.
+func _own_card(guest: Variant, card: String, happened: String) -> void:
+	if TonightSoFar.BACKSTAGE.has(card) or happened == "":
+		return
+	var at := -1.0
+	if TonightSoFar.recalled(card):
+		at = TonightSoFar.recall_at(_clock, _pd.dice.randf() if Hooks.recall_roll < 0.0 else Hooks.recall_roll)
+		DebugLog.say("Plants", "the owner will ask %s about the %s card at about %s" % [guest.customer["name"], card, NightRules.clock_text(int(at))])
+	guest.own_cards.append({"card": card, "happened": happened, "at": _clock, "recall_at": at, "asked": false})
+
+
+## Their card the owner means to ask about now ({} if none is due).
+func _recall_due(guest: Guest) -> Dictionary:
+	for entry in guest.own_cards:
+		if float(entry["recall_at"]) >= 0.0 and not bool(entry["asked"]) and _clock >= float(entry["recall_at"]):
+			return entry
+	return {}
+
+
+## The owner's about to speak to them: a card of theirs due to be asked about is this line's
+## (not over a card that's just happened, nor when they're nearly going).
+func _ready_recall(guest: Guest) -> void:
+	if guest.recall_moment != "" or guest.plant_moment != "" or guest.stay_left < 10.0:
+		return
+	var due := _recall_due(guest)
+	if due.is_empty():
+		return
+	due["asked"] = true
+	guest.recall_moment = TonightSoFar.recall_note(str(due["happened"]), int(_clock - float(due["at"])))
+	guest.recall_card = str(due["card"])
+
+
+## The owner's line asking about their card: counted, whether it brought it up (by the card's words), and noted.
+func _recall_said(guest: Guest, line: String) -> void:
+	var card := guest.recall_card
+	var taken := Talk.hint_taken("plant_" + card, line, _stats.written_tells.get(card, []))
+	_stats.record_recall(card, taken)
+	DebugLog.say("Plants", "%s asks %s about the %s card, later on: %s «%s»" % [_owner_label(), guest.customer["name"], card, "brought up" if taken else "not brought up (by the words)", Text.shorten(line, 90)])
+	guest.recall_card = ""
+
+
+## A line's been said: in the dark (the power card), one line nearer the lights coming back on.
+func _line_in_the_dark() -> void:
+	if _lights_lines <= 0:
+		return
+	_lights_lines -= 1
+	_stats.record_dark_line()
+	if _lights_lines <= 0:
+		_lights_back_on()
+
+
+## The power's back: the lights stutter back on, and everyone's conversations hear it.
+func _lights_back_on() -> void:
+	_lights_lines = 0
+	_lights_out = LIGHTS_OUT_SECONDS  # (the stutter back on)
+	var back := "The lights flicker, and come back on."
+	_narrate(back)
+	for guest in _guests:
+		if _chat_of(guest) == null:
+			guest.transcript.append({"action": back})
+	for chat in _chats:
+		chat.transcript.append({"action": back})
+	DebugLog.say("Plants", "the power's back on, after %.1fs in the dark" % _lights_dark)
 
 
 ## What's to stay on someone's (or a chat's) mind for a few lines, after a card: queued behind

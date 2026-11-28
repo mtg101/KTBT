@@ -586,7 +586,8 @@ static func describe_moment(moment: Dictionary) -> String:
 	if str(moment["weather"]) == FIRST_SNOW:
 		# (The situation, not the words: the dramas' first snow, for anyone who wants it.)
 		snow = " It's the first snow of the winter: in Korea a small occasion of its own. People make a wish, text whoever they're thinking of, and in the dramas whoever you see it with is the one."
-	return "TONIGHT: %s, %s, with %s (tonight's only weather, whatever it was before).%s" % [day, moment["time"], moment["weather"], snow]
+	var so_far := str(moment.get("so_far", ""))  # (the cards played tonight, still on everyone's minds: TonightSoFar.text)
+	return "TONIGHT: %s, %s, with %s (tonight's only weather, whatever it was before).%s%s" % [day, moment["time"], moment["weather"], snow, ("\n" + so_far) if so_far != "" else ""]
 
 
 static func describe_owner(owner: Dictionary) -> String:

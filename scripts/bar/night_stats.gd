@@ -11,6 +11,7 @@ const Glossary = preload("res://scripts/rules/glossary.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const Menu = preload("res://scripts/rules/menu.gd")
 const Captions = preload("res://scripts/rules/captions.gd")
+const TonightSoFar = preload("res://scripts/rules/tonight_so_far.gd")
 
 ## Where the logs go: "" for the default (the project's logs/stats/ when playing from the
 ## editor, beside the transcripts, so a night's log can be read and checked; otherwise stats/
@@ -197,6 +198,12 @@ var plant_watch := {}  # plant cards played: how many more lines (anyone's) to w
 var plant_watch_for := {}  # ...a card played for someone: watched for as long as they're here (card -> their name)
 var plant_mentions := {}  # ... and how many of them did (card: count)
 const PLANT_WATCH_LINES := 12
+var plant_later := {}  # card -> lines (anyone's) bringing it up TonightSoFar.LATER_MINUTES or more after it was played ("an hour on")
+var so_far_prompts := 0  # prompts given "tonight so far" (TonightSoFar.text)
+var card_stays: Array = []  # the owner staying with someone a card had just happened to: the exchanges had, each time
+var recalls := {}  # card -> [asked about later, the owner's line bringing it up (by its words)]
+var card_goodbyes := 0  # goodbyes told about their own card tonight
+var dark_lines := 0  # lines said with the lights out (the power card)
 var cards_waited := {}  # card -> times its moment or aftermath had to wait its turn behind another's (see CardSlots)
 var cards_lost := {}  # card -> times it never came up: they left first, or too many were waiting
 var camera_lines := 0  # lines said tonight (the owner's conversations and the chats)...
@@ -331,7 +338,8 @@ func record_street(what: String) -> void:
 
 
 ## A line said (by anyone): counts its Korean words. names: people's names, which don't count.
-func record_line(line: String, names: Array = []) -> void:
+## now: the clock (game minutes), for a card brought up an hour on; -1 if not known.
+func record_line(line: String, names: Array = [], now: float = -1.0) -> void:
 	for word in Glossary.words_in(line, names):
 		korean_words[word] = int(korean_words.get(word, 0)) + 1
 	for phrase in Text.phrases_in(line, _not_phrases(names)):
@@ -343,6 +351,15 @@ func record_line(line: String, names: Array = []) -> void:
 		plant_watch[card] = int(plant_watch[card]) - 1
 		if int(plant_watch[card]) <= 0 and not plant_watch_for.has(card):
 			plant_watch.erase(card)
+	# ... and an hour on (from tonight's timeline: each card once a line, however often it was played)
+	if now >= 0.0:
+		var later := {}
+		for event in events:
+			var card := str(event.get("card", ""))
+			if str(event.get("kind", "")) == "plant_played" and now - float(event.get("at", now)) >= TonightSoFar.LATER_MINUTES and not later.has(card):
+				if Talk.hint_taken("plant_" + card, line, written_tells.get(card, [])):
+					later[card] = true
+					plant_later[card] = int(plant_later.get(card, 0)) + 1
 
 
 ## Words that are never part of a turn of phrase: the Korean the game knows (the menu among
@@ -519,6 +536,43 @@ func record_card_turn() -> void:
 	card_turns += 1
 
 
+## The owner stayed with someone a card had just happened to, for this many exchanges.
+func record_card_stay(exchanges: int) -> void:
+	card_stays.append(exchanges)
+
+
+## A prompt given tonight so far.
+func record_so_far_prompt() -> void:
+	so_far_prompts += 1
+
+
+## The owner asked about someone's card later on; taken: the line brought it up (by its words).
+func record_recall(card: String, taken: bool) -> void:
+	var counts: Array = recalls.get(card, [0, 0])
+	recalls[card] = [int(counts[0]) + 1, int(counts[1]) + (1 if taken else 0)]
+
+
+func record_card_goodbye() -> void:
+	card_goodbyes += 1
+
+
+func record_dark_line() -> void:
+	dark_lines += 1
+
+
+## "tonight so far in 40 prompts · stayed 2 (3, 2 exchanges) · asked later 1/2 (ex_walks_past 1/1, …) · goodbyes 1 · in the dark 3 lines"
+func remembering_text() -> String:
+	var asked := 0
+	var brought := 0
+	for card in recalls:
+		asked += int(recalls[card][0])
+		brought += int(recalls[card][1])
+	return "tonight so far in %d prompts · the owner stayed %d%s · asked later %d/%d%s · goodbyes told %d · lines in the dark %d" % [
+		so_far_prompts, card_stays.size(), (" (" + ", ".join(PackedStringArray(card_stays.map(func(e): return str(e)))) + " exchanges)") if not card_stays.is_empty() else "",
+		brought, asked, (" (" + " · ".join(PackedStringArray(recalls.keys().map(func(c): return "%s %d/%d" % [c, int(recalls[c][1]), int(recalls[c][0])]))) + ")") if not recalls.is_empty() else "",
+		card_goodbyes, dark_lines]
+
+
 func record_topic(topic: String, chat: bool) -> void:
 	if topic == "":
 		return
@@ -586,14 +640,14 @@ func camera_follows() -> Array:
 ## The PD's plant cards tonight: {card: [played, lines given it, lines that took it up, lines
 ## (anyone's) that brought it up after it was played: the next PLANT_WATCH_LINES, or for a
 ## card played for someone, as long as they're here, times it waited its turn behind another
-## card, times it never came up (see CardSlots)]}.
+## card, times it never came up (see CardSlots), lines bringing it up an hour on (TonightSoFar.LATER_MINUTES)]}.
 func plants() -> Dictionary:
 	var found := {}
 	for event in events:
 		if str(event.get("kind", "")) == "plant_played":
 			var card := str(event.get("card", ""))
 			found[card] = [int(found.get(card, [0])[0]) + 1, int(hints_given.get("plant_" + card, 0)), int(hints_taken.get("plant_" + card, 0)),
-				int(plant_mentions.get(card, 0)), int(cards_waited.get(card, 0)), int(cards_lost.get(card, 0))]
+				int(plant_mentions.get(card, 0)), int(cards_waited.get(card, 0)), int(cards_lost.get(card, 0)), int(plant_later.get(card, 0))]
 	return found
 
 
@@ -933,7 +987,8 @@ func panel_text(seated: int, cooking: int) -> String:
 	lines.append("The edit: offered %d · you picked a spin %d%s" % [edits_offered, edited, (" (" + counts_text(edits_made) + ")") if edited > 0 else ""])
 	if written_refused > 0:
 		lines.append("Write-ins sent back by the checks: %d" % written_refused)
-	lines.append("Plants: %s" % (("played %d · turned to first %d · " % [played.size(), card_turns]) + " · ".join(PackedStringArray(played.keys().map(func(c): return "%s taken up %d/%d, came up in %d lines after%s" % [c, int(played[c][2]), int(played[c][1]), int(played[c][3]), _waited_lost(played[c])]))) if not played.is_empty() else "none played tonight"))
+	lines.append("Plants: %s" % (("played %d · turned to first %d · " % [played.size(), card_turns]) + " · ".join(PackedStringArray(played.keys().map(func(c): return "%s taken up %d/%d, came up in %d lines after, %d an hour on%s" % [c, int(played[c][2]), int(played[c][1]), int(played[c][3]), int(played[c][6]), _waited_lost(played[c])]))) if not played.is_empty() else "none played tonight"))
+	lines.append("Remembering the cards: %s" % remembering_text())
 	lines.append("")
 	lines.append("[b]REGULARS[/b]")
 	lines.append("On the books %d (%d founding) · average pull %.2f" % [regular_pulls.size(), founding_regulars, average(regular_pulls.values())])
@@ -1248,7 +1303,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", "")},
 		"pocha_life": {"rituals": rituals.duplicate(), "table_games": table_games(), "double_takes": [int(hints_given.get("stunned", 0)), int(hints_taken.get("stunned", 0))],
 			"hwaiting_chorus": int(event_counts.get("cheered_on", 0)), "first_snow": int(event_counts.get("first_snow", 0)) > 0},
-		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "log": edit_log.duplicate(true)}, "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "written": written.duplicate(true), "written_refused": written_refused, "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate()},
+		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "log": edit_log.duplicate(true)}, "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate()},
 			"noticed_camera": [int(hints_given.get("camera", 0)), int(hints_taken.get("camera", 0))]},
 		"menu": {"chosen_by": story.get("menu_by", ""), "its_own": story.get("menu_own", []), "board_opened": menu_opened,
 			"signatures": signature_orders(), "signatures_by": story.get("signatures_by", ""), "change": story.get("menu_change", {})},
