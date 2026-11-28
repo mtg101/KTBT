@@ -19,6 +19,7 @@ const Night = preload("res://scripts/bar/night.gd")
 const PdCamera = preload("res://scripts/bar/camera.gd")
 const MinuteGraph = preload("res://scripts/ui/minute_graph.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
+const DebugLog = preload("res://scripts/debug_log.gd")
 
 const CAMERA_RED := Color("ff4f6d")  # the camera's REC (the shock caption's red)
 const KIND_COLOURS := {"event": Ktv.MINT, "write": Ktv.PINK, "sponsor": Ktv.YELLOW}  # (the cards' stripes and tags)
@@ -29,6 +30,8 @@ const NEW_MINUTES := 30.0  # a card dealt later says "new" on the desk for this 
 const PD_MEANS := "PD: the producer-director, who makes a Korean TV show: picks whose story the camera follows, and sets things up to see what happens. That's you: the tent runs itself, and nothing you do here pauses it."
 
 ## The desk while the crew run it (an autoplay batch): its clicks are theirs, not the player's.
+const EDIT_MEANS := "The edit: a big moment's caption, and how it airs is your call. Pick its spin before the bar runs out (1, 2, 3), or the AI's own goes out. Nothing waits for you."
+const EDIT_BACK := Color(0.16, 0.03, 0.06, 0.96)  # the edit popup's ground (a dark red, under the camera's red frame)
 const CREW_HAS_IT := "The crew are at the desk (Let the crew run it): stop them from the menu to play it yourself."
 
 var night: Night  # tonight (its stats)
@@ -74,10 +77,13 @@ var writing_box: VBoxContainer
 var writing_label: Label
 var writing_text: LineEdit
 var writing_problem: Label
-var edit_box: VBoxContainer
+var edit_box: PanelContainer  # the edit's popup (hidden till a big moment's up)
 var edit_buttons: VBoxContainer
 var edit_bar: ProgressBar
+var edit_count: Label  # ... its seconds left
 var edit_tween: Tween
+var edit_pulse: Tween  # ... its frame pulsing while it's up
+var edit_seconds := 0.0  # ... how long it's up for
 var rec: Label  # "● REC" and who, in the stage's top corner
 var minutes_text: RichTextLabel  # the minute-by-minute ratings' heading ("분당 시청률 · 4.2% · peak 11:42pm")
 var minutes_graph: MinuteGraph  # ...and its line (rules/minute_ratings.gd)
@@ -141,24 +147,62 @@ func build(desk: PanelContainer) -> void:
 	cards_text.add_theme_font_size_override("normal_font_size", 17)
 	cards_text.add_theme_font_size_override("bold_font_size", 17)
 	card_column.add_child(cards_text)
-	edit_box = VBoxContainer.new()
+	edit_box = PanelContainer.new()  # the edit: a popup across the desk's top, framed in the camera's red and pulsing, so it can't be missed
 	edit_box.name = "PdEdit"
 	edit_box.visible = false
+	edit_box.tooltip_text = Text.tip(EDIT_MEANS)
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = EDIT_BACK
+	frame.border_color = CAMERA_RED
+	frame.set_border_width_all(3)
+	frame.set_corner_radius_all(6)
+	frame.set_content_margin_all(12)
+	edit_box.add_theme_stylebox_override("panel", frame)
+	var edit_inside := VBoxContainer.new()
+	edit_inside.add_theme_constant_override("separation", 8)
+	edit_inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edit_box.add_child(edit_inside)
+	var edit_top := HBoxContainer.new()
+	edit_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edit_inside.add_child(edit_top)
 	var edit_label := Label.new()
-	edit_label.text = "THE EDIT: pick its spin (1, 2, 3)"
+	edit_label.name = "PdEditHeading"
+	edit_label.text = "● THE EDIT: how does it air?"
+	edit_label.add_theme_font_size_override("font_size", 24)
 	edit_label.add_theme_color_override("font_color", CAMERA_RED)
-	edit_box.add_child(edit_label)
+	edit_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edit_top.add_child(edit_label)
+	edit_count = Label.new()  # the seconds left, counting down
+	edit_count.name = "PdEditCount"
+	edit_count.add_theme_font_size_override("font_size", 24)
+	edit_count.add_theme_color_override("font_color", Color.WHITE)
+	edit_top.add_child(edit_count)
+	var edit_hint := Label.new()
+	edit_hint.name = "PdEditHint"
+	edit_hint.text = "Press 1, 2 or 3 (or click). Time's up: the AI's pick goes out."
+	edit_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	edit_hint.add_theme_font_size_override("font_size", 15)
+	edit_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+	edit_inside.add_child(edit_hint)
 	edit_bar = ProgressBar.new()
 	edit_bar.name = "PdEditBar"
 	edit_bar.show_percentage = false
-	edit_bar.custom_minimum_size = Vector2(0, 6)
+	edit_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edit_bar.custom_minimum_size = Vector2(0, 14)
 	var fill := StyleBoxFlat.new()  # (the time left, in the camera's red)
 	fill.bg_color = CAMERA_RED
+	fill.set_corner_radius_all(3)
 	edit_bar.add_theme_stylebox_override("fill", fill)
-	edit_box.add_child(edit_bar)
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0, 0, 0, 0.5)
+	track.set_corner_radius_all(3)
+	edit_bar.add_theme_stylebox_override("background", track)
+	edit_inside.add_child(edit_bar)
 	edit_buttons = VBoxContainer.new()
 	edit_buttons.name = "PdEditSpins"
-	edit_box.add_child(edit_buttons)
+	edit_buttons.add_theme_constant_override("separation", 6)
+	edit_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edit_inside.add_child(edit_buttons)
 	box.add_child(edit_box)
 	box.move_child(edit_box, 0)  # (on top: where your eye is when it pops up)
 	var minutes_box := VBoxContainer.new()  # the minute-by-minute ratings, under the edit: the desk's monitor
@@ -682,9 +726,18 @@ func offer_edit(spins: Array, reply: Dictionary, lines: Array, names: Array, rol
 		button.name = "Edit_%d" % (k + 1)
 		button.focus_mode = Control.FOCUS_NONE
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text = "%d  %s  %s" % [k + 1, str(spin["mood"]).to_upper(), spin["caption"]]
-		button.add_theme_font_size_override("font_size", 15)
-		button.add_theme_color_override("font_color", Color(str(data["colour"])))
+		button.text = "%d   %s   %s" % [k + 1, str(spin["mood"]).to_upper(), spin["caption"]]
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # (a long caption wraps, never widens the desk)
+		button.custom_minimum_size = Vector2(0, 44)
+		button.add_theme_font_size_override("font_size", 19)
+		var colour := Color(str(data["colour"]))
+		button.add_theme_color_override("font_color", colour)
+		button.add_theme_color_override("font_hover_color", colour.lightened(0.3))
+		button.add_theme_color_override("font_pressed_color", Color.WHITE)
+		button.add_theme_stylebox_override("normal", _spin_style(colour, 0.35))
+		button.add_theme_stylebox_override("hover", _spin_style(colour, 0.6))
+		button.add_theme_stylebox_override("pressed", _spin_style(colour, 0.9))
+		button.add_theme_stylebox_override("disabled", _spin_style(colour, 0.2))
 		button.tooltip_text = Text.tip("%s%s: %s" % ["The AI's pick, " if k == 0 else "", str(spin["mood"]), data["means"]])
 		button.pressed.connect(func():
 			if not crew_running:
@@ -694,10 +747,16 @@ func offer_edit(spins: Array, reply: Dictionary, lines: Array, names: Array, rol
 	edit_box.visible = true
 	if scroll != null:
 		scroll.scroll_vertical = 0  # (it's on top: bring it into view)
-	edit_bar.value = 100.0
 	var seconds := Draw.scaled(Captions.EDIT_SECONDS)
+	edit_seconds = seconds
+	_edit_left(1.0)
 	edit_tween = edit_bar.create_tween()
-	edit_tween.tween_property(edit_bar, "value", 0.0, seconds)
+	edit_tween.tween_method(_edit_left, 1.0, 0.0, seconds)
+	edit_box.self_modulate = Color.WHITE
+	edit_pulse = edit_box.create_tween().set_loops()  # (the frame pulsing: your eye goes to it)
+	edit_pulse.tween_property(edit_box, "self_modulate", Color(1, 1, 1, 0.55), 0.35)
+	edit_pulse.tween_property(edit_box, "self_modulate", Color.WHITE, 0.35)
+	DebugLog.say("Edit", "up for %s, %.1fs: %s" % [str(reply.get("who", "?")), seconds, " · ".join(PackedStringArray(spins.map(func(sp): return "%s «%s»" % [sp["mood"], sp["caption"]])))])
 	var token: Dictionary = edit
 	var timer := Timer.new()
 	timer.one_shot = true
@@ -705,7 +764,7 @@ func offer_edit(spins: Array, reply: Dictionary, lines: Array, names: Array, rol
 	timer.timeout.connect(timer.queue_free)
 	timer.timeout.connect(func():
 		if edit == token:
-			air_edit(0))  # (time's up: the AI's own)
+			air_edit(0, true))  # (time's up: the AI's own)
 	panel.add_child(timer)
 	timer.start()
 
@@ -715,8 +774,29 @@ func edit_up() -> bool:
 	return not edit.is_empty()
 
 
-## The PD picked spin k (0: the AI's own, or time ran out): it goes out.
-func air_edit(k: int) -> void:
+## The time left on the edit (1: all of it, 0: none): the bar and the seconds.
+func _edit_left(left: float) -> void:
+	edit_bar.value = left * 100.0
+	edit_count.text = "%ds" % ceili(left * edit_seconds)
+
+
+## A spin's button: a dark ground with a stripe down its left in the mood's colour (brighter as
+## it's hovered and pressed).
+static func _spin_style(colour: Color, strength: float) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(colour, strength * 0.35)
+	style.border_color = colour
+	style.border_width_left = 6
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 14
+	style.content_margin_right = 10
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	return style
+
+
+## The PD picked spin k (0: the AI's own, or time ran out: timed_out): it goes out.
+func air_edit(k: int, timed_out: bool = false) -> void:
 	if edit.is_empty():
 		return
 	var pending := edit
@@ -724,10 +804,16 @@ func air_edit(k: int) -> void:
 	edit_box.visible = false
 	if edit_tween != null:
 		edit_tween.kill()
+	if edit_pulse != null:
+		edit_pulse.kill()
 	var spins: Array = pending["spins"]
 	k = clampi(k, 0, spins.size() - 1)
+	if timed_out:
+		night.stats.edits_missed += 1
 	if not night.stats.edit_log.is_empty():
 		night.stats.edit_log[-1]["aired"] = k
+		night.stats.edit_log[-1]["missed"] = timed_out
+	DebugLog.say("Edit", "%s: %s «%s»" % ["time ran out, the AI's goes out" if timed_out else "spin %d picked" % (k + 1), spins[k]["mood"], spins[k]["caption"]])
 	if k > 0:
 		var change := "%s→%s" % [spins[0]["mood"], spins[k]["mood"]]
 		night.stats.edits_made[change] = int(night.stats.edits_made.get(change, 0)) + 1

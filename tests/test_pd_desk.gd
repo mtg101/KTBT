@@ -144,6 +144,37 @@ func test_the_edit_airs_the_spin_picked_or_the_ais() -> void:
 	assert_int(desk.night.stats.edits_offered).is_equal(3)
 
 
+func test_the_edit_pops_up_big_and_counts_time_running_out() -> void:
+	var desk := _desk()
+	var spins := [{"mood": "sad", "caption": "A LONG DAY"}, {"mood": "roast", "caption": "THE CONFIDENCE, THOUGH"}]
+	desk.offer_edit(spins, {"who": "Kim Ji-ho"}, [], ["Kim Ji-ho"], 0.0)
+	# A popup on the desk's top, framed in the camera's red, pulsing, with the seconds left.
+	assert_int(desk.edit_box.get_index()).is_equal(0)
+	var frame := desk.edit_box.get_theme_stylebox("panel") as StyleBoxFlat
+	assert_object(frame.border_color).is_equal(PdDesk.CAMERA_RED)
+	assert_int(frame.border_width_top).is_greater_equal(3)
+	assert_bool(desk.edit_pulse.is_running()).is_true()
+	assert_str(desk.edit_count.text).ends_with("s")
+	assert_float(desk.edit_bar.custom_minimum_size.y).is_greater_equal(14.0)
+	var button := desk.edit_buttons.get_node("Edit_1") as Button
+	assert_float(button.custom_minimum_size.y).is_greater_equal(44.0)
+	assert_int(button.get_theme_font_size("font_size")).is_greater_equal(19)
+	assert_str(desk.edit_box.tooltip_text).is_not_empty()
+	# Time runs out: the AI's goes out, counted as missed (and the pulse stops).
+	desk.air_edit(0, true)
+	assert_array(_aired).is_equal([0])
+	assert_bool(desk.edit_box.visible).is_false()
+	assert_bool(desk.edit_pulse.is_valid()).is_false()
+	assert_int(desk.night.stats.edits_missed).is_equal(1)
+	assert_bool(desk.night.stats.edit_log[-1]["missed"]).is_true()
+	# Picked by the PD: not missed.
+	desk.offer_edit(spins, {"who": "Kim Ji-ho"}, [], ["Kim Ji-ho"], 0.0)
+	desk.air_edit(1)
+	assert_int(desk.night.stats.edits_missed).is_equal(1)
+	assert_bool(desk.night.stats.edit_log[-1]["missed"]).is_false()
+	assert_str(desk.night.stats.panel_text(0, 0)).contains("time ran out 1")
+
+
 func test_the_rec_corner_and_the_viewfinder() -> void:
 	var desk := _desk()
 	desk.show_rec("Kim Ji-ho", "")
