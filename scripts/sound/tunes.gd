@@ -21,8 +21,8 @@ const TUNES := {
 		"about": "In the Hall of the Mountain King (Grieg, 1875), on sneaky pizzicato, low and then again higher and faster: someone up to something."},
 	"canon": {"title": "Pachelbel's Canon", "mood": "heartfelt", "level": -7.0,
 		"about": "Pachelbel's Canon in D (about 1680 to 1706), on strings over its ground bass, a second violin coming in behind the first as a round: a reunion, a proposal, the tearful bit."},
-	"mars": {"title": "Mars, from The Planets", "mood": "showdown", "level": -0.5,
-		"about": "Mars, the Bringer of War, from Holst's The Planets (1914 to 1916), its five-beat drumming on low strings and timpani, the brass coming in over it and building: the bill fight, a rival walking in."},
+	"mars": {"title": "Mars, from The Planets", "mood": "showdown", "level": -2.0,  # (as loud as the others by its rms: about -18.4dB made)
+		"about": "Mars, the Bringer of War, from Holst's The Planets (1914 to 1916): its five-beat drumming on G, struck on the strings with the wood of the bow, the timpani and harps, then the theme on low horns and bassoons climbing to a D-flat chord that clashes with the G under it: the bill fight, a rival walking in."},
 	"saeya_saeya": {"title": "Saeya saeya (Blue Bird)", "mood": "sad", "level": -9.5,
 		"about": "Saeya saeya, the Blue Bird folk song from the Donghak uprising (1894), sung as a lullaby: three notes, the middle line a fifth higher, on a bamboo flute over a plucked zither: a confession, a sad goodbye."},
 	"bumblebee": {"title": "Flight of the Bumblebee", "mood": "rush", "level": -7.5,
@@ -63,7 +63,7 @@ const EXPECT := {
 	"can_can": {"seconds": [12.5, 14.5]},
 	"mountain_king": {"seconds": [14.5, 17.0]},
 	"canon": {"seconds": [25.5, 28.5]},
-	"mars": {"seconds": [15.0, 18.0], "notes": [0.0, 0.119, 0.238, 0.357, 0.714, 1.071]},
+	"mars": {"seconds": [20.5, 23.0], "notes": [0.0, 0.132, 0.263, 0.395, 0.789, 1.184, 1.382, 1.579]},
 	"saeya_saeya": {"seconds": [31.0, 34.0]},
 	"bumblebee": {"seconds": [12.5, 15.5]},
 	"nocturne": {"seconds": [24.0, 27.5]},
@@ -255,14 +255,20 @@ const CANON_QUARTERS := [["D5", 1.0], ["F#5", 1.0], ["A5", 1.0], ["G5", 1.0], ["
 	["D5", 1.0], ["B4", 1.0], ["D5", 1.0], ["A5", 1.0], ["G5", 1.0], ["B5", 1.0], ["A5", 1.0], ["G5", 1.0]]
 const CANON_END := 4.0  # (beats: the last D)
 
-## Mars in 5/4, quarters at the tempo: the drumming (a triplet, two quarters, two eighths, a
-## quarter) on G for eight bars, louder each bar; the brass from the third bar, climbing to
-## the clash at the end; then one last hit.
-const MARS_TEMPO := 168.0
+## Mars in 5/4, quarters at the tempo, from a full score's MIDI (29 Nov; Holst's notes):
+## the drumming (a triplet, two quarters, two eighths, a quarter, all on G) on col legno
+## strings, the timpani and two harps (low and high G together), every stroke of it, as
+## the score has it, louder bar by bar (MARS_LEVELS: ten bars); two bars of it alone, then
+## the theme on low horns and bassoons, its second time through: G held to D, then climbing
+## in short steps (D-flat to A-flat, G to D, D-flat to E-flat, D to G) to the D-flat chord
+## held over the G drumming, the clash; one last hit.
+const MARS_TEMPO := 152.0
 const MARS_RHYTHM := [1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0, 1.0, 1.0, 0.5, 0.5, 1.0]
-const MARS_BARS := 8
-const MARS_BRASS := [["-", 10.0], ["G3", 5.0], ["D4", 3.0], ["Db4", 2.0], ["G3", 5.0], ["Eb4", 3.0], ["D4", 2.0],
-	[["G3", "D4", "G4"], 5.0], [["Ab3", "Eb4", "Ab4"], 3.0], [["G3", "D4", "G4"], 2.0], [["G2", "G3", "D4", "G4"], 3.0]]
+const MARS_LEVELS := [0.5, 0.55, 0.6, 0.62, 0.66, 0.74, 0.84, 0.94, 1.0, 1.0]
+const MARS_THEME := [["-", 10.0], [["G2", "G3"], 8.0, 0.75], [["D3", "D4"], 2.0, 0.8],
+	[["Db3", "Db4"], 3.0, 0.8], [["Ab2", "Eb3", "Ab3"], 2.0, 0.85], [["G2", "D3", "G3"], 3.0, 0.85], [["D3", "G3", "D4"], 2.0, 0.9],
+	[["Db3", "G3", "Db4"], 3.0, 0.9], [["Eb3", "Ab3", "Eb4"], 2.0, 0.95], [["D3", "G3", "D4"], 3.0, 0.95], [["G3", "D4", "G4"], 2.0, 1.0],
+	[["F3", "Ab3", "Db4", "F4", "Ab4", "Db5"], 11.0, 1.4]]  # (the chord's six notes share its level: 1.4 keeps it as loud as the climb)
 
 ## Saeya saeya in 3/4 on its three notes (D, G, A), starting on G and ending on D; the third
 ## line the same shape a fifth up (A, D, E). Four lines of four bars, then the D held.
@@ -519,7 +525,7 @@ static func seconds_of(tune: String) -> float:
 		"canon":
 			return beats(_canon_first_violin()) * 60.0 / CANON_TEMPO
 		"mars":
-			return beats(MARS_BRASS) * 60.0 / MARS_TEMPO
+			return beats(MARS_THEME) * 60.0 / MARS_TEMPO
 		"saeya_saeya":
 			return beats(SAEYA) * 60.0 / SAEYA_TEMPO
 		"bumblebee":
@@ -649,19 +655,21 @@ static func _canon_first_violin() -> Array:
 
 
 static func _mars(rng: RandomNumberGenerator) -> PackedFloat32Array:
-	var drum_notes := []
-	for bar in MARS_BARS:
-		var level := 0.45 + 0.55 * float(bar) / float(MARS_BARS - 1)
+	var strings := []
+	var timps := []
+	var harps := []
+	for loudness in MARS_LEVELS:
 		for each in MARS_RHYTHM:
-			drum_notes.append([["G2", "G3"], each, level])
-	var drumming := Synth.sequence(drum_notes, MARS_TEMPO, func(hz, secs): return _col_legno(hz, secs, rng))
-	var timps := PackedFloat32Array()
-	var bar_secs := beats(MARS_RHYTHM.map(func(each): return ["G2", each])) * 60.0 / MARS_TEMPO
-	for bar in MARS_BARS + 1:
-		timps = Synth.add(timps, _timpani(Synth.note_hz("G1"), rng), bar * bar_secs, 0.4 + 0.6 * float(bar) / float(MARS_BARS))
-	var brass := Synth.sequence(MARS_BRASS, MARS_TEMPO, func(hz, secs): return _horn(hz, secs))
-	var out := Synth.add(Synth.scale(drumming, 0.55), timps, 0.0, 0.5)
-	out = Synth.add(out, brass, 0.0, 0.5)
+			strings.append([["G1", "G2", "G3"], each, loudness])
+			timps.append(["G2", each, loudness])
+			harps.append([["G1", "G2"], each, loudness])
+	strings.append([["G1", "G2", "G3"], 1.0, 1.0])  # (the last hit)
+	timps.append(["G2", 1.0, 1.0])
+	harps.append([["G1", "G2"], 1.0, 1.0])
+	var out := Synth.scale(Synth.sequence(strings, MARS_TEMPO, func(hz, secs): return _col_legno(hz, secs, rng)), 0.7)
+	out = Synth.add(out, Synth.sequence(timps, MARS_TEMPO, func(hz, secs): return _timp_stroke(hz, secs, rng)), 0.0, 0.22)
+	out = Synth.add(out, Synth.sequence(harps, MARS_TEMPO, func(hz, secs): return Synth.pluck(hz, minf(secs + 0.4, 1.2), rng, 0.45, 0.995)), 0.0, 0.4)
+	out = Synth.add(out, Synth.sequence(MARS_THEME, MARS_TEMPO, func(hz, secs): return _horn(hz, secs)), 0.0, 1.2)
 	return Synth.reverb(out, 0.55, 0.16)
 
 
@@ -1073,6 +1081,15 @@ static func _timpani(hz: float, rng: RandomNumberGenerator) -> PackedFloat32Arra
 	var boom := Synth.shaped(Synth.mix(Synth.tone(hz, 1.4), 1.0, Synth.tone(hz * 1.5, 1.4), 0.3), [[0.0, 1.0], [0.2, 0.6], [1.4, 0.0]])
 	var thud := Synth.shaped(Synth.noise_band(0.08, rng, 60.0, 400.0), [[0.0, 1.0], [0.08, 0.0]])
 	return Synth.add(boom, thud, 0.0, 0.6)
+
+
+## A timpani stroke as long as its note (Mars' drumming, every stroke of it): a boom dying
+## away by the next stroke or so, the stick's thud on top.
+static func _timp_stroke(hz: float, secs: float, rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var length := clampf(secs * 1.5, 0.25, 0.9)
+	var boom := Synth.shaped(Synth.mix(Synth.tone(hz, length), 1.0, Synth.tone(hz * 1.5, length), 0.25), [[0.0, 1.0], [0.06, 0.7], [length, 0.0]])
+	var thud := Synth.shaped(Synth.noise_band(0.05, rng, 80.0, 600.0), [[0.0, 1.0], [0.05, 0.0]])
+	return Synth.add(boom, thud, 0.0, 0.5)
 
 
 ## A horn: a saw and a square softened, swelling in slowly and held to the end of its note.

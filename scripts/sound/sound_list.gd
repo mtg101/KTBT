@@ -190,7 +190,7 @@ const ABOUT := {
 	"can_can": "The Can-can (Offenbach, 1858) on brass over a galloping bass, over the night's music: the cat's theft.",
 	"mountain_king": "In the Hall of the Mountain King (Grieg, 1875) on sneaky pizzicato, over the night's music: the hidden-camera prank.",
 	"canon": "Pachelbel's Canon in D (about 1680 to 1706) on strings, a second violin following the first as a round: for the PD's desk, coming next.",
-	"mars": "Mars, the Bringer of War (Holst's The Planets, 1914 to 1916), five-beat drumming under building brass: for the PD's desk, coming next.",
+	"mars": "Mars, the Bringer of War (Holst's The Planets, 1914 to 1916), its five-beat drumming on G under the low horns' theme climbing to the D-flat clash: for the PD's desk, coming next.",
 	"saeya_saeya": "Saeya saeya, the Blue Bird folk song (1894), on a bamboo flute over a plucked zither: for the PD's desk, coming next.",
 	"bumblebee": "Flight of the Bumblebee (Rimsky-Korsakov, 1900), buzzing sixteenths on a fiddle: for the PD's desk, coming next.",
 	"nocturne": "Chopin's Nocturne in E-flat, Op. 9 No. 2 (1830 to 1832), on a soft piano over rocking broken chords: for the PD's desk, coming next.",

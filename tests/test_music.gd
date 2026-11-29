@@ -68,7 +68,8 @@ func test_every_tune_has_a_mood() -> void:
 
 
 ## Each new tune's notes are the tune's: the Canon's first violin starts on F#5 over a D bass
-## and its second violin plays the first's half notes a cycle behind; Mars is in fives on G;
+## and its second violin plays the first's half notes a cycle behind; Mars is in fives on G,
+## its theme G held to D then D-flat, climbing to the D-flat chord over the G;
 ## Saeya saeya starts on G and ends on D, on its three notes (the third line a fifth up);
 ## the Bumblebee falls from E6 and its theme buzzes round E; the Nocturne's pickup is B-flat
 ## into G-F-G-F-E-flat, in whole bars of twelve eighths, ending on E-flat; the Lullaby opens
@@ -89,7 +90,10 @@ func test_the_new_tunes_are_their_tunes() -> void:
 	for each in Tunes.MARS_RHYTHM:
 		rhythm += float(each)
 	assert_float(rhythm).is_equal_approx(5.0, 0.001)
-	assert_float(Tunes.beats(Tunes.MARS_BRASS)).is_equal_approx(5.0 * Tunes.MARS_BARS + 3.0, 0.001)
+	assert_float(Tunes.beats(Tunes.MARS_THEME)).is_equal_approx(5.0 * Tunes.MARS_LEVELS.size() + 1.0, 0.001)  # (whole bars, then the last hit)
+	assert_array(Tunes.MARS_THEME.slice(1, 4).map(func(step): return str(step[0][0]))).is_equal(["G2", "D3", "Db3"])
+	var clash: Array = Tunes.MARS_THEME[Tunes.MARS_THEME.size() - 1][0]
+	assert_bool(clash.has("F3") and clash.has("Db4") and not clash.has("G3")).override_failure_message("Mars should end on the D-flat chord, clashing with the G drumming").is_true()
 	assert_str(str(Tunes.SAEYA[0][0])).is_equal("G4")
 	assert_str(str(Tunes.SAEYA[Tunes.SAEYA.size() - 1][0])).is_equal("D4")
 	for each in Tunes.SAEYA:

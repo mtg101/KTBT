@@ -6137,7 +6137,7 @@ func _shoot_picture(texture: Texture2D, at_size: Vector2, tip: String) -> Textur
 	shown.custom_minimum_size = at_size
 	shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	shown.tooltip_text = tip
+	shown.tooltip_text = Text.tip(tip)
 	return shown
 
 
@@ -6151,7 +6151,7 @@ func _clear_shoot() -> void:
 		_shoot_strip.remove_child(each)
 		each.queue_free()
 	_shoot_latest.texture = null
-	_shoot_latest.tooltip_text = ""
+	_shoot_latest.tooltip_text = Text.tip("")
 	_shoot_caption.text = ""
 	_shoot.visible = false
 
