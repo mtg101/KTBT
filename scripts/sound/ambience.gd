@@ -10,7 +10,9 @@ extends Node
 const Captions = preload("res://scripts/rules/captions.gd")
 const Cues = preload("res://scripts/sound/cues.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
+const KitSounds = preload("res://scripts/sound/kit_sounds.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
+const Synth = preload("res://scripts/sound/synth.gd")
 
 ## Test hooks: false makes no sound at all (nothing is made or played); and where the
 ## Sound on/off setting is kept.
@@ -394,26 +396,30 @@ func _build() -> void:
 # --- Making the sounds ------------------------------------------------------------------
 
 ## One sound, made from scratch.
+## Each is a recipe of the kit's building blocks (sound/synth.gd); the kit's try-outs are
+## made there (kit_sounds.gd).
 static func make(sound: String) -> AudioStreamWAV:
+	if KitSounds.SOUNDS.has(sound):
+		return Synth.finish(KitSounds.make(sound), false)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(sound)
 	var n := roundi((LOOP_SECONDS + CROSSFADE_SECONDS) * RATE)
 	match sound:
 		"hum":
-			var hum := _low(_low(_brown(n, rng), 140.0), 140.0)
+			var hum := Synth.low(Synth.low(Synth.brown(n, rng), 140.0), 140.0)
 			for i in n:
 				hum[i] *= 0.8 + 0.2 * sin(TAU * 2.0 * i / (LOOP_SECONDS * RATE))
-			return _finish(hum, true)
+			return Synth.finish(hum, true)
 		"drizzle":
-			var drops := _drops(n, rng, 30.0 * LOOP_SECONDS, 80, 0.3)
-			return _finish(_mix(_high(drops, 2500.0), 1.0, _high(_white(n, rng), 1500.0), 0.12), true)
+			var drops := Synth.drops(n, rng, 30.0 * LOOP_SECONDS, 80, 0.3)
+			return Synth.finish(Synth.mix(Synth.high(drops, 2500.0), 1.0, Synth.high(Synth.white(n, rng), 1500.0), 0.12), true)
 		"rain":
-			var thumps := _low(_drops(n, rng, 260.0 * LOOP_SECONDS, 220, 0.2), 1200.0)
-			var wash := _mix(_low(_white(n, rng), 2500.0), 0.6, _high(_white(n, rng), 500.0), 0.3)
-			return _finish(_mix(thumps, 1.0, wash, 0.35), true)
+			var thumps := Synth.low(Synth.drops(n, rng, 260.0 * LOOP_SECONDS, 220, 0.2), 1200.0)
+			var wash := Synth.mix(Synth.low(Synth.white(n, rng), 2500.0), 0.6, Synth.high(Synth.white(n, rng), 500.0), 0.3)
+			return Synth.finish(Synth.mix(thumps, 1.0, wash, 0.35), true)
 		"wind":
-			var body := _low(_brown(n, rng), 500.0)
-			var gusts := _band(_white(n, rng), 300.0, 1200.0)
+			var body := Synth.low(Synth.brown(n, rng), 500.0)
+			var gusts := Synth.band(Synth.white(n, rng), 300.0, 1200.0)
 			var p1 := rng.randf() * TAU
 			var p2 := rng.randf() * TAU
 			var p3 := rng.randf() * TAU
@@ -421,9 +427,9 @@ static func make(sound: String) -> AudioStreamWAV:
 				var t := TAU * i / (LOOP_SECONDS * RATE)
 				var swell := 0.5 + 0.5 * (0.5 * sin(t + p1) + 0.3 * sin(2.0 * t + p2) + 0.2 * sin(3.0 * t + p3))
 				body[i] = body[i] * (0.35 + 0.65 * swell) + gusts[i] * swell * swell * 0.3
-			return _finish(body, true)
+			return Synth.finish(body, true)
 		"simmer":  # a gentle, steady bubbling: lots of small, soft bubbles rather than a few pops
-			var pot := _scale(_low(_brown(n, rng), 300.0), 0.6)
+			var pot := Synth.scale(Synth.low(Synth.brown(n, rng), 300.0), 0.6)
 			var bubbles := PackedFloat32Array()
 			bubbles.resize(n)
 			for _bubble in roundi(20.0 * LOOP_SECONDS):
@@ -436,28 +442,28 @@ static func make(sound: String) -> AudioStreamWAV:
 					var u := float(j) / length
 					phase += TAU * f0 / RATE  # a steady pitch: rising ones sounded like a pour
 					bubbles[start + j] += sin(phase) * pow(sin(PI * u), 2.0) * amp
-			return _finish(_mix(pot, 1.0, _low(bubbles, 800.0), 1.0), true)
+			return Synth.finish(Synth.mix(pot, 1.0, Synth.low(bubbles, 800.0), 1.0), true)
 		"sizzle":
-			var hiss := _high(_white(n, rng), 3500.0)
-			var flicker := _low(_abs(_white(n, rng)), 15.0)
+			var hiss := Synth.high(Synth.white(n, rng), 3500.0)
+			var flicker := Synth.low(Synth.rectify(Synth.white(n, rng)), 15.0)
 			var crackle := PackedFloat32Array()
 			crackle.resize(n)
 			for _crack in roundi(60.0 * LOOP_SECONDS):
 				crackle[rng.randi_range(0, n - 1)] = rng.randf_range(-1.0, 1.0)
-			crackle = _high(crackle, 2000.0)
+			crackle = Synth.high(crackle, 2000.0)
 			for i in n:
 				hiss[i] = hiss[i] * 0.35 * (0.4 + 2.0 * flicker[i]) + crackle[i] * 0.8
-			return _finish(hiss, true)
+			return Synth.finish(hiss, true)
 		"murmur":
 			var room := PackedFloat32Array()
 			room.resize(n)
 			for _voice in 3:
 				var low_hz := rng.randf_range(160.0, 320.0)
-				var carrier := _band(_white(n, rng), low_hz, low_hz * 4.0)
-				var envelope := _syllables(n, rng)
+				var carrier := Synth.band(Synth.white(n, rng), low_hz, low_hz * 4.0)
+				var envelope := Synth.syllables(n, rng)
 				for i in n:
 					room[i] += carrier[i] * envelope[i]
-			return _finish(room, true)
+			return Synth.finish(room, true)
 		"cicadas":
 			var song := PackedFloat32Array()
 			song.resize(n)
@@ -471,12 +477,12 @@ static func make(sound: String) -> AudioStreamWAV:
 					var beat := pow(maxf(0.0, sin(TAU * pulse * t)), 4.0)
 					var swell := 0.5 + 0.5 * sin(TAU * swells * i / (LOOP_SECONDS * RATE) + p)
 					song[i] += sin(TAU * f * t) * beat * swell * swell
-			return _finish(song, true)
+			return Synth.finish(song, true)
 		"car", "truck":
 			var truck := sound == "truck"
 			var m := roundi((4.0 if truck else 2.8) * RATE)
-			var rumble := _low(_brown(m, rng), 120.0 if truck else 220.0)
-			var whoosh := _band(_white(m, rng), 400.0, 1500.0)
+			var rumble := Synth.low(Synth.brown(m, rng), 120.0 if truck else 220.0)
+			var whoosh := Synth.band(Synth.white(m, rng), 400.0, 1500.0)
 			var engine := 0.0
 			for i in m:
 				var u := float(i) / m
@@ -486,7 +492,7 @@ static func make(sound: String) -> AudioStreamWAV:
 					for h in range(1, 5):
 						engine += sin(TAU * 45.0 * h * i / RATE) / h
 				rumble[i] = rumble[i] * envelope * 0.8 + whoosh[i] * pow(envelope, 3.0) * 0.5 + engine * envelope * 0.15
-			return _finish(rumble, false)
+			return Synth.finish(rumble, false)
 		"scooter":
 			var m := roundi(3.5 * RATE)
 			var buzz := PackedFloat32Array()
@@ -501,16 +507,16 @@ static func make(sound: String) -> AudioStreamWAV:
 					saw += sin(phase * h) / h
 				var throb := 0.8 + 0.2 * sin(TAU * 22.0 * i / RATE)
 				buzz[i] = saw * throb * pow(sin(PI * u), 1.5)
-			return _finish(_low(buzz, 1800.0), false)
+			return Synth.finish(Synth.low(buzz, 1800.0), false)
 		"subway":
 			var m := roundi(5.0 * RATE)
-			var deep := _low(_brown(m, rng), 90.0)
-			var rattle := _band(_white(m, rng), 200.0, 800.0)
+			var deep := Synth.low(Synth.brown(m, rng), 90.0)
+			var rattle := Synth.band(Synth.white(m, rng), 200.0, 800.0)
 			for i in m:
 				var envelope := pow(sin(PI * float(i) / m), 2.0)
 				var clack := pow(0.5 + 0.5 * sin(TAU * 9.0 * i / RATE), 2.0)
 				deep[i] = deep[i] * envelope + rattle[i] * envelope * clack * 0.3
-			return _finish(deep, false)
+			return Synth.finish(deep, false)
 		"clink":
 			var m := roundi(0.6 * RATE)
 			var glass := PackedFloat32Array()
@@ -522,10 +528,10 @@ static func make(sound: String) -> AudioStreamWAV:
 					for i in range(start, m):
 						var t := float(i - start) / RATE
 						glass[i] += sin(TAU * float(partials[k][0]) * t) * float(partials[k][1]) * float(hit[1]) * exp(-t * (8.0 + k * 4.0))
-			return _finish(glass, false)
+			return Synth.finish(glass, false)
 		"pour":  # mostly the splash of liquid into a glass, with only a hint of glug
 			var m := roundi(0.8 * RATE)
-			var splash := _band(_white(m, rng), 700.0, 3000.0)
+			var splash := Synth.band(Synth.white(m, rng), 700.0, 3000.0)
 			var pour := PackedFloat32Array()
 			pour.resize(m)
 			for i in m:
@@ -534,17 +540,17 @@ static func make(sound: String) -> AudioStreamWAV:
 				var glug := 0.7 + 0.3 * sin(TAU * 6.0 * t)
 				var envelope := minf(1.0, u / 0.08) * minf(1.0, (1.0 - u) / 0.3)
 				pour[i] = splash[i] * glug * envelope
-			return _finish(pour, false)
+			return Synth.finish(pour, false)
 		"scrape":
 			var m := roundi(0.4 * RATE)
-			var rub := _band(_white(m, rng), 400.0, 2500.0)
+			var rub := Synth.band(Synth.white(m, rng), 400.0, 2500.0)
 			var phase := 0.0
 			for i in m:
 				var u := float(i) / m
 				phase += TAU * (70.0 + rng.randf_range(-15.0, 15.0)) / RATE
 				var grip := pow(maxf(0.0, sin(phase)), 2.0)  # plastic legs sticking and slipping
 				rub[i] = (rub[i] * (0.4 + grip) + sin(phase * 3.0) * grip * 0.3) * sin(PI * u)
-			return _finish(rub, false)
+			return Synth.finish(rub, false)
 		"cash":
 			var m := roundi(0.7 * RATE)
 			var tin := PackedFloat32Array()
@@ -560,7 +566,7 @@ static func make(sound: String) -> AudioStreamWAV:
 				for i in range(start, mini(start + 66, m)):
 					tin[i] += rng.randf_range(-1.0, 1.0) * level * 0.4
 				level *= 0.7
-			return _finish(tin, false)
+			return Synth.finish(tin, false)
 		"meow":
 			var m := roundi(0.75 * RATE)
 			var cry := PackedFloat32Array()
@@ -577,7 +583,7 @@ static func make(sound: String) -> AudioStreamWAV:
 					var weight := exp(-pow((h * f - formant) / 600.0, 2.0)) + 0.3 / h
 					voice += sin(phase * h) * weight
 				cry[i] = voice * minf(1.0, u / 0.06) * pow(maxf(0.0, sin(PI * minf(1.0, u * 1.05))), 0.5)
-			return _finish(cry, false)
+			return Synth.finish(cry, false)
 		"siren":  # the emergency: a two-tone wail, high-low, high-low
 			var m := roundi(1.6 * RATE)
 			var wail := PackedFloat32Array()
@@ -589,17 +595,17 @@ static func make(sound: String) -> AudioStreamWAV:
 				phase += TAU * f / RATE
 				var tone := sin(phase) + 0.4 * sin(phase * 3.0) / 3.0 + 0.25 * sin(phase * 5.0) / 5.0
 				wail[i] = tone * minf(1.0, t / 0.02) * minf(1.0, (1.6 - t) / 0.15)
-			return _finish(_low(wail, 3500.0), false)
+			return Synth.finish(Synth.low(wail, 3500.0), false)
 		"whoosh":  # a swoosh across the screen: noise rising and falling in pitch
 			var m := roundi(0.7 * RATE)
-			var air := _white(m, rng)
-			var low := _band(air, 300.0, 900.0)
-			var high := _band(air, 1500.0, 5000.0)
+			var air := Synth.white(m, rng)
+			var low := Synth.band(air, 300.0, 900.0)
+			var high := Synth.band(air, 1500.0, 5000.0)
 			for i in m:
 				var u := float(i) / m
 				var sweep := sin(PI * u)
 				air[i] = (low[i] * (1.0 - sweep) + high[i] * sweep) * pow(sin(PI * u), 1.5)
-			return _finish(air, false)
+			return Synth.finish(air, false)
 		"ding":  # a game-show ding-dong, rising
 			var m := roundi(1.0 * RATE)
 			var bell := PackedFloat32Array()
@@ -611,7 +617,7 @@ static func make(sound: String) -> AudioStreamWAV:
 					for i in range(start, m):
 						var t := float(i - start) / RATE
 						bell[i] += sin(TAU * f * t) * float([1.0, 0.35, 0.15][k]) * exp(-t * (4.0 + k * 3.0))
-			return _finish(bell, false)
+			return Synth.finish(bell, false)
 		"sparkle":  # twinkling notes running up
 			var m := roundi(0.9 * RATE)
 			var twinkle := PackedFloat32Array()
@@ -622,17 +628,17 @@ static func make(sound: String) -> AudioStreamWAV:
 				for i in range(start, m):
 					var t := float(i - start) / RATE
 					twinkle[i] += (sin(TAU * float(notes[n_i]) * t) + 0.3 * sin(TAU * float(notes[n_i]) * 2.0 * t)) * exp(-t * 7.0)
-			return _finish(twinkle, false)
+			return Synth.finish(twinkle, false)
 		"thunder":  # a crack, then a long low rumble rolling away
 			var m := roundi(2.8 * RATE)
-			var noise := _white(m, rng)
-			var crack := _band(noise, 900.0, 4000.0)
-			var rumble := _low(_low(noise, 160.0), 120.0)
+			var noise := Synth.white(m, rng)
+			var crack := Synth.band(noise, 900.0, 4000.0)
+			var rumble := Synth.low(Synth.low(noise, 160.0), 120.0)
 			for i in m:
 				var t := float(i) / RATE
 				var roll_away := 0.7 + 0.3 * sin(TAU * 1.7 * t)  # (it rolls)
 				noise[i] = crack[i] * exp(-t * 18.0) * 0.8 + rumble[i] * 6.0 * minf(1.0, t / 0.08) * exp(-t * 1.1) * roll_away
-			return _finish(noise, false)
+			return Synth.finish(noise, false)
 		"dun":  # the dramatic "dun dun DUN!" of a shock
 			var m := roundi(1.5 * RATE)
 			var hit := PackedFloat32Array()
@@ -646,7 +652,7 @@ static func make(sound: String) -> AudioStreamWAV:
 					for h in range(1, 7):
 						tone += sin(TAU * f * h * t) / h
 					hit[i] += tone * float(note[2]) * exp(-t * (5.0 if note[2] < 1.0 else 1.8))
-			return _finish(_low(hit, 2000.0), false)
+			return Synth.finish(Synth.low(hit, 2000.0), false)
 		"sad":  # a soft, falling "aww": three slow notes down
 			var m := roundi(1.6 * RATE)
 			var aww := PackedFloat32Array()
@@ -657,7 +663,7 @@ static func make(sound: String) -> AudioStreamWAV:
 					var t := float(i - start) / RATE
 					var f := float(note[1]) * (1.0 - 0.02 * minf(1.0, t))  # sagging a touch
 					aww[i] += (sin(TAU * f * t) + 0.3 * sin(TAU * f * 2.0 * t)) * minf(1.0, t / 0.04) * exp(-t * 2.2)
-			return _finish(aww, false)
+			return Synth.finish(aww, false)
 		"boing":  # a cartoon spring, for a laugh
 			var m := roundi(0.6 * RATE)
 			var spring := PackedFloat32Array()
@@ -668,7 +674,7 @@ static func make(sound: String) -> AudioStreamWAV:
 				var f := 180.0 + 220.0 * exp(-t * 6.0) * (1.0 + 0.5 * sin(TAU * 14.0 * t))
 				phase += TAU * f / RATE
 				spring[i] = (sin(phase) + 0.3 * sin(phase * 2.0)) * minf(1.0, t / 0.005) * exp(-t * 4.5)
-			return _finish(spring, false)
+			return Synth.finish(spring, false)
 		"click":  # the desk's buttons: a soft tick
 			var m := roundi(0.04 * RATE)
 			var tick := PackedFloat32Array()
@@ -676,7 +682,7 @@ static func make(sound: String) -> AudioStreamWAV:
 			for i in m:
 				var t := float(i) / RATE
 				tick[i] = (sin(TAU * 1800.0 * t) * 0.7 + rng.randf_range(-0.3, 0.3)) * exp(-t * 160.0)
-			return _finish(tick, false)
+			return Synth.finish(tick, false)
 		"pop":  # a bubbly cartoon pop: a quick upward blip
 			var m := roundi(0.22 * RATE)
 			var blip := PackedFloat32Array()
@@ -686,7 +692,7 @@ static func make(sound: String) -> AudioStreamWAV:
 				var t := float(i) / RATE
 				phase += TAU * (500.0 + 2600.0 * minf(1.0, t / 0.06)) / RATE
 				blip[i] = sin(phase) * minf(1.0, t / 0.004) * exp(-t * 22.0)
-			return _finish(blip, false)
+			return Synth.finish(blip, false)
 		"nyang":  # a cartoon "nyang!": short and bright
 			var m := roundi(0.4 * RATE)
 			var cry := PackedFloat32Array()
@@ -702,125 +708,5 @@ static func make(sound: String) -> AudioStreamWAV:
 				for h in range(1, 9):
 					voice += sin(phase * h) * (exp(-pow((h * f - formant) / 700.0, 2.0)) + 0.25 / h)
 				cry[i] = voice * minf(1.0, u / 0.05) * pow(1.0 - u, 0.7)
-			return _finish(cry, false)
-	return _finish(PackedFloat32Array([0.0, 0.0]), false)
-
-
-static func _white(n: int, rng: RandomNumberGenerator) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	out.resize(n)
-	for i in n:
-		out[i] = rng.randf_range(-1.0, 1.0)
-	return out
-
-
-## Deep, rumbly noise.
-static func _brown(n: int, rng: RandomNumberGenerator) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	out.resize(n)
-	var y := 0.0
-	for i in n:
-		y = y * 0.995 + rng.randf_range(-1.0, 1.0) * 0.05
-		out[i] = y
-	return out
-
-
-static func _low(x: PackedFloat32Array, hz: float) -> PackedFloat32Array:
-	var a := exp(-TAU * hz / RATE)
-	var out := PackedFloat32Array()
-	out.resize(x.size())
-	var y := 0.0
-	for i in x.size():
-		y = (1.0 - a) * x[i] + a * y
-		out[i] = y
-	return out
-
-
-static func _high(x: PackedFloat32Array, hz: float) -> PackedFloat32Array:
-	var low := _low(x, hz)
-	for i in x.size():
-		low[i] = x[i] - low[i]
-	return low
-
-
-static func _band(x: PackedFloat32Array, low_hz: float, high_hz: float) -> PackedFloat32Array:
-	return _low(_high(x, low_hz), high_hz)
-
-
-static func _abs(x: PackedFloat32Array) -> PackedFloat32Array:
-	for i in x.size():
-		x[i] = absf(x[i])
-	return x
-
-
-static func _scale(x: PackedFloat32Array, by: float) -> PackedFloat32Array:
-	for i in x.size():
-		x[i] *= by
-	return x
-
-
-static func _mix(a: PackedFloat32Array, a_level: float, b: PackedFloat32Array, b_level: float) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	out.resize(a.size())
-	for i in a.size():
-		out[i] = a[i] * a_level + b[i] * b_level
-	return out
-
-
-## Little bursts of noise at random (raindrops): count of them, each length samples long.
-static func _drops(n: int, rng: RandomNumberGenerator, count: float, length: int, quiet: float) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	out.resize(n)
-	for _drop in roundi(count):
-		var start := rng.randi_range(0, n - length - 1)
-		var amp := rng.randf_range(quiet, 1.0)
-		for j in length:
-			out[start + j] += rng.randf_range(-1.0, 1.0) * amp * exp(-4.0 * j / length)
-	return out
-
-
-## A talking voice's loudness over time: syllables, little gaps, and pauses between phrases.
-static func _syllables(n: int, rng: RandomNumberGenerator) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	out.resize(n)
-	var at := rng.randi_range(0, roundi(RATE * 0.5))
-	while at < n:
-		if rng.randf() < 0.15:
-			at += roundi(rng.randf_range(0.4, 1.2) * RATE)  # a pause
-			continue
-		var length := roundi(rng.randf_range(0.08, 0.25) * RATE)
-		var amp := rng.randf_range(0.5, 1.0)
-		for j in length:
-			if at + j < n:
-				out[at + j] = amp * pow(sin(PI * j / length), 2.0)
-		at += length + roundi(rng.randf_range(0.02, 0.08) * RATE)
-	return out
-
-
-## Into a playable sound: loops get their end faded into their start so they join up
-## without a click, and everything's brought to the same peak.
-static func _finish(x: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
-	if loop:
-		var fade := roundi(CROSSFADE_SECONDS * RATE)
-		var length := x.size() - fade
-		for i in fade:
-			var t := float(i) / fade
-			x[i] = x[i] * t + x[length + i] * (1.0 - t)
-		x.resize(length)
-	var peak := 0.0001
-	for v in x:
-		peak = maxf(peak, absf(v))
-	var data := PackedByteArray()
-	data.resize(x.size() * 2)
-	for i in x.size():
-		data.encode_s16(i * 2, clampi(roundi(x[i] / peak * 0.9 * 32767.0), -32768, 32767))
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = RATE
-	stream.stereo = false
-	stream.data = data
-	if loop:
-		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		stream.loop_begin = 0
-		stream.loop_end = x.size()
-	return stream
+			return Synth.finish(cry, false)
+	return Synth.finish(PackedFloat32Array([0.0, 0.0]), false)

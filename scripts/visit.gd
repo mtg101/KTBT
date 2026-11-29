@@ -82,6 +82,7 @@ const SeasonPage = preload("res://scripts/ui/season_page.gd")
 const ShowSetup = preload("res://scripts/ui/show_setup.gd")
 const Talk = preload("res://scripts/rules/talk.gd")
 const Text = preload("res://scripts/rules/text.gd")
+const SoundTest = preload("res://scripts/ui/sound_test.gd")
 const Art = preload("res://scripts/ui/art.gd")
 const PeopleArt = preload("res://scripts/ui/people_art.gd")
 const PortraitRules = preload("res://scripts/rules/portraits.gd")
@@ -467,6 +468,7 @@ var _try_again: Button  # only shown if the owner couldn't be invented
 var _leave_button: Button
 var _menu_buttons: VBoxContainer  # in the menu's Commands: Resume, closing the bar (then the crew's row, and Quit)
 var _menu_dim: ColorRect  # the screen dimmed behind the menu (a click on it closes the menu)
+var _sound_test: SoundTest  # Options → Sound test… (made the first time it's opened)
 var _quit_button: Button  # the menu's Quit game
 var _exit_dialog: ConfirmationDialog  # "The bar's still open": close up first, quit now, or keep playing
 var _quit_after_closing := false  # close up first, then quit: once tonight's written up
@@ -7214,6 +7216,14 @@ func _build_ui() -> void:
 	music.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	music_row.add_child(music)
 
+	var sound_test_button := Button.new()  # every sound by group, to listen to (ui/sound_test.gd)
+	sound_test_button.name = "SoundTestButton"
+	sound_test_button.text = "Sound test…"
+	sound_test_button.tooltip_text = Text.tip("Every sound in the game by group, each with a play button and what it's for: listen to them all in a minute.")
+	sound_test_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	sound_test_button.pressed.connect(_open_sound_test)
+	sound.add_child(sound_test_button)
+
 	# Godot's default tick boxes are dark: on this background an empty one disappears.
 	for toggle in [_reading_toggle, _sound_toggle, effects_toggle, _music_toggle, _bubbles_toggle, _captions_toggle]:
 		Ktv.light_ticks(toggle)
@@ -7484,11 +7494,29 @@ func _menu_group(options: VBoxContainer, title: String) -> VBoxContainer:
 	return group
 
 
+## Options → Sound test…: every sound by group, over the menu (ui/sound_test.gd).
+func _open_sound_test() -> void:
+	if _sound_test == null:
+		_sound_test = SoundTest.new()
+		_sound_test.z_index = 21  # (over the menu)
+		_sound_test.played.connect(func(sound: String): _stats.record_sound_test(sound))
+		add_child(_sound_test)
+	move_child(_sound_test, get_child_count() - 1)  # (last in the tree, so it gets the clicks)
+	_sound_test.visible = true
+	_sound_test.reset_size()
+	_sound_test.position = ((SCREEN - _sound_test.size) / 2).round()
+	_stats.record_sound_test()
+	DebugLog.say("Menu", "The sound test opened")
+
+
 ## The menu opens (Esc, or the top bar's button) or closes: in the middle of the screen, with
 ## the screen dimmed behind it.
 func _on_menu_toggled(on: bool) -> void:
 	_options_panel.visible = on
 	_menu_dim.visible = on
+	if not on and _sound_test != null and _sound_test.visible:  # (closing the menu closes the sound test too)
+		_sound_test.stop_sound()
+		_sound_test.visible = false
 	if on:
 		_update_crew()  # (whether the crew can take over now)
 		_options_panel.reset_size()

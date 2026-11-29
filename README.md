@@ -37,7 +37,7 @@ Night after night, the bar fills with characters who fit the hour: salarymen fle
 - **You're the PD:** the night runs itself, and you shape the episode without ever pausing it: follow someone with the camera (they get the airtime; the cat, or the owner, too), play plant cards from tonight's hand of six (a regular rung and asked down, a downpour, the power going, a word from the show's made-up sponsor…), type write-ins the AI answers (two a night: a cue card, an interview question, a text someone gets), give a big moment's caption its spin in five seconds (the AI's own, the flip, or a roast), pin up to three lines a night for the episode (they're its quote, the diary's, and "Previously on…"), and, the next day, step in to cut the episode (its title, scenes and cliffhanger) before "Previously on…" airs. Every episode gets its TV ratings at 3am, and good ones bring a few more customers; every eight make a season, and its verdict moves the show up or down a ladder from a phone stream to a network.
 - **The mood of a night:** lighter before midnight (teasing between friends, the owner's nagging, food fights, embarrassing stories), more open after it, and teasing that stays warm (see [CONCEPT.md](CONCEPT.md), "Cheeky, not 'bants'").
 - **Offline mode:** runs without the AI too.
-- **For testing:** a debug stats panel, nightly stats logs and night transcripts, and 950 automated tests (rules, prompts, asking the AI, offline mode, saves, stats, and whole visits, bars and nights played by clicking).
+- **For testing:** a debug stats panel, nightly stats logs and night transcripts, and 959 automated tests (rules, prompts, asking the AI, offline mode, saves, stats, and whole visits, bars and nights played by clicking).
 
 The bar runs itself; you play its PD. Talking to customers yourself comes later.
 
@@ -131,6 +131,10 @@ The bar runs itself; you play its PD. Talking to customers yourself comes later.
 | `scripts/sound/ambience.gd` | The tent's background sound: loops and one-off sounds made in code, following the scene |
 | `scripts/sound/cues.gd` | The cue table: which sound goes with what happens (each night event's here; captions', reactions' and cards' in their own tables), and the mix (the Effects slider, the pecking order, gaps, the tent and music ducking under a sting) |
 | `scripts/sound/music.gd` | The background music: Arirang, arranged in code, from the title screen on |
+| `scripts/sound/synth.gd` | The kit every sound is made from: noise, filters, a plucked string, bells, a voice, a buzzing motor, a sequencer, places to hear it from |
+| `scripts/sound/kit_sounds.gd` | A try-out of each of the kit's building blocks, with what it should measure |
+| `scripts/sound/sound_list.gd` | Every sound by group, with what it's for: the Sound test's list and the WAVs' |
+| `scripts/ui/sound_test.gd` | Options → Sound test: every sound with a play button |
 | `scripts/ui/art.gd` | The art arriving a piece at a time: `art/manifest.json` maps the game's facts to images, drawn in pixels; anything without one is drawn in code |
 | `scripts/ui/bubble.gd` | A speech bubble: over the speaker, who it's to, a line to the listener, and long lines a page at a time |
 | `scripts/ui/caption.gd` | A Korean TV caption: Hangul over a coloured English tag, popping in and fading |

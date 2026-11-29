@@ -93,6 +93,7 @@ var crew_run := {}
 ## "compact" (as it is: set as the night opens, then as it's changed)}.
 var transcript_use := {}
 var esc_menu := 0  # times the Esc menu was opened tonight
+var sound_test := {"opened": 0, "played": {}}  # the Sound test (Options): opened, and each sound played from it
 var quit_asked := {}  # quitting with the bar open (the window's ✕ or the menu's Quit game): "asked" and the answer ("close_up_first", "quit_now", "kept_playing") -> times
 var ratings_before: Array = []
 var arrived := 0
@@ -524,6 +525,14 @@ func record_esc_menu() -> void:
 	esc_menu += 1
 
 
+## The Sound test opened (sound "") or a sound played from it.
+func record_sound_test(played: String = "") -> void:
+	if played == "":
+		sound_test["opened"] = int(sound_test["opened"]) + 1
+	else:
+		sound_test["played"][played] = int(sound_test["played"].get(played, 0)) + 1
+
+
 ## Quitting with the bar open: "asked" (the dialog came up), then what was chosen.
 func record_quit(what: String) -> void:
 	quit_asked[what] = int(quit_asked.get(what, 0)) + 1
@@ -535,7 +544,17 @@ func esc_menu_text() -> String:
 	if not quit_asked.is_empty():
 		quit = " · quitting with the bar open: asked %d (closed up first %d, quit now %d, kept playing %d)" % [int(quit_asked.get("asked", 0)),
 			int(quit_asked.get("close_up_first", 0)), int(quit_asked.get("quit_now", 0)), int(quit_asked.get("kept_playing", 0))]
-	return "Esc menu opened %d%s" % [esc_menu, quit]
+	var tried := ""
+	if int(sound_test["opened"]) > 0:
+		var heard: Dictionary = sound_test["played"]
+		var total := 0
+		for sound_name in heard:
+			total += int(heard[sound_name])
+		var names := heard.keys()
+		names.sort_custom(func(x, y): return int(heard[x]) > int(heard[y]) or (int(heard[x]) == int(heard[y]) and str(x) < str(y)))
+		tried = " · sound test opened %d, played %d%s" % [int(sound_test["opened"]), total,
+			(" (" + ", ".join(PackedStringArray(names.map(func(each): return "%s %d" % [each, int(heard[each])]))) + ")") if total > 0 else ""]
+	return "Esc menu opened %d%s%s" % [esc_menu, quit, tried]
 
 
 ## Someone a card had just happened to, turned to first.
@@ -1393,7 +1412,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", "")},
 		"pocha_life": {"rituals": rituals.duplicate(), "table_games": table_games(), "double_takes": [int(hints_given.get("stunned", 0)), int(hints_taken.get("stunned", 0))],
 			"hwaiting_chorus": int(event_counts.get("cheered_on", 0)), "first_snow": int(event_counts.get("first_snow", 0)) > 0},
-		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate()},
+		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "sound_test": sound_test.duplicate(true)},
 			"noticed_camera": [int(hints_given.get("camera", 0)), int(hints_taken.get("camera", 0))]},
 		"menu": {"chosen_by": story.get("menu_by", ""), "its_own": story.get("menu_own", []), "board_opened": menu_opened,
 			"signatures": signature_orders(), "signatures_by": story.get("signatures_by", ""), "change": story.get("menu_change", {})},

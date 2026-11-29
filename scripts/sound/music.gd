@@ -105,6 +105,18 @@ func _process(delta: float) -> void:
 		_wait = randf_range(GAP.x, GAP.y)
 
 
+## The tune, made once (waiting for the worker thread if it's still being made): the Sound
+## test and tools/export_sounds.gd ask for it by name (sound/sound_list.gd).
+static func tune() -> AudioStreamWAV:
+	if _tune == null and _task != -1:
+		var task := _task
+		_task = -1
+		WorkerThreadPool.wait_for_task_completion(task)
+	if _tune == null:
+		_tune = make_tune()
+	return _tune
+
+
 ## The tune as one sound: the melody twice, plucked, with a low string on each bar's first
 ## beat and a soft drone underneath (coming in on the second time through).
 static func make_tune() -> AudioStreamWAV:

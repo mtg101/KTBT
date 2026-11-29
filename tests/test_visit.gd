@@ -2051,6 +2051,15 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	assert_int(int(scene._stats.sound["played"]["cash"])).is_equal(1)
 	await _click(runner, runner.find_child("OptionsButton") as Button)
 	assert_int(int(scene._stats.sound["played"].get("click", 0))).is_greater_equal(1)
+	(runner.find_child("SoundTestButton") as Button).pressed.emit()  # Options → Sound test…: over the menu, counted
+	var sound_test := runner.find_child("SoundTest") as Control
+	assert_bool(sound_test != null and sound_test.visible).is_true()
+	(sound_test.find_child("Play_rain", true, false) as Button).pressed.emit()
+	assert_int(int(scene._stats.sound_test["opened"])).is_equal(1)
+	assert_int(int(scene._stats.sound_test["played"]["rain"])).is_equal(1)
+	scene._options_button.button_pressed = true  # (closing the menu closes it too)
+	scene._options_button.button_pressed = false
+	assert_bool(sound_test.visible).is_false()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Ambience.settings_path))
 
 
