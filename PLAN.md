@@ -5,24 +5,14 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 ## Next stages
 
 ### Issues
-- **end of night faces brings system to its knees**
-  - while faces are created at end of the night just using chrome or scrolling vscode is reaaaaly slow and stuttery - don't even think about trying to watch netflix while you wait!
-    - ok last run it didn't nobble the machine so much, but still ate into system ram and was slow and all the rest
-    - but often the slowdowns happen if you let faces run
-  - and it takes ages - feels like over 10mins as the estimate keeps creeping up - 5mins left on image 5/10...
-  - oh and once again it's grabbed like 10gig of system ram...
-  - is ollama really freeing up it's mem?
-  - or is comfyui just yoloing into system ram anyway?
-  - you suggested before using nvidia settings to stop it using system ram but if i'm pretending to release this game... part of the install can't be "go to you nvidia settings and run...."
-  - oh wow it's now on picture 11 of about 11!?
-  - even if we get it playing nicely... 
-    - it's still going to be minutes... 
-    - let's allow the user to 'do it another time' and keep what's been done so far
-    - also it might help if you could see the images as they're generated (step in as pd to view the shoot?)
-- **startup of bar is stuttery**
-  - need to profile why
-  - oh and stays sturry for a while if you skip, so feels like it some startup code that drags everything?
-
+- **end of night faces: try a night with the fixes (29 Nov)**, then what's left
+  - check the night's stats and notes: "memory switches on" (or REFUSED: then the text encoder's 16-bit file wants swapping for an 8-bit one instead), "Ollama let go in Ns", and the mood pictures back to a few seconds each
+  - let the user 'do it another time' and keep what's been done so far
+  - see the images as they're generated (step in as PD to view the shoot?)
+- **startup of bar is stuttery: try it with the sounds pre-rendered (29 Nov)**
+  - if it still stutters, profile it: the 63 mood pictures read in at the start (about a second), shaders compiling the first time they're drawn, Ollama warming up at the same time
+- **mars tune sounds... wrong time signature?**
+  - something's off about it
 
 ### Tooling
 

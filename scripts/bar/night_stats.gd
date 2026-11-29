@@ -1357,6 +1357,8 @@ static func after_closing_text(after: Dictionary) -> String:
 ## Faces of their own's TV moods made tonight: kept, the calm face's, who's still to do.
 static func moods_text(moods: Dictionary) -> String:
 	var left := (", %d still to do" % int(moods["left"])) if int(moods.get("left", 0)) > 0 else ""
+	if int(moods.get("given_up", 0)) > 0:  # (tried visit.gd MOOD_NIGHTS nights, scoring badly: the calm face's for good)
+		left = ", %d given up for good" % int(moods["given_up"]) + left
 	return "their moods: %d kept, %d the calm face's%s (%s)" % [int(moods.get("kept", 0)), int(moods.get("stood_in", 0)), left, ", ".join(PackedStringArray(moods.get("names", [])))]
 
 
@@ -1385,6 +1387,10 @@ static func comfy_text(faces: Dictionary, rounds: String = "") -> String:
 	var start := (" in %.1fs" % (int(faces["start_ms"]) / 1000.0)) if faces.has("start_ms") and comfy.begins_with(" · ComfyUI started") else ""  # (process started to answering)
 	if start != "":
 		comfy = comfy.replace(" · ComfyUI started", " · ComfyUI started" + start)
+	if faces.has("switches") and comfy.begins_with(" · ComfyUI started"):  # (its memory switches: portrait_maker.gd MEMORY_SWITCHES)
+		comfy += " (memory switches %s)" % ("on" if str(faces["switches"]) == "on" else "REFUSED: started without them")
+	if faces.has("ollama_gone"):  # (Ollama asked to let go of the GPU first: ai.gd let_go)
+		comfy += " · Ollama %s" % (("let go in %.1fs" % (int(faces.get("ollama_ms", 0)) / 1000.0)) if bool(faces["ollama_gone"]) else "STILL LOADED after %.0fs" % (int(faces.get("ollama_ms", 0)) / 1000.0))
 	if bool(faces.get("early", false)):  # (started while the bar was made: portrait_maker.gd launch)
 		comfy += " · started early, %.1fs waited for it" % (int(faces.get("waited_ms", 0)) / 1000.0)
 	var took := (" · %ds" % int(faces["seconds"])) if faces.has("seconds") else ""
@@ -1431,7 +1437,16 @@ func sound_text() -> String:
 		int(sound.get("ducked", 0)), int(sound.get("cut", 0)), int(sound.get("delayed", 0)), dropped_all,
 		(" (%s)" % ", ".join(PackedStringArray(dropped.keys().map(func(why): return "%s %d" % [{"busy": "a bigger one playing", "repeat": "the same again", "gap": "too many at once"}.get(why, why), int(dropped[why])])))) if dropped_all > 0 else "",
 		silent_all, (" (%s)" % ", ".join(PackedStringArray(silent.slice(0, 6).map(func(kind): return "%s %d" % [kind, int(event_counts[kind])])))) if silent_all > 0 else ""] + ((" · power cuts in silence %d" % int(sound["power_cut"])) if int(sound.get("power_cut", 0)) > 0 else "")
-	return said + card_sounds_text(sound) + music_text(sound.get("music", {}))
+	return said + sound_files_text(sound.get("files", {})) + card_sounds_text(sound) + music_text(sound.get("music", {}))
+
+
+## The Sound line's part on the sounds' files (sound/sound_files.gd counts): " · sounds from files 120 (0.4s), made in code 0".
+static func sound_files_text(files: Dictionary) -> String:
+	if files.is_empty():
+		return ""
+	var missing: Array = files.get("missing", [])
+	return " · sounds from files %d (%.1fs), made in code %d%s" % [int(files.get("files", 0)), int(files.get("ms", 0)) / 1000.0, int(files.get("made", 0)),
+		(" (%s)" % ", ".join(PackedStringArray(missing.slice(0, 6)))) if not missing.is_empty() else ""]
 
 
 ## The cards that play for more than a moment (sound/ambience.gd ring_phone, noraebang_doors),

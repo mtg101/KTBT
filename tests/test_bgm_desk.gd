@@ -5,6 +5,7 @@ extends GdUnitTestSuite
 ## made ahead on the worker thread, greyed out until it's ready, never made twice.
 
 const BgmDesk = preload("res://scripts/bar/bgm_desk.gd")
+const Hooks = preload("res://scripts/test_hooks.gd")
 const Tunes = preload("res://scripts/sound/tunes.gd")
 const Autopilot = preload("res://scripts/bar/autopilot.gd")
 const NightStats = preload("res://scripts/bar/night_stats.gd")
@@ -119,6 +120,7 @@ func test_the_crew_have_the_desk() -> void:
 ## waited for rather than made twice.
 func test_a_tune_made_ahead_is_ready_without_being_made_on_the_spot() -> void:
 	var desk := _desk()
+	Hooks.no_sound_files = true  # (as a tune with no file yet: sound/sound_files.gd)
 	Music._made_tunes.erase("happy_birthday")
 	Music.make_ahead(["happy_birthday", "no_such_tune"])
 	assert_bool(Music.is_making("happy_birthday")).is_true()
@@ -147,6 +149,12 @@ func test_a_tune_made_ahead_is_ready_without_being_made_on_the_spot() -> void:
 	while Music.is_making("happy_birthday"):
 		await get_tree().process_frame
 	assert_object(Music.tune_called("happy_birthday")).is_not_null()
+	Hooks.no_sound_files = false
+	Music._made_tunes.erase("happy_birthday")  # (with its file: read at once, never made)
+	Music.make_ahead(["happy_birthday"])
+	assert_bool(Music.is_making("happy_birthday")).is_false()
+	assert_bool(Music.is_ready("happy_birthday")).is_true()
+	assert_str("\n".join(PackedStringArray(_notes("  Tunes: ")))).contains("read 1 from their files")
 
 
 ## The autopilot PD: no pick before the first card's time or after 3am, none while a tune's

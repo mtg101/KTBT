@@ -14,6 +14,7 @@ extends Node
 
 const Tunes = preload("res://scripts/sound/tunes.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
+const SoundFiles = preload("res://scripts/sound/sound_files.gd")
 
 const BUS := "Music"
 const RATE := 22050
@@ -79,7 +80,9 @@ func _ready() -> void:
 	_over_player.bus = BUS
 	add_child(_over_player)
 	if _tune == null and _task == -1:
-		_task = WorkerThreadPool.add_task(func(): _tune = make_tune())
+		_tune = SoundFiles.read("arirang")  # (pre-rendered: sound/sound_files.gd)
+		if _tune == null:
+			_task = WorkerThreadPool.add_task(func(): _tune = make_tune())
 	make_ahead(Tunes.TUNES.keys())  # (the PD's desk picks from them all: made now, never when first picked)
 
 
@@ -239,15 +242,24 @@ func event(kind: String, facts: Dictionary = {}, _about: Variant = null, _spot: 
 		over(str(song["tune"]), str(song.get("why", kind)))
 
 
-## Tunes made ahead, each its own task on the worker thread (low priority), so the PD's desk
-## never makes one on the spot (a long one froze the night for seconds): the ones not made yet
-## and not already being made. Logged; collect_ahead picks them up as they're done.
+## Tunes ready ahead, so the PD's desk never makes one on the spot (a long one froze the night
+## for seconds): read from their pre-rendered files (sound/sound_files.gd), and only one with no
+## file made in code, as its own task on the worker thread; the ones not ready yet and not
+## already being made. Logged; collect_ahead picks the made ones up as they're done.
 static func make_ahead(names: Array) -> void:
 	var started := 0
+	var read := 0
+	var reading := Time.get_ticks_msec()
 	for each in names:
 		var tune_name := str(each)
 		if _made_tunes.has(tune_name) or _making.has(tune_name) or not Tunes.TUNES.has(tune_name):
 			continue
+		var from_file := SoundFiles.read(tune_name)
+		if from_file != null:
+			_made_tunes[tune_name] = from_file
+			read += 1
+			continue
+		SoundFiles.note_made(tune_name)
 		var box := [null, 0]  # (the worker fills it in; read only once its task is done)
 		var task := WorkerThreadPool.add_task(func():
 			var began := Time.get_ticks_msec()
@@ -255,8 +267,10 @@ static func make_ahead(names: Array) -> void:
 			box[1] = Time.get_ticks_msec() - began)
 		_making[tune_name] = {"task": task, "box": box}
 		started += 1
+	if read > 0:
+		DebugLog.say("Tunes", "read %d from their files in %.2fs" % [read, (Time.get_ticks_msec() - reading) / 1000.0])
 	if started > 0:
-		DebugLog.say("Tunes", "making %d ahead on the worker thread" % started)
+		DebugLog.say("Tunes", "making %d ahead on the worker thread (no file)" % started)
 
 
 ## The tunes made ahead that are done, moved in with the rest (each frame, and before one's
@@ -300,6 +314,10 @@ static func tune_called(tune_name: String) -> AudioStreamWAV:
 		var waited := Time.get_ticks_msec()
 		_take_ahead(tune_name)
 		DebugLog.say("Tunes", "waited %.2fs for %s (still being made ahead)" % [(Time.get_ticks_msec() - waited) / 1000.0, tune_name])
+	if not _made_tunes.has(tune_name) and Tunes.TUNES.has(tune_name):
+		var from_file := SoundFiles.read(tune_name)
+		if from_file != null:
+			_made_tunes[tune_name] = from_file
 	if not _made_tunes.has(tune_name):
 		var started := Time.get_ticks_msec()
 		_made_tunes[tune_name] = Tunes.make(tune_name)
@@ -315,6 +333,8 @@ static func tune() -> AudioStreamWAV:
 		var task := _task
 		_task = -1
 		WorkerThreadPool.wait_for_task_completion(task)
+	if _tune == null:
+		_tune = SoundFiles.read("arirang")
 	if _tune == null:
 		_tune = make_tune()
 	return _tune

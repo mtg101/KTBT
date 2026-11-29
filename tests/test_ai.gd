@@ -181,3 +181,13 @@ func test_no_warm_up_when_offline() -> void:
 
 func _stopped(error: String) -> bool:
 	return preload("res://scripts/ai/ollama_client.gd").stopped_mid_reply(error)
+
+
+## Letting the GPU go waits for Ollama to really unload the model: its loaded models (/api/ps)
+## read for ours (with or without ":latest"), and any other model still on the GPU named.
+func test_letting_go_reads_ollama_s_loaded_models() -> void:
+	var ps := {"models": [{"name": "qwen3:8b", "size_vram": 6000000000}, {"name": "nomic-embed-text:latest", "size_vram": 300000000}, {"name": "llama3:latest", "size_vram": 0}]}
+	assert_dict(Ai.still_loaded(ps, "qwen3:8b")).is_equal({"ours": true, "others": ["nomic-embed-text:latest"]})
+	assert_dict(Ai.still_loaded({"models": [{"model": "gemma3:latest", "size_vram": 1}]}, "gemma3")).is_equal({"ours": true, "others": []})
+	assert_dict(Ai.still_loaded({"models": []}, "qwen3:8b")).is_equal({"ours": false, "others": []})
+	assert_dict(Ai.still_loaded(null, "qwen3:8b")).is_equal({"ours": false, "others": []})

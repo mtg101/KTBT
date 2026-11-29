@@ -88,6 +88,9 @@ static var own_moods := true
 ## How well a mood's best seed must score to be kept (NAN: visit.gd MOOD_CLEAN_ENOUGH): tests set
 ## INF (any) or -INF (none).
 static var mood_clean_enough := NAN
+## Every sound made in code, as if none had its file (sound/sound_files.gd): the made-ahead
+## tunes' tests.
+static var no_sound_files := false
 ## The test's pictures' splits, kept for the whole run (ai/portrait_maker.gd _split): never cleared
 ## between tests, since the same picture always splits the same. Only used with fake_comfy.
 static var kept_splits := {}
@@ -145,6 +148,7 @@ static func for_tests(saves: String, stats: String, transcripts: String) -> void
 	clean_enough = NAN
 	own_moods = false
 	mood_clean_enough = NAN
+	no_sound_files = false
 	titles = false
 	socials = false
 	viewers = false
@@ -197,6 +201,7 @@ static func restore() -> void:
 	clean_enough = NAN
 	own_moods = true
 	mood_clean_enough = NAN
+	no_sound_files = false
 	titles = true
 	socials = true
 	viewers = true

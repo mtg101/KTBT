@@ -406,6 +406,13 @@ func test_after_closing_faces_of_their_own_get_their_tv_moods() -> void:
 	assert_bool((regulars[1]["face"]["moods"] as Dictionary).has("shock")).is_false()
 	assert_str(scene._stats.panel_text(0, 0)).contains("their moods: 0 kept, 1 the calm face's (%s 0 (1 the calm face's))" % regulars[1]["name"])
 	assert_int(scene._faces_wanting_moods().size()).is_equal(1)  # (again next time)
+	assert_int(int(regulars[1]["face"]["mood_tries"]["shock"])).is_equal(1)
+	# Scoring badly a second night: the calm face stands in for good, not tried again.
+	await scene._faces_after_closing()
+	assert_int(int(regulars[1]["face"]["mood_tries"]["shock"])).is_equal(2)
+	assert_str(scene._stats.panel_text(0, 0)).contains("their moods: 0 kept, 1 the calm face's, 1 given up for good (")
+	assert_int(scene._faces_wanting_moods().size()).is_equal(0)
+	(regulars[1]["face"] as Dictionary).erase("mood_tries")  # (tried again from here on)
 	scene._faces_kept[str(regulars[1]["name"])] = {"key": str(regulars[1]["face"]["key"]), "look": regulars[1]["look"]}
 	assert_str(str(scene._tv_face(str(regulars[1]["name"]), "shock")["how"])).is_equal("stood_in")
 	# Three to do: the owner first, two a gap, the third the night after.

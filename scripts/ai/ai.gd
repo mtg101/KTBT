@@ -15,10 +15,12 @@ signal offline_started(reason: String)
 const OllamaClient = preload("res://scripts/ai/ollama_client.gd")
 const CannedAi = preload("res://scripts/ai/canned_ai.gd")
 const AiSettings = preload("res://scripts/ai/ai_settings.gd")
+const DebugLog = preload("res://scripts/debug_log.gd")
 
 @export var max_attempts := 3
 ## In "auto" mode, how long to wait for Ollama to answer "are you there?" before going offline.
 const SERVER_CHECK_SECONDS := 3.0
+const LET_GO_SECONDS := 10  # let_go: how long Ollama's given to unload the model before the faces go ahead anyway
 
 ## Test hook: behave as if Ollama can't be reached, instantly. Leave alone otherwise.
 static var simulate_unreachable := false
@@ -28,6 +30,8 @@ static var canned_think_seconds := 0.0
 
 ## Why the last ask_json() call failed, in plain words.
 var last_error := ""
+## The last let_go: whether Ollama really unloaded the model, and how long it took.
+var last_let_go := {}
 ## True when replies come from the canned AI rather than the LLM.
 var offline := false
 ## Why we're offline: chosen in the settings, or why Ollama failed.
@@ -195,18 +199,64 @@ func warm_up() -> Dictionary:
 
 
 ## Lets the GPU go: asks Ollama to unload the model now (keep_alive 0), so the image model has
-## the GPU to itself (ai/portrait_maker.gd); the next ask loads it again. Whether Ollama said
-## yes (false offline, or if it didn't answer). Use with await.
+## the GPU to itself (ai/portrait_maker.gd); the next ask loads it again. Ollama says yes before
+## it's unloaded, so its loaded models (/api/ps) are asked after until ours has gone, up to
+## LET_GO_SECONDS (29 Nov: ComfyUI loading beside a model still there spilled into the PC's RAM).
+## Whether Ollama said yes (false offline, or if it didn't answer); last_let_go says if it went
+## ("ollama_gone", "ollama_ms", "others": other models still on the GPU), for the faces' stats.
+## Use with await.
 func let_go() -> bool:
+	last_let_go = {}
 	if offline or simulate_unreachable:
 		return false
-	var http := HTTPRequest.new()
-	http.timeout = SERVER_CHECK_SECONDS * 4.0
-	add_child(http)
-	var body := JSON.stringify({"model": str(settings["model"]), "keep_alive": 0})
-	var done := false
-	if http.request(str(settings["server"]) + "/api/generate", PackedStringArray(["Content-Type: application/json"]), HTTPClient.METHOD_POST, body) == OK:
-		var result: Array = await http.request_completed
-		done = result[0] == HTTPRequest.RESULT_SUCCESS and result[1] == 200
-	http.queue_free()
+	var began := Time.get_ticks_msec()
+	var model := str(settings["model"])
+	var body := JSON.stringify({"model": model, "keep_alive": 0})
+	var reply := await _ask_server("/api/generate", HTTPClient.METHOD_POST, body, SERVER_CHECK_SECONDS * 4.0)
+	var done := bool(reply[0])
+	if not done:
+		return false
+	var loaded := {"ours": true, "others": []}
+	while Time.get_ticks_msec() - began < LET_GO_SECONDS * 1000:
+		var listing := await _ask_server("/api/ps", HTTPClient.METHOD_GET, "", SERVER_CHECK_SECONDS)
+		if not bool(listing[0]):
+			break
+		loaded = still_loaded(listing[1], model)
+		if not bool(loaded["ours"]) or not is_inside_tree():
+			break
+		await get_tree().create_timer(0.5).timeout
+	last_let_go = {"ollama_gone": not bool(loaded["ours"]), "ollama_ms": Time.get_ticks_msec() - began, "others": loaded["others"]}
+	DebugLog.say("AI", "Ollama %s%s" % [("let go of %s in %.1fs" % [model, int(last_let_go["ollama_ms"]) / 1000.0]) if bool(last_let_go["ollama_gone"]) else "STILL HAD %s on the GPU after %.0fs" % [model, int(last_let_go["ollama_ms"]) / 1000.0],
+		(" · still on the GPU: " + ", ".join(PackedStringArray(loaded["others"]))) if not (loaded["others"] as Array).is_empty() else ""])
 	return done
+
+
+## From Ollama's /api/ps reply (its loaded models): whether this model's still loaded ("ours"),
+## and the other models with something on the GPU ("others": their names).
+static func still_loaded(ps: Variant, model: String) -> Dictionary:
+	var ours := false
+	var others := []
+	var models = ps.get("models", []) if ps is Dictionary else []
+	for each in (models if models is Array else []):
+		if not each is Dictionary:
+			continue
+		var tag := str(each.get("name", each.get("model", "")))
+		if tag == model or tag.trim_suffix(":latest") == model.trim_suffix(":latest"):
+			ours = true
+		elif int(each.get("size_vram", 0)) > 0:
+			others.append(tag)
+	return {"ours": ours, "others": others}
+
+
+## A request to the Ollama server: [answered with 200, the reply's JSON (or null)]. Use with await.
+func _ask_server(path: String, method: int, body: String, seconds: float) -> Array:
+	var http := HTTPRequest.new()
+	http.timeout = seconds
+	add_child(http)
+	var answer := [false, null]
+	if http.request(str(settings["server"]) + path, PackedStringArray(["Content-Type: application/json"]), method, body) == OK:
+		var result: Array = await http.request_completed
+		if result[0] == HTTPRequest.RESULT_SUCCESS and result[1] == 200:
+			answer = [true, JSON.parse_string((result[3] as PackedByteArray).get_string_from_utf8())]
+	http.queue_free()
+	return answer

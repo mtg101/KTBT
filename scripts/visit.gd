@@ -87,6 +87,7 @@ const ShowSetup = preload("res://scripts/ui/show_setup.gd")
 const Talk = preload("res://scripts/rules/talk.gd")
 const Text = preload("res://scripts/rules/text.gd")
 const SoundTest = preload("res://scripts/ui/sound_test.gd")
+const SoundFiles = preload("res://scripts/sound/sound_files.gd")
 const Art = preload("res://scripts/ui/art.gd")
 const PeopleArt = preload("res://scripts/ui/people_art.gd")
 const PortraitRules = preload("res://scripts/rules/portraits.gd")
@@ -1364,6 +1365,7 @@ func _start_night() -> void:
 	_moment_icon = ""  # (tonight's weather icon logged and counted afresh, with tonight's stats)
 	_ambience.counts = _stats.sound  # (tonight's cues counted in tonight's stats)
 	_music.counts = _stats.sound["music"]  # (and tonight's tunes over the music)
+	_stats.sound["files"] = SoundFiles.counts  # (the sounds read from their files, or made: since the game started)
 	_zoomed_tonight = false
 	var owner_hover := (_owner_node.get_node_or_null("Hover") as PortraitHover) if is_instance_valid(_owner_node) else null
 	if owner_hover != null and owner_hover.picked_how != "":  # (their face came as the bar opened, before tonight's stats: counted in them too)
@@ -5800,6 +5802,7 @@ func _cast_owner_face() -> void:
 		_maker = PortraitMaker.new()
 		add_child(_maker)
 	var problem: String = await _maker.open()
+	_maker.counts.merge(_ai.last_let_go, true)  # (whether Ollama really let go of the GPU first: ai.gd let_go)
 	_comfy_open = problem == ""
 	if _comfy_open and not _closed():
 		await _shoot_owner()
@@ -6037,6 +6040,7 @@ func _faces_after_closing() -> void:
 		add_child(_maker)
 		_maker.picture_done.connect(_picture_backstage)
 		var problem: String = await _maker.open()
+		_maker.counts.merge(_ai.last_let_go, true)  # (whether Ollama really let go of the GPU first: ai.gd let_go)
 		_backstage_plan["since"] = Time.get_ticks_msec()
 		_tell_backstage()
 		if problem == "" and not _closed():
@@ -6124,12 +6128,22 @@ const MOOD_SEEDS := 2  # pictures of a mood at most: the second only if the firs
 ## The art tool's own line for "looks like someone else"; the library's 882 picks all scored
 ## under it (median about 0.1, the worst 0.56: shock).
 const MOOD_CLEAN_ENOUGH := 0.6
+## Nights a mood's tried, its best scoring worse than MOOD_CLEAN_ENOUGH, before the calm face
+## stands in for good (the face's "mood_tries"): 29 Nov, Lee Tae-hyun's seven moods all scored
+## over 1.0 every night, 14 pictures a night for nothing. A night nothing came out isn't counted.
+const MOOD_NIGHTS := 2
 
 
-## The moods a face of their own hasn't got yet (all of REACTIONS for a new one).
+## The moods a face of their own hasn't got yet (all of REACTIONS for a new one), but for those
+## given up on (tried MOOD_NIGHTS nights, scoring badly: the calm face stands in for good).
 func _moods_wanting(face: Dictionary) -> Array:
-	var got = face.get("moods", {})
-	return Captions.REACTIONS.keys().filter(func(mood): return not (got is Dictionary and (got as Dictionary).has(mood)))
+	var got: Dictionary = face.get("moods", {}) if face.get("moods", {}) is Dictionary else {}
+	var tries: Dictionary = face.get("mood_tries", {}) if face.get("mood_tries", {}) is Dictionary else {}
+	var wanting := []
+	for mood in Captions.REACTIONS.keys():
+		if not got.has(mood) and int(tries.get(mood, 0)) < MOOD_NIGHTS:
+			wanting.append(mood)
+	return wanting
 
 
 ## Who's got a face of their own still without some of its moods: the owner first, then the
@@ -6169,6 +6183,7 @@ func _make_moods(people: Array) -> Dictionary:
 		story["people"] = int(story["people"]) + 1
 		story["kept"] = int(story["kept"]) + int(got["kept"])
 		story["stood_in"] = int(story["stood_in"]) + int(got["stood_in"])
+		story["given_up"] = int(story.get("given_up", 0)) + int(got["given_up"])
 		story["names"].append("%s %d%s" % [str(each["person"].get("name", "?")), int(got["kept"]), (" (%d the calm face's)" % int(got["stood_in"])) if int(got["stood_in"]) > 0 else ""])
 	_typing_label.text = ""
 	if int(story["left"]) > 0:
@@ -6191,9 +6206,10 @@ func _make_moods_for(person: Dictionary, tag: String, is_owner: bool) -> Diction
 	var most: float = MOOD_CLEAN_ENOUGH if is_nan(Hooks.mood_clean_enough) else Hooks.mood_clean_enough
 	var made: Dictionary = await _maker.redraw(calm.get_image() if calm != null else null, tag, bool(person.get("look", {}).get("glasses", false)), wanted, MOOD_SEEDS, _casting_seed(), most)
 	if _closed():
-		return {"kept": 0, "stood_in": wanted.size()}
+		return {"kept": 0, "stood_in": wanted.size(), "given_up": 0}
 	var moods: Dictionary = (face.get("moods", {}) as Dictionary).duplicate() if face.get("moods", {}) is Dictionary else {}
-	var got := {"kept": 0, "stood_in": 0}
+	var got := {"kept": 0, "stood_in": 0, "given_up": 0}
+	var tries: Dictionary = (face.get("mood_tries", {}) as Dictionary).duplicate() if face.get("mood_tries", {}) is Dictionary else {}
 	for mood in wanted:
 		var pick: Dictionary = made.get(mood, {})
 		var why := ""
@@ -6215,8 +6231,16 @@ func _make_moods_for(person: Dictionary, tag: String, is_owner: bool) -> Diction
 				DebugLog.say("Faces", "%s, %s: seed %d kept (score %.3f)" % [who, mood, int(pick["seed"]), float(pick["score"])])
 				continue
 		got["stood_in"] = int(got["stood_in"]) + 1
-		DebugLog.say("Faces", "%s, %s: the calm face stands in, tried again another night: %s" % [who, mood, why])
+		if why.begins_with("the best scored"):  # (scored badly: counted against the face; nothing coming out isn't)
+			tries[mood] = int(tries.get(mood, 0)) + 1
+		if int(tries.get(mood, 0)) >= MOOD_NIGHTS:
+			got["given_up"] = int(got["given_up"]) + 1
+			DebugLog.say("Faces", "%s, %s: the calm face stands in for good, %d nights scoring badly: %s" % [who, mood, int(tries[mood]), why])
+		else:
+			DebugLog.say("Faces", "%s, %s: the calm face stands in, tried again another night: %s" % [who, mood, why])
 	face["moods"] = moods
+	if not tries.is_empty():
+		face["mood_tries"] = tries
 	if is_owner and Game.bar.get("owner", {}) is Dictionary:
 		Game.bar["owner"]["face"] = face.duplicate(true)  # (the bar's copy of the owner)
 	PeopleArt.forget_moods(key)  # (any mood looked up before it was made: null, kept)
@@ -6308,6 +6332,7 @@ func _recast_regular(id: String) -> void:
 		_maker = PortraitMaker.new()
 		add_child(_maker)
 		problem = await _maker.open()
+		_maker.counts.merge(_ai.last_let_go, true)  # (whether Ollama really let go of the GPU first: ai.gd let_go)
 	var photos: Array = []
 	if problem == "" and _maker != null:
 		var look: Dictionary = regular.get("look", {})

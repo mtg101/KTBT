@@ -17,6 +17,7 @@ const CardSounds = preload("res://scripts/sound/card_sounds.gd")
 const NightSounds = preload("res://scripts/sound/night_sounds.gd")
 const TvSounds = preload("res://scripts/sound/tv_sounds.gd")
 const Synth = preload("res://scripts/sound/synth.gd")
+const SoundFiles = preload("res://scripts/sound/sound_files.gd")
 
 ## Test hooks: false makes no sound at all (nothing is made or played); and where the
 ## Sound on/off setting is kept.
@@ -585,7 +586,7 @@ static func _effects_bus() -> int:
 func _build() -> void:
 	for sound in OpeningSounds.SOUNDS.keys() + SOUNDS.keys() + STINGS.keys() + LOOPS.keys():  # (the opening's first: it plays while the rest are made)
 		if not _made.has(sound):
-			_made[sound] = make(sound)
+			_made[sound] = made(sound)
 			if not is_inside_tree():
 				return
 			await get_tree().process_frame
@@ -604,13 +605,18 @@ func _build() -> void:
 	_built = true
 	for sound in NightSounds.SOUNDS.keys() + CardSounds.SOUNDS.keys():  # (the busier night's and the PD's cards' last: none's played before the night's started)
 		if not _made.has(sound):
-			_made[sound] = make(sound)
+			_made[sound] = made(sound)
 			if not is_inside_tree():
 				return
 			await get_tree().process_frame
 
 
 # --- Making the sounds ------------------------------------------------------------------
+
+## A sound to play: its pre-rendered file (sound/sound_files.gd), or made in code if it has none.
+static func made(sound: String) -> AudioStreamWAV:
+	return SoundFiles.read_or_make(sound, func(): return make(sound), LOOPS.has(sound))
+
 
 ## One sound, made from scratch.
 ## Each is a recipe of the kit's building blocks (sound/synth.gd); the kit's try-outs are

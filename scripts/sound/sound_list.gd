@@ -242,13 +242,23 @@ static func group_of(sound: String) -> Array:
 	return []
 
 
-## The sound, made (or Music's tune, made once).
+## The sound made from its recipe now, never its file (tools/export_sounds.gd writes the files
+## from these; test_sound_files.gd checks the files against them).
+static func make_fresh(sound: String) -> AudioStreamWAV:
+	if sound == "arirang":
+		return Music.make_tune()
+	if Tunes.TUNES.has(sound):
+		return Tunes.make(sound)
+	return Ambience.make(sound)
+
+
+## The sound as the game plays it: its pre-rendered file, or made (Music's tunes, once).
 static func make(sound: String) -> AudioStreamWAV:
 	if sound == "arirang":
 		return Music.tune()
 	if Tunes.TUNES.has(sound):
 		return Music.tune_called(sound)
-	return Ambience.make(sound)
+	return Ambience.made(sound)
 
 
 ## How loud it plays in the night (dB): its level in the tables.

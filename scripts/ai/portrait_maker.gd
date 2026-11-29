@@ -26,6 +26,12 @@ const EDIT_WORKFLOW := "res://tools/art/klein_edit_api.json"  # (the moods: a pi
 const MOOD_SEEDS_APART := 10  # a mood's seeds from the last mood's, as portraits.py's jobs
 const PATH_FILE := "res://tools/comfyui_path.txt"  # (this PC's own, as the helper's: not in git)
 const START_SECONDS := 90  # ComfyUI takes 10 to 30 seconds to start
+## ComfyUI's start-up switches so it fits beside everything else on a 12 GB card (29 Nov: the
+## text encoder at full size, 7.7 GB, and the image model, 3.9 GB, filled it, so every mood's new
+## prompt swapped them in and out: 7 to 71s a picture, three given up on; and it pinned 19.6 GB
+## of the PC's RAM): the text encoder kept at 8 bits (about 3.9 GB), and no RAM pinned. One its
+## version doesn't know stops it at once ("unrecognized arguments"): started again without them.
+const MEMORY_SWITCHES := ["--fp8_e4m3fn-text-enc", "--disable-pinned-memory"]
 const PICTURE_SECONDS := 180  # one picture at most (the first loads the model: about 5 seconds each after)
 const POLL_SECONDS := 0.25  # how often a picture's asked after (it was a second: half a second lost a picture)
 const WIDTH := PortraitSplit.W * PortraitSplit.SAMPLE  # 768 x 960, as the library's
@@ -183,19 +189,10 @@ func _start() -> String:
 		return _fail("can't find ComfyUI: its folder goes in ai_settings.cfg's comfyui, or on one line in tools/comfyui_path.txt")
 	var logs := ProjectSettings.globalize_path("res://logs/" if OS.has_feature("editor") else "user://logs/")
 	DirAccess.make_dir_recursive_absolute(logs)
-	var starter := ProjectSettings.globalize_path("user://start_comfyui.bat")  # (a batch file: cmd's quoting, and its output into the logs)
-	var file := FileAccess.open(starter, FileAccess.WRITE)
-	if file == null:
-		return _fail("couldn't write %s" % starter)
-	file.store_string("@echo off\r\ncd /d \"%s\"\r\n\"%s\" -s ComfyUI\\main.py --windows-standalone-build --disable-auto-launch > \"%s\" 2> \"%s\"\r\n" % [
-		folder, folder.path_join("python_embeded/python.exe").replace("/", "\\"), (logs + "comfyui.log").replace("/", "\\"), (logs + "comfyui_errors.log").replace("/", "\\")])
-	file.close()
-	_pid = OS.create_process("cmd.exe", ["/c", starter.replace("/", "\\")])
-	if _pid <= 0:
-		return _fail("couldn't start ComfyUI from %s" % folder)
-	_started = true
-	counts["started"] = true
-	DebugLog.say("Faces", "started ComfyUI (from its folder, process %d)" % _pid)
+	var switches: Array = MEMORY_SWITCHES
+	var problem := _run_comfy(folder, logs, switches)
+	if problem != "":
+		return problem
 	var since := Time.get_ticks_msec()  # (by the clock: counting the waits missed each check's own time, up to 3s: night 1's "14 seconds" was 34)
 	while Time.get_ticks_msec() - since < START_SECONDS * 1000:
 		await get_tree().create_timer(0.5).timeout
@@ -203,10 +200,56 @@ func _start() -> String:
 			return _fail("closed while ComfyUI was starting")
 		if await _answers():
 			counts["start_ms"] = Time.get_ticks_msec() - since
-			DebugLog.say("Faces", "ComfyUI answering after %.1f seconds" % (int(counts["start_ms"]) / 1000.0))
+			counts["switches"] = "on" if not switches.is_empty() else "refused"
+			DebugLog.say("Faces", "ComfyUI answering after %.1f seconds (%s)" % [int(counts["start_ms"]) / 1000.0,
+				("its memory switches on: " + " ".join(PackedStringArray(switches))) if not switches.is_empty() else "without its memory switches"])
 			return ""
+		if not OS.is_process_running(_pid):
+			_started = false
+			var errors := FileAccess.get_file_as_string(logs + "comfyui_errors.log")
+			if switches.is_empty() or refused_switches(errors) == "":
+				return _fail("ComfyUI stopped while starting (see logs/comfyui_errors.log)")
+			DebugLog.say("Faces", "ComfyUI doesn't know its memory switches (%s): starting it again without them" % refused_switches(errors))
+			switches = []
+			problem = _run_comfy(folder, logs, switches)
+			if problem != "":
+				return problem
 	close()
 	return _fail("ComfyUI didn't answer within %d seconds (see logs/comfyui_errors.log)" % START_SECONDS)
+
+
+## Starts ComfyUI from its folder with these switches (a batch file: cmd's quoting, and its
+## output into the logs). "" once it's started (not answering yet), otherwise why not.
+func _run_comfy(folder: String, logs: String, switches: Array) -> String:
+	var starter := ProjectSettings.globalize_path("user://start_comfyui.bat")
+	var file := FileAccess.open(starter, FileAccess.WRITE)
+	if file == null:
+		return _fail("couldn't write %s" % starter)
+	file.store_string(start_line(folder, logs, switches))
+	file.close()
+	_pid = OS.create_process("cmd.exe", ["/c", starter.replace("/", "\\")])
+	if _pid <= 0:
+		return _fail("couldn't start ComfyUI from %s" % folder)
+	_started = true
+	counts["started"] = true
+	DebugLog.say("Faces", "started ComfyUI (from its folder, process %d)" % _pid)
+	return ""
+
+
+## The batch file that starts ComfyUI: its folder, its own Python, the switches, the logs.
+static func start_line(folder: String, logs: String, switches: Array) -> String:
+	return "@echo off\r\ncd /d \"%s\"\r\n\"%s\" -s ComfyUI\\main.py --windows-standalone-build --disable-auto-launch%s > \"%s\" 2> \"%s\"\r\n" % [
+		folder, folder.path_join("python_embeded/python.exe").replace("/", "\\"), "".join(PackedStringArray(switches.map(func(each): return " " + str(each)))),
+		(logs + "comfyui.log").replace("/", "\\"), (logs + "comfyui_errors.log").replace("/", "\\")]
+
+
+## The switches ComfyUI's error log says it doesn't know ("main.py: error: unrecognized
+## arguments: --x --y"), or "" if it doesn't say that.
+static func refused_switches(errors: String) -> String:
+	var at := errors.find("unrecognized arguments:")
+	if at == -1:
+		return ""
+	return errors.substr(at + "unrecognized arguments:".length()).get_slice("\n", 0).strip_edges()
 
 
 ## Stops ComfyUI if it was started here (the GPU back for Ollama); one already running is left

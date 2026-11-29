@@ -320,3 +320,20 @@ func test_a_picture_given_up_on_is_found_in_comfyuis_queue_and_the_gpu_noted() -
 	# Counted in the notes and the night's stats.
 	assert_str(PortraitMaker.time_text({"made": 2, "failed": 1, "cancelled": 1, "seconds": 3})).is_equal("3 pictures · 1 given up on and taken off ComfyUI · 3s in all")
 	assert_str(NightStats.comfy_text({"made": 2, "failed": 1, "cancelled": 1})).contains("(1 given up on)")
+
+
+## ComfyUI's started with its memory switches (the text encoder at 8 bits, no RAM pinned: so a
+## 12 GB card holds it all, 29 Nov); a version that doesn't know them says so in its error log,
+## read here (it's started again without them); the night stats say which, and whether Ollama
+## really let go of the GPU first.
+func test_comfyui_starts_with_its_memory_switches() -> void:
+	var line := PortraitMaker.start_line("C:/ComfyUI", "C:/KTBT/logs/", PortraitMaker.MEMORY_SWITCHES)
+	assert_str(line).contains("main.py --windows-standalone-build --disable-auto-launch --fp8_e4m3fn-text-enc --disable-pinned-memory > ")
+	assert_str(line).contains("\"C:\\ComfyUI\\python_embeded\\python.exe\"").contains("C:\\KTBT\\logs\\comfyui_errors.log")
+	assert_str(PortraitMaker.start_line("C:/ComfyUI", "C:/KTBT/logs/", [])).contains("--disable-auto-launch > ")
+	assert_str(PortraitMaker.refused_switches("usage: main.py [-h]\nmain.py: error: unrecognized arguments: --disable-pinned-memory\n")).is_equal("--disable-pinned-memory")
+	assert_str(PortraitMaker.refused_switches("Total VRAM 12288 MB\nTraceback: CUDA out of memory")).is_empty()
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "start_ms": 12000, "switches": "on"})).is_equal(" · ComfyUI started in 12.0s and stopped (memory switches on)")
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "switches": "refused"})).contains("(memory switches REFUSED: started without them)")
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "ollama_gone": true, "ollama_ms": 1500})).contains(" · Ollama let go in 1.5s")
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "ollama_gone": false, "ollama_ms": 10200})).contains(" · Ollama STILL LOADED after 10s")
