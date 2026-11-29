@@ -183,6 +183,17 @@ function ComfyFolder {
 	return $path
 }
 
+# The faces' text encoder file in ComfyUI's models\text_encoders: the 8-bit copy that
+# tools\make_small_text_encoder.bat makes (about 4.4 GB, not 8) when it's there, else the full-size
+# one (as portrait_maker.gd text_encoder_in).
+$FullTextEncoder = 'qwen_3_4b.safetensors'
+$SmallTextEncoder = 'qwen_3_4b_fp8.safetensors'
+function TextEncoderFile {
+	$folder = ComfyFolder
+	if ($null -ne $folder -and (Test-Path (Join-Path $folder "ComfyUI\models\text_encoders\$SmallTextEncoder"))) { return $SmallTextEncoder }
+	return $FullTextEncoder
+}
+
 # ComfyUI's own processes (its embedded Python), however it was started.
 function ComfyProcesses {
 	$folder = ComfyFolder
@@ -201,9 +212,11 @@ function StartComfy {
 		if (-not (Test-Path $logs)) { New-Item -ItemType Directory -Path $logs | Out-Null }
 		$python = Join-Path $folder 'python_embeded\python.exe'
 		$comfyArgs = @('-s', 'ComfyUI\main.py', '--windows-standalone-build', '--disable-auto-launch', '--disable-dynamic-vram', '--fp8_e4m3fn-text-enc', '--disable-pinned-memory', '--reserve-vram', '1.5')  # (as portrait_maker.gd MEMORY_SWITCHES: so the faces fit on a 12 GB card)
+		$encoderFile = TextEncoderFile
+		if ($encoderFile -eq $SmallTextEncoder) { $comfyArgs = @($comfyArgs | Where-Object { $_ -ne '--disable-dynamic-vram' }) }  # (as switches_for: the 8-bit file's already small, so ComfyUI's own loader stays on)
 		Start-Process -FilePath $python -ArgumentList $comfyArgs -WorkingDirectory $folder -WindowStyle Hidden `
 			-RedirectStandardOutput (Join-Path $logs 'comfyui.log') -RedirectStandardError (Join-Path $logs 'comfyui_errors.log') | Out-Null
-		Note 'started ComfyUI'
+		Note "started ComfyUI (text encoder $encoderFile)"
 	}
 	for ($wait = 0; $wait -lt 25; $wait++) {  # (it takes 10 to 30 seconds to start)
 		Start-Sleep -Seconds 2
@@ -316,11 +329,13 @@ function QueueArt([string]$prompt, [string]$name, [int]$seed, [int]$count, [int]
 		if ($skipMade -and (Test-Path (Join-Path (RawFolder) "$($name)_$($seed + $k).png"))) { continue }  # (made already: a batch picks up where it left off)
 		$workflow = Get-Content -Path $workflowFile -Raw -Encoding UTF8 | ConvertFrom-Json
 		$prompted = $false
+		$encoderFile = TextEncoderFile
 		foreach ($node in $workflow.PSObject.Properties) {
 			$inputs = $node.Value.inputs
 			if ($null -eq $inputs) { continue }
 			$type = [string]$node.Value.class_type
 			$title = [string]$node.Value._meta.title
+			if ($type -eq 'CLIPLoader' -and $null -ne $inputs.PSObject.Properties['clip_name']) { $inputs.clip_name = $encoderFile }  # (the 8-bit copy when it's there)
 			if ($type -like 'CLIPTextEncode*' -and $null -ne $inputs.PSObject.Properties['text'] -and $title -notmatch 'Negative' -and -not $prompted) {
 				$inputs.text = $prompt; $prompted = $true
 			}

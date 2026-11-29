@@ -342,6 +342,46 @@ func test_comfyui_starts_with_its_memory_switches() -> void:
 	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "ollama_gone": false, "ollama_ms": 10200})).contains(" · Ollama STILL LOADED after 10s")
 
 
+## The 8-bit text encoder file (tools/make_small_text_encoder.bat's) is used whenever it's in
+## ComfyUI's models/text_encoders, the full-size one otherwise: both workflows given it, ComfyUI
+## started without the old loader's switch with it (the file's already small), and noted and
+## counted which (29 Nov: the full one left the PC crawling, a picture never finished).
+func test_the_8_bit_text_encoder_is_used_when_its_there() -> void:
+	var folder := ProjectSettings.globalize_path("user://test_comfy_te")
+	var encoders := folder.path_join("ComfyUI/models/text_encoders")
+	DirAccess.make_dir_recursive_absolute(encoders)
+	assert_str(PortraitMaker.text_encoder_in(folder)).is_equal(PortraitMaker.TEXT_ENCODER)
+	assert_str(PortraitMaker.text_encoder_in("")).is_equal(PortraitMaker.TEXT_ENCODER)
+	assert_str(PortraitMaker.text_encoder_note(folder, PortraitMaker.TEXT_ENCODER)).contains("FULL SIZE").contains("make_small_text_encoder.bat")
+	var small := FileAccess.open(encoders.path_join(PortraitMaker.SMALL_TEXT_ENCODER), FileAccess.WRITE)
+	small.store_buffer(PackedByteArray([1, 2, 3, 4]))
+	small.close()
+	assert_str(PortraitMaker.text_encoder_in(folder)).is_equal(PortraitMaker.SMALL_TEXT_ENCODER)
+	assert_str(PortraitMaker.text_encoder_note(folder, PortraitMaker.SMALL_TEXT_ENCODER)).is_equal("qwen_3_4b_fp8.safetensors, the 8-bit copy, 0.0 GB")
+	DirAccess.remove_absolute(encoders.path_join(PortraitMaker.SMALL_TEXT_ENCODER))
+	for each in [encoders, folder.path_join("ComfyUI/models"), folder.path_join("ComfyUI"), folder]:
+		DirAccess.remove_absolute(each)
+	# Both workflows' text encoder loader given the file, the exported ones left as they were.
+	for path in [PortraitMaker.WORKFLOW, PortraitMaker.EDIT_WORKFLOW]:
+		var base: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		var given := PortraitMaker.with_text_encoder(base, PortraitMaker.SMALL_TEXT_ENCODER)
+		var names := []
+		for id in given:
+			if str(given[id].get("class_type", "")) == "CLIPLoader":
+				names.append(given[id]["inputs"]["clip_name"])
+				assert_str(str(base[id]["inputs"]["clip_name"])).is_equal(PortraitMaker.TEXT_ENCODER)
+		assert_array(names).is_equal([PortraitMaker.SMALL_TEXT_ENCODER])
+		assert_dict(PortraitMaker.with_text_encoder(base, "")).is_equal(base)
+	# The old loader's switch only with the full-size file.
+	assert_array(PortraitMaker.switches_for(PortraitMaker.TEXT_ENCODER)).is_equal(PortraitMaker.MEMORY_SWITCHES)
+	assert_array(PortraitMaker.switches_for(PortraitMaker.SMALL_TEXT_ENCODER)).is_equal(["--fp8_e4m3fn-text-enc", "--disable-pinned-memory", "--reserve-vram", "1.5"])
+	# Noted after closing and counted in the night stats.
+	var dynamic := PortraitMaker.loaded_models("DynamicVRAM support detected and enabled\n[INFO] Model Flux2TEModel_ prepared for dynamic VRAM loading. 4400MB Staged.\n")
+	assert_str(PortraitMaker.loaded_text(dynamic, true)).contains("dynamic VRAM loader on: fine").not_contains("ignored").not_contains("FULL SIZE")
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "te_file": "8-bit", "te_mb": 4400, "dynamic": true})).contains(" · the 8-bit text encoder file · text encoder 4.3 GB · its dynamic VRAM loader on").not_contains("DYNAMIC").not_contains("FULL")
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "te_file": "full"})).contains(" · the FULL-SIZE text encoder file (no 8-bit copy: tools/make_small_text_encoder.bat)")
+
+
 ## After closing, the notes say what ComfyUI's log says it put on the GPU, and flag a text
 ## encoder at full size or its dynamic loader on (29 Nov: 7.7 GB, the 8-bit switch ignored, the
 ## PC crawling); the lowest free on the GPU while making is in the night stats, flagged under 1 GB.

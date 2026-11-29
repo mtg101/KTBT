@@ -36,6 +36,15 @@ const START_SECONDS := 90  # ComfyUI takes 10 to 30 seconds to start
 ## and Windows. One its version doesn't know stops it at once ("unrecognized arguments"): started
 ## again without just those (kept_switches).
 const MEMORY_SWITCHES := ["--disable-dynamic-vram", "--fp8_e4m3fn-text-enc", "--disable-pinned-memory", "--reserve-vram", "1.5"]
+## The faces' text encoder (ComfyUI's models/text_encoders), as the workflows name it: the 8-bit
+## copy tools/make_small_text_encoder.bat makes from the full-size one (about 4.4 GB, not 8) when
+## it's there, else the full one (29 Nov: even with the old loader the full one left the PC
+## crawling and never finished a picture). The helper picks it the same way.
+const TEXT_ENCODER := "qwen_3_4b.safetensors"
+const SMALL_TEXT_ENCODER := "qwen_3_4b_fp8.safetensors"
+## The switches only the full-size file needs: with the 8-bit copy the file's already small, so
+## ComfyUI's own (dynamic VRAM) loader is left on.
+const FULL_SIZE_SWITCHES := ["--disable-dynamic-vram"]
 ## A text encoder loaded bigger than this (MB) is the full-size one: the 8-bit switch didn't take.
 const TEXT_ENCODER_MAX_MB := 5000
 ## Less than this free on the GPU while making (GB) and Windows spills into the PC's RAM.
@@ -57,6 +66,7 @@ var _started := false
 var _opened_at := 0
 var _workflow := {}
 var _edit := {}
+var _text_encoder := ""  # (the file the workflows are given: text_encoder_in, once ComfyUI's folder is known)
 var _launch := ""  # launch(): "" (not used), "starting", "done"
 var _launched_problem := ""  # launch()'s start: "" when ComfyUI answered, otherwise why not
 ## When launch()'s start is done (answering or not).
@@ -80,6 +90,52 @@ static func comfy_folder() -> String:
 	if chosen == "" or not FileAccess.file_exists(chosen.path_join("python_embeded/python.exe")):
 		return ""
 	return chosen
+
+
+## The text encoder file to use in this ComfyUI folder: the 8-bit copy if it's there, else the
+## full-size one.
+static func text_encoder_in(folder: String) -> String:
+	if folder != "" and FileAccess.file_exists(_encoders(folder).path_join(SMALL_TEXT_ENCODER)):
+		return SMALL_TEXT_ENCODER
+	return TEXT_ENCODER
+
+
+static func _encoders(folder: String) -> String:
+	return folder.path_join("ComfyUI/models/text_encoders")
+
+
+## For the notes: which text encoder file, and its size on disk ("qwen_3_4b_fp8.safetensors, the
+## 8-bit copy, 4.4 GB").
+static func text_encoder_note(folder: String, file: String) -> String:
+	var text := file + (", the 8-bit copy" if file == SMALL_TEXT_ENCODER else ", FULL SIZE (no 8-bit copy yet: tools/make_small_text_encoder.bat makes one)")
+	if folder == "":
+		return text
+	var reader := FileAccess.open(_encoders(folder).path_join(file), FileAccess.READ)
+	if reader != null:
+		text += ", %.1f GB" % (reader.get_length() / 1073741824.0)
+		reader.close()
+	return text
+
+
+## A copy of a workflow with its text encoder loader (CLIPLoader) given this file; unchanged if
+## file is "".
+static func with_text_encoder(workflow: Dictionary, file: String) -> Dictionary:
+	var out: Dictionary = workflow.duplicate(true)
+	if file == "":
+		return out
+	for id in out:
+		var node = out[id]
+		if node is Dictionary and str(node.get("class_type", "")) == "CLIPLoader" and node.get("inputs") is Dictionary and (node["inputs"] as Dictionary).has("clip_name"):
+			node["inputs"]["clip_name"] = file
+	return out
+
+
+## ComfyUI's start-up switches for this text encoder file: all of MEMORY_SWITCHES for the full-size
+## one, and without FULL_SIZE_SWITCHES for the 8-bit copy.
+static func switches_for(file: String) -> Array:
+	if file != SMALL_TEXT_ENCODER:
+		return MEMORY_SWITCHES.duplicate()
+	return MEMORY_SWITCHES.filter(func(each): return not FULL_SIZE_SWITCHES.has(each))
 
 
 ## A folder as written in a file or a setting: its first line, without quotes or a trailing slash.
@@ -186,19 +242,22 @@ func _start() -> String:
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(WORKFLOW)) if FileAccess.file_exists(WORKFLOW) else null
 	if not parsed is Dictionary:
 		return _fail("no workflow at %s (ComfyUI's Workflow > Export (API))" % WORKFLOW)
-	_workflow = parsed
+	var folder := comfy_folder()
+	_text_encoder = text_encoder_in(folder)
+	counts["te_file"] = "8-bit" if _text_encoder == SMALL_TEXT_ENCODER else "full"
+	DebugLog.say("Faces", "text encoder: " + text_encoder_note(folder, _text_encoder))
+	_workflow = with_text_encoder(parsed, _text_encoder)
 	if await _answers():
 		counts["already"] = true
 		DebugLog.say("Faces", "ComfyUI's already running: using it (and leaving it running)")
 		return ""
 	if OS.get_name() != "Windows":
 		return _fail("ComfyUI isn't running, and it's only started on Windows")
-	var folder := comfy_folder()
 	if folder == "":
 		return _fail("can't find ComfyUI: its folder goes in ai_settings.cfg's comfyui, or on one line in tools/comfyui_path.txt")
 	var logs := ProjectSettings.globalize_path("res://logs/" if OS.has_feature("editor") else "user://logs/")
 	DirAccess.make_dir_recursive_absolute(logs)
-	var switches: Array = MEMORY_SWITCHES
+	var switches: Array = switches_for(_text_encoder)
 	var problem := _run_comfy(folder, logs, switches)
 	if problem != "":
 		return problem
@@ -324,7 +383,7 @@ static func text_encoder_mb(loaded: Dictionary) -> int:
 
 
 ## For the notes: "Flux2TEModel_ 3836 MB, Flux2 3882 MB, AutoencoderKL 160 MB", with what's wrong.
-static func loaded_text(loaded: Dictionary) -> String:
+static func loaded_text(loaded: Dictionary, small_file: bool = false) -> String:
 	var models: Dictionary = loaded.get("models", {})
 	if models.is_empty():
 		return ""
@@ -333,7 +392,7 @@ static func loaded_text(loaded: Dictionary) -> String:
 		parts.append("%s %d MB" % [model, int(models[model])])
 	var text := ", ".join(parts)
 	if bool(loaded.get("dynamic", false)):
-		text += " (its dynamic VRAM loader ON: the 8-bit text encoder switch is ignored)"
+		text += " (its dynamic VRAM loader on: fine, the text encoder's file is the 8-bit copy)" if small_file else " (its dynamic VRAM loader ON: the 8-bit text encoder switch is ignored)"
 	if text_encoder_mb(loaded) > TEXT_ENCODER_MAX_MB:
 		text += " (TEXT ENCODER AT FULL SIZE)"
 	if bool(loaded.get("partial", false)):
@@ -364,7 +423,7 @@ func _note_loaded() -> void:
 	if _logs == "" or not FileAccess.file_exists(_logs + "comfyui_errors.log"):
 		return
 	var loaded := loaded_models(FileAccess.get_file_as_string(_logs + "comfyui_errors.log"))
-	var text := loaded_text(loaded)
+	var text := loaded_text(loaded, _text_encoder == SMALL_TEXT_ENCODER)
 	if text == "":
 		DebugLog.say("Faces", "ComfyUI's log doesn't say what it loaded")
 		return
@@ -478,7 +537,7 @@ func redraw(calm: Image, person: String, glasses: bool, moods: Array, seeds: int
 		if not parsed is Dictionary:
 			_fail_redraw(person, "no edit workflow at %s (ComfyUI's Workflow > Export (API))" % edit_workflow)
 			return out
-		_edit = parsed
+		_edit = with_text_encoder(parsed, _text_encoder)
 	var reference := await _upload(calm, "ktbt_%s_calm.png" % person)
 	if not is_inside_tree():
 		return out

@@ -6,13 +6,14 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Issues
 - **end of night faces: try a night with the fixes (29 Nov)**, then what's left
-  - check the night's stats and notes: "memory switches on" (or REFUSED: then the text encoder's 16-bit file wants swapping for an 8-bit one instead), "Ollama let go in Ns", and the mood pictures back to a few seconds each
+  - the user runs `tools/make_small_text_encoder.bat` once, then checks `logs/small_text_encoder.log` ends "done" and the first few faces made with the 8-bit file against the old ones (an 8-bit copy can change them a little)
+  - check the night's stats and notes: "the 8-bit text encoder file", "text encoder" about 4 GB (not FULL SIZE), "GPU lowest free" over 1 GB, "Ollama let go in Ns", and the mood pictures back to a few seconds each
   - let the user 'do it another time' and keep what's been done so far
   - see the images as they're generated (step in as PD to view the shoot?)
-- **startup of bar is stuttery: try it with the sounds pre-rendered (29 Nov)**
-  - if it still stutters, profile it: the 63 mood pictures read in at the start (about a second), shaders compiling the first time they're drawn, Ollama warming up at the same time
 - **mars tune sounds... wrong time signature?**
   - something's off about it
+- **mute when note in focus option**
+  - so you can watch netflix while the faces work without the tune getting in the way
 
 ### Tooling
 
@@ -92,6 +93,12 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
   - Can we include the local AI models as part of the install?
     - Or we have to explain it in docs with fallback modes?
     - Ollama plus model... COmfyUI plus model... I mena.. ti's all opensource?
+  - **Faces on other people's PCs:** players won't change driver settings (NVIDIA's Sysmem Fallback Policy only helps on the user's own PC), so the faces have to fit on the card by themselves, or not be tried
+    - ship the small files ready-made: the 8-bit text encoder downloaded or bundled, not made by a .bat on the player's PC (check Qwen3's and Klein 4B's licences allow it: both thought to be Apache 2.0)
+    - check the card before starting ComfyUI: its free memory against the text encoder (about 4.4 GB) plus the image model (about 4 GB) with room spare; too little and the library faces are used, said in the notes and the night stats
+    - one model on the card at a time for smaller cards (8 GB): the text encoder unloaded once the prompts are encoded, then the image model; slower, but never spilling
+    - faces of their own as an optional extra in the settings, for PCs that can: the library faces and offline mode already cover the rest
+    - is ComfyUI plus about 9 GB of models too much to ship with a game? Perhaps found if it's installed, as Ollama is, rather than bundled
 - **A first night for someone new:** a guided first episode, the producer explaining one control per beat (the desk, cards, pins, spins, the edit suite).
 - **how do we make the release files?**
   - I guess Godot has a way of packing things up?
