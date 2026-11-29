@@ -1,10 +1,14 @@
 extends Control
 ## The minute-by-minute ratings' line in the top bar, beside the 시청률 (bar/minute_line.gd's samples): the
 ## night from 6pm to 3am across, the line so far in mint, the level it settles to faint under
-## it, and the peak minute marked in the camera's red. Its hover is set by the tent (visit.gd _show_minutes).
+## it, and the peak minute marked in the camera's red. Its hover is a card (ui/hover_card.gd: the
+## line again, big, and its figures), set by the tent (visit.gd _show_minutes).
+
+signal shown  # (each time its card opens: counted in the night's stats)
 
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
+const HoverCard = preload("res://scripts/ui/hover_card.gd")
 
 const PEAK_RED := Color("ff4f6d")  # (the camera's REC)
 const HEADROOM := 1.2  # the top of the graph, over the line's highest so far
@@ -12,12 +16,20 @@ const LOWEST_TOP := 3.0  # ...never lower than this, so a quiet start isn't a wi
 
 var samples: Array = []  # MinuteRatings.sample (shared with the minute line: not copied)
 var top: Dictionary = {}  # the peak so far
+var card := {}  # its hover card (HoverCard's format; {}: the plain tooltip). On the card's own big line, {}.
 
 
 func _init() -> void:
 	custom_minimum_size = Vector2(0, 40)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_STOP  # (for its hover)
+
+
+func _make_custom_tooltip(_for_text: String) -> Object:
+	if card.is_empty():
+		return null
+	shown.emit()
+	return HoverCard.build(card)
 
 
 func show_line(line_samples: Array, peak: Dictionary) -> void:

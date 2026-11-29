@@ -167,7 +167,7 @@ static func speed_text(speed: float) -> String:
 
 
 ## The top bar's middle line: "S2 · EP 4/10 · Thu 14 Nov · 11:42pm · ☂ · ▶ 1×". The rest (the
-## bar's night number, the weather's words, who's in) is on its hover (moment_hover).
+## bar's night number, the weather's words, who's in) is on its hover card (moment_card).
 static func moment_line(episode: String, day: String, date: String, clock: int, weather: String, speed: float) -> String:
 	var when := ("%s %s" % [day.substr(0, 3), date]).strip_edges()
 	return "  ·  ".join(PackedStringArray([episode, when, clock_text(clock), weather_icon(weather), speed_text(speed)]))
@@ -176,29 +176,29 @@ static func moment_line(episode: String, day: String, date: String, clock: int, 
 ## Why time's running at the speed it is, for the hover (by how many are in: TIME_SPEEDS).
 static func speed_why(people: int) -> String:
 	if people <= 0:
-		return "Nobody's in: time runs fast till someone comes."
+		return "nobody's in: time runs fast till someone comes"
 	if people < TIME_SPEEDS.size() - 1:
-		return "Only one in: time runs a little fast."
-	return "The tent's busy: real speed."
+		return "only one in: time runs a little fast"
+	return "the tent's busy: real speed"
 
 
-## The middle line's hover: everything it leaves out. facts: "night" (the bar's night number),
-## "episode" (in words: "Episode 4 of 10, season 2"), "day", "date" (in full), "weather",
-## "clock" (game minutes), "seated", "waiting", "cat" (its name, "" if none here), "speed",
-## "people" (how many are in, for why the speed's what it is).
-static func moment_hover(facts: Dictionary) -> String:
+## The middle line's hover card (ui/hover_card.gd): everything the line leaves out. facts:
+## "night" (the bar's night number), "episode" (in words: "Season 2, episode 4 of 10"), "day",
+## "date" (in full), "weather", "clock" (game minutes), "seated", "waiting", "cat" (its name, ""
+## if none here), "speed", "people" (how many are in, for why the speed's what it is).
+static func moment_card(facts: Dictionary) -> Dictionary:
 	var clock := int(facts.get("clock", OPEN_MINUTES))
-	var lines := PackedStringArray()
-	lines.append("Night %d of the bar · %s" % [int(facts.get("night", 1)), str(facts.get("episode", ""))])
-	lines.append("%s %s, %s" % [str(facts.get("day", "")), str(facts.get("date", "")), clock_text(clock)])
 	var left := CLOSE_MINUTES - clock
-	lines.append(("%dh %02dm to closing (3am)" % [floori(left / 60.0), left % 60]) if left > 0 else "Past closing: the last customers finishing up.")
-	lines.append("Weather: %s" % str(facts.get("weather", "")))
 	var seated := int(facts.get("seated", 0))
 	var waiting := int(facts.get("waiting", 0))
-	lines.append("At the counter: %d of %d stools%s" % [seated, SEATS, (", %d waiting" % waiting) if waiting > 0 else ""])
-	var cat := str(facts.get("cat", ""))
-	if cat != "":
-		lines.append("The cat: %s's about" % cat)
-	lines.append("Speed: %s. %s" % [speed_text(float(facts.get("speed", 1.0))), speed_why(int(facts.get("people", 0)))])
-	return "\n".join(lines)
+	var weather := str(facts.get("weather", ""))
+	var rows := [
+		["Closing", ("%dh %02dm to 3am" % [floori(left / 60.0), left % 60]) if left > 0 else "past 3am: the last customers finishing up"],
+		["Weather", "%s %s" % [weather_icon(weather), weather]],
+		["Counter", "%s  %d of %d stools%s" % ["■".repeat(mini(seated, SEATS)) + "□".repeat(maxi(SEATS - seated, 0)), seated, SEATS, (" · %d waiting" % waiting) if waiting > 0 else ""]],
+	]
+	if str(facts.get("cat", "")) != "":
+		rows.append(["Cat", "%s's about" % str(facts["cat"])])
+	rows.append(["Speed", "%s · %s" % [speed_text(float(facts.get("speed", 1.0))), speed_why(int(facts.get("people", 0)))]])
+	return {"title": "%s %s, %s" % [str(facts.get("day", "")), str(facts.get("date", "")), clock_text(clock)],
+		"subtitle": "%s · night %d of the bar" % [str(facts.get("episode", "")), int(facts.get("night", 1))], "stripe": "orange", "rows": rows}

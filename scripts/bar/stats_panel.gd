@@ -22,6 +22,9 @@ var text: RichTextLabel  # the tab showing (any but the transcript)
 var transcript: Control  # the transcript, with its toolbar (shown in place of text while its tab is)
 var tabs: HFlowContainer  # the four tabs, and the stats' dropdown
 var section_row: HFlowContainer  # on the Stats tab: a button for each section, and All (under the tabs)
+const FLASHES := 2  # a tab opened from elsewhere flashes this many times...
+const FLASH_SECONDS := 0.18  # ...each way...
+const FLASH_COLOUR := Color(1.8, 1.6, 1.1)  # ...this bright
 var tab := TRANSCRIPT  # the tab showing (TRANSCRIPT, HERE, SHOW or STATS)
 var section := "HIGHLIGHTS"  # the stats section showing (a section's title, or "ALL")
 var accent: Color
@@ -60,6 +63,20 @@ func _init(text_label: RichTextLabel, tab_row: HFlowContainer, accent_colour: Co
 ## A tab chosen (as clicking it does): the Transcript, Here now, The show, Stats, or the Diary (popped up).
 func show_tab(chosen: String) -> void:
 	_on_tab(chosen)
+
+
+## A tab opened from somewhere else (the top bar's 시청률 opening The show): it and the panel
+## flash, so it's plain where the click went (29 Nov: it wasn't). Returns the tab's button.
+func flash_tab(chosen: String) -> Button:
+	for button in tabs.get_children():
+		if button is Button and str(button.get_meta("tab", "")) == chosen:
+			for flashed in [button, text]:
+				var tween := (flashed as CanvasItem).create_tween()
+				for _k in FLASHES:
+					tween.tween_property(flashed, "modulate", FLASH_COLOUR, FLASH_SECONDS)
+					tween.tween_property(flashed, "modulate", Color.WHITE, FLASH_SECONDS)
+			return button
+	return null
 
 
 ## A stats section chosen (as picking it from the dropdown does): its title, or "ALL".

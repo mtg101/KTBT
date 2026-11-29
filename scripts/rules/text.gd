@@ -290,3 +290,22 @@ static func shorten(text: String, most: int) -> String:
 	if cut.rfind(" ") > most / 2.0:  # (at a space only past halfway, or too much would go)
 		cut = cut.left(cut.rfind(" "))
 	return cut.rstrip(" ,.;:·") + "…"
+
+
+## A hover card (ui/hover_card.gd) as plain words: its heading, the line under it, each row
+## ("Weather: ☂ light drizzle"), its bar's words and its note. The card's tooltip_text (what the
+## tests and the crew read; and the plain hover, wherever a card can't be drawn).
+## card: {"title", "subtitle", "rows": [[label, value]], "bar": {"label", "fraction", "text"}, "note"}.
+static func card_text(card: Dictionary) -> String:
+	var lines := PackedStringArray()
+	for key in ["title", "subtitle"]:
+		if str(card.get(key, "")) != "":
+			lines.append(str(card[key]))
+	for row in card.get("rows", []):
+		lines.append("%s: %s" % [row[0], row[1]])
+	var bar: Dictionary = card.get("bar", {})
+	if not bar.is_empty():
+		lines.append("%s: %s" % [bar.get("label", ""), bar.get("text", "")])
+	if str(card.get("note", "")) != "":
+		lines.append(str(card["note"]))
+	return "\n".join(lines)

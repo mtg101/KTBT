@@ -21,6 +21,7 @@ const Menu = preload("res://scripts/rules/menu.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
 const Hangul = preload("res://scripts/rules/hangul.gd")
 const Text = preload("res://scripts/rules/text.gd")
+const Ladder = preload("res://scripts/rules/ladder.gd")
 const Catalogue = preload("res://scripts/rules/catalogue.gd")
 const Seasons = preload("res://scripts/rules/seasons.gd")
 const DishArt = preload("res://scripts/rules/dish_art.gd")
@@ -1226,13 +1227,36 @@ func test_the_top_bars_middle_line_is_short_and_never_shifts() -> void:
 	var line := NightRules.moment_line("S2 · EP 4/10", "Thursday", "14 Nov", 23 * 60 + 42, "light drizzle", 1.0)
 	assert_str(line).is_equal("S2 · EP 4/10  ·  Thu 14 Nov  ·  11:42pm  ·  ☂%s  ·  ▶ 1×" % NightRules.TEXT_LOOK)
 	assert_str(line).not_contains("Night").not_contains("drizzle")
-	# Its hover: everything it leaves out.
-	var hover := NightRules.moment_hover({"night": 12, "episode": "Season 2, episode 4 of 10", "day": "Thursday", "date": "14 November", "weather": "light drizzle",
+	# Its hover card: everything it leaves out.
+	var card := NightRules.moment_card({"night": 12, "episode": "Season 2, episode 4 of 10", "day": "Thursday", "date": "14 November", "weather": "light drizzle",
 		"clock": 23 * 60 + 42, "seated": 3, "waiting": 1, "cat": "Nabi", "speed": 1.0, "people": 4})
-	assert_str(hover).contains("Night 12 of the bar").contains("Season 2, episode 4 of 10").contains("Thursday 14 November").contains("3h 18m to closing")
-	assert_str(hover).contains("Weather: light drizzle").contains("3 of 5 stools, 1 waiting").contains("Nabi").contains("real speed")
-	var late := NightRules.moment_hover({"clock": 27 * 60 + 10, "people": 0, "speed": 6.0})
-	assert_str(late).contains("Past closing").contains("▶▶ 6×").contains("Nobody's in").not_contains("The cat")
+	assert_str(str(card["title"])).is_equal("Thursday 14 November, 11:42pm")
+	assert_str(str(card["subtitle"])).is_equal("Season 2, episode 4 of 10 · night 12 of the bar")
+	var hover := Text.card_text(card)
+	assert_str(hover).contains("Closing: 3h 18m to 3am").contains("Weather: ☂%s light drizzle" % NightRules.TEXT_LOOK).contains("■■■□□  3 of 5 stools · 1 waiting")
+	assert_str(hover).contains("Cat: Nabi's about").contains("Speed: ▶ 1× · the tent's busy")
+	var late := Text.card_text(NightRules.moment_card({"clock": 27 * 60 + 10, "people": 0, "speed": 6.0, "seated": 7}))
+	assert_str(late).contains("past 3am").contains("▶▶ 6×").contains("nobody's in").not_contains("Cat:").contains("■■■■■  7 of 5")
+	# The card as words: each part on its line, a bar's words too, nothing for what it hasn't got.
+	assert_str(Text.card_text({"title": "T", "rows": [["A", "1"]], "bar": {"label": "This season", "fraction": 0.5, "text": "half"}, "note": "N"})).is_equal("T\nA: 1\nThis season: half\nN")
+
+
+func test_the_shows_hover_card_says_how_far_the_season_is() -> void:
+	assert_float(Ladder.progress_fraction("phone", [], 0)).is_equal(-1.0)  # (nothing aired: no bar)
+	assert_float(Ladder.progress_fraction("video", [], 5000)).is_equal(0.5)  # (the channel's subscribers, whatever's aired)
+	assert_float(Ladder.progress_fraction("network", [5.0, 15.0], 0)).is_equal(1.0)  # (averaging 10%: a hit)
+	var card := Ladder.hover_card(4.0, "phone", -1, " so far", "on a phone stream", true, [], 0)
+	assert_str(str(card["subtitle"])).is_equal("On a phone stream")
+	assert_str(str(card["title"])).contains("조회수 views").ends_with(" so far")  # (its Hangul with the English beside it)
+	assert_bool(card.has("bar")).is_false()
+	var words := Text.card_text(card)
+	assert_str(words).contains("Tonight: ").contains("To move on: ").contains("📺 The show")  # (where a click goes, said)
+	var channel := Ladder.hover_card(4.0, "video", 5000, "", "on an online video channel", true, [4.0], 5000)
+	assert_float(float(channel["bar"]["fraction"])).is_equal(0.5)
+	assert_str(str(channel["bar"]["text"])).contains("5,000 of 10,000 subscribers")
+	var aired_before := Ladder.hover_card(4.0, "network", -1, " last time", "on network TV", false)  # (another rung's: no rule, no bar)
+	assert_str(Text.card_text(aired_before)).contains("Last time: ").not_contains("To move on")
+
 
 
 func test_the_calendar_runs_through_the_seasons() -> void:

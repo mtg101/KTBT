@@ -8,6 +8,7 @@ const MinuteLine = preload("res://scripts/bar/minute_line.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const Hangul = preload("res://scripts/rules/hangul.gd")
 const Ladder = preload("res://scripts/rules/ladder.gd")
+const Text = preload("res://scripts/rules/text.gd")
 
 const OPEN := float(NightRules.OPEN_MINUTES)
 
@@ -93,11 +94,12 @@ func _number(shown: String) -> int:
 
 func test_its_units_by_rung_and_its_hangul_explained() -> void:
 	assert_str(MinuteRatings.figure(4.2, "network")).is_equal("4.2%")
-	assert_str(MinuteRatings.heading(4.2, {}, "network")).is_equal("분당 시청률 · 4.2%")
-	assert_str(MinuteRatings.heading(4.2, {"at": OPEN + 30, "level": 5.0, "base": 4.0, "why": ""}, "phone")).contains("분당 조회수 · ")
-	assert_str(MinuteRatings.heading(4.2, {"at": OPEN + 30, "level": 5.0, "base": 4.0, "why": ""}, "phone")).ends_with("peak 6:30pm")
 	for word in [MinuteRatings.WORD, MinuteRatings.VIEWS_WORD, "분당 최고"]:
 		assert_bool(Hangul.MEANINGS.has(word)).is_true()
-	var tip := MinuteRatings.hover(4.2, {"at": OPEN + 30, "level": 5.0, "base": 4.0, "why": "the cat's theft"}, "network")
-	assert_str(tip).contains("never falls because you did nothing")
-	assert_str(tip).contains("Peak so far: 5.0% at 6:30pm, the cat's theft")
+	# Its hover card: the word with its English beside it (a hover can't have a hover), now, the peak and why.
+	var card := MinuteRatings.card(4.2, {"at": OPEN + 30, "level": 5.0, "base": 4.0, "why": "the cat's theft"}, "network")
+	assert_str(str(card["title"])).is_equal("분당 시청률 · minute-by-minute ratings")
+	assert_str(str(MinuteRatings.card(4.2, {}, "phone")["title"])).is_equal("분당 조회수 · minute-by-minute views")
+	var words := Text.card_text(card)
+	assert_str(words).contains("Now: 4.2%").contains("Peak: 5.0% at 6:30pm · the cat's theft").contains("never falls because you did nothing")
+	assert_str(Text.card_text(MinuteRatings.card(4.2, {}, "network"))).contains("Peak: none yet")

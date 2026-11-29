@@ -95,8 +95,9 @@ var crew_run := {}
 ## "compact" (as it is: set as the night opens, then as it's changed)}.
 var transcript_use := {}
 var esc_menu := 0  # times the Esc menu was opened tonight
-## The top bar tonight (visit.gd _update_clock_label, _show_minutes): "moment" and "graph" (times
-## the middle line's hover and the minute line's were opened), "icons" (each weather icon shown
+## The top bar tonight (visit.gd _update_clock_label, _show_minutes): "moment", "graph" and "ratings"
+## (times the hover cards were opened: the middle line's, the minute line's, the ratings'), "opened_the_show"
+## (the 시청률 clicked, opening the side panel's The show), "icons" (each weather icon shown
 ## -> the weather's words: one a night, for now, till the weather can change in the night).
 var top_bar := {}
 var sound_test := {"opened": 0, "played": {}}  # the Sound test (Options): opened, and each sound played from it
@@ -545,7 +546,7 @@ func record_quit(what: String) -> void:
 
 
 ## The menu's line for the panel: how often it was opened, and quitting asked about (if it was).
-## The top bar's hovers opened ("moment": the middle line's, "graph": the minute line's).
+## The top bar's hover cards opened ("moment": the middle line's, "graph": the minute line's, "ratings": the ratings').
 func top_bar_hovered(what: String) -> void:
 	top_bar[what] = int(top_bar.get(what, 0)) + 1
 
@@ -557,10 +558,10 @@ func top_bar_icon(icon: String, weather: String) -> void:
 	top_bar["icons"] = icons
 
 
-## THE PD's line for the top bar: "Top bar: the night's hover opened 2 · the minute line's 5 · weather ☂ (light drizzle)".
+## THE PD's line for the top bar: "Top bar: hovers opened: the night's 2 · the minute line's 5 · the ratings' 1 · weather ☂ (light drizzle)".
 func top_bar_text() -> String:
 	var icons: Dictionary = top_bar.get("icons", {})
-	return "Top bar: the night's hover opened %d · the minute line's %d · weather %s" % [int(top_bar.get("moment", 0)), int(top_bar.get("graph", 0)),
+	return "Top bar: hovers opened: the night's %d · the minute line's %d · the ratings' %d · The show opened from it %d · weather %s" % [int(top_bar.get("moment", 0)), int(top_bar.get("graph", 0)), int(top_bar.get("ratings", 0)), int(top_bar.get("opened_the_show", 0)),
 		", ".join(PackedStringArray(icons.keys().map(func(icon): return "%s (%s)" % [icon, icons[icon]]))) if not icons.is_empty() else "none shown"]
 
 

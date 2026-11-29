@@ -25,8 +25,6 @@ const PEAK_SHARE := 0.5  # the peak minute's bump, as a part of the 3am score...
 const PEAK_MOST := 1.0  # ...up to this much
 const WORD := "분당 시청률"  # on TV
 const VIEWS_WORD := "분당 조회수"  # off it
-## The line's hover.
-const MEANS := "Minute-by-minute ratings: Korean TV reports how many watched each minute, and the peak minute (분당 최고) is the one shows brag about. The line climbs with the night as it happens and never falls because you did nothing; what airs bumps it up (a big moment, a card taken up, the cat's theft, the first snow…), more if the camera's on whoever it's about, and a bump settles back. On TV it's the ratings; on the phone stream, the views the episode's on course for; on the channel, the subscribers. At rest it matches the figure beside it; a bump is how far over it a moment like that would take the episode. The peak's a small part of the episode's score."
 
 
 ## A bump: kind (BUMPS), at (the clock), words (what it was: "Ji-hoon's big moment"), whether
@@ -130,23 +128,24 @@ static func word(rung: String) -> String:
 	return Ladder.word(rung) if Ladder.counts_subscribers(rung) else VIEWS_WORD
 
 
-## The graph hover's first line: "분당 시청률 · 4.2% · peak 11:42pm". base and total: as figure's.
-static func heading(now: float, top: Dictionary, rung: String, base: float = -1.0, total: int = -1) -> String:
-	var text := "%s · %s" % [word(rung), figure(now, rung, base, total)]
-	if not top.is_empty():
-		text += " · peak %s" % NightRules.clock_text(int(top["at"]))
-	return text
-
-
-## The hover: what it is, now, and the peak so far.
-static func hover(now: float, top: Dictionary, rung: String, base: float = -1.0, total: int = -1) -> String:
-	var lines := [MEANS, "Now: %s" % figure(now, rung, base, total)]
-	if not top.is_empty():
-		lines.append("Peak so far: %s at %s%s" % [figure(float(top["level"]), rung, float(top["base"]), total), NightRules.clock_text(int(top["at"])), (", " + str(top["why"])) if str(top["why"]) != "" else ""])
-	return "\n".join(PackedStringArray(lines))
-
-
 ## A bump, for the log: "bump +1.3 Ji-hoon's big moment (on camera) at 11:42pm, the line at 6.1".
 static func log_text(one: Dictionary, now: float) -> String:
 	return "bump +%.2f %s%s at %s, the line at %.2f" % [float(one["height"]), one["words"], " (on camera)" if bool(one["camera"]) else "",
 		NightRules.clock_text(int(one["at"])), now]
+
+
+## Each word's English, beside it on the card (a hover can't have a hover of its own).
+const ENGLISH := {WORD: "minute-by-minute ratings", VIEWS_WORD: "minute-by-minute views", "구독자": "subscribers, minute by minute"}
+## What the line is, said short, for the card's note.
+const CARD_NOTE := "It climbs as the night happens and never falls because you did nothing. What airs bumps it up (more with the camera on them), then it settles back. The peak minute's a small part of the episode's score."
+
+
+## The minute line's hover card (ui/hover_card.gd; the tent adds the big graph): what it is,
+## now, the peak and why. As heading and hover: base and total as figure's.
+static func card(now: float, top: Dictionary, rung: String, base: float = -1.0, total: int = -1) -> Dictionary:
+	var rows := [["Now", figure(now, rung, base, total)]]
+	if not top.is_empty():
+		rows.append(["Peak", "%s at %s%s" % [figure(float(top["level"]), rung, float(top["base"]), total), NightRules.clock_text(int(top["at"])), (" · " + str(top["why"])) if str(top["why"]) != "" else ""]])
+	else:
+		rows.append(["Peak", "none yet"])
+	return {"title": "%s · %s" % [word(rung), ENGLISH.get(word(rung), "minute by minute")], "subtitle": "Tonight, 6pm to 3am", "stripe": "mint", "rows": rows, "note": CARD_NOTE}

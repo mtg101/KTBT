@@ -654,11 +654,13 @@ func test_the_minute_ratings_are_in_the_stats() -> void:
 ## The top bar's hovers and weather icon, counted for THE PD's line.
 func test_the_top_bar_is_counted() -> void:
 	var stats := NightStats.new()
-	assert_str(stats.top_bar_text()).contains("opened 0").contains("none shown")
+	assert_str(stats.top_bar_text()).contains("the night's 0").contains("none shown")
 	stats.top_bar_hovered("moment")
 	stats.top_bar_hovered("graph")
 	stats.top_bar_hovered("graph")
 	stats.top_bar_icon("☂", "light drizzle")
-	assert_str(stats.top_bar_text()).is_equal("Top bar: the night's hover opened 1 · the minute line's 2 · weather ☂ (light drizzle)")
+	stats.top_bar_hovered("ratings")
+	stats.top_bar_hovered("opened_the_show")
+	assert_str(stats.top_bar_text()).is_equal("Top bar: hovers opened: the night's 1 · the minute line's 2 · the ratings' 1 · The show opened from it 1 · weather ☂ (light drizzle)")
 	assert_str(stats.panel_text(0, 0)).contains("Top bar:")
 	assert_bool(stats.summary({})["pd"].has("top_bar")).is_true()

@@ -32,6 +32,7 @@ const CaptionsOnScreen = preload("res://scripts/bar/captions_on_screen.gd")
 const PdDesk = preload("res://scripts/bar/pd_desk.gd")
 const BgmDesk = preload("res://scripts/bar/bgm_desk.gd")
 const MinuteGraph = preload("res://scripts/ui/minute_graph.gd")
+const HoverCard = preload("res://scripts/ui/hover_card.gd")
 const Soundboard = preload("res://scripts/bar/soundboard.gd")
 const EditSuite = preload("res://scripts/ui/edit_suite.gd")
 const Autopilot = preload("res://scripts/bar/autopilot.gd")
@@ -491,8 +492,8 @@ var _stats_tabs: HFlowContainer  # the left panel's tabs (bar/stats_panel.gd)
 var _stats_sections: HFlowContainer  # ...and under them, on the Stats tab, a button for each section of the stats, and All
 var _stats_view: StatsPanel  # what the stats panel shows, in its tabs (scripts/bar/stats_panel.gd)
 var _log_panel: PanelContainer
-var _moment_label: Label  # the top bar's middle line: "S2 · EP 4/10 · Thu 14 Nov · 11:42pm · ☂ · ▶ 1×" (NightRules.moment_line)
-var _moment_hover := ""  # ...its hover as last set (NightRules.moment_hover)
+var _moment_label: HoverCard  # the top bar's middle line: "S2 · EP 4/10 · Thu 14 Nov · 11:42pm · ☂ · ▶ 1×" (NightRules.moment_line), its hover a card (NightRules.moment_card)
+var _moment_card_for := ""  # ...what its card was last made from (it's only remade when that changes: this runs every frame)
 var _moment_icon := ""  # ...and the weather icon it last showed
 var _minutes_graph: MinuteGraph  # the minute-by-minute line, beside the 시청률 in the top bar (ui/minute_graph.gd)
 var _mode_label: Label
@@ -503,7 +504,7 @@ var _summary_leave: Button  # the summary page's "Close the bar" (hidden while t
 var _crew_between_nights := false  # the crew's pause on the summary page, before they open the next night
 var _writing_up := false  # the owner's writing tonight up (the summary page's buttons wait)
 var _night_written := false  # tonight's over and written up (the diary, the stats): the crew can take over from the summary page
-var _ratings_label: Label  # 시청률: tonight's so far, the final at 3am, or last time's (see _update_ratings)
+var _ratings_label: HoverCard  # 시청률: tonight's so far, the final at 3am, or last time's (see _update_ratings)
 var _title_label: Label
 var _log: RichTextLabel  # the transcript's lines (_transcript_view's)
 var _transcript_view: TranscriptView  # the transcript on screen: its toolbar (search, All/Talk/Events, size, Compact) and catching up to the latest
@@ -1857,12 +1858,10 @@ func _update_ratings() -> void:
 	_ratings_result = result.duplicate()
 	_ratings_result["rung"] = rung
 	_ratings_result["when"] = when
-	# The hover's a short summary; a click opens the whole story (the side panel's The show tab).
-	var short := PackedStringArray(["%s%s, %s" % [Ladder.text(float(result["rating"]), rung, int(result.get("subscribers", -1))), when, _on_air_text() if rung == _rung() else "on " + str(Ladder.rung(rung)["name"])]])
-	if rung == _rung():
-		short.append("To move on: %s %s" % [Ladder.rule(rung), Ladder.progress(rung, the_show.get("ratings", []), int(the_show.get("subscribers", 0)))])
-	short.append("Click for the whole story.")
-	_ratings_label.tooltip_text = Text.tip("\n".join(short))
+	# The hover's a card (Ladder.hover_card: tonight's figures, the rule for moving on, the season's
+	# progress as a bar); a click opens the whole story (the side panel's The show tab).
+	_ratings_label.set_card(Ladder.hover_card(float(result["rating"]), rung, int(result.get("subscribers", -1)), when,
+		_on_air_text() if rung == _rung() else "on " + str(Ladder.rung(rung)["name"]), rung == _rung(), the_show.get("ratings", []), int(the_show.get("subscribers", 0))))
 
 
 ## The side panel's The show tab, opened (a click on the top bar's numbers).
@@ -1870,6 +1869,10 @@ func _show_the_show() -> void:
 	if _stats_view == null:
 		_update_stats_panel()
 	_stats_view.show_tab(StatsPanel.SHOW)
+	_stats_view.flash_tab(StatsPanel.SHOW)  # (so it's plain where the click went)
+	if _stats != null:
+		_stats.top_bar_hovered("opened_the_show")
+	DebugLog.say("Top bar", "the 시청률 clicked: The show opened beside the transcript, its tab flashed")
 
 
 ## The side panel's The show: who films it, where it goes out, how it's doing and what moves it
@@ -1957,7 +1960,10 @@ func _show_minutes() -> void:
 	var top := _minutes.peak()
 	var total := int(Game.bar.get("show", {}).get("subscribers", 0)) if Ladder.counts_subscribers(_rung()) else -1  # (the channel's, before tonight: as the top bar's)
 	_minutes_graph.visible = true
-	_minutes_graph.tooltip_text = Text.tip(MinuteRatings.heading(now_level, top, _rung(), _minutes.base, total) + "\n" + MinuteRatings.hover(now_level, top, _rung(), _minutes.base, total))
+	var card := MinuteRatings.card(now_level, top, _rung(), _minutes.base, total)  # (its hover: the line again, big, and its figures)
+	_minutes_graph.tooltip_text = Text.tip(Text.card_text(card))
+	card["graph"] = {"samples": _minutes.samples, "peak": top}
+	_minutes_graph.card = card
 	_minutes_graph.show_line(_minutes.samples, top)
 
 
@@ -3047,12 +3053,14 @@ func _update_clock_label() -> void:
 	if _night_number == 0:
 		return
 	# Short, and always the same parts (the speed too), so the centred line never shifts (29 Nov):
-	# the rest is on its hover (NightRules.moment_hover).
+	# the rest is on its hover card (NightRules.moment_card).
 	var line := NightRules.moment_line(ShowSeasons.short_label(_show_place), _night_day, _short_date(), int(_clock), _night_weather, _time_speed)
-	var facts := {"night": _night_number, "episode": ShowSeasons.label(_show_place), "day": _night_day, "date": _long_date(), "weather": _night_weather,
-		"clock": int(_clock), "seated": _guests.size(), "waiting": _waiting.size(), "cat": str(_cat.get("name", "")) if _cat_here(null) != "none" else "",
-		"speed": _time_speed, "people": _people_in()}
-	var hover := NightRules.moment_hover(facts)
+	var cat_about := str(_cat.get("name", "")) if _cat_here(null) != "none" else ""
+	var card_for := "%d %d %d %d %d %s %s" % [_night_number, int(_clock), _guests.size(), _waiting.size(), roundi(_time_speed), cat_about, _night_weather]
+	if card_for != _moment_card_for:  # (only when something on it has changed: this runs every frame)
+		_moment_card_for = card_for
+		_moment_label.set_card(NightRules.moment_card({"night": _night_number, "episode": ShowSeasons.label(_show_place), "day": _night_day, "date": _long_date(),
+			"weather": _night_weather, "clock": int(_clock), "seated": _guests.size(), "waiting": _waiting.size(), "cat": cat_about, "speed": _time_speed, "people": _people_in()}))
 	if line != _moment_label.text:
 		_moment_label.text = line
 	var icon := NightRules.weather_icon(_night_weather)
@@ -3061,9 +3069,6 @@ func _update_clock_label() -> void:
 		DebugLog.say("Night", "the top bar's weather: %s for \"%s\" (%s)" % [icon, _night_weather, NightRules.weather_kind(_night_weather) if NightRules.weather_kind(_night_weather) != "" else "clear"])
 		if _stats != null:
 			_stats.top_bar_icon(icon, _night_weather)
-	if hover != _moment_hover:  # (only when it changes: this runs every frame)
-		_moment_hover = hover
-		_moment_label.tooltip_text = Text.tip(hover)
 
 
 # --- What the owner does next ------------------------------------------------
@@ -7197,17 +7202,18 @@ func _build_ui() -> void:
 	_mode_label.visible = false
 	bar.add_child(_mode_label)
 
-	_moment_label = Label.new()
+	_moment_label = HoverCard.new()
 	_moment_label.name = "MomentLabel"
 	_moment_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_moment_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_moment_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_moment_label.clip_text = true
 	_moment_label.mouse_filter = Control.MOUSE_FILTER_STOP  # (for its hover: the rest of the night's facts)
-	_moment_label.mouse_entered.connect(func(): _stats.top_bar_hovered("moment") if _stats != null else null)
+	_moment_label.shown.connect(func(): _stats.top_bar_hovered("moment") if _stats != null else null)
 	bar.add_child(_moment_label)
 
-	_ratings_label = Label.new()
+	_ratings_label = HoverCard.new()
+	_ratings_label.shown.connect(func(): _stats.top_bar_hovered("ratings") if _stats != null else null)
 	_ratings_label.name = "RatingsLabel"
 	_ratings_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_ratings_label.mouse_filter = Control.MOUSE_FILTER_STOP  # (for its hover, and a click: the side panel's The show)
@@ -7220,14 +7226,14 @@ func _build_ui() -> void:
 
 	# The minute-by-minute line beside it (29 Nov: it was on the desk too, as a second number in
 	# the same units): the night so far at a glance, its last point now and its red dot the peak;
-	# the hover has the figures (MinuteRatings.hover).
+	# the hover has the figures (a card: MinuteRatings.card).
 	_minutes_graph = MinuteGraph.new()
 	_minutes_graph.name = "TopMinutesGraph"
 	_minutes_graph.custom_minimum_size = TOP_GRAPH_SIZE
 	_minutes_graph.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_minutes_graph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_minutes_graph.visible = false  # (till a night's open)
-	_minutes_graph.mouse_entered.connect(func(): _stats.top_bar_hovered("graph") if _stats != null else null)
+	_minutes_graph.shown.connect(func(): _stats.top_bar_hovered("graph") if _stats != null else null)
 	bar.add_child(_minutes_graph)
 
 	# The menu (Esc, or the top bar's one button) drops down over the tent: the diary, closing

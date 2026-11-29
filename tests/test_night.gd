@@ -57,7 +57,11 @@ func test_the_first_night_starts_at_six() -> void:
 	var moment := moment_label.text
 	assert_str(moment).contains("6:00pm").contains("▶")  # (the speed always shown: the line never shifts)
 	assert_str(moment).not_contains("Night 1")  # (the bar's night number: on its hover)
-	assert_str(moment_label.tooltip_text).contains("Night 1 of the bar").contains("Weather:")
+	assert_str(moment_label.tooltip_text).contains("night 1 of the bar").contains("Weather:")
+	var card := moment_label._make_custom_tooltip(moment_label.tooltip_text) as Control  # (its hover a card, not a block of text)
+	assert_object(card.find_child("HoverCardTitle", true, false)).is_not_null()
+	assert_int(int(runner.scene()._stats.top_bar.get("moment", 0))).is_equal(1)  # (counted as it opens)
+	card.free()
 	assert_bool((runner.find_child("NightSummary") as Control).visible).is_false()
 
 
@@ -543,17 +547,23 @@ func test_the_side_panel_has_the_show_and_the_diary_and_the_esc_menu_the_options
 	outside.pressed = true
 	dim.gui_input.emit(outside)
 	assert_bool(menu.visible).is_false()
-	# The top bar's numbers: a short hover, and a click opens the whole story in the side panel's The show.
+	# The top bar's numbers: a hover card saying where a click goes, and a click opens the side
+	# panel's The show, its tab flashing so it's plain where it went.
 	scene._update_ratings()
 	var numbers := runner.find_child("RatingsLabel") as Label
 	var hover := numbers.tooltip_text.replace("\n", " ")
-	assert_str(hover).contains("To move on:").contains("1,000+ views a night").contains("Click for the whole story.").not_contains("johoesu")
+	assert_str(hover).contains("To move on:").contains("1,000+ views a night").contains("Click to open 📺 The show").not_contains("johoesu")
 	var click := InputEventMouseButton.new()  # (a click on a label: _click is for buttons)
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
 	numbers.gui_input.emit(click)
 	var side := runner.find_child("StatsText") as RichTextLabel
 	assert_str(scene._stats_view.tab).is_equal("THE SHOW")
+	var tab_button := runner.find_child("PanelTab_THE_SHOW", true, false) as Button
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_float(tab_button.modulate.r).is_greater(1.0)  # (flashing)
+	assert_int(int(scene._stats.top_bar.get("opened_the_show", 0))).is_equal(1)
 	var relative: Dictionary = Game.bar["show"]["pd"]
 	assert_str(side.get_parsed_text()).contains("BEHIND THE CAMERA").contains(str(relative["name"])).contains("@" + str(relative["handle"]))  # (the niece or nephew, easy to see)
 	assert_str(side.get_parsed_text()).contains("ON AIR").contains("MOVING ON").contains(Ladder.rule("phone")).contains("This season:").contains("TONIGHT").contains("WHERE IT'S BEEN")

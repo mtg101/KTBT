@@ -227,6 +227,43 @@ static func progress(id: String, ratings: Array, total: int) -> String:
 	return "This season so far: averaging %s." % Ratings.percent_text(sum / ratings.size())
 
 
+## How far the season's got towards moving on (0 to 1, past 1 when it's there), in the rung's
+## own terms (as progress says it): the views a night against up_views, the subscribers against
+## up_subscribers, the average against a hit; -1 with nothing aired (and nothing to count).
+static func progress_fraction(id: String, ratings: Array, total: int) -> float:
+	var data := rung(id)
+	if data.has("up_subscribers"):
+		return float(total) / float(data["up_subscribers"])
+	if ratings.is_empty():
+		return -1.0
+	if data.has("up_views"):
+		return float(average_views(ratings, id)) / float(data["up_views"])
+	var sum := 0.0
+	for each in ratings:
+		sum += float(each)
+	return sum / ratings.size() / float(data["hit_at"])
+
+
+## The 시청률 card's note: a click opens the side panel's The show tab (29 Nov: "Click for the
+## whole story" didn't say where it went), and the tab flashes as it opens.
+const OPENS_THE_SHOW := "Click to open 📺 The show, beside the transcript (💬 Transcript takes you back)."
+
+
+## The top bar's 시청률 hover card (ui/hover_card.gd). score and total: as label's; when: " so far",
+## " last time" or ""; where: "on a phone stream" (or the rung it aired on); current: whether it's
+## this rung (the rule and the season's progress only then); ratings and show_total: the
+## season's so far (ShowSeasons), for the bar.
+static func hover_card(score: float, id: String, total: int, when: String, where: String, current: bool, ratings: Array = [], show_total: int = 0) -> Dictionary:
+	var card := {"title": label(score, id, total) + when, "subtitle": "%s%s" % [where.substr(0, 1).to_upper(), where.substr(1)], "stripe": "pink",
+		"rows": [["Tonight" if when != " last time" else "Last time", text(score, id, total)]], "note": OPENS_THE_SHOW}
+	if current:
+		card["rows"].append(["To move on", rule(id)])
+		var fraction := progress_fraction(id, ratings, show_total)
+		if fraction >= 0.0:
+			card["bar"] = {"label": "This season", "fraction": fraction, "text": progress(id, ratings, show_total)}
+	return card
+
+
 ## "Previously on…"'s card: "RATINGS 9.5%", "11.4K VIEWS", "12.4K SUBSCRIBERS".
 static func card_text(score: float, id: String, total: int = -1) -> String:
 	return ("RATINGS " + text(score, id)) if bool(rung(id)["percent"]) else "%s %s" % [short(score, id, total), str(rung(id)["english"]).to_upper()]
