@@ -6,15 +6,21 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Sound
 
-- **Sound has fallen behind: the catch-up.** In this order, working down [SOUND.md](SOUND.md)'s checklist (what's silent, what borrows a sting, and the sound each wants, by step), on top of the cue table and the mix (`scripts/sound/cues.gd`: a new sound is an entry there and one made in `Ambience.make`; a new card, caption, reaction or night event can't come in without one); step 1 first, and the rest is mostly content; then the PD's mixing desk (under The PD, below) is built on it. Still made in code (recordings later, under Future ideas). Every step: tests, stats, every sound logged, docs; any Hangul on screen explained on hover.
-  1. **Sounds that sound like what they are.** Tonight's are blips (a ding for a phone call, a whoosh for the power cut), and even the new click is a tick. Each wants to be recognisable with your eyes shut, as the cars going past already are. In this order: Each made from the kit (`sound/synth.gd`: a new sound is a short recipe there, listed in `sound/sound_list.gd`), checked by its numbers (`tools/export_sounds.gd`, then `tools/check_sounds.py` against what it should measure: Claude can't hear the VM); no listening rounds (decided 29 Nov): you flag any that sound wrong while playing. Still made in code while we work out how the sounds work; recordings later (Future ideas), each found by its name alone.
-     - **a. Opening the bar** (the first thing you hear): the loading screen as a scene in sound under its captions. A new bar: the tarp unrolled and snapping taut, the poles clanking, the plastic stools set out, the generator pulled into life and humming, the bulbs clicking on one by one (each a tink and a buzz), the gas ring's click-click-whoomp, the broth poured into the odeng pot and coming to the boil, the sign's neon buzzing on; the crew's captions too (a camera's shutter for each casting photo, meows for the cat auditions, typing for the subtitle team). Reopening: shorter (the tarp unzipped, the lights, the pot on). Then **the show's own theme** (an original jingle of about six seconds, brass and drums, the same every night so it's the show's) under the series opener and "Previously on…"'s title card; a two-second bumper of it in and out of the 3am screens.
-     - **b. The PD's cards,** each its own sound in the scene, besides its caption's sting (a `"sound"` on its entry in `rules/plants.gd`, played as it's played), and the card slapped down on the desk: **a phone** ringing (a made-up ringtone through a phone's speaker, the phone buzzing on the counter, until their line picks it up: then the clack of it answered); **a text** (a double buzz on the table and a made-up message chime; **a text from…** the same, a different chime); **send in a regular** (a dial, the ringback's long tones, answered); **make it rain** (a gust, the first heavy drops on the tarp, then the rain); **wild weather** (a thunder crack and its roll, the tarp snapping, the sign rattling); **the power** (a breaker's clunk and the hum, fridge and sizzle cut dead: real silence; then the bulbs' flicker buzzing back and the fridge shuddering on); **noraebang** (a song drifting across the street: a public-domain tune on a cheap karaoke backing, a tipsy voice singing it off-key in vowels, muffled by the distance, louder each time their door opens, the karaoke machine's score fanfare and a cheer at the end); **breaking news** (the bulletin's dum-de-dum: timpani and a brass stab, an original motif on a TV's speaker, a teletype ticking under it); the ex walking past (one heavy piano chord, a heartbeat, time slowing), the chaebol (a big car's deep horn, its engine pulling up, the door's thunk), Joseon (a gayageum's sweep and a gong), gossip (a gasp, whispers), the quiz (a ding-dong, a ticking clock), the hidden camera (sneaky pizzicato), the penalty (a gong, a forehead flick's ttak!), the blind date (a heartbeat's flutter, a harp), the mission (a spy riff), the round (bottles set down along the counter, caps popping), small world (a double ding), the cue card (a flick, a marker's squeak), the interview (the tent falling away, a camera's beep), the first snow (a soft chime, the street hushing), and the sponsor (a made-up jingle for each of the five sponsors). Nothing that's anyone's real ringtone, message sound, news theme or jingle.
-     - **c. The TV pops:** the captions' and reactions' stings (SOUND.md's "wants"), made with the same kit in K-TV's way: the dun-dun-DUN as an orchestra hit, the 띠용 spring, a heartbeat for 두근두근, a crow's 까악 for an awkward silence, a punch's thwack for a roast, a harp for warm, one cricket for the quiet, a boxing bell for a bill fight, a shutter for closing, a till's ka-ching, a handbell for last orders, fanfares (a regular's, a bigger founding one, the ladder's, a sad trombone down a rung), the ratings' drumroll at 3am.
+- **Sound has fallen behind: the catch-up.** In this order, working down [SOUND.md](SOUND.md)'s checklist (what's silent or borrows a sting, and the sound each wants, by step). How: each sound a recipe of the kit (`sound/synth.gd`) in its own file (`opening_sounds.gd`, `card_sounds.gd`, `tv_sounds.gd`...), listed in `sound/sound_list.gd`, mixed in the cue table (`sound/cues.gd`: a new card, caption, reaction or night event can't come in without a sound), and checked by its numbers (`tools/export_sounds.gd`, then `tools/check_sounds.py`: Claude can't hear the VM). No listening rounds (29 Nov): you flag any that sound wrong while playing. Still made in code; recordings later (Future ideas). Every step: tests, stats, every sound logged, docs, any Hangul on screen explained on hover. Then the PD's mixing desk (under The PD) is built on it.
+  1. **The rest of sounds that sound like what they are** (the opening, the theme, every card and every caption and reaction have their own now):
+     - **Two cards that want more than a one-off:** the phone ringing until their line picks it up (it rings three times now, whenever they answer); the noraebang louder each time their door opens (a few plays through the moment), on a real public-domain tune (with step 4).
+     - **The old shared stings remade** in K-TV's way: the dun-dun-DUN as an orchestra hit, boing as the 띠용 spring (and the other four shared ones looked at again: siren, whoosh, sparkle, ding, pop, nyang).
+     - **The screens' sounds** (SOUND.md, "The rest of the night"): the ladder (a fanfare up a rung, a sad trombone down one), the ratings at 3am (a drumroll and the reveal), the minute ratings (a rising blip for a bump, a chime at the night's peak), the diary (a page turning, the stamp's thunk, a click for each polaroid), the Dalbam posts' notification blips, the viewers' comments' tick, the casting photos' clicks, the edit's ticking clock and click, the edit suite's tape-deck clicks, pinning a line and the write-ins (a click, a stamp).
   2. **Background sounds updated:** rain that sounds like rain (the weather's loops remade with the kit: drizzle, a downpour drumming on the tarp and running off its edge, wind gusting, snow's hush), and a busier night (footsteps arriving and leaving, an umbrella shaken off, the tarp's flap, people going by talking; chopsticks, glasses, a ladle in the pot, pans; the cat's purr and chirp; closing up at 3am: stools stacked, the tarp coming down).
   3. **Music that can be interrupted:** the music under the night can stop for another tune and hand back after (a crossfade), as one system for songs as reactions and the PD's picks.
      - **Songs as reactions:** an event cueing its own tune, not just a change of background: Happy Birthday, something sinister, the Can-can.
   4. **Varying the music:** more public-domain tunes Korean TV uses, arranged in code: folk songs (Doraji taryeong, Milyang and Jindo Arirang, Ganggang-sullae, Saeya saeya) and the classical pieces variety shows love (Flight of the Bumblebee for a rush, a Chopin nocturne at 2am, Vivaldi, the Can-can). Only compositions in the public domain, arranged by us: never a show's own music or anyone's recording.
+  - **sound test**
+    - need a new menu for testing liek this
+
+### Saves
+
+- **Older saves kept up to date, the rest of it:** the refactor's step 6 put every upgrade in one place (`scripts/save/save_upgrades.gd`), but two things are left. Upgrade by the save's `version` (`save_store.gd`'s VERSION has been 1 since the start, and nothing reads it) rather than by what's missing. And fill in whatever a new feature needs: a bar from before the cat still has none (`visit.gd`: "bars saved before cats have none, for now").
 
 ### The PD
 
@@ -31,8 +37,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Tooling
 
-- **VM disk full keeps costing us time:**
-  - How do I fix that? Setting in the desktop app? Get it to clean up? Give it more space? SOme fle or folder I can delete manually?
+- **VM disk full keeps costing us time:** still happening (29 Nov: the session disk `/sessions` 100% full, 82 MB free of 9.8 GB). It's 57 old chats' session folders, which belong to another user in the VM, so Claude can't read or delete them from inside. The VM's main disk (`/tmp`) still had 2.9 GB free, which is why START-HERE's keep-it-in-`/tmp` rule keeps the tests running. The fix is on the PC, between chats: quit Claude, delete the VM's session-data disk file (`sessiondata.vhdx` on Windows, according to other users' GitHub reports, not an official page; some needed a PC restart too), then restart. Your project folders aren't touched. No setting or reset button for it found yet.
 
 ## Future ideas and improvements
 
@@ -43,7 +48,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
   - if we can take pics... why not a video clip?
   - can be social media or the TV show using it
 - **My fave tropes:** I'm creating a tropey Korean game... I know some tropes I want to hear!
-  - repeating words: chijeu chijeu, gogi gogi gogi, etc
+  - repeating words: chijeu chijeu, gogi gogi, etc
   - ye jeon-ha / ma-ma (sarcasm in a tent bar :)
   - myers briggs (and other astrology ;)
   - everyone is welcome - Midnight Diner style - doesn't matter who you are what you do, everyone is welcome
@@ -56,23 +61,16 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
   - **Threes and fours:** three nurses off a night shift, a team after a hoesik; waiting for three stools or squeezing in; a three-way bill fight.
   - **Greeted and ordering together, sometimes:** the owner greets a pair with one welcome ("two of you tonight?"), and one orders for both ("two somaek and the pajeon to share", one line, both served), the game deciding when; the sharing moments (pouring for each other, ssam) made for them.
   - **The story:** who came in with whom in the diary and "Previously on…".
+    - hmm doesn't this already happen?
   - **Speaking for the right person:** in a three- or four-way chat, small models are likelier to write someone else's line, or a whole exchange: the checks that strip "Name:" and cut off second lines should know every name in the chat.
-- **Story and people:**
-  - **Drama incidents and story arcs:** K-drama beats: a confession at the counter, a drunk sent home in a taxi, a breakup at the next table, the owner's secret slowly coming out, redevelopers threatening to tear the tent down. A light **drama director** picks a beat for the night (a game fact) and the AI writes it. Over many nights, **long-term relationships**: a regular moving away, a romance at the counter, an old friend falling out with the owner.
-  - **Cliffhangers the night can answer, more often:** the first recaps ended on questions no night can answer ("other"). Watch HIGHLIGHTS and THE STORY; if it persists, steer the recap prompt to the kinds on the list.
-  - **Cliffhangers about what's said (a stage of its own):** "will she finally confess?", "will he quit?", "is the secret out?": the AI judges after a conversation whether it was answered (like the TV reaction check), with a check and tests for each kind.
-  - **Drinking too much (with a content setting first):** past three or four bottles, someone dozes face-down on the counter (the owner drapes something over them), someone heartbroken makes the 2am call to an ex (술김에?! on TV), and one of a pair piggybacks the other home. Drunkenness played for drama, so alongside 
-  - **Calendar, holidays and events:** Korean occasions from the date (`rules/seasons.gd`: Seollal, Chuseok, Christmas, 11/11...) as game facts shaping who turns up, what they order and what they talk about; and any occasion a line mentions checked against tonight's date (19 Nov: Chuseok came up in November).
-  - **Types of people:**
-    - **Where people are from:** a home town as a game fact (Seoul, Busan, Daegu, Jeju, a village in Jeolla…) shaping how they talk: Busan's blunt, warm Gyeongsang satoori as flavour in fluent English (the odd "mwo-kko?", a gruffer rhythm), not broken English. Ties into the things that stick.
-    - **Non-Korean visitors:** tourists and expats, naturally using Western name order (see LLM-TUNING.md).
+  - **Drinking too much:** past three or four bottles, someone dozes face-down on the counter (the owner drapes something over them), someone heartbroken makes the 2am call to an ex (술김에?! on TV), and one of a pair piggybacks the other home. Drunkenness played for drama, so alongside 
 - **Tuning the seasons/ladder:** going down the ladder nearly never happens. We want it cozy, but we already have it so you can't 'die' in the game. So we should have shows having bad runs and being able to drop down. Can use simulated runs but real testing mean leaving the GPU spinning for hours...
-  - also meh - your tent gets popular, that's fine, don't get much dopamine from tuning and I'm just here to learn to vibe...
 
 ### Presentation
 
 - **Recordings instead of made-in-code sounds** (once the made-in-code ones have settled how the sounds work, sound step 1's kit): CC0 recordings and real arrangements of the public-domain tunes (Kenney's packs, Musopen), each cue using a recording when there is one and its made-in-code sound otherwise; every file in LICENSE-ASSETS.md.
 - **Instant replay (리플레이):** a moment played again slowed and zoomed, "다시 보기" on screen, as variety shows do with a great reaction.
+  - and the classic triple-mwoya moments
 - **Voices:** characters speak their lines, a setting choosing **off**, **babble**, **system voices** or **AI voices**; the game picks each voice from facts it owns (gender, age, mood).
   - **Babble (first):** Animal Crossing-style syllables per word, pitched and paced per character (deeper and slower for an old ajusshi, quicker when nervous), from a few CC0 sounds. No AI, runs anywhere.
   - **System voices:** Godot's built-in text-to-speech with Windows' voices: robotic, but no setup; a quick test of whether speech adds anything, and a fallback.
@@ -82,18 +80,6 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
   - let's the PD set up their control desk how they like :)
 
 
-### Technical
-
-- **Optimise: only when noticed:** you'd think 10 local LLM calls with big prompts would take ages... but I'm not noticing delays yet - optimize when we need to!
-  - **Watching AI quality over time:** autoplay writes the batch review we do by hand (rejections by kind, give-ups, facts and threads that went wrong, lines misusing what they were told) and compares it with the last batch; a small model reading transcripts could flag what the checks can't see (19 Nov: "that husband… he's a good kid").
-  - **Prompt length:** every feature adds context (who you know, facts, threads, notes), and with an 8B model length costs speed and obedience. Measure prompt size and reply time per call in the stats, set a budget, and try a newer or Korean-fluent local model then: a better model may fix more than any single check.
-  - **Speed and waiting:** each visit is 10+ AI calls:
-    - **A second voice:** the owner's AI voice is busy about 98% of the night (first drinks took 11–19 minutes; chats got 8–21% of lines) because one request runs at a time. Customer chats on a second voice, alongside (`OLLAMA_NUM_PARALLEL`), each slower on one GPU:
-      1. **Measure first:** a button in the pipeline test (`scenes/pipeline_test.tscn`) timing one request, then two at once, on the desktop and the laptop. Go on only if two take much less than twice as long.
-      2. **Then build it:** a second AI object for chats that never wait for the owner, bubbles and transcript coping with two at once, and each voice's share in the stats.
-    - **The odd slow mood picture:** most of a face's mood pictures take 6 to 9s, but now and then one (or three in a row) takes about 15s, ComfyUI's own log showing the sampling itself about 3 times slower, not loading. The text encoder (7.7 GB) and Klein (3.9 GB) only just fit the 12 GB card, so anything else on the GPU likely pushes part of them out (a guess). Only worth chasing if the wait after closing is noticed again (two people's moods, about 2½ minutes).
-- **The tests in the VM (Claude's runs):** the VM's session disk is shared by every Cowork session on the PC and fills up with old ones (26 Nov: 9.3 of 9.8 GB, 40 old sessions, none of it ours to delete), and `tools/run_tests.py` puts its shards' copies on it (Python's temp folder, `$TMPDIR`), so a run with three shards ran out of space. `/tmp` is on another disk with room, but a fixed `/tmp/ktbt_test_shards` left by an old session can't be written to. Fix the runner: its shards' copies in a new folder of its own beside the scratch copy (or `mktemp -d` under `/tmp`), cleared when the run ends, and a clear message (how much is free, and where) instead of a Python traceback when there's no room. Until then, Claude runs it with `TMPDIR=$(mktemp -d /tmp/shards.XXXX)` (START-HERE).
-- **Older saves kept up to date:** upgrade by the save's `version` rather than by what's missing (`scripts/save/save_upgrades.gd`), filling in whatever a new feature needs (a bar from before the cat still has none).
 
 ### Pretending to release it
 

@@ -6,6 +6,8 @@ extends GdUnitTestSuite
 const SoundList = preload("res://scripts/sound/sound_list.gd")
 const SoundTest = preload("res://scripts/ui/sound_test.gd")
 const KitSounds = preload("res://scripts/sound/kit_sounds.gd")
+const OpeningSounds = preload("res://scripts/sound/opening_sounds.gd")
+const CardSounds = preload("res://scripts/sound/card_sounds.gd")
 const Synth = preload("res://scripts/sound/synth.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 
@@ -14,7 +16,7 @@ const DebugLog = preload("res://scripts/debug_log.gd")
 ## name alone; the hover says what plays it in a night (from the cue table).
 func test_every_sound_is_listed_once_and_made_by_name() -> void:
 	var made := ["arirang"]
-	for table in [Ambience.LOOPS, Ambience.SOUNDS, Ambience.STINGS, KitSounds.SOUNDS]:
+	for table in [Ambience.LOOPS, Ambience.SOUNDS, Ambience.STINGS, KitSounds.SOUNDS, OpeningSounds.SOUNDS, CardSounds.SOUNDS]:
 		made.append_array(table.keys())
 	var listed := SoundList.all()
 	assert_array(listed).contains_exactly_in_any_order(made)

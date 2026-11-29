@@ -1080,6 +1080,7 @@ func panel_text(seated: int, cooking: int) -> String:
 		("%s (%s)" % [story["recap_style"], story.get("recap_by", "?")]) if story.has("recap_style") else "none"]
 		+ ((" · faces beside the beats %d, on the card %d (of %d kept)" % [story["recap_faces"].get("beats", []).size(), story["recap_faces"].get("card", []).size(), int(story["recap_faces"].get("kept", 0))]) + (" (the owner's own face)" if bool(story["recap_faces"].get("own", false)) else "") if story.has("recap_faces") else "")
 		+ ((" · cut to the internet: %s" % story["recap_online"]) if str(story.get("recap_online", "")) != "" else "")
+		+ opening_sound_text(story)
 		+ ((" · model warmed up at the title: %s" % warm_up_text(story["warm_up"])) if story.get("warm_up", {}) is Dictionary and not story.get("warm_up", {}).is_empty() else ""))
 	if story.get("opening_steps", {}) is Dictionary and not (story.get("opening_steps", {}) as Dictionary).is_empty():  # (a new bar: how long each step of making it took, visit.gd _step_done)
 		lines.append("Making the bar: %s · %s" % [span_text(total_seconds(story["opening_steps"])), opening_steps_text(story["opening_steps"])])
@@ -1348,7 +1349,18 @@ func sound_text() -> String:
 		(" · not heard %d" % int(sound["muted"])) if int(sound.get("muted", 0)) > 0 else "",
 		int(sound.get("ducked", 0)), int(sound.get("cut", 0)), int(sound.get("delayed", 0)), dropped_all,
 		(" (%s)" % ", ".join(PackedStringArray(dropped.keys().map(func(why): return "%s %d" % [{"busy": "a bigger one playing", "repeat": "the same again", "gap": "too many at once"}.get(why, why), int(dropped[why])])))) if dropped_all > 0 else "",
-		silent_all, (" (%s)" % ", ".join(PackedStringArray(silent.slice(0, 6).map(func(kind): return "%s %d" % [kind, int(event_counts[kind])])))) if silent_all > 0 else ""]
+		silent_all, (" (%s)" % ", ".join(PackedStringArray(silent.slice(0, 6).map(func(kind): return "%s %d" % [kind, int(event_counts[kind])])))) if silent_all > 0 else ""] + ((" · power cuts in silence %d" % int(sound["power_cut"])) if int(sound.get("power_cut", 0)) > 0 else "")
+
+
+## The opening in sound (Ambience.open_up, visit.gd _end_loading) and the show's theme: " · in sound: a new bar, 12 sounds, crew captions 2 · theme: theme (Previously on…'s title card)".
+static func opening_sound_text(the_story: Dictionary) -> String:
+	var said := ""
+	var heard: Dictionary = the_story.get("opening_sounds", {}) if the_story.get("opening_sounds", {}) is Dictionary else {}
+	if not heard.is_empty():
+		said += " · in sound: %s, %d sounds%s, crew captions %d" % [heard.get("scene", "?"), int(heard.get("played", 0)), " (cut short)" if bool(heard.get("stopped", false)) else "", int(heard.get("captions", 0))]
+	if the_story.get("theme", []) is Array and not (the_story.get("theme", []) as Array).is_empty():
+		said += " · theme: " + ", ".join(PackedStringArray(the_story["theme"]))
+	return said
 
 
 ## 3am's keepsakes: the end card (or why not), the diary's polaroids, the faces kept.

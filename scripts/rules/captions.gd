@@ -33,72 +33,72 @@ const CAPTIONS := {
 	# The night
 	"rush": {"words": [["퇴근 러시!", "THE AFTER-WORK <RUSH|STAMPEDE|FLOOD>!"], ["퇴근 러시!", "{seated} AT THE COUNTER <ALREADY|AND COUNTING>!"],
 		["바쁘다 바빠!", "BAPPEUDA BAPPA! <SO BUSY|BUSY BUSY|NO REST>!"], ["퇴근 러시!", "OFFICE <ESCAPEES|REFUGEES|SURVIVORS> INCOMING"]],
-		"icon": "🏃", "colour": "ffb400", "sound": "whoosh", "emergency": false},
+		"icon": "🏃", "colour": "ffb400", "sound": "tv_bustle", "emergency": false},
 	"dawn": {"words": [["새벽 감성 ON", "SAEBYEOK GAMSEONG: 2AM <FEELS|MOOD|HONESTY>"], ["새벽 2시", "2AM: <TIME FOR HONESTY|CONFESSION O'CLOCK|THE DEEP TALK HOUR>"],
 		["새벽 감성 ON", "{seated} <STILL HERE|HANGING ON|NOT GOING HOME> AT 2AM"]],
-		"icon": "🌌", "colour": "b48cff", "sound": "sparkle", "emergency": false},
+		"icon": "🌌", "colour": "b48cff", "sound": "tv_piano", "emergency": false},
 	"quiet": {"words": [["고요…", "ALL <QUIET|STILL|HUSHED>…"], ["고요…", "JUST {owner} AND THE {weather} <NOW|LEFT|TONIGHT>"], ["아무도 없다…", "<NOBODY|NOT A SOUL|EMPTY STOOLS> LEFT…"],
 		["고요…", "{owner} <WIPES THE COUNTER|SITS DOWN AT LAST|STARES INTO THE STEAM>"]],
-		"icon": "🌙", "colour": "a8b0ff", "sound": "whoosh", "emergency": false},
+		"icon": "🌙", "colour": "a8b0ff", "sound": "tv_cricket", "emergency": false},
 	"last_orders": {"words": [["마감!", "LAST ORDERS<!|, PEOPLE!|, DRINK UP!>"], ["영업 끝!", "<THAT'S A WRAP|LIGHTS OUT SOON|TIME'S UP>!"], ["마감!", "{owner} <STACKS THE STOOLS|CALLS TIME|HAS HAD ENOUGH>"]],
-		"icon": "🔔", "colour": "ffb400", "sound": "ding", "emergency": false},
+		"icon": "🔔", "colour": "ffb400", "sound": "tv_handbell", "emergency": false},
 	# People coming in
 	"new_face": {"words": [["손님 등장!", "A NEW <FACE|CHALLENGER|CUSTOMER>!"], ["누구세요?", "NUGUSEYO? <WHO'S THIS|WHO ARE YOU|AND YOU ARE>?"],
 		["손님 등장!", "A WILD {job} APPEARS!"], ["직업 공개", "TONIGHT'S <GUEST|CHALLENGER|MYSTERY GUEST>: {job}"], ["손님 등장!", "{job}, <OFF THE CLOCK|CLOCKED OUT|AFTER HOURS>"]],
 		"chance": 0.6, "icon": "👀", "colour": "7fe0c0", "sound": "pop", "emergency": false},
 	"late_guest": {"words": [["야밤 손님!", "A LATE-NIGHT <GUEST|STRAY|WANDERER>!"], ["이 시간에?!", "AT THIS <HOUR|TIME>?!"], ["야밤 손님!", "{job}, <AFTER MIDNIGHT|STILL UP|NOT SLEEPING>?!"]],
-		"chance": 0.5, "icon": "🌙", "colour": "a8b0ff", "sound": "pop", "emergency": false},
+		"chance": 0.5, "icon": "🌙", "colour": "a8b0ff", "sound": "tv_owl", "emergency": false},
 	"solo": {"words": [["혼술!", "HONSUL: <DRINKING SOLO|PARTY OF ONE|ME, MYSELF, SOJU>"], ["혼술 시작", "<SOLO|LONE|PARTY-OF-ONE> <DINER|DRINKER|WOLF|SOUL>"],
 		["혼술 시작", "A TABLE FOR ONE<!|…|, PLEASE>"], ["비 오는 날 혼술…", "HONSUL IN THE {weather}<…|!>"]],
-		"icon": "🍶", "colour": "7fd8ff", "sound": "pop", "emergency": false},
+		"icon": "🍶", "colour": "7fd8ff", "sound": "tv_lonely", "emergency": false},
 	"regular_back": {"words": [["돌아왔다!", "{they} BACK<!|!!|, AGAIN!> ★"], ["단골 출석!", "<PRESENT AND CORRECT|CHECKED IN|ATTENDANCE: YES>! ★"],
 		["단골 출석!", "VISIT NUMBER {visit} ★"], ["돌아왔다!", "{name} IS <BACK|HOME|HERE AGAIN>! ★"], ["단골 출석!", "THE USUAL <STOOL|FACE|SUSPECT>! ★"]],
 		"icon": "👋", "colour": "4fd2ff", "sound": "ding", "emergency": false},
 	"founding": {"words": [["단골 등장!", "THE <OLD|ORIGINAL|LEGENDARY> REGULAR! ★★"], ["터줏대감", "TEOJUTDAEGAM: <PART OF THE FURNITURE|THE TENT'S OLD GUARD|BASICALLY STAFF> ★★"],
 		["단골 등장!", "{name}, {years} ★★"]],
-		"icon": "👑", "colour": "ffd23f", "sound": "ding", "emergency": false},
+		"icon": "👑", "colour": "ffd23f", "sound": "tv_fanfare_big", "emergency": false},
 	"jjin_chin": {"words": [["찐친 등장!", "JJIN-CHIN: <REAL FRIENDS|TRUE FRIENDS|BESTIES>! ∞"], ["찐친 등장!", "{name} & {friend} ∞"], ["또 만났네", "TOGETHER AGAIN<!|…|?!> ∞"],
 		["찐친 등장!", "THE <DUO|PAIR|TAG TEAM> IS BACK ∞"]],
 		"icon": "🤝", "colour": "ff8fc0", "sound": "sparkle", "emergency": false},
 	# Coming in together
 	"couple": {"words": [["커플 등장!", "A COUPLE<?!|!|…>"], ["커플 등장!", "{name} & {friend}<?!|…> ♡"], ["데이트 중?", "ON A DATE<?|?!>"]],
-		"icon": "💕", "colour": "ff8fc0", "sound": "sparkle", "emergency": false},
+		"icon": "💕", "colour": "ff8fc0", "sound": "tv_heartbeat", "emergency": false},
 	"hoesik_escape": {"words": [["회식 탈출!", "HOESIK ESCAPEES"], ["회식 탈출!", "THEY SLIPPED OUT OF THE WORK DINNER"], ["한 잔 더!", "ONE MORE ROUND, HERE<!|…>"]],
-		"icon": "🏃", "colour": "8fb8ff", "sound": "sparkle", "emergency": false},
+		"icon": "🏃", "colour": "8fb8ff", "sound": "tv_tiptoe", "emergency": false},
 	"sunbae_treat": {"words": [["선배가 쏜다!", "SUNBAE'S TREAT<!|!!>"], ["선배가 쏜다!", "THE SENIOR IS PAYING (PROBABLY)"]],
-		"icon": "🍶", "colour": "ffc46b", "sound": "sparkle", "emergency": false},
+		"icon": "🍶", "colour": "ffc46b", "sound": "tv_kaching", "emergency": false},
 	"bill_fight": {"words": [["계산 전쟁!", "THE BILL FIGHT<!|!!>"], ["가위바위보!", "KAWI, BAWI, BO!"], ["계산 전쟁!", "{name} vs {friend}"]],
-		"icon": "💸", "colour": "ff6b6b", "sound": "whoosh", "emergency": false},
+		"icon": "💸", "colour": "ff6b6b", "sound": "tv_bell", "emergency": false},
 	# At the counter
 	"cheers": {"words": [["짠!", "JJAN! <CHEERS|BOTTOMS UP|HERE WE GO>!"], ["건배!", "GEONBAE! <CHEERS|TO TONIGHT|TO SURVIVING TODAY>!"], ["원샷!", "ONE SHOT<!|!!|, NO SIPPING!>"],
 		["짠!", "{drink} <TIME|O'CLOCK|FIRST>!"]],
-		"chance": 0.7, "icon": "🍶", "colour": "7fd8ff", "sound": "pop", "emergency": false},
+		"chance": 0.7, "icon": "🍶", "colour": "7fd8ff", "sound": "tv_cheers", "emergency": false},
 	"another_round": {"words": [["한 잔 더!", "<ONE MORE|ANOTHER|AND ANOTHER><!|?!|…>"], ["한 잔 더!", "ROUND {drinks}<!|?!|, FIGHT!>"], ["달린다!", "DALLINDA! <ON A ROLL|FULL SPEED|NO BRAKES>!"],
 		["간 건강 주의", "<LIVER|HANGOVER|TOMORROW> WARNING"]],
-		"chance": 0.7, "icon": "🍻", "colour": "7fd8ff", "sound": "pop", "emergency": false},
+		"chance": 0.7, "icon": "🍻", "colour": "7fd8ff", "sound": "tv_cap", "emergency": false},
 	"order_up": {"words": [["나왔습니다~", "ORDER UP<!|~|, HOT!>"], ["먹방 시작!", "MUKBANG <TIME|MODE: ON|BEGINS>!"], ["폭풍 흡입!", "<INHALING IT|NO CHEWING|GONE IN SECONDS>!"],
 		["꿀맛!", "GGULMAT! <HONEY-TASTY|SO GOOD|CHEF'S KISS>!"], ["폭풍 흡입!", "{dish}, <INHALED|DEMOLISHED|VANISHED|ANNIHILATED>!"],
 		["비주얼 실화?!", "THAT {dish}, <FOR REAL|IS THAT LEGAL|LOOK AT IT>?!"], ["나왔습니다~", "ONE {dish}, <HOT|STEAMING|STRAIGHT FROM THE FIRE>!"]],
 		"chance": 0.7, "icon": "🍲", "colour": "ff9a4f", "sound": "ding", "emergency": false},
 	"eating": {"words": [["맛있겠다~", "MASITGETDA~ <IT MUST BE GOOD|LOOKS AMAZING|I'M HUNGRY NOW>!"], ["잘 먹네!", "JAL MEONGNE! <YOU EAT WELL|WHAT AN APPETITE|EATING LIKE A CHAMP>!"],
 		["먹을 줄 아네", "<KNOWS HOW TO EAT|A PRO EATER|EATS LIKE THEY MEAN IT>!"], ["잘 먹네!", "{name} <EATS WELL|CLEARS THE PLATE|ISN'T SHARING>!"]],
-		"icon": "😋", "colour": "ff9a4f", "sound": "ding", "emergency": false},
+		"icon": "😋", "colour": "ff9a4f", "sound": "tv_munch", "emergency": false},
 	"multitask": {"words": [["사장님 멀티태스킹!", "THE OWNER <MULTITASKS|HAS SIX HANDS|DOES IT ALL>!"], ["초스피드!", "<SUPER|LIGHTNING|INHUMAN> SPEED!"],
 		["사장님 멀티태스킹!", "{seated} CUSTOMERS, ONE {owner}"]],
 		"icon": "⚡", "colour": "ffd23f", "sound": "whoosh", "emergency": false},
 	"chat_start": {"words": [["대화 시작?!", "STRANGERS <TALKING|CHATTING|BONDING>?!"], ["급 친해짐", "<SUDDENLY|INSTANTLY|ALREADY> FRIENDS"], ["대화 시작?!", "{name} × {friend}<?!|…?>"]],
-		"icon": "💬", "colour": "c79bff", "sound": "whoosh", "emergency": false},
+		"icon": "💬", "colour": "c79bff", "sound": "tv_curious", "emergency": false},
 	"joins": {"words": [["합류!", "{they} <JOINING IN|IN TOO|NOT MISSING THIS>!"], ["합류!", "{name} <JOINS IN|WANTS IN|PULLS UP A STOOL>!"], ["나도 나도!", "NADO NADO! <ME TOO|COUNT ME IN>!"]],
 		"icon": "🙋", "colour": "c79bff", "sound": "pop", "emergency": false},
 	"owner_joins": {"words": [["사장님 참전!", "THE OWNER JOINS THE <FIGHT|BATTLE|PARTY>!"], ["사장님 등판!", "{owner} <STEPS UP|ENTERS THE CHAT|HAS OPINIONS>"]],
-		"icon": "🔥", "colour": "ff7a4f", "sound": "whoosh", "emergency": false},
+		"icon": "🔥", "colour": "ff7a4f", "sound": "tv_bell", "emergency": false},
 	"friendlier": {"words": [["{term_hangul}!", "\"{term}\" <NOW|FROM NOW ON|UNLOCKED>!"], ["호칭 승급!", "PROMOTED TO \"{term}\"<!|!!>"], ["호칭 승급!", "<CLOSER|FRIENDLIER|NO MORE FORMALITIES> NOW!"]],
-		"icon": "💕", "colour": "ff8fc0", "sound": "sparkle", "emergency": false},
+		"icon": "💕", "colour": "ff8fc0", "sound": "tv_levelup", "emergency": false},
 	# Paying and going
 	"bill": {"words": [["계산!", "<PAID UP|SETTLED|ALL SQUARE>!"], ["계산!", "{amount}"], ["잘 먹었습니다!", "JAL MEOGEOTSEUMNIDA! <THANKS FOR THE FOOD|THAT WAS GOOD>!"]],
-		"chance": 0.5, "icon": "💸", "colour": "8cf05a", "sound": "pop", "emergency": false},
+		"chance": 0.5, "icon": "💸", "colour": "8cf05a", "sound": "tv_kaching", "emergency": false},
 	"big_spender": {"words": [["통 큰 손님!", "BIG <SPENDER|WALLET|NIGHT>!"], ["통 큰 손님!", "BIG SPENDER! {amount}"], ["플렉스!", "FLEX! {amount}"], ["플렉스!", "{amount}?! <PAYDAY|RICH|SPLASHING OUT>!"]],
-		"icon": "💰", "colour": "ffd23f", "sound": "ding", "emergency": false},
+		"icon": "💰", "colour": "ffd23f", "sound": "tv_coins", "emergency": false},
 	"new_regular": {"words": [["단골 탄생?!", "A NEW REGULAR<?!|!!> ★"], ["단골 탄생?!", "{name}, A REGULAR <NOW|IN THE MAKING>?! ★"], ["또 올 것 같은 예감", "{they} <COMING BACK|HOOKED|ONE OF US>… ★"]],
 		"icon": "✨", "colour": "8cf05a", "sound": "sparkle", "emergency": false},
 	# The cat
@@ -111,7 +111,7 @@ const CAPTIONS := {
 		"icon": "🐈", "colour": "ffc46b", "sound": "nyang", "emergency": false},
 	"closing_early": {"words": [["조기 마감!", "JOGI MAGAM! CLOSING EARLY!"], ["오늘은 여기까지", "<THAT'S ALL|THAT'S IT> FOR TONIGHT!"],
 		["영업 종료!", "<TARP DOWN|SHUTTERS DOWN|LIGHTS OUT> EARLY!"]],
-		"icon": "🏮", "colour": "ff9a4f", "sound": "whoosh", "emergency": false, "always": true},
+		"icon": "🏮", "colour": "ff9a4f", "sound": "tv_shutter_down", "emergency": false, "always": true},
 	# Last time's cliffhanger, answered: the biggest moment a night can have.
 	"cliffhanger": {"words": [["예고 적중!!", "THE CLIFFHANGER… ANSWERED!"], ["예고 적중!!", "{name}: <IT HAPPENED|NO WAY|THEY DID IT>!"]],
 		"icon": "🎬", "colour": "ff4f6d", "sound": "siren", "emergency": true, "always": true},
@@ -165,27 +165,27 @@ const CAPTIONS := {
 		"icon": "🕵", "colour": "ff7eb6", "sound": "pop", "emergency": false, "always": true},
 	# A table game, taken up (see Talk.TABLE_GAMES).
 	"game_spoon_mic": {"words": [["노래 시작!", "THE SPOON MIC IS <ON|LIVE>!"], ["숟가락 마이크", "SPOON MIC, <LIVE|ON AIR>!"]],
-		"icon": "🎤", "colour": "ff8fc0", "sound": "sparkle", "emergency": false, "always": true},
+		"icon": "🎤", "colour": "ff8fc0", "sound": "tv_mic", "emergency": false, "always": true},
 	"game_apartment": {"words": [["아파트 게임!", "THE APARTMENT GAME!"], ["몇 층?!", "<WHICH|WHAT> FLOOR?!"]],
-		"icon": "🏢", "colour": "ffd23f", "sound": "pop", "emergency": false, "always": true},
+		"icon": "🏢", "colour": "ffd23f", "sound": "tv_slaps", "emergency": false, "always": true},
 	"game_titanic": {"words": [["타이타닉!", "THE TITANIC <SINKS|GOES DOWN>!"]],
-		"icon": "🚢", "colour": "6fa8ff", "sound": "pop", "emergency": false, "always": true},
+		"icon": "🚢", "colour": "6fa8ff", "sound": "tv_titanic", "emergency": false, "always": true},
 	"game_nunchi": {"words": [["눈치 게임!", "THE NUNCHI GAME!"], ["눈치 챙겨!", "<READ THE ROOM|WATCH EACH OTHER>!"]],
-		"icon": "👀", "colour": "a8b0ff", "sound": "pop", "emergency": false, "always": true},
+		"icon": "👀", "colour": "a8b0ff", "sound": "tv_tick", "emergency": false, "always": true},
 	"game_369": {"words": [["삼육구!", "3, 6, 9: <CLAP|CLAP CLAP>!"]],
-		"icon": "👏", "colour": "ffc46b", "sound": "ding", "emergency": false, "always": true},
+		"icon": "👏", "colour": "ffc46b", "sound": "tv_claps", "emergency": false, "always": true},
 	"game_love_shot": {"words": [["러브샷!", "LOVE SHOT!"], ["러브샷?!", "<ARMS LINKED|A LOVE SHOT>?!"]],
-		"icon": "💞", "colour": "ff8fc0", "sound": "sparkle", "emergency": false, "always": true},
+		"icon": "💞", "colour": "ff8fc0", "sound": "tv_heartbeat", "emergency": false, "always": true},
 	# Someone says hwaiting, and the counter joins in.
 	"hwaiting": {"words": [["화이팅!", "HWAITING! <GO FOR IT|YOU'VE GOT THIS|EVERYONE'S WITH YOU>!"], ["다 같이!", "ALL TOGETHER NOW!"]],
-		"icon": "✊", "colour": "ffd23f", "sound": "sparkle", "emergency": false, "always": true},
+		"icon": "✊", "colour": "ffd23f", "sound": "tv_fanfare", "emergency": false, "always": true},
 	# 첫눈: the first snow of winter (in K-dramas, whoever you see it with is the one).
 	"first_snow": {"words": [["첫눈!", "CHEONNUN! THE FIRST SNOW!"], ["첫눈이다!", "IT'S THE FIRST SNOW!"], ["첫눈 오는 날", "THE FIRST SNOW <FALLS|IS HERE>"]],
 		"icon": "❄", "colour": "dfe8ff", "sound": "sparkle", "emergency": false, "always": true},
 	# The owner's own reason for closing early (the AI's, or the game's: see Story.closing_reason).
 	# fill_first: a wording with the reason whenever there is one (the plain one only without).
 	"closing_reason": {"words": [["조기 마감!", "{reason}"], ["오늘은 여기까지", "{reason}"], ["영업 종료!", "{reason}"], ["조기 마감!", "CLOSING EARLY!"]],
-		"icon": "🏮", "colour": "ff9a4f", "sound": "whoosh", "emergency": false, "always": true, "fill_first": true},
+		"icon": "🏮", "colour": "ff9a4f", "sound": "tv_shutter_down", "emergency": false, "always": true, "fill_first": true},
 	# (An emergency, cooking-show style: the red light and the siren, for a fish cake.)
 	"cat_thief": {"words": [["범인은 고양이!", "THE CULPRIT: {cat}!"], ["도둑냥!", "DODUK-NYANG! <CAT BURGLAR|THIEF CAT|SKEWER HEIST>!"],
 		["어묵 실종?!", "<WHERE'S|WHO TOOK> {name}'S ODENG?!"], ["현행범!", "{cat}, CAUGHT <RED-PAWED|IN THE ACT>!"]],
@@ -239,7 +239,11 @@ static func faces_for(kind: String, fill: Dictionary) -> Dictionary:
 
 ## A kind with a "chance" (the ones that come up all night: a new face, a bill) is shown only
 ## that often, so they don't crowd out the rest ("AT THIS TIME?!" four times after midnight).
-const CAPTION_STINGS := ["siren", "whoosh", "ding", "sparkle", "nyang", "pop"]
+const CAPTION_STINGS := ["siren", "whoosh", "ding", "sparkle", "nyang", "pop",
+	# (the TV pops, each its own: sound/tv_sounds.gd)
+	"tv_bustle", "tv_cricket", "tv_bell", "tv_curious", "tv_shutter_down", "tv_piano", "tv_heartbeat", "tv_tiptoe",
+	"tv_kaching", "tv_levelup", "tv_mic", "tv_fanfare", "tv_handbell", "tv_fanfare_big", "tv_munch", "tv_coins",
+	"tv_claps", "tv_owl", "tv_lonely", "tv_cheers", "tv_cap", "tv_slaps", "tv_titanic", "tv_tick"]
 
 
 const CAPTION_GAP := 3.0  # real seconds at least between captions (emergencies don't wait)...
@@ -362,16 +366,16 @@ const REACTIONS := {
 		"means": "a shock: big news, a confession, a surprise"},
 	"sad": {"hangul": ["눈물주의", "짠하다…", "울컥"], "icon": "😢", "colour": "6fa8ff", "sound": "sad",
 		"means": "something sad: a loss, a hard time, loneliness"},
-	"sweet": {"hangul": ["설렘?", "심쿵!", "핑크빛?"], "icon": "💗", "colour": "ff8fc0", "sound": "sparkle",
+	"sweet": {"hangul": ["설렘?", "심쿵!", "핑크빛?"], "icon": "💗", "colour": "ff8fc0", "sound": "tv_dugeun",
 		"means": "sparks between two people: flirting, a blush"},
-	"warm": {"hangul": ["훈훈", "감동", "따뜻해"], "icon": "🥹", "colour": "ffc46b", "sound": "ding",
+	"warm": {"hangul": ["훈훈", "감동", "따뜻해"], "icon": "🥹", "colour": "ffc46b", "sound": "tv_harp",
 		"means": "kindness: someone looked after, a thank-you that means a lot"},
 	"funny": {"hangul": ["빵 터짐", "ㅋㅋㅋ", "웃음 폭발"], "icon": "🤣", "colour": "ffd23f", "sound": "boing",
 		"means": "a really funny line, or a joke that lands"},
-	"awkward": {"hangul": ["어색…", "정적…", "할 말 없음"], "icon": "😅", "colour": "a8b0ff", "sound": "pop",
+	"awkward": {"hangul": ["어색…", "정적…", "할 말 없음"], "icon": "😅", "colour": "a8b0ff", "sound": "tv_caw",
 		"means": "an awkward moment: a silence, a gaffe, the wrong thing said"},
 	# The PD's edit only (the AI never picks it itself): a roast, in the editors' voice.
-	"roast": {"hangul": ["팩폭!", "뼈 때림", "디스 주의"], "icon": "🔥", "colour": "ff7a3c", "sound": "boing", "edit_only": true,
+	"roast": {"hangul": ["팩폭!", "뼈 때림", "디스 주의"], "icon": "🔥", "colour": "ff7a3c", "sound": "tv_thwack", "edit_only": true,
 		"means": "a roast: the editors teasing what someone said or did, cheeky, the variety-show way"},
 }
 
@@ -386,7 +390,7 @@ static func ai_moods() -> Array:
 	return REACTIONS.keys().filter(func(mood): return not bool(REACTIONS[mood].get("edit_only", false)))
 
 
-const REACTION_STINGS := ["dun", "sad", "sparkle", "ding", "boing", "pop"]
+const REACTION_STINGS := ["dun", "sad", "boing", "tv_dugeun", "tv_harp", "tv_caw", "tv_thwack"]  # (the last four: sound/tv_sounds.gd)
 
 
 const REACTION_WORDS := 6  # a caption is short: "SHE QUIT HER JOB?!"

@@ -12,6 +12,9 @@ const Cues = preload("res://scripts/sound/cues.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 const KitSounds = preload("res://scripts/sound/kit_sounds.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
+const OpeningSounds = preload("res://scripts/sound/opening_sounds.gd")
+const CardSounds = preload("res://scripts/sound/card_sounds.gd")
+const TvSounds = preload("res://scripts/sound/tv_sounds.gd")
 const Synth = preload("res://scripts/sound/synth.gd")
 
 ## Test hooks: false makes no sound at all (nothing is made or played); and where the
@@ -32,7 +35,15 @@ const SOUNDS := {"car": -17.0, "truck": -15.0, "scooter": -19.0, "subway": -19.0
 ## The Effects sounds (the TV captions' stings, Captions.CAPTION_STINGS; the reactions'; the
 ## desk's click), louder than the scene, never muffled; how they're mixed is SoundCues.MIX.
 const STINGS := {"siren": -13.0, "whoosh": -14.0, "ding": -12.0, "sparkle": -14.0, "nyang": -11.0, "pop": -12.0,
-	"dun": -10.0, "sad": -13.0, "boing": -12.0, "thunder": -8.0, "click": -20.0}
+	"dun": -10.0, "sad": -13.0, "boing": -12.0, "thunder": -8.0, "click": -20.0,
+	"theme": -11.0, "bumper": -11.0, "card_slap": -15.0,
+	# The TV pops (TvSounds): the captions' own stings, and the reactions'.
+	"tv_bustle": -14.0, "tv_cricket": -14.0, "tv_bell": -13.0, "tv_curious": -13.0, "tv_shutter_down": -14.0,
+	"tv_piano": -13.0, "tv_heartbeat": -12.0, "tv_tiptoe": -14.0, "tv_kaching": -13.0, "tv_levelup": -15.0,
+	"tv_mic": -15.0, "tv_fanfare": -13.0, "tv_handbell": -14.0, "tv_fanfare_big": -12.0, "tv_munch": -13.0,
+	"tv_coins": -14.0, "tv_claps": -13.0, "tv_owl": -13.0, "tv_lonely": -13.0, "tv_cheers": -14.0,
+	"tv_cap": -13.0, "tv_slaps": -13.0, "tv_titanic": -13.0, "tv_tick": -14.0,
+	"tv_dugeun": -11.0, "tv_harp": -12.0, "tv_caw": -12.0, "tv_thwack": -11.0}  # (the desk's card slapped down: CardSounds)  # (the show's theme and its bumper: OpeningSounds)
 const FADE_PER_SECOND := 0.5  # how fast a loop moves to its new level
 const LAST_TRAIN := 24 * 60 + 60  # no subway rumbling under the street after 1am
 
@@ -45,6 +56,12 @@ var effects_volume := 0.8  # the Effects slider, 0 to 1
 ## Where tonight's cues are counted (the night's stats' `sound`): {"played": {sound: n},
 ## "muted", "delayed", "cut", "ducked", "dropped": {why: n}}. Set by the bar.
 var counts: Dictionary = {}
+## Opening the bar in sound (open_up): {"scene": "a new bar" | "reopening", "played", "captions", "stopped"}; {} if not.
+var opening: Dictionary = {}
+## The power card: the lights out, and with them the tent's electric loops (DARK_LOOPS).
+var power_out := false
+const DARK_LOOPS := ["hum", "sizzle"]
+var _opening_run := 0
 var _playing: Array = []  # the Effects sounds still sounding: {"sound", "rank", "at", "until", "player"}
 var _last_at: Dictionary = {}  # each Effects sound's last start (real seconds)
 var _duck_until := -INF  # the tent and music are down until then (real seconds)...
@@ -211,7 +228,7 @@ static func traffic_gap(busy: float, roll: float) -> float:
 
 ## A one-off sound, a little different each time. delay: real seconds from now.
 func play(sound: String, pitch: float = 1.0, delay: float = 0.0) -> void:
-	if not _built or not enabled or not _made.has(sound):
+	if not enabled or not _made.has(sound):  # (not waiting for the loops: the opening's sounds are made first)
 		return
 	if delay > 0.0:
 		await get_tree().create_timer(delay).timeout
@@ -220,7 +237,7 @@ func play(sound: String, pitch: float = 1.0, delay: float = 0.0) -> void:
 	var player := AudioStreamPlayer.new()
 	player.stream = _made[sound]
 	player.bus = BUS
-	player.volume_db = float(SOUNDS[sound]) + randf_range(-2.0, 1.0)
+	player.volume_db = tent_level(sound) + randf_range(-2.0, 1.0)
 	player.pitch_scale = pitch * randf_range(0.92, 1.08)
 	add_child(player)
 	player.finished.connect(player.queue_free)
@@ -240,7 +257,7 @@ func sting(sound: String, why: String = "a sting") -> void:
 func cue(sound: String, pitch: float = 1.0, delay: float = 0.0, why: String = "") -> void:
 	var for_what := (" (%s)" % why) if why != "" else ""
 	if not STINGS.has(sound):
-		if not SOUNDS.has(sound):
+		if not is_tent_sound(sound):
 			DebugLog.say("Sound", "no such sound: %s%s" % [sound, for_what])
 			_count("dropped", "unknown")
 			return
@@ -295,9 +312,86 @@ func cue(sound: String, pitch: float = 1.0, delay: float = 0.0, why: String = ""
 	player.play()
 
 
+## A one-off in the tent (Ambience.SOUNDS, or the opening's: OpeningSounds.SOUNDS).
+static func is_tent_sound(sound: String) -> bool:
+	return SOUNDS.has(sound) or OpeningSounds.SOUNDS.has(sound) or CardSounds.SOUNDS.has(sound)
+
+
+static func tent_level(sound: String) -> float:
+	return float(SOUNDS.get(sound, OpeningSounds.SOUNDS.get(sound, CardSounds.SOUNDS.get(sound, -18.0))))
+
+
+## Opening the bar in sound, under the loading screen (OpeningSounds.scene): each of its sounds
+## at its time, until it's done or stop_opening (the loading screen gone). Counted in opening.
+func open_up(reopening: bool) -> void:
+	_opening_run += 1
+	var mine := _opening_run
+	opening = {"scene": "reopening" if reopening else "a new bar", "played": 0, "captions": 0, "stopped": false}
+	DebugLog.say("Sound", "opening the bar in sound: %s (%d sounds over %.0fs)" % [opening["scene"], OpeningSounds.scene(reopening).size(), OpeningSounds.scene_seconds(reopening)])
+	var started := Time.get_ticks_msec() / 1000.0
+	for step in OpeningSounds.scene(reopening):
+		var wait := float(step[0]) - (Time.get_ticks_msec() / 1000.0 - started)
+		if wait > 0.0 and is_inside_tree():
+			await get_tree().create_timer(wait).timeout
+		if mine != _opening_run or not is_inside_tree():
+			return
+		opening["played"] = int(opening["played"]) + 1
+		cue(str(step[1]), float(step[2]), 0.0, "opening the bar")
+
+
+## How far up a loop should be: its scene's level, or nothing for the electric ones while the
+## power's out (the power card: real silence).
+static func loop_target(layer: String, level: float, out: bool) -> float:
+	return 0.0 if out and DARK_LOOPS.has(layer) else level
+
+
+## The power card: out, the hum and sizzle cut dead (not faded: real silence); back on, the
+## bulbs tinking back one by one and the fridge shuddering into life, the loops fading back up.
+## Logged and counted (counts["power_cut"]).
+func power_cut(out: bool) -> void:
+	if out == power_out:
+		return
+	power_out = out
+	if out:
+		for layer in DARK_LOOPS:
+			if _level.has(layer):
+				_level[layer] = 0.0
+		counts["power_cut"] = int(counts.get("power_cut", 0)) + 1
+		DebugLog.say("Sound", "the power's out: %s cut dead" % " and ".join(PackedStringArray(DARK_LOOPS)))
+		return
+	DebugLog.say("Sound", "the power's back: the bulbs and the fridge, %s fading back up" % " and ".join(PackedStringArray(DARK_LOOPS)))
+	cue("open_bulb", 1.0, 0.0, "the lights back on")
+	cue("open_bulb", 1.1, 0.3, "the lights back on")
+	cue(CardSounds.POWER_BACK, 1.0, 0.6, "the fridge back on")
+
+
+## The loading screen's gone: the rest of the opening isn't heard.
+func stop_opening() -> void:
+	if not opening.is_empty() and int(opening["played"]) < OpeningSounds.scene(opening["scene"] == "reopening").size():
+		opening["stopped"] = true
+		DebugLog.say("Sound", "opening the bar in sound: stopped after %d sounds (the loading screen's gone)" % int(opening["played"]))
+	_opening_run += 1
+
+
+## A crew caption's sound on the loading screen (OpeningSounds.CAPTIONS), if it has one.
+func crew_caption(english: String) -> void:
+	var sound := OpeningSounds.for_caption(english)
+	if sound == "":
+		return
+	if not opening.is_empty():
+		opening["captions"] = int(opening["captions"]) + 1
+	cue(sound, 1.0, 0.0, "the loading screen's \"%s\"" % english)
+
+
 ## A night event's sound in the tent (SoundCues.EVENTS), if it has one: hooked to the night's
 ## events (bar/night_events.gd happened).
-func event(kind: String, _facts: Dictionary = {}, _about: Variant = null, _spot: Vector2 = Vector2.ZERO) -> void:
+func event(kind: String, facts: Dictionary = {}, _about: Variant = null, _spot: Vector2 = Vector2.ZERO) -> void:
+	if kind == "plant_played":  # a PD's card: slapped down on the desk, and its own sound in the scene
+		var card := str(facts.get("card", ""))
+		cue(CardSounds.DESK, 1.0, 0.0, "the %s card slapped down" % card.replace("_", " "))
+		var own := Cues.card_sound(card, str(facts.get("what", "")))
+		if own != "":
+			cue(own, 1.0, 0.15, "the %s card" % card.replace("_", " "))
 	for each in Cues.EVENTS.get(kind, []):
 		if not each.has("chance") or randf() < float(each["chance"]):
 			cue(str(each["sound"]), float(each.get("pitch", 1.0)), float(each.get("delay", 0.0)), kind)
@@ -321,7 +415,7 @@ func _process(delta: float) -> void:
 	if not _built:
 		return
 	for layer in LOOPS:
-		var now: float = move_toward(float(_level[layer]), float(_target.get(layer, 0.0)), delta * FADE_PER_SECOND)
+		var now: float = move_toward(float(_level[layer]), loop_target(str(layer), float(_target.get(layer, 0.0)), power_out), delta * FADE_PER_SECOND)
 		_level[layer] = now
 		(_loops[layer] as AudioStreamPlayer).volume_db = float(LOOPS[layer]) + linear_to_db(maxf(now, 0.001))
 	for sound in _next:
@@ -372,7 +466,7 @@ static func _effects_bus() -> int:
 
 ## Makes the sounds (a frame apart, so the loading screen keeps moving), then starts the loops.
 func _build() -> void:
-	for sound in LOOPS.keys() + SOUNDS.keys() + STINGS.keys():
+	for sound in OpeningSounds.SOUNDS.keys() + SOUNDS.keys() + STINGS.keys() + LOOPS.keys():  # (the opening's first: it plays while the rest are made)
 		if not _made.has(sound):
 			_made[sound] = make(sound)
 			if not is_inside_tree():
@@ -391,6 +485,12 @@ func _build() -> void:
 		_loops[layer] = player
 		_level[layer] = 0.0
 	_built = true
+	for sound in CardSounds.SOUNDS:  # (the PD's cards' last: none's played before the night's started)
+		if not _made.has(sound):
+			_made[sound] = make(sound)
+			if not is_inside_tree():
+				return
+			await get_tree().process_frame
 
 
 # --- Making the sounds ------------------------------------------------------------------
@@ -401,6 +501,12 @@ func _build() -> void:
 static func make(sound: String) -> AudioStreamWAV:
 	if KitSounds.SOUNDS.has(sound):
 		return Synth.finish(KitSounds.make(sound), false)
+	if OpeningSounds.SOUNDS.has(sound) or OpeningSounds.EXPECT.has(sound):
+		return Synth.finish(OpeningSounds.make(sound), false)
+	if TvSounds.EXPECT.has(sound):
+		return Synth.finish(TvSounds.make(sound), false)
+	if CardSounds.EXPECT.has(sound):
+		return Synth.finish(CardSounds.make(sound), false)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(sound)
 	var n := roundi((LOOP_SECONDS + CROSSFADE_SECONDS) * RATE)

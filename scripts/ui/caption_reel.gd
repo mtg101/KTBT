@@ -5,6 +5,8 @@ extends Control
 
 const CaptionPopup = preload("res://scripts/ui/caption.gd")
 
+signal popped(english: String)  ## a caption's just popped up (its English): the loading screen's crew sounds
+
 var lines: Array = []
 var areas: Array = []  # Rect2s: where captions may pop up (their bottom middle)
 var gap := Vector2(4.0, 7.0)  # real seconds between captions
@@ -41,3 +43,4 @@ func _process(delta: float) -> void:
 	caption.setup({"hangul": str(line[0]), "english": str(line[1])}, str(line[2]), Color(str(line[3])))
 	add_child(caption)
 	caption.pop(hold)
+	popped.emit(str(line[1]))

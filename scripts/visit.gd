@@ -682,6 +682,8 @@ func _build_loading() -> void:
 	_loading.name = "Loading"
 	_loading.z_index = 10
 	add_child(_loading)
+	_loading.caption_popped.connect(_ambience.crew_caption)  # (the crew's captions: a shutter, a meow, typing)
+	_ambience.open_up(_loading.reopening)  # the tent going up, in sound (OpeningSounds), until the loading screen goes
 
 
 ## The bar's ready (or something went wrong): fade the loading screen out.
@@ -719,6 +721,9 @@ func _end_loading() -> void:
 	if _loading == null or not _loading.visible:
 		return
 	_before_night["loading_seconds"] = Time.get_ticks_msec() / 1000.0 - _loading_opened
+	_ambience.stop_opening()
+	if not _ambience.opening.is_empty():
+		_before_night["opening_sounds"] = _ambience.opening.duplicate()
 	if not Game.warmed.is_empty():  # (the title screen's warm-up of the model, for the stats)
 		_before_night["warm_up"] = Game.warmed.duplicate()
 		Game.warmed = {}
@@ -1364,6 +1369,7 @@ func _start_night() -> void:
 	_blind_date = null
 	_lights_out = 0.0
 	_lights_lines = 0
+	_ambience.power_out = false  # (a new night: the power's on)
 	_show_camera()
 	_events = NightEvents.new()
 	_events.happened.connect(_stats.record_event)
@@ -1656,6 +1662,7 @@ func _end_night() -> void:
 	_season_page.visible = false
 	_season_button.visible = false
 	_summary.visible = true
+	_ambience.cue("bumper", 1.0, 0.0, "into the 3am screens")  # (the show's theme, its bumper)
 	_end_card()  # (over the whole window, while the owner starts writing: the page is under it)
 	await _regulars_remember_each_other()
 	await _write_diary()
@@ -1709,7 +1716,7 @@ func _show_season_page() -> void:
 	_season_button.visible = true
 	_diary_page.visible = false
 	_season_page.visible = true
-	_ambience.cue("sparkle", 1.0, 0.0, "the season's page")
+	_ambience.cue("tv_fanfare_big", 1.0, 0.0, "the season's page")  # (a finale's fanfare, as the founding regulars')
 	var said := PackedStringArray()
 	for row in rows:
 		var quote: Dictionary = row["quote"]
@@ -2706,12 +2713,21 @@ func _draft_titles(entry: Dictionary) -> void:
 
 
 ## Plays a recap full screen and waits for it to finish (or be skipped).
+## The recap's stings, and the show's theme under it (counted for tonight's stats: the opening).
+func _recap_sting(sound: String, opener: bool) -> void:
+	if sound == "theme" or sound == "bumper":
+		var heard: Array = _before_night.get("theme", [])
+		heard.append("%s (%s)" % [sound, "the series opener" if opener else "Previously on…'s title card"])
+		_before_night["theme"] = heard
+	_ambience.cue(sound, 1.0, 0.0, "the series opener" if opener else "Previously on…")
+
+
 func _play_recap(recap: Dictionary, opener: bool) -> void:
 	var cliff: Dictionary = recap.get("cliffhanger", {})
 	_cliffhanger = {} if opener or str(cliff.get("kind", "other")) == "other" else {"kind": cliff["kind"], "who": cliff.get("who", []), "teaser": str(recap.get("teaser", "")), "answered": false}
 	var screen := RecapScreen.new()
 	screen.time_scale = _scaled(1.0)
-	screen.sting = func(sound: String): _ambience.cue(sound, 1.0, 0.0, "Previously on…")
+	screen.sting = func(sound: String): _recap_sting(sound, opener)
 	add_child(screen)
 	_recap_screen = screen
 	screen.step_in.connect(_step_in)
@@ -2801,6 +2817,7 @@ func _on_ai_rejected(purpose: String, problem: String, reply: String) -> void:
 
 
 func _on_next_night_pressed() -> void:
+	_ambience.cue("bumper", 1.0, 0.0, "out of the 3am screens")
 	_summary.visible = false
 	_recast_button.visible = false
 	_season_page.visible = false
@@ -6666,6 +6683,7 @@ func _card_happens(card: String, text: String, aimed: Array, what: String) -> vo
 			_arrive(_clock)
 			DebugLog.say("Plants", "a blind date's on the way for %s: whoever sits down next" % who)
 		"lights":
+			_ambience.power_cut(true)  # (real silence: the hum and sizzle cut dead)
 			_lights_lines = LIGHTS_OUT_LINES  # (dark for a few lines, then back on: 28 Nov, "a moment later, they're back on" settled it before anyone spoke)
 			_lights_dark = 0.0
 			_narrate(Plants.happened(card, "", "", what))
@@ -6829,6 +6847,7 @@ func _line_in_the_dark() -> void:
 ## The power's back: the lights stutter back on, and everyone's conversations hear it.
 func _lights_back_on() -> void:
 	_lights_lines = 0
+	_ambience.power_cut(false)  # (the bulbs tinking back, the fridge shuddering on)
 	_lights_out = LIGHTS_OUT_SECONDS  # (the stutter back on)
 	var back := "The lights flicker, and come back on."
 	_narrate(back)

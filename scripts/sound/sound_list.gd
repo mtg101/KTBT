@@ -8,6 +8,9 @@ extends RefCounted
 const Captions = preload("res://scripts/rules/captions.gd")
 const Cues = preload("res://scripts/sound/cues.gd")
 const KitSounds = preload("res://scripts/sound/kit_sounds.gd")
+const OpeningSounds = preload("res://scripts/sound/opening_sounds.gd")
+const CardSounds = preload("res://scripts/sound/card_sounds.gd")
+const TvSounds = preload("res://scripts/sound/tv_sounds.gd")
 
 ## The groups, in the Sound test's order: [title, what they are, the bus they'd play on, names].
 const GROUPS := [
@@ -19,7 +22,22 @@ const GROUPS := [
 		["clink", "pour", "scrape", "cash", "meow"]],
 	["The TV's stings", "Under the TV captions, the reactions and the PD's cards (the Effects slider).", "Effects",
 		["dun", "siren", "thunder", "sad", "boing", "ding", "sparkle", "whoosh", "pop", "nyang"]],
-	["The desk", "The PD's buttons.", "Effects", ["click"]],
+	["The TV pops", "Each caption's and reaction's own sting, made in K-TV's way (the Effects slider).", "Effects",
+		["tv_bustle", "tv_cricket", "tv_bell", "tv_curious", "tv_shutter_down", "tv_piano", "tv_heartbeat", "tv_tiptoe",
+		"tv_kaching", "tv_levelup", "tv_mic", "tv_fanfare", "tv_handbell", "tv_fanfare_big", "tv_munch", "tv_coins",
+		"tv_claps", "tv_owl", "tv_lonely", "tv_cheers", "tv_cap", "tv_slaps", "tv_titanic", "tv_tick",
+		"tv_dugeun", "tv_harp", "tv_caw", "tv_thwack"]],
+	["The desk", "The PD's buttons, and a card slapped down.", "Effects", ["click", "card_slap"]],
+	["The PD's cards", "Each card's own sound in the scene as it's played (its \"sound\" in rules/plants.gd), besides its caption's sting; the sponsor's card, that sponsor's jingle.", "Ambience",
+		["card_phone", "card_text", "card_text_from", "card_regular_in", "card_rain", "card_first_snow", "card_wild_weather", "card_power_goes",
+		"card_noraebang", "card_breaking_news", "card_ex_walks_past", "card_chaebol", "card_joseon", "card_gossip", "card_quiz", "card_hidden_camera",
+		"card_penalty", "card_blind_date", "card_mission", "card_round_on", "card_small_world", "card_cue_card", "card_interview", "card_power_back",
+		"sponsor_haejang_hero", "sponsor_glow_up", "sponsor_kkul_ginseng", "sponsor_banjjak", "sponsor_dalbit_taxi"]],
+	["Opening the bar", "Under the loading screen: the tent going up (a new bar), or opening again (a saved one); and the crew's captions.", "Ambience",
+		["open_tarp", "open_unzip", "open_poles", "open_stools", "open_generator", "open_bulb", "open_gas", "open_pour", "open_boil", "open_neon",
+		"crew_shutter", "crew_typing"]],
+	["The show's theme", "The show's own fanfare, the same every night: under the series opener and \"Previously on…\"'s title card; its bumper in and out of the 3am screens.", "Effects",
+		["theme", "bumper"]],
 	["Music", "Under the night, now and then (the Music slider).", "Music", ["arirang"]],
 	["The kit (try-outs)", "One of each of the kit's building blocks (sound/synth.gd), the start of the sounds still to come: not in a night yet.", "Effects",
 		["kit_pluck", "kit_chime", "kit_gong", "kit_oh", "kit_gasp", "kit_caw", "kit_whisper", "kit_shutter", "kit_tarp",
@@ -56,6 +74,78 @@ const ABOUT := {
 	"pop": "A bubbly cartoon pop.",
 	"nyang": "A cartoon nyang!, short and bright.",
 	"click": "A soft tick for every button.",
+	"open_tarp": "The tarp unrolled, flapping, and snapping taut.",
+	"open_unzip": "The tarp's door unzipped (opening up again).",
+	"open_poles": "The metal poles clanking as they go up.",
+	"open_stools": "The plastic stools set out, one by one.",
+	"open_generator": "The generator: the cord pulled twice, a cough, and it chugs into life.",
+	"open_bulb": "A bulb clicking on: a tink and its buzz (one for each bulb).",
+	"open_gas": "The gas ring: click, click, whoomp.",
+	"open_pour": "Broth poured into the odeng pot.",
+	"open_boil": "The pot coming to the boil.",
+	"open_neon": "The sign's neon flickering on and buzzing.",
+	"crew_shutter": "A camera's shutter: the casting photos (\"Casting the owner…\").",
+	"crew_typing": "The subtitle team typing.",
+	"theme": "The show's theme: an original fanfare, brass and drums, about six seconds.",
+	"bumper": "The theme's bumper: its last flourish, two seconds.",
+	"card_slap": "A PD's card slapped down on the desk.",
+	"card_phone": "A phone buzzing on the counter, a made-up ringtone through its speaker twice, then the clack of it answered.",
+	"card_text": "A text: a double buzz on the table and a made-up chime.",
+	"card_text_from": "A text from someone: the double buzz and a different chime.",
+	"card_regular_in": "Ringing a regular: the keys dialled, the ringback's long tones, answered.",
+	"card_rain": "Making it rain: a gust, and the first heavy drops on the tarp.",
+	"card_first_snow": "The first snow: a soft, slow chime and the street hushing.",
+	"card_wild_weather": "Wild weather: a thunder crack and its roll, the tarp snapping, the sign rattling.",
+	"card_power_goes": "The power going: the breaker's clunk and the hum dying away.",
+	"card_noraebang": "A song drifting across the street from the noraebang: a cheap backing, a tipsy voice off-key in vowels, the score's fanfare and a cheer.",
+	"card_breaking_news": "Breaking news: a made-up bulletin's dum-de-dum (timpani, a brass stab), a teletype ticking, on a TV.",
+	"card_ex_walks_past": "The ex walking past: one heavy piano chord and a heartbeat, time slowing.",
+	"card_chaebol": "The chaebol: a big car's deep horn down the street, its engine pulling up, the door's thunk.",
+	"card_joseon": "Joseon: a gayageum's sweep and a gong.",
+	"card_gossip": "Gossip: a gasp, then whispers.",
+	"card_quiz": "The quiz: a ding-dong and a clock ticking.",
+	"card_hidden_camera": "The hidden camera: sneaky pizzicato, tiptoeing.",
+	"card_penalty": "The penalty: a gong and a forehead flick's ttak!",
+	"card_blind_date": "The blind date: a heartbeat's flutter and a harp running up.",
+	"card_mission": "The mission: a made-up spy riff on a twangy string.",
+	"card_round_on": "The round's on them: bottles set down along the counter, their caps popping.",
+	"card_small_world": "Small world: a bright double ding.",
+	"card_cue_card": "The cue card: flicked, and a marker squeaking across it.",
+	"card_interview": "The interview: the tent falling away, the camera's beep.",
+	"card_power_back": "The power back on: the drinks fridge shuddering into life (with the bulbs' tink).",
+	"sponsor_haejang_hero": "Haejang Hero's made-up jingle (the hangover drink): a bright brass run.",
+	"sponsor_glow_up": "Glow Up Mist's made-up jingle (the face mist): a high shimmer.",
+	"sponsor_kkul_ginseng": "Kkul Ginseng Sticks' made-up jingle: a sturdy plucked tune.",
+	"sponsor_banjjak": "Banjjak 9's made-up jingle (the phone): a sparkle.",
+	"sponsor_dalbit_taxi": "Dalbit Taxi's made-up jingle (the taxi app): a brass chord.",
+	"tv_bustle": "The after-work rush: a crowd's bustle swelling.",
+	"tv_cricket": "The variety show's silence: one cricket.",
+	"tv_bell": "A boxing bell: ding-ding!",
+	"tv_curious": "A curious \"oh?\": two plucks, the second up.",
+	"tv_shutter_down": "A metal shutter rattling down, and its clang.",
+	"tv_piano": "Dawn: one slow piano note.",
+	"tv_heartbeat": "A heartbeat: thump-thump, twice.",
+	"tv_tiptoe": "Sneaking off: tiptoeing pizzicato.",
+	"tv_kaching": "A till's ka-ching.",
+	"tv_levelup": "Getting friendlier: a level-up chime.",
+	"tv_mic": "A spoon for a mic: feedback's squeal, then a tambourine.",
+	"tv_fanfare": "Hwaiting!: a short brass fanfare.",
+	"tv_handbell": "Last orders: a handbell.",
+	"tv_fanfare_big": "The founding regulars, and the season's page after a finale: a bigger fanfare, with drums.",
+	"tv_munch": "Munch, munch, munch.",
+	"tv_coins": "A big spender: coins pouring out.",
+	"tv_claps": "Claps, on the beat (369).",
+	"tv_owl": "A late guest: an owl's hoo-hoo.",
+	"tv_lonely": "Drinking alone: one lonely pluck.",
+	"tv_cheers": "Cheers!: glasses clinking and a bright ding.",
+	"tv_cap": "Another round: a bottle cap popping off, and the fizz.",
+	"tv_slaps": "The apartment game: hands slapping as they stack.",
+	"tv_titanic": "The Titanic game: a glug, and a ship's horn sinking.",
+	"tv_tick": "Nunchi: tense ticking, getting quicker.",
+	"tv_dugeun": "두근두근 (dugeun dugeun, a heart racing): a heartbeat, for a sweet moment.",
+	"tv_harp": "A warm harp's sweep.",
+	"tv_caw": "An awkward silence: the crow's caw (까악 까악, kkaak kkaak).",
+	"tv_thwack": "A roast: a punch's thwack.",
 	"arirang": "Arirang, the folk song, on a plucked string over a drone (twice through, about two minutes).",
 	"kit_pluck": "A plucked string (Karplus-Strong): a gayageum's falling run, ringing in the tent.",
 	"kit_chime": "Bells (FM): a quiz's ding-dong, two chimes falling a third.",
@@ -103,7 +193,7 @@ static func make(sound: String) -> AudioStreamWAV:
 static func level(sound: String) -> float:
 	if sound == "arirang":
 		return MUSIC_LEVEL
-	for table in [Ambience.LOOPS, Ambience.SOUNDS, Ambience.STINGS, KitSounds.SOUNDS]:
+	for table in [Ambience.LOOPS, Ambience.SOUNDS, Ambience.STINGS, KitSounds.SOUNDS, OpeningSounds.SOUNDS, CardSounds.SOUNDS]:
 		if table.has(sound):
 			return float(table[sound])
 	return -12.0
@@ -162,7 +252,7 @@ static func about(sound: String) -> String:
 ## own (KitSounds.EXPECT); every loop joins up with no gap; everything is heard and not
 ## clipped.
 static func expect(sound: String) -> Dictionary:
-	var wanted: Dictionary = KitSounds.EXPECT.get(sound, {}).duplicate(true)
+	var wanted: Dictionary = KitSounds.EXPECT.get(sound, OpeningSounds.EXPECT.get(sound, CardSounds.EXPECT.get(sound, TvSounds.EXPECT.get(sound, {})))).duplicate(true)
 	if is_loop(sound):
 		wanted["loop"] = true
 		wanted["no_gaps"] = not ["murmur", "cicadas"].has(sound)  # (talk has its pauses; the cicadas' song swells and dies away)

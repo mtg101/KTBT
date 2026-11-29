@@ -27,6 +27,7 @@ const LINES := [
 	["사장님 섭외 중", "CASTING THE OWNER…", "📋", "ffd27f"],
 	["간판 제작 중", "PAINTING THE SIGN…", "🎨", "7fd8ff"],
 	["고양이 오디션", "CAT AUDITIONS IN PROGRESS", "🐈", "ffc46b"],
+	["자막팀 작업 중", "THE SUBTITLE TEAM'S TYPING…", "⌨️", "c79bff"],
 	["포차 오픈 임박!", "OPENING ANY MINUTE!", "⏰", "ff9a4f"],
 	["잠시만요~", "JAMSIMANYO~ ONE MOMENT!", "🙏", "c79bff"],
 	["기대하세요!", "GIDAEHASEYO! GET EXCITED!", "✨", "8cf05a"],
@@ -46,6 +47,10 @@ const REOPEN_LINES := [
 	["기대하세요!", "GIDAEHASEYO! GET EXCITED!", "✨", "8cf05a"],
 	["소주 냉장 중", "SOJU CHILLING…", "🍶", "7fd8ff"],
 ]
+
+## A caption's popped up (its English): the bar plays the crew's sound for it, if it has one
+## (OpeningSounds.CAPTIONS: a shutter for the casting, a meow for the cat auditions...).
+signal caption_popped(english: String)
 
 ## Reopening a saved bar, not setting up a new one: REOPEN_LINES.
 var reopening := false
@@ -88,6 +93,7 @@ func _ready() -> void:
 		reel.areas = [Rect2(190, 260, 50, 640), Rect2(1680, 260, 50, 640)]  # either side of the menu
 	else:
 		reel.lines = REOPEN_LINES if reopening else LINES
+		reel.popped.connect(func(english: String): caption_popped.emit(english))
 		reel.areas = [Rect2(80, 520, 420, 380), Rect2(1420, 520, 420, 380), Rect2(560, 470, 800, 60)]
 	_status = Label.new()
 	_status.name = "LoadingStatus"

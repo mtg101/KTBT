@@ -249,6 +249,7 @@ const MEANINGS := {
 	"사장님 섭외 중": "sajangnim seobe jung: casting the boss",
 	"간판 제작 중": "ganpan jejak jung: making the sign",
 	"고양이 오디션": "goyangi odisyeon: cat auditions",
+	"자막팀 작업 중": "jamakteam jageop jung: the subtitle team at work",
 	"포차 오픈 임박!": "pocha opeun imbak!: the pocha opens any minute",
 	"잠시만요~": "jamsimanyo~: just a moment",
 	"기대하세요!": "gidaehaseyo!: look forward to it",

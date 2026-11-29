@@ -9,18 +9,32 @@ class_name SoundCues
 ## The game says what happened (Ambience.cue); this decides whether it's heard and how.
 
 const Captions = preload("res://scripts/rules/captions.gd")
+const Plants = preload("res://scripts/rules/plants.gd")
+const CardSounds = preload("res://scripts/sound/card_sounds.gd")
 
 ## Each Effects sound: its place in the pecking order (rank: a sound never cuts in over a
 ## louder-ranked one still playing, and cuts off a lower-ranked one), and how far the tent
 ## and the music dip under it while it plays (duck, dB). 3: the big moments (an emergency, a
-## shock, thunder); 2: the reactions; 1: the captions' stings; 0: the desk's clicks (outside
-## the pecking order: always heard, never cutting anything off).
+## shock, thunder); 2: the reactions; 1: the captions' stings; 0: the desk's clicks and the
+## show's theme (outside the pecking order: always heard, never cutting anything off).
 const MIX := {
 	"siren": {"rank": 3, "duck": 9.0}, "dun": {"rank": 3, "duck": 9.0}, "thunder": {"rank": 3, "duck": 9.0},
 	"sad": {"rank": 2, "duck": 7.0}, "boing": {"rank": 2, "duck": 6.0},
 	"ding": {"rank": 1, "duck": 4.0}, "sparkle": {"rank": 1, "duck": 4.0}, "whoosh": {"rank": 1, "duck": 4.0},
 	"pop": {"rank": 1, "duck": 4.0}, "nyang": {"rank": 1, "duck": 4.0},
 	"click": {"rank": 0, "duck": 0.0},
+	"card_slap": {"rank": 0, "duck": 0.0},
+	# The TV pops (sound/tv_sounds.gd): the captions' own stings, and the reactions' (rank 2).
+	"tv_bustle": {"rank": 1, "duck": 4.0}, "tv_cricket": {"rank": 1, "duck": 8.0}, "tv_bell": {"rank": 1, "duck": 4.0},
+	"tv_curious": {"rank": 1, "duck": 4.0}, "tv_shutter_down": {"rank": 1, "duck": 4.0}, "tv_piano": {"rank": 1, "duck": 5.0},
+	"tv_heartbeat": {"rank": 1, "duck": 5.0}, "tv_tiptoe": {"rank": 1, "duck": 4.0}, "tv_kaching": {"rank": 1, "duck": 4.0},
+	"tv_levelup": {"rank": 1, "duck": 4.0}, "tv_mic": {"rank": 1, "duck": 4.0}, "tv_fanfare": {"rank": 1, "duck": 5.0},
+	"tv_handbell": {"rank": 1, "duck": 4.0}, "tv_fanfare_big": {"rank": 2, "duck": 6.0}, "tv_munch": {"rank": 1, "duck": 4.0},
+	"tv_coins": {"rank": 1, "duck": 4.0}, "tv_claps": {"rank": 1, "duck": 4.0}, "tv_owl": {"rank": 1, "duck": 5.0},
+	"tv_lonely": {"rank": 1, "duck": 5.0}, "tv_cheers": {"rank": 1, "duck": 4.0}, "tv_cap": {"rank": 1, "duck": 4.0},
+	"tv_slaps": {"rank": 1, "duck": 4.0}, "tv_titanic": {"rank": 1, "duck": 4.0}, "tv_tick": {"rank": 1, "duck": 4.0},
+	"tv_dugeun": {"rank": 2, "duck": 6.0}, "tv_harp": {"rank": 2, "duck": 6.0}, "tv_caw": {"rank": 2, "duck": 8.0}, "tv_thwack": {"rank": 2, "duck": 6.0},  # (the desk's, as the click)
+	"theme": {"rank": 0, "duck": 6.0}, "bumper": {"rank": 0, "duck": 6.0},  # (music: under the stings, never cutting one off)
 }
 
 ## Real seconds at least between two Effects sounds (a second one within it waits the rest,
@@ -70,6 +84,18 @@ static func for_reaction(mood: String) -> String:
 ## A PD card's sound: its caption's (the first snow has its own caption, as it falls).
 static func for_card(card: String) -> String:
 	return for_caption("plant_" + card) if Captions.CAPTIONS.has("plant_" + card) else for_caption(card)
+
+
+## A PD card's own sound in the scene as it's played (its "sound" in Plants.CARDS; the
+## sponsor's card: that sponsor's jingle, from what's on the table), "" for none.
+static func card_sound(card: String, what: String = "") -> String:
+	var sound := str(Plants.CARDS.get(card, {}).get("sound", ""))
+	if sound != "sponsor":
+		return sound
+	for id in Plants.SPONSORS:
+		if str(Plants.SPONSORS[id]["what"]) == what:
+			return CardSounds.for_card(card, str(id))
+	return CardSounds.for_card(card, str(Plants.SPONSORS.keys()[0]))
 
 
 ## Whether an Effects sound is heard now, and when. now: real seconds; playing: the Effects

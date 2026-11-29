@@ -267,6 +267,8 @@ func play(beats: Array, teaser: String, episode: int, bar_name: String, opener: 
 	if bool(extras.get("step_in", false)):
 		show_step_in()
 	_sting("whoosh")
+	if opener:
+		_sting("theme")  # (the show's own theme, under the series opener)
 	await _wait(0.9)
 	for k in beats.size():
 		if _done:
@@ -318,6 +320,7 @@ func play(beats: Array, teaser: String, episode: int, bar_name: String, opener: 
 		ribbon.position.x = -2400.0 if k % 2 == 0 else 2400.0
 		create_tween().tween_property(ribbon, "position:x", 0.0, (0.35 + k * 0.08) * time_scale).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	_sting("sparkle")
+	_sting("bumper" if opener else "theme")  # ("Previously on…"'s title card: the theme; the opener's had it already)
 	await _wait(CARD_SECONDS)
 	end()
 
