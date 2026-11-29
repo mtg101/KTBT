@@ -8,16 +8,9 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 What's left of the catch-up (how each sound's made and checked: [SOUND.md](SOUND.md), "How sounds are made"):
 
-- **The PD deck, all on screen (no scrolling)**: every control always visible, so a cue's never missed. Agreed 29 Nov:
-  - **Out of the scroll:** the desk's ScrollContainer goes; a test builds the worst case (the biggest hand, the edit up, a write-in being typed, three pins) and checks the desk's minimum height fits its panel (about 924×523); the desk's height logged.
-  - **Overlays, not pushes:** the edit and the write-in box float over the card grid, so nothing under them moves when they appear.
-  - **A status strip across the desk's top:** "● REC who", the recut link, and "Plants N to play · next 9:45pm" on one line; the "PD CONTROLS" title and its blank lines go (its meaning on the strip's hover).
-  - **Cards in a 3-wide grid:** a thinner kind stripe instead of the EVENT/WRITE-IN/SPONSOR badge (the kind on the hover); played cards fold into one "Played: N" chip.
-  - **Pins beside the soundboard (2×2):** each pin's full line (and who, and when) on its hover, still a click to let it go.
-  - **BGM across the full width at the bottom:** an 8-wide grid of the mood words (always the same places) (the tune's title on hover), "■ night" as the first button.
-  - **Hover cards on the desk** (`ui/hover_card.gd`, as the top bar's): the plant cards' (what it does, who it's aimed at, why it was dealt), the pins' (the full line, who and when), the BGM and soundboard buttons'. Maybe people on stage too (their facts in a card beside the portrait).
-  - **Maybe:** hotkeys for the soundboard (Q/W/E/R?), beside 1/2/3 for the edit.
-  - If it's still tight once built: the desk a little over half the width (55/45 against the transcript).
+- **The PD deck, what's left of it:**
+  - **Hover cards for people on stage?** Their facts in a card beside the portrait, as the desk's.
+  - **Hotkeys for the soundboard?** (Q/W/E/R), beside 1/2/3 for the edit.
 - **"Previously on…" with music under it** (SOUND.md, "The rest of the night").
 
 

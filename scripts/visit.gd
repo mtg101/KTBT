@@ -281,8 +281,8 @@ var _recap_screen: Control  # "Previously on…", while it's playing
 var _writers_recap := {}  # last night's recap as the writers cut it (the PD's cut is made from it)
 var _said: Array = []  # the lines said, as said: {"id", "speaker", "text", "at", "night"} (a line's 📌 pins it: see _said_line)
 var _minute_peak_heard := 0  # (the minute ratings' peak last chimed for: a new one chimes)
-var _bgm: BgmDesk  # the PD's BGM 선곡 on the desk, in its Monitor column (scripts/bar/bgm_desk.gd)
-var _soundboard: Soundboard  # the PD's soundboard (효과음) on the desk, under the BGM picks (scripts/bar/soundboard.gd)
+var _bgm: BgmDesk  # the PD's BGM 선곡 on the desk, across its bottom (scripts/bar/bgm_desk.gd)
+var _soundboard: Soundboard  # the PD's soundboard (효과음) on the desk, beside the pins (scripts/bar/soundboard.gd)
 var _pd: PdDesk  # the PD's desk: tonight's hand, the writing box, the edit, the REC corner (scripts/bar/pd_desk.gd)
 var _planted_regular := ""  # the regular the PD rang tonight, until they're in (their id)
 var _blind_date: Variant = null  # the Guest a blind date's on its way for (the blind date card), until the date sits down
@@ -3576,6 +3576,15 @@ func _layout_panels() -> void:
 	_log_panel.size = Vector2(PANEL_WIDTH, height)
 	_desk_panel.position = Vector2(24 + PANEL_WIDTH + 24, PANELS_TOP)
 	_desk_panel.size = Vector2(PANEL_WIDTH, height)
+	if _pd != null and _pd.root != null:
+		_pd.room_height = height
+		_pd.note_fit.call_deferred("as the bar opens")
+
+
+## A hover card opened on the PD's desk ("card", "played", "pin", "bgm", "sfx"): counted.
+func _desk_hovered(what: String) -> void:
+	if _stats != null:
+		_stats.desk_hovered(what)
 
 
 ## Where the owner stands to see to someone.
@@ -7433,12 +7442,15 @@ func _build_ui() -> void:
 	_desk_panel.name = "PdDesk"
 	add_child(_desk_panel)
 	_pd.build(_desk_panel)
-	_bgm = BgmDesk.new()  # (BGM 선곡: under the camera and the pins)
+	_bgm = BgmDesk.new()  # (BGM 선곡: across the desk's bottom)
+	_bgm.hover_seen = _desk_hovered
 	_bgm.setup(_music)
-	_pd.monitor.add_child(_bgm)
-	_soundboard = Soundboard.new()  # (효과음: under the BGM picks)
+	_pd.bgm_slot.add_child(_bgm)
+	_soundboard = Soundboard.new()  # (효과음: beside the pins)
+	_soundboard.hover_seen = _desk_hovered
 	_soundboard.setup(_ambience, _night)
-	_pd.monitor.add_child(_soundboard)
+	_pd.sound_slot.add_child(_soundboard)
+	_pd.hover_seen = _desk_hovered
 	_bgm.picked.connect(_soundboard.notice_tune)  # (now and then the counter hears a tune too)
 
 	_stats_text = RichTextLabel.new()

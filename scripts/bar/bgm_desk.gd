@@ -13,6 +13,7 @@ const Text = preload("res://scripts/rules/text.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
+const HoverButton = preload("res://scripts/ui/hover_button.gd")
 
 ## A tune's gone under the moment (by: "pd" or "crew"): the soundboard hears of it (now and then the counter notices).
 signal picked(tune: String, by: String)
@@ -22,12 +23,14 @@ const MEANS := "BGM 선곡 (seongok): picking the music. Put a tune under what's
 const CREW_HAS_IT := "The crew are at the desk (Let the crew run it): stop them from the menu to play it yourself."
 const WHY := {"pd": "the PD's pick", "crew": "the crew's pick"}  # (what brought it in, for Music.over's log)
 const REFRESH_SECONDS := 0.25  # how often the buttons catch up (a tune made, one done)
+const COLUMNS := 8  # the picks across the desk's bottom, eight to a row, always in the same places
 
 var music: Music  # the night's music (Game.music)
 var crew_running := false  # the crew have the desk: a click does nothing
 var heading: RichTextLabel
-var buttons: HFlowContainer
-var stop_button: Button
+var buttons: GridContainer
+var hover_seen: Callable  # (what): a hover card opened ("bgm": NightStats.desk_hovered)
+var stop_button: HoverButton
 var _since := 0.0
 
 
@@ -42,29 +45,23 @@ func setup(player: Music) -> void:
 	heading.bbcode_enabled = true
 	heading.fit_content = true
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_theme_font_size_override("normal_font_size", 17)
-	heading.add_theme_font_size_override("bold_font_size", 17)
+	heading.add_theme_font_size_override("normal_font_size", 16)
+	heading.add_theme_font_size_override("bold_font_size", 16)
 	add_child(heading)
-	buttons = HFlowContainer.new()
+	buttons = GridContainer.new()
 	buttons.name = "PdBgmTunes"
-	buttons.add_theme_constant_override("h_separation", 6)
-	buttons.add_theme_constant_override("v_separation", 6)
+	buttons.columns = COLUMNS
+	buttons.add_theme_constant_override("h_separation", 5)
+	buttons.add_theme_constant_override("v_separation", 5)
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(buttons)
+	stop_button = _button("PdBgmStop", "■ night")  # (first, always there: greyed out while the night's music is on)
+	stop_button.pressed.connect(func(): stop())
+	buttons.add_child(stop_button)
 	for tune in order():
-		var button := Button.new()
-		button.name = "Bgm_" + str(tune)
-		button.focus_mode = Control.FOCUS_NONE
-		button.add_theme_font_size_override("font_size", 15)
+		var button := _button("Bgm_" + str(tune), "")
 		button.pressed.connect(func(): pick(str(tune)))
 		buttons.add_child(button)
-	stop_button = Button.new()
-	stop_button.name = "PdBgmStop"
-	stop_button.focus_mode = Control.FOCUS_NONE
-	stop_button.add_theme_font_size_override("font_size", 15)
-	stop_button.text = "■ Back to the night's music"
-	stop_button.pressed.connect(func(): stop())
-	add_child(stop_button)
 	refresh()
 
 
@@ -86,6 +83,20 @@ static func order() -> Array:
 	return all
 
 
+## One of the grid's buttons: as wide as the others, one line, a hover card.
+func _button(called: String, words: String) -> HoverButton:
+	var button := HoverButton.new()
+	button.name = called
+	button.text = words
+	button.focus_mode = Control.FOCUS_NONE
+	button.clip_text = true
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", 14)
+	button.shown.connect(func(): if hover_seen.is_valid(): hover_seen.call("bgm"))
+	return button
+
+
 ## A tune's button: its mood, and its title too when its mood has more than one.
 static func label_for(tune: String) -> String:
 	var mood := str(Tunes.TUNES[tune]["mood"])
@@ -102,25 +113,29 @@ func refresh() -> void:
 	heading.text = Glossary.explain_hangul("[b]%s[/b]  %s" % [Text.hint(MEANS, "BGM 선곡"), now_text])
 	var making := 0
 	for button in buttons.get_children():
+		if button == stop_button:
+			continue
 		var tune := str(button.name).trim_prefix("Bgm_")
 		var made := Music.is_ready(tune)
 		if not made:
 			making += 1
 		(button as Button).text = ("▶ " if tune == playing else "") + label_for(tune)
 		(button as Button).disabled = not made or crew_running
-		var tip := "%s · %s\n%s" % [Tunes.TUNES[tune]["title"], Tunes.TUNES[tune]["mood"], Tunes.TUNES[tune]["about"]]
+		var note := ""
 		if tune == playing:
-			tip += "\nPlaying now (%s)." % (music.over_why if music.over_why != "" else "over the night")
+			note = "Playing now (%s)." % (music.over_why if music.over_why != "" else "over the night")
 		elif not made:
-			tip += "\nStill being made: ready in a moment."
+			note = "Still being made: ready in a moment."
 		else:
-			tip += "\nClick to play it under what's happening now (%ds): the night's music comes back after." % roundi(Tunes.seconds_of(tune))
+			note = "Click to play it under what's happening now (%ds): the night's music comes back after." % roundi(Tunes.seconds_of(tune))
 		if crew_running:
-			tip += "\n" + CREW_HAS_IT
-		(button as Button).tooltip_text = Text.tip(tip)
-	stop_button.visible = playing != ""
-	stop_button.disabled = crew_running
-	stop_button.tooltip_text = Text.tip(("Stop %s now: the night's music fades back in." % Tunes.TUNES[playing]["title"]) if Tunes.TUNES.has(playing) else "")
+			note += "\n" + CREW_HAS_IT
+		(button as HoverButton).set_card({"title": str(Tunes.TUNES[tune]["title"]), "subtitle": str(Tunes.TUNES[tune]["about"]), "stripe": "pink",
+			"rows": [["Mood", str(Tunes.TUNES[tune]["mood"])], ["Length", "%ds" % roundi(Tunes.seconds_of(tune))]], "note": note})
+	stop_button.disabled = playing == "" or crew_running
+	stop_button.set_card({"title": "■ Back to the night's music", "stripe": "pink",
+		"subtitle": ("Stop %s now: the night's music fades back in." % Tunes.TUNES[playing]["title"]) if Tunes.TUNES.has(playing) else "The night's own music is on: pick a tune to put one under the moment.",
+		"note": CREW_HAS_IT if crew_running else ""})
 	set_meta("making", making)  # (tunes still being made: for the tests)
 
 

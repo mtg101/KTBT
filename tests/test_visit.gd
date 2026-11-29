@@ -519,46 +519,89 @@ func test_the_panels_under_the_tent() -> void:
 	scene._unhandled_input(ctrl_f)
 	assert_bool(transcript_view.visible).is_true()
 	assert_str(scene._stats_view.tab).is_equal("TRANSCRIPT")
-	# The desk in two columns: the Monitor (the camera, the pins) and the Cards; the minute
-	# line's in the top bar, not on the desk too (29 Nov: shown twice).
-	var monitor := runner.find_child("PdMonitor") as Control
-	var card_column := runner.find_child("PdCards") as Control
+	# The desk, top to bottom: the status strip, the cards (the edit and the write-in over them),
+	# the pins beside the soundboard, the BGM picks across the bottom; the minute line's in the
+	# top bar, not on the desk too (29 Nov: shown twice).
 	await get_tree().process_frame
-	assert_float(monitor.position.x + monitor.size.x).is_less_equal(card_column.position.x)
+	var strip := runner.find_child("PdDeskText") as RichTextLabel
+	var card_area := runner.find_child("PdCardArea") as Control
+	var sound_row := runner.find_child("PdSoundRow") as Control
+	assert_float(strip.global_position.y).is_less(card_area.global_position.y)
+	assert_float(card_area.global_position.y).is_less(sound_row.global_position.y)
+	assert_float(sound_row.global_position.y).is_less(scene._bgm.global_position.y)
+	assert_bool(sound_row.is_ancestor_of(scene._soundboard)).is_true()
+	assert_bool(card_area.is_ancestor_of(runner.find_child("PlantCards"))).is_true()
 	assert_object(runner.find_child("PdMinutesGraph")).is_null()
+	assert_object(runner.find_child("PdDeskScroll")).is_null()  # (no scrolling: 29 Nov)
 	assert_bool((runner.find_child("PdDesk") as Control).is_ancestor_of(runner.find_child("TopMinutesGraph"))).is_false()
-	assert_bool(card_column.is_ancestor_of(runner.find_child("PlantCards"))).is_true()
-	assert_str((runner.find_child("PdCardsText") as RichTextLabel).get_parsed_text()).contains("PLANTS")
-	assert_str((runner.find_child("PdDeskText") as RichTextLabel).get_parsed_text()).contains("PD CONTROLS").contains("not on anyone")
+	assert_str(strip.get_parsed_text()).contains("PLANTS").contains("not on anyone")
 	scene._on_cat_clicked(_left_press())
-	assert_str((runner.find_child("PdDeskText") as RichTextLabel).get_parsed_text()).contains("● REC").contains(str(scene._cat["name"]))
-	# The camera moving and pins coming and going don't move what's under them (29 Nov: the
-	# buttons bounced about), and the desk's text doesn't take the mouse wheel from the desk.
+	assert_str(strip.get_parsed_text()).contains("● REC").contains(str(scene._cat["name"]))
+	# The camera moving, pins coming and going, the edit and a write-in coming up don't move
+	# anything (29 Nov: the buttons bounced about).
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var bgm_at: float = scene._bgm.global_position.y
+	var sfx_at: float = scene._soundboard.global_position.y
 	scene._camera.stop()
 	scene._update_desk()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_float(scene._bgm.global_position.y).is_equal_approx(bgm_at, 0.5)
-	assert_bool((runner.find_child("PdDeskText") as RichTextLabel).scroll_active).is_false()
-	# Everything on the desk at once (the edit, long spins, three pins): it scrolls, and never
-	# grows past the screen (it did, at 1920x1080: 17 Nov).
+	assert_bool(strip.scroll_active).is_false()
+	# The worst case, all at once (the biggest hand, the edit up, a write-in open, three long
+	# pins, the camera on the owner, the recut link): it all fits on the desk, nothing scrolls,
+	# and nothing's moved (29 Nov: "don't want to miss a cue").
 	for k in 3:
-		scene._pd.pins.append({"id": 100 + k, "speaker": "Kim Ji-ho", "text": "A long line, said at the counter late at night, that goes on and on and on for a while."})
+		scene._pd.pins.append({"id": 100 + k, "speaker": "Kim Ji-ho", "text": "A long line, said at the counter late at night, that goes on and on and on for a while.", "at": 1300})
+	var biggest: Array = Plants.CARDS.keys().filter(func(card): return Plants.is_write(card)).slice(0, 1)
+	for card in Plants.CARDS.keys():
+		if biggest.size() < Plants.HAND_MAX + Plants.SITUATIONS_MAX and not biggest.has(card):
+			biggest.append(card)
+	var gone: String = Plants.CARDS.keys().filter(func(card): return not biggest.has(card))[0]
+	scene._pd.hand = biggest + [gone]
+	scene._pd.played = [gone]  # (eight to play and one played: the grid's full, 3×3)
+	scene._pd.recut = "Step in: re-cut season 12, episode 10"
+	scene._camera.follow_owner()
+	scene._update_desk()
+	Hooks.write_ins_offline = true
+	scene._pd.open_writing(str(biggest[0]))
+	scene._pd.offer_edit([{"mood": "sad", "caption": "SOMEONE GET HIM A TISSUE PLEASE NOW, REALLY, RIGHT NOW"}, {"mood": "funny", "caption": "NAP TIME, THEN? REALLY THOUGH, REALLY, HONESTLY"},
+		{"mood": "roast", "caption": "THE CONFIDENCE, THOUGH, HONESTLY NOW, THE CONFIDENCE"}], {"who": "x"}, [], ["x"], 0.0)
 	scene._update_desk()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_float(scene._bgm.global_position.y).override_failure_message("three pins moved the BGM picks").is_equal_approx(bgm_at, 0.5)
-	scene._pd.offer_edit([{"mood": "sad", "caption": "SOMEONE GET HIM A TISSUE PLEASE NOW"}, {"mood": "funny", "caption": "NAP TIME, THEN? REALLY THOUGH, REALLY"},
-		{"mood": "roast", "caption": "THE CONFIDENCE, THOUGH, HONESTLY NOW"}], {"who": "x"}, [], ["x"], 0.0)
-	scene._update_desk()
-	await get_tree().process_frame
-	await get_tree().process_frame
+	assert_int(scene._pd.cards.get_child_count()).is_equal(9)
+	assert_bool(scene._pd.played_chip.visible).is_true()
+	# All the space used: the cards' three rows fill what's left of the desk (29 Nov), and the
+	# pins are two by two ("Pinned 3/3" and three lines) beside the soundboard's two by two.
+	var grid: Control = scene._pd.cards
+	assert_float(grid.global_position.y + grid.size.y).is_equal_approx(card_area.global_position.y + card_area.size.y, 2.0)
+	var a_card := grid.get_child(0) as Control
+	assert_float(a_card.size.y).override_failure_message("cards only %dpx tall" % a_card.size.y).is_greater_equal(48.0)
+	assert_int((runner.find_child("PdPins") as GridContainer).columns).is_equal(2)
+	assert_int(scene._soundboard.buttons.columns).is_equal(2)
+	var fit: Dictionary = scene._pd.fit()
+	assert_float(float(fit["needs"])).override_failure_message("the desk needs %dpx of its %dpx" % [fit["needs"], fit["room"]]).is_less_equal(float(fit["room"]))
+	assert_float(scene._bgm.global_position.y).override_failure_message("the worst case moved the BGM picks").is_equal_approx(bgm_at, 0.5)
+	assert_float(scene._soundboard.global_position.y).is_equal_approx(sfx_at, 0.5)
+	var bottom: Control = scene._bgm.buttons.get_child(scene._bgm.buttons.get_child_count() - 1)
+	assert_float(bottom.global_position.y + bottom.size.y).is_less_equal(desk.global_position.y + desk.size.y)  # (the last BGM pick's on screen)
 	assert_float(desk.position.y + desk.size.y).is_less_equal(Visit.SCREEN.y)
 	assert_float(desk.position.x + desk.size.x).is_less_equal(Visit.SCREEN.x)
+	assert_float(float(strip.get_content_width())).override_failure_message("the strip's too long for one line: %s" % strip.get_parsed_text()).is_less_equal(strip.size.x)
+	assert_float(float(scene._stats.desk.get("needs", 0.0))).is_greater(0.0)  # (noted, and in the stats)
+	assert_str(scene._stats.desk_text()).contains("Desk: fits")
 	scene._pd.air_edit(0)
+	scene._pd.close_writing()
+	Hooks.write_ins_offline = false
+	var tall: float = a_card.size.y
+	scene._pd.hand = biggest.slice(0, 2)  # (two cards left: the same size, not stretched to fill)
+	scene._pd.played = []
+	scene._update_desk()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_float((grid.get_child(0) as Control).size.y).is_equal_approx(tall, 1.0)
 
 
 func _left_press() -> InputEventMouseButton:
@@ -1092,7 +1135,7 @@ func test_the_pds_plant_cards() -> void:
 	Hooks.stay_minutes_override = 600
 	# Tonight's hand, on the desk.
 	var cards := runner.find_child("PlantCards") as Control
-	assert_int(cards.get_child_count()).is_equal(Plants.HAND)
+	assert_int(cards.get_children().filter(func(n): return str(n.name).begins_with("Plant_")).size()).is_equal(Plants.HAND)
 	assert_bool(scene._pd.hand.all(func(card): return Plants.CARDS.has(card))).is_true()
 	assert_array(Game.bar["last_hand"]).is_equal(scene._pd.hand)  # (remembered: not the same tomorrow)
 	scene._pd.hand = ["phone", "rain", "regular_in"]  # (these three, for this test)
@@ -1118,8 +1161,10 @@ func test_the_pds_plant_cards() -> void:
 	scene._plant_in(elsewhere, followed)
 	scene._plant_in(elsewhere, followed)
 	assert_int(elsewhere.size()).is_equal(1)
-	assert_bool(phone.disabled).is_true()  # (once a night)
-	assert_str(phone.text).contains("(played)")
+	scene._update_desk()
+	assert_object(cards.get_node_or_null("Plant_phone")).is_null()  # (once a night: folded into "Played")
+	assert_str((runner.find_child("PlayedChip") as Button).text).contains("Played: 1")
+	assert_str((runner.find_child("PlayedChip") as Button).tooltip_text).contains(str(Plants.CARDS["phone"]["title"]))
 	# The rain: tonight's weather, now, for everyone.
 	scene._weather_kind = ""
 	scene._pd.press("rain")
@@ -1207,7 +1252,7 @@ func test_the_pd_pins_lines_for_the_episode() -> void:
 	assert_str(_transcript(runner)).contains("📌 Pinned for the episode: %s" % scene._said[1]["speaker"])
 	assert_str(str(scene._night_quote()["text"])).is_equal(str(scene._said[1]["text"]))  # (the night's quote: the first pin, not the longest line)
 	assert_int(scene._diary_facts()["pinned"].size()).is_equal(1)
-	assert_str((runner.find_child("PdDeskText") as RichTextLabel).get_parsed_text()).contains("Pinned 1/3")
+	assert_str((runner.find_child("PdPinsText") as RichTextLabel).get_parsed_text()).contains("Pinned 1/3")
 	assert_str((runner.find_child("Transcript") as RichTextLabel).get_parsed_text()).contains(str(scene._said[1]["text"]))  # (drawn again, the line's still there...)
 	assert_bool(scene._transcript_view.chunks.any(func(c): return int(c["pin"]) == 1 and scene._render(c).contains("[bgcolor="))).is_true()  # (...and tinted: it's pinned)
 	assert_bool(scene._transcript_view.chunks.any(func(c): return int(c["pin"]) == 0 and not scene._render(c).contains("[bgcolor="))).is_true()
@@ -1243,10 +1288,9 @@ func test_the_pd_writes_a_card() -> void:
 	scene._update_desk()
 	# Offline, a write-in's greyed out: the canned lines can't answer what's written.
 	var cue := runner.find_child("Plant_cue_card") as Button
-	# Each kind looks its own: a tag and a stripe (and the hover says what kind it is).
-	assert_str((cue.get_node("Kind") as Label).text).is_equal("WRITE-IN")
-	assert_str((runner.find_child("Plant_ppl").get_node("Kind") as Label).text).is_equal("SPONSOR")
-	assert_str(cue.tooltip_text).starts_with("A write-in")
+	# Each kind looks its own: a stripe in its colour, and the hover says what kind it is.
+	assert_str(cue.tooltip_text).contains("WRITE-IN").contains("A write-in")
+	assert_str((runner.find_child("Plant_ppl") as Button).tooltip_text).contains("SPONSOR")
 	assert_bool(cue.disabled).is_true()
 	assert_str(cue.tooltip_text).contains("Needs the AI")
 	Hooks.write_ins_offline = true

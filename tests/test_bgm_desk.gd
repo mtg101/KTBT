@@ -52,14 +52,18 @@ func test_a_button_for_every_tune_by_mood() -> void:
 	for k in range(1, moods.size()):
 		assert_bool(int(moods[k]) >= int(moods[k - 1])).override_failure_message("out of mood order: %s" % [order]).is_true()
 	var desk := _desk()
-	assert_int(desk.buttons.get_child_count()).is_equal(Tunes.TUNES.size())
+	assert_int(desk.buttons.get_child_count()).is_equal(Tunes.TUNES.size() + 1)  # (and "■ night", first)
+	assert_object(desk.buttons.get_child(0)).is_same(desk.stop_button)
+	assert_int(desk.buttons.columns).is_equal(BgmDesk.COLUMNS)
 	for button in desk.buttons.get_children():
+		if button == desk.stop_button:
+			continue
 		var tune := str(button.name).trim_prefix("Bgm_")
 		assert_str((button as Button).text).contains(str(Tunes.TUNES[tune]["mood"]))
 		assert_bool((button as Button).disabled).is_false()
 		assert_str((button as Button).tooltip_text.replace("\n", " ")).contains(str(Tunes.TUNES[tune]["title"]))
 	assert_str(desk.heading.text).contains("seongok").contains("the night's music")
-	assert_bool(desk.stop_button.visible).is_false()
+	assert_bool(desk.stop_button.disabled).is_true()
 
 
 ## A pick goes over the night's music (▶ on its button, the stop button showing); the crew's
@@ -70,13 +74,13 @@ func test_a_pick_goes_over_the_night_and_is_counted() -> void:
 	assert_str(desk.music.over_tune).is_equal("saeya_saeya")
 	assert_str(desk.music.over_why).is_equal("the PD's pick")
 	assert_str((desk.buttons.get_node("Bgm_saeya_saeya") as Button).text).is_equal("▶ sad")
-	assert_bool(desk.stop_button.visible).is_true()
+	assert_bool(desk.stop_button.disabled).is_false()
 	assert_bool(desk.pick("saeya_saeya")).is_false()  # (already playing)
 	assert_bool(desk.pick("doraji", "crew")).is_true()
 	assert_str(desk.music.over_tune).is_equal("doraji")
 	desk.stop()
 	assert_str(desk.music.over_tune).is_equal("")
-	assert_bool(desk.stop_button.visible).is_false()
+	assert_bool(desk.stop_button.disabled).is_true()
 	var picks: Dictionary = desk.music.counts["picks"]
 	assert_dict(picks["by"]).is_equal({"pd": 1, "crew": 1})
 	assert_dict(picks["moods"]).is_equal({"sad": 1, "warm": 1})

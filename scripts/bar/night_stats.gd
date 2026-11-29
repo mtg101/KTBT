@@ -100,6 +100,10 @@ var esc_menu := 0  # times the Esc menu was opened tonight
 ## (the 시청률 clicked, opening the side panel's The show), "icons" (each weather icon shown
 ## -> the weather's words: one a night, for now, till the weather can change in the night).
 var top_bar := {}
+## The PD's desk tonight (bar/pd_desk.gd: all on screen, never scrolled): "needs" (the most height
+## it's needed, px), "room" (its panel's), "over" (times it didn't fit), and "hovers" (its hover
+## cards opened: "card", "played", "pin", "bgm", "sfx").
+var desk := {}
 var sound_test := {"opened": 0, "played": {}}  # the Sound test (Options): opened, and each sound played from it
 var quit_asked := {}  # quitting with the bar open (the window's ✕ or the menu's Quit game): "asked" and the answer ("close_up_first", "quit_now", "kept_playing") -> times
 var ratings_before: Array = []
@@ -549,6 +553,32 @@ func record_quit(what: String) -> void:
 ## The top bar's hover cards opened ("moment": the middle line's, "graph": the minute line's, "ratings": the ratings').
 func top_bar_hovered(what: String) -> void:
 	top_bar[what] = int(top_bar.get(what, 0)) + 1
+
+
+## The desk's height, as it's checked (PdDesk.note_fit): the most it's needed, and whether it fit.
+func desk_fit(needs: float, room: float) -> void:
+	desk["needs"] = maxf(float(desk.get("needs", 0.0)), needs)
+	desk["room"] = room
+	if needs > room:
+		desk["over"] = int(desk.get("over", 0)) + 1
+
+
+## A hover card opened on the desk (what: "card", "played", "pin", "bgm", "sfx").
+func desk_hovered(what: String) -> void:
+	var hovers: Dictionary = desk.get("hovers", {})
+	hovers[what] = int(hovers.get(what, 0)) + 1
+	desk["hovers"] = hovers
+
+
+## THE PD's line for the desk: "Desk: fits (the most it needed 488px of 499px) · hovers opened:
+## cards 3 · played 0 · pins 1 · BGM 2 · soundboard 0".
+func desk_text() -> String:
+	var hovers: Dictionary = desk.get("hovers", {})
+	var fits := "not measured"
+	if desk.has("room"):
+		fits = "%s (the most it needed %dpx of %dpx)" % ["fits" if int(desk.get("over", 0)) == 0 else "DIDN'T FIT %d times" % int(desk["over"]), roundi(float(desk["needs"])), roundi(float(desk["room"]))]
+	return "Desk: %s · hovers opened: cards %d · played %d · pins %d · BGM %d · soundboard %d" % [fits, int(hovers.get("card", 0)), int(hovers.get("played", 0)),
+		int(hovers.get("pin", 0)), int(hovers.get("bgm", 0)), int(hovers.get("sfx", 0))]
 
 
 ## A weather icon shown on the middle line (the icon -> the weather's words).
@@ -1046,6 +1076,7 @@ func panel_text(seated: int, cooking: int) -> String:
 	lines.append("[b]THE PD[/b]")
 	lines.append(esc_menu_text())
 	lines.append(top_bar_text())
+	lines.append(desk_text())
 	if transcript_use.has("size"):
 		var t := transcript_use
 		lines.append("Transcript: searched %d (went through matches %d) · showed Talk %d, Events %d, All %d · caught up %d (%d new lines) · text %d%s" % [int(t.get("searches", 0)), int(t.get("jumps", 0)),

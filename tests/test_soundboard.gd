@@ -83,7 +83,7 @@ func test_a_button_for_every_sound() -> void:
 		var button: Button = board.buttons.get_node("Sfx_" + str(sound))
 		assert_str(button.text).is_equal(str(Soundboard.LABELS[sound]))
 		assert_bool(button.disabled).is_false()
-		assert_str(button.tooltip_text).contains(str(Soundboard.ABOUT[sound]).left(12))
+		assert_str(button.tooltip_text).contains(str(Soundboard.ABOUT[sound]).get_slice(": ", 0))
 		assert_bool(Soundboard.HEARD.has(sound)).is_true()
 	for label in ["효과음", "까악 까악", "띠용"]:
 		assert_bool(Hangul.MEANINGS.has(label)).override_failure_message("no meaning for %s" % label).is_true()

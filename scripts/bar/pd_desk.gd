@@ -20,13 +20,18 @@ const Night = preload("res://scripts/bar/night.gd")
 const PdCamera = preload("res://scripts/bar/camera.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
+const HoverButton = preload("res://scripts/ui/hover_button.gd")
+const HoverCard = preload("res://scripts/ui/hover_card.gd")
 
 const CAMERA_RED := Color("ff4f6d")  # the camera's REC (the shock caption's red)
-const KIND_COLOURS := {"event": Ktv.MINT, "write": Ktv.PINK, "sponsor": Ktv.YELLOW}  # (the cards' stripes and tags)
+const KIND_COLOURS := {"event": Ktv.MINT, "write": Ktv.PINK, "sponsor": Ktv.YELLOW}  # (the cards' stripes)
+const KIND_STRIPES := {"event": "mint", "write": "pink", "sponsor": "yellow"}  # (... and their hover cards', HoverCard.STRIPES)
+const CARD_COLUMNS := 3  # the cards, three to a row
+const STRIP_HEIGHT := 26.0  # the status strip: one line
 const MAX_PINS := 3  # lines kept for the episode a night ("Previously on…" is three things): a fourth drops the oldest
 const PIN_MOST := 30  # (a pinned line on the desk, cut short: one line, so the desk doesn't jump as pins come and go)
 const CAMERA_MOST := 34  # (who the camera's on, cut short: one line)
-const RECUT_MOST := 52  # (the recut link, cut short: one line)
+const RECUT_MOST := 40  # (the recut link, cut short: one line)
 const STAY_LEFT := 20.0  # game minutes someone needs left for a card picked for them (a pair: both)
 const NEW_MINUTES := 30.0  # a card dealt later says "new" on the desk for this long (game minutes)
 ## What a PD is, on the desk's title's hover.
@@ -72,12 +77,18 @@ var link: Callable  # (meta): a link clicked on the desk (a pinned line's "pin:N
 
 # On screen.
 var panel: PanelContainer  # the desk itself
-var scroll: ScrollContainer  # ...which scrolls, so it never grows past the screen
-var monitor: VBoxContainer  # the Monitor column (the BGM picks go in it: bar/bgm_desk.gd)
-var text: RichTextLabel  # its heading, the camera and the pins (the Monitor column)
-var cards_text: RichTextLabel  # the Cards column's heading
-var cards: VBoxContainer  # tonight's cards
-var writing_box: VBoxContainer
+var root: VBoxContainer  # everything on it, top to bottom (never scrolled: fit() says whether it fits)
+var text: RichTextLabel  # the status strip: the camera, the recut link, the cards to play
+var card_area: MarginContainer  # the cards, with the edit and the write-in over them
+var cards: GridContainer  # tonight's cards still to play, three to a row
+var played_chip: HoverButton  # ... the played ones, folded: "✓ Played: 2"
+var pins_text: RichTextLabel  # "Pinned 1/3"
+var pin_rows: Array = []  # ... a row each (HoverButton)
+var sound_slot: VBoxContainer  # beside the pins: the soundboard goes in it (bar/soundboard.gd)
+var bgm_slot: VBoxContainer  # across the bottom: the BGM picks go in it (bar/bgm_desk.gd)
+var hover_seen: Callable  # (what): a desk hover card opened (NightStats.desk_hovered)
+var room_height := 0.0  # how tall the tent gives the desk (its panel, frame and all: visit.gd _layout_panels)
+var writing_box: PanelContainer
 var writing_label: Label
 var writing_text: LineEdit
 var writing_problem: Label
@@ -97,74 +108,112 @@ func _init(tonight: Night) -> void:
 
 # --- Building it -------------------------------------------------------------------------
 
-## The desk's insides, in its panel (the right half under the tent; scrolling, so it never
-## grows past the screen): the edit across the top (where your eye is when it pops up), then
-## two columns: the Monitor (the heading, the camera and the pins; the minute-by-minute
-## ratings are in the top bar, beside the 시청률) and the Cards (tonight's hand and the writing box).
+## The desk's insides, in its panel (the right half under the tent), all on screen at once, never
+## scrolling (29 Nov: "don't want to miss a cue"): a status strip across the top (who the camera's
+## on, the recut link, the cards to play and when the next is dealt); tonight's cards in a 3-wide
+## grid, the edit and the write-in floating over them when they're up (so nothing under them
+## moves); the pins beside the soundboard; and the BGM picks across the bottom. Every row is the
+## same height whatever's in it, so nothing jumps as the night goes on.
 func build(desk: PanelContainer) -> void:
 	panel = desk
-	scroll = ScrollContainer.new()
-	scroll.name = "PdDeskScroll"
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(box)
-	var columns := HBoxContainer.new()
-	columns.name = "PdColumns"
-	columns.add_theme_constant_override("separation", 24)
-	columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	columns.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(columns)
-	monitor = VBoxContainer.new()
-	monitor.name = "PdMonitor"
-	monitor.add_theme_constant_override("separation", 10)
-	monitor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	monitor.size_flags_stretch_ratio = 1.0
-	monitor.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	columns.add_child(monitor)
-	var card_column := VBoxContainer.new()
-	card_column.name = "PdCards"
-	card_column.add_theme_constant_override("separation", 8)
-	card_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card_column.size_flags_stretch_ratio = 1.0
-	card_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	columns.add_child(card_column)
-	text = RichTextLabel.new()
+	panel.clip_contents = true  # (never past its panel: the fit test checks it never needs to)
+	root = VBoxContainer.new()
+	root.name = "PdDeskBox"
+	root.add_theme_constant_override("separation", 6)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(root)
+	text = RichTextLabel.new()  # the status strip: one line, cut off at the right rather than wrapping
 	text.name = "PdDeskText"
 	text.bbcode_enabled = true
-	text.fit_content = true
-	text.scroll_active = false  # (its own scrolling off: the mouse wheel over it scrolls the desk, 29 Nov)
+	text.fit_content = false
+	text.autowrap_mode = TextServer.AUTOWRAP_OFF
+	text.scroll_active = false
 	text.meta_underlined = false
+	text.clip_contents = true
+	text.custom_minimum_size = Vector2(0, STRIP_HEIGHT)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_font_size_override("normal_font_size", 17)
-	text.add_theme_font_size_override("bold_font_size", 17)
+	text.add_theme_font_size_override("normal_font_size", 16)
+	text.add_theme_font_size_override("bold_font_size", 16)
 	text.meta_clicked.connect(_on_link)
-	monitor.add_child(text)
-	cards_text = RichTextLabel.new()
-	cards_text.name = "PdCardsText"
-	cards_text.bbcode_enabled = true
-	cards_text.fit_content = true
-	cards_text.scroll_active = false  # (its own scrolling off: the mouse wheel over it scrolls the desk, 29 Nov)
-	cards_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cards_text.add_theme_font_size_override("normal_font_size", 17)
-	cards_text.add_theme_font_size_override("bold_font_size", 17)
-	cards_text.custom_minimum_size = Vector2(0, 48)  # (two lines, whether it wraps or not: the cards under it stay put)
-	card_column.add_child(cards_text)
-	edit_box = PanelContainer.new()  # the edit: a popup across the desk's top, framed in the camera's red and pulsing, so it can't be missed
+	root.add_child(text)
+	card_area = MarginContainer.new()  # the cards, and the edit and the write-in over them (a MarginContainer stacks its children)
+	card_area.name = "PdCardArea"
+	card_area.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(card_area)
+	var card_column := VBoxContainer.new()
+	card_column.name = "PdCards"
+	card_column.add_theme_constant_override("separation", 6)
+	card_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_area.add_child(card_column)
+	cards = GridContainer.new()
+	cards.name = "PlantCards"
+	cards.columns = CARD_COLUMNS
+	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL  # (its three rows share whatever height the desk has left: all the space used, 29 Nov)
+	cards.add_theme_constant_override("h_separation", 8)
+	cards.add_theme_constant_override("v_separation", 6)
+	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_column.add_child(cards)
+	played_chip = HoverButton.new()  # the played cards, folded into one, in the grid's last place (eight cards at most, so the ninth's its)
+	played_chip.name = "PlayedChip"
+	played_chip.flat = true
+	played_chip.focus_mode = Control.FOCUS_NONE
+	played_chip.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	played_chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	played_chip.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	played_chip.add_theme_font_size_override("font_size", 15)
+	played_chip.add_theme_color_override("font_color", Ktv.MUTED)
+	played_chip.visible = false
+	played_chip.shown.connect(func(): _hovered("played"))
+	cards.add_child(played_chip)
+	writing_box = PanelContainer.new()  # the write-in: over the cards' bottom rows, so the cards don't move
+	writing_box.name = "PlantWriting"
+	writing_box.visible = false
+	writing_box.size_flags_vertical = Control.SIZE_SHRINK_END
+	writing_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	writing_box.add_theme_stylebox_override("panel", _overlay_style(Ktv.ORANGE))
+	card_area.add_child(writing_box)
+	var writing_inside := VBoxContainer.new()
+	writing_inside.add_theme_constant_override("separation", 6)
+	writing_box.add_child(writing_inside)
+	writing_label = Label.new()
+	writing_label.name = "PlantWritingLabel"
+	writing_label.clip_text = true
+	writing_label.add_theme_color_override("font_color", Ktv.ORANGE)
+	writing_inside.add_child(writing_label)
+	writing_text = LineEdit.new()
+	writing_text.name = "PlantWritingText"
+	writing_text.text_submitted.connect(written)
+	writing_text.gui_input.connect(writing_key)
+	writing_inside.add_child(writing_text)
+	var writing_row := HBoxContainer.new()
+	writing_row.add_theme_constant_override("separation", 10)
+	writing_inside.add_child(writing_row)
+	var keep_button := Button.new()
+	keep_button.name = "PlantWritingKeep"
+	keep_button.text = "Keep it for later (Ctrl+Enter)"
+	keep_button.focus_mode = Control.FOCUS_NONE
+	keep_button.tooltip_text = Text.tip("Keep what you've written on the card: one click plays it later, when you choose (right-click the card to rewrite it).")
+	keep_button.pressed.connect(func(): written(writing_text.text, true))
+	writing_row.add_child(keep_button)
+	writing_problem = Label.new()
+	writing_problem.name = "PlantWritingProblem"
+	writing_problem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # (a row of its own, the box's width: a wrapping label squeezed into a row stood a character wide and 1800px tall, 29 Nov)
+	writing_problem.add_theme_font_size_override("font_size", 14)
+	writing_inside.add_child(writing_problem)
+	edit_box = PanelContainer.new()  # the edit: over the cards, framed in the camera's red and pulsing, so it can't be missed
 	edit_box.name = "PdEdit"
 	edit_box.visible = false
+	edit_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	edit_box.tooltip_text = Text.tip(EDIT_MEANS)
-	var frame := StyleBoxFlat.new()
+	var frame := _overlay_style(CAMERA_RED)
 	frame.bg_color = EDIT_BACK
-	frame.border_color = CAMERA_RED
 	frame.set_border_width_all(3)
-	frame.set_corner_radius_all(6)
-	frame.set_content_margin_all(12)
 	edit_box.add_theme_stylebox_override("panel", frame)
+	card_area.add_child(edit_box)
 	var edit_inside := VBoxContainer.new()
-	edit_inside.add_theme_constant_override("separation", 8)
+	edit_inside.add_theme_constant_override("separation", 6)
 	edit_inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	edit_box.add_child(edit_inside)
 	var edit_top := HBoxContainer.new()
@@ -173,27 +222,27 @@ func build(desk: PanelContainer) -> void:
 	var edit_label := Label.new()
 	edit_label.name = "PdEditHeading"
 	edit_label.text = "● THE EDIT: how does it air?"
-	edit_label.add_theme_font_size_override("font_size", 24)
+	edit_label.add_theme_font_size_override("font_size", 22)
 	edit_label.add_theme_color_override("font_color", CAMERA_RED)
 	edit_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	edit_top.add_child(edit_label)
-	edit_count = Label.new()  # the seconds left, counting down
-	edit_count.name = "PdEditCount"
-	edit_count.add_theme_font_size_override("font_size", 24)
-	edit_count.add_theme_color_override("font_color", Color.WHITE)
-	edit_top.add_child(edit_count)
 	var edit_hint := Label.new()
 	edit_hint.name = "PdEditHint"
-	edit_hint.text = "Press 1, 2 or 3 (or click). Time's up: the AI's pick goes out."
-	edit_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	edit_hint.add_theme_font_size_override("font_size", 15)
+	edit_hint.text = "1, 2 or 3 (or click): time's up, the AI's pick airs  "
+	edit_hint.add_theme_font_size_override("font_size", 14)
 	edit_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	edit_inside.add_child(edit_hint)
+	edit_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	edit_top.add_child(edit_hint)
+	edit_count = Label.new()  # the seconds left, counting down
+	edit_count.name = "PdEditCount"
+	edit_count.add_theme_font_size_override("font_size", 22)
+	edit_count.add_theme_color_override("font_color", Color.WHITE)
+	edit_top.add_child(edit_count)
 	edit_bar = ProgressBar.new()
 	edit_bar.name = "PdEditBar"
 	edit_bar.show_percentage = false
 	edit_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	edit_bar.custom_minimum_size = Vector2(0, 14)
+	edit_bar.custom_minimum_size = Vector2(0, 10)
 	var fill := StyleBoxFlat.new()  # (the time left, in the camera's red)
 	fill.bg_color = CAMERA_RED
 	fill.set_corner_radius_all(3)
@@ -208,36 +257,108 @@ func build(desk: PanelContainer) -> void:
 	edit_buttons.add_theme_constant_override("separation", 6)
 	edit_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	edit_inside.add_child(edit_buttons)
-	box.add_child(edit_box)
-	box.move_child(edit_box, 0)  # (on top: where your eye is when it pops up)
-	cards = VBoxContainer.new()
-	cards.name = "PlantCards"
-	cards.add_theme_constant_override("separation", 8)
-	card_column.add_child(cards)
-	writing_box = VBoxContainer.new()
-	writing_box.name = "PlantWriting"
-	writing_box.visible = false
-	card_column.add_child(writing_box)
-	writing_label = Label.new()
-	writing_label.name = "PlantWritingLabel"
-	writing_label.add_theme_color_override("font_color", Ktv.ORANGE)
-	writing_box.add_child(writing_label)
-	writing_text = LineEdit.new()
-	writing_text.name = "PlantWritingText"
-	writing_text.text_submitted.connect(written)
-	writing_text.gui_input.connect(writing_key)
-	writing_box.add_child(writing_text)
-	var keep_button := Button.new()
-	keep_button.name = "PlantWritingKeep"
-	keep_button.text = "Keep it for later (Ctrl+Enter)"
-	keep_button.focus_mode = Control.FOCUS_NONE
-	keep_button.tooltip_text = Text.tip("Keep what you've written on the card: one click plays it later, when you choose (right-click the card to rewrite it).")
-	keep_button.pressed.connect(func(): written(writing_text.text, true))
-	writing_box.add_child(keep_button)
-	writing_problem = Label.new()
-	writing_problem.name = "PlantWritingProblem"
-	writing_problem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	writing_box.add_child(writing_problem)
+	var sound_row := HBoxContainer.new()  # the pins, beside the soundboard
+	sound_row.name = "PdSoundRow"
+	sound_row.add_theme_constant_override("separation", 20)
+	sound_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(sound_row)
+	var pins_box := GridContainer.new()  # two by two: "Pinned N/3", then the three pins
+	pins_box.name = "PdPins"
+	pins_box.columns = 2
+	pins_box.add_theme_constant_override("h_separation", 8)
+	pins_box.add_theme_constant_override("v_separation", 4)
+	pins_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pins_box.size_flags_stretch_ratio = 1.8
+	pins_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sound_row.add_child(pins_box)
+	pins_text = RichTextLabel.new()
+	pins_text.name = "PdPinsText"
+	pins_text.bbcode_enabled = true
+	pins_text.fit_content = true
+	pins_text.scroll_active = false
+	pins_text.autowrap_mode = TextServer.AUTOWRAP_OFF
+	pins_text.clip_contents = true
+	pins_text.add_theme_font_size_override("normal_font_size", 16)
+	pins_text.add_theme_font_size_override("bold_font_size", 16)
+	pins_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pins_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pins_box.add_child(pins_text)
+	for k in MAX_PINS:  # (a row for each, empty or not: the same height whatever's pinned)
+		var row := HoverButton.new()
+		row.name = "Pin_%d" % k
+		row.flat = true
+		row.focus_mode = Control.FOCUS_NONE
+		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		row.clip_text = true
+		row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		row.add_theme_font_size_override("font_size", 15)
+		row.pressed.connect(_pin_pressed.bind(k))
+		row.shown.connect(func(): _hovered("pin"))
+		pins_box.add_child(row)
+		pin_rows.append(row)
+	sound_slot = VBoxContainer.new()  # (the soundboard goes in it: bar/soundboard.gd)
+	sound_slot.name = "PdSoundSlot"
+	sound_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sound_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sound_row.add_child(sound_slot)
+	bgm_slot = VBoxContainer.new()  # (the BGM picks go in it, across the bottom: bar/bgm_desk.gd)
+	bgm_slot.name = "PdBgmSlot"
+	bgm_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bgm_slot)
+
+
+## An overlay's look (the edit, the write-in): solid, framed in its colour.
+static func _overlay_style(edge: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = HoverCard.GROUND
+	style.border_color = edge
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(10)
+	style.shadow_color = Color(0, 0, 0, 0.5)
+	style.shadow_size = 6
+	return style
+
+
+## How tall the desk needs to be, and how tall its panel lets it be (inside the frame): for the
+## fit test and the night's notes.
+func fit() -> Dictionary:
+	var room := room_height if room_height > 0.0 else panel.size.y  # (the panel's own size grows to fit what's in it: the room it's given is the measure)
+	var frame := panel.get_theme_stylebox("panel")
+	if frame != null:
+		room -= frame.get_minimum_size().y
+	return {"needs": root.get_combined_minimum_size().y, "room": room}
+
+
+## How the desk fits now, noted and counted (the most it's needed tonight): as the bar opens,
+## and as the edit or a write-in comes up (when it's tallest).
+func note_fit(when: String) -> void:
+	if root == null or panel == null or not panel.is_inside_tree():
+		return
+	await panel.get_tree().process_frame  # (laid out first: a wrapping line before its width's known stands a character wide, and very tall)
+	if not is_instance_valid(panel) or not panel.is_inside_tree():
+		return
+	if room_height > 0.0 and panel.size.y > room_height:
+		panel.size.y = room_height  # (back to its room: a panel grows to fit what's in it, even for a frame, and never shrinks back by itself)
+	var f := fit()
+	var needs := float(f["needs"])
+	var room := float(f["room"])
+	night.stats.desk_fit(needs, room)
+	DebugLog.say("PD", "the desk %s: needs %dpx of its %dpx%s" % [when, roundi(needs), roundi(room), "" if needs <= room else " (DOESN'T FIT: cut off at the bottom)"])
+
+
+## A desk hover card opened (what: "card", "played", "pin", "bgm", "sfx"): counted tonight.
+func _hovered(what: String) -> void:
+	if hover_seen.is_valid():
+		hover_seen.call(what)
+
+
+## A pin's row clicked: let it go (as the old link did).
+func _pin_pressed(k: int) -> void:
+	if k < pins.size():
+		_on_link("pin:%d" % int(pins[k]["id"]))
 
 
 ## A link clicked on the desk: the tent handles it (a pinned line's: let it go).
@@ -459,135 +580,166 @@ func _count_pins() -> void:
 
 # --- On the desk -----------------------------------------------------------------------------
 
-## The desk: who the camera's on, how to use it, and tonight's cards.
+## The desk: the status strip, the pins, and tonight's cards.
 func refresh() -> void:
 	if text == null:
 		return
 	var muted := Ktv.MUTED.to_html(false)
 	var red := CAMERA_RED.to_html(false)
-	var t := "[color=#%s][b]%s[/b][/color]\n\n" % [Ktv.ORANGE.to_html(false), Text.hint(PD_MEANS, "PD CONTROLS")]
-	# Every line here is always there, one line each (a short name, a short line), so nothing
-	# under it (the BGM picks, the soundboard) jumps about as the camera moves or a pin comes
-	# and goes (29 Nov: "the deck's buttons bounce around").
-	t += ("[url=edit][color=#%s][b]%s[/b][/color][/url]\n\n" % [red, _esc(Text.shorten(recut, RECUT_MOST))]) if recut != "" else "\n\n"
-	t += "[b]%s[/b]  " % Text.hint("Click someone at the counter, the cat or the owner to follow them: their story gets the airtime. Click again to stop.", "Camera")
+	var sep := "  [color=#%s]·[/color]  " % muted
+	# One line, whatever's on it (a short name, a short link), so nothing under it moves as the
+	# camera moves or the recut link comes and goes (29 Nov: "the deck's buttons bounce around").
+	var t := "[color=#%s][b]%s[/b][/color]  " % [Ktv.ORANGE.to_html(false), Text.hint(PD_MEANS, "PD")]
+	var camera_help := "Camera: click someone at the counter, the cat or the owner to follow them: their story gets the airtime. Click again to stop."
 	if camera != null and camera.on_cat:
 		var with: Variant = camera.subject()
-		t += "[color=#%s]● REC[/color] %s\n" % [red, _esc(Text.shorten("%s, the cat%s" % [cat.call().get("name", ""),
+		t += "[color=#%s]%s[/color] %s" % [red, Text.hint(camera_help, "● REC"), _esc(Text.shorten("%s, the cat%s" % [cat.call().get("name", ""),
 			(", with %s" % Names.given_name(str(with.customer["name"]))) if with != null else ", on its own"], CAMERA_MOST))]
 	elif camera != null and camera.on_owner:
-		t += "[color=#%s]● REC[/color] %s\n" % [red, _esc(Text.shorten("%s, the owner" % (owner_called.call() if owner_called.is_valid() else "the owner"), CAMERA_MOST))]
+		t += "[color=#%s]%s[/color] %s" % [red, Text.hint(camera_help, "● REC"), _esc(Text.shorten("%s, the owner" % (owner_called.call() if owner_called.is_valid() else "the owner"), CAMERA_MOST))]
 	elif camera != null and camera.following != null:
-		t += "[color=#%s]● REC[/color] %s\n" % [red, _esc(Text.shorten(str(camera.following.customer["name"]), CAMERA_MOST))]
+		t += "[color=#%s]%s[/color] %s" % [red, Text.hint(camera_help, "● REC"), _esc(Text.shorten(str(camera.following.customer["name"]), CAMERA_MOST))]
 	else:
-		t += "[color=#%s]not on anyone: click someone[/color]\n" % muted
-	t += "\n[b]%s[/b] %d/%d" % [Text.hint("Click a line's 📌 in the transcript to keep it for the episode: three a night, for \"Previously on…\" (a fourth drops the oldest). Click a pinned line here to let it go.", "Pinned"), pins.size(), MAX_PINS]
-	t += ("  [color=#%s]click a line's 📌 in the transcript[/color]\n" % muted) if pins.is_empty() else "\n"
-	for k in MAX_PINS:  # (a row for each, empty or not: the same height whatever's pinned)
-		if k >= pins.size():
-			t += "[color=#%s]·[/color]\n" % muted
-			continue
-		var kept: Dictionary = pins[k]
-		t += "[url=pin:%d][color=#%s]📌[/color] %s: [i]%s[/i]  [color=#%s]✕[/color][/url]\n" % [int(kept["id"]), red, _esc(Names.given_name(str(kept["speaker"]))), _esc(Text.shorten(str(kept["text"]), PIN_MOST)), muted]
+		t += "[color=#%s]%s[/color]" % [muted, Text.hint(camera_help, "camera: not on anyone, click someone")]
+	if recut != "":
+		t += sep + "[url=edit][color=#%s][b]%s[/b][/color][/url]" % [red, _esc(Text.shorten(recut, RECUT_MOST))]
+	var coming := (" · next %s" % NightRules.clock_text(int(next_deal))) if next_deal <= float(Plants.LAST_DEAL) else ""
+	t += sep + "[color=#%s][b]%s[/b][/color] [color=#%s]%d to play%s[/color]" % [Ktv.ORANGE.to_html(false),
+		Text.hint("Plant cards: play one, and see what comes of it. More are dealt as the night goes on.", "PLANTS"), muted, waiting().size(), coming]
 	text.text = Glossary.explain_hangul(t)
-	var coming := ("  ·  the next card at about %s" % NightRules.clock_text(int(next_deal))) if next_deal <= float(Plants.LAST_DEAL) else ""
-	cards_text.text = "[color=#%s][b]PLANTS[/b][/color]  [color=#%s]%d to play%s: play one, and see what comes of it[/color]" % [Ktv.ORANGE.to_html(false), muted, waiting().size(), coming]
+	_refresh_pins()
 	_refresh_cards()
 
 
-## Tonight's cards: one button each, greyed out once played or while they can't be, the hover
-## saying what it does, who it's for, and why not.
+## The pins: "Pinned 1/3", then a row each (empty or not), the full line on its hover.
+func _refresh_pins() -> void:
+	if pins_text == null:
+		return
+	var muted := Ktv.MUTED.to_html(false)
+	pins_text.text = "📌 [b]%s[/b] %d/%d%s" % [Text.hint("Click a line's 📌 in the transcript to keep it for the episode: three a night, for \"Previously on…\" (a fourth drops the oldest). Click a pinned line here to let it go.", "Pinned"),
+		pins.size(), MAX_PINS, ("  [color=#%s]📌 a line[/color]" % muted) if pins.is_empty() else ""]
+	for k in pin_rows.size():
+		var row: HoverButton = pin_rows[k]
+		if k >= pins.size():
+			row.text = "·"
+			row.disabled = true
+			row.set_card({})
+			row.tooltip_text = ""
+			continue
+		var kept: Dictionary = pins[k]
+		row.text = "%s: %s  ✕" % [Names.given_name(str(kept["speaker"])), Text.shorten(str(kept["text"]), PIN_MOST)]
+		row.disabled = crew_running
+		var rows := [["Who", str(kept["speaker"])]]
+		if kept.has("at"):
+			rows.append(["When", NightRules.clock_text(int(kept["at"]))])
+		row.set_card({"title": "📌 Pinned for the episode", "subtitle": str(kept["text"]), "stripe": "pink", "rows": rows,
+			"note": CREW_HAS_IT if crew_running else "Click to let it go. Three a night, for \"Previously on…\"."})
+
+
+## Tonight's cards still to play, three to a row, greyed out while they can't be, each hover a
+## card (what it does, who it's for, why it was dealt, why not); the played ones folded into one
+## "✓ Played: N".
 func _refresh_cards() -> void:
 	if cards == null:
 		return
-	var names := ",".join(PackedStringArray(hand))
+	var live := waiting()
+	var names := ",".join(PackedStringArray(live))
 	if str(cards.get_meta("hand", "")) != names:
 		cards.set_meta("hand", names)
 		for old in cards.get_children():
+			if old == played_chip:
+				continue
 			cards.remove_child(old)
 			old.queue_free()
-		for card in hand:
-			var button := Button.new()
+		for card in live:
+			var button := HoverButton.new()
 			button.name = "Plant_" + str(card)
 			button.focus_mode = Control.FOCUS_NONE
 			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			button.clip_text = true
+			button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			button.add_theme_font_size_override("font_size", 17)
 			button.pressed.connect(press.bind(str(card)))
 			button.gui_input.connect(_card_clicked.bind(str(card)))
+			button.shown.connect(func(): _hovered("card"))
 			style_card(button, Plants.kind_of(str(card)))
 			cards.add_child(button)
+		for k in range(live.size(), Plants.HAND_MAX + Plants.SITUATIONS_MAX):  # (gaps to the grid's eight places: always three rows, so a card's the same size however many there are)
+			var gap := Control.new()
+			gap.name = "CardGap_%d" % k
+			gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			cards.add_child(gap)
+		cards.move_child(played_chip, -1)  # (always last)
 	var right_now: Dictionary = now.call()
 	for button in cards.get_children():
+		if not str(button.name).begins_with("Plant_"):
+			continue
 		var card := str(button.name).trim_prefix("Plant_")
-		var done := played.has(card)
 		var why_not := Plants.why_not(card, right_now)
 		if why_not == "" and ["someone", "pair"].has(str(Plants.CARDS[card]["for"])) and target(card).is_empty():
 			why_not = "Nobody at the counter with time left for it."
 		var writable := Plants.is_write(card) and can_write(card)  # (a write-in can be written ahead, whenever)
-		var fresh := not done and dealt_at.has(card) and clock - float(dealt_at[card]) < NEW_MINUTES
-		button.text = "%s%s%s%s" % [Plants.CARDS[card]["title"], "  (played)" if done else "", "  ✎ written" if ahead.has(card) and not done else "", "  ✦ new" if fresh else ""]  # (its tag says what kind)
-		button.disabled = done or (why_not != "" and not writable) or crew_running
-		var tip := str(Plants.KINDS[Plants.kind_of(card)]["about"]) + "\n" + str(Plants.CARDS[card]["about"])
-		if why.has(card):
-			tip += "\nDealt because: " + str(why[card])
-		if ahead.has(card) and not done:
-			tip += "\nWritten ahead: «%s». Click to play it; right-click to rewrite it." % ahead[card]
-		elif writable:
-			tip += "\nClick to write it: play it now, or keep it for later (Ctrl+Enter)."
-		var tag := button.get_node_or_null("Kind") as Label
-		if tag != null:
-			tag.modulate.a = 0.45 if button.disabled else 1.0
-		if done:
-			tip += "\nPlayed tonight."
-		elif why_not != "":
-			tip += "\n" + why_not
-		else:
-			tip += aim_text(card)
-			var aimed := target(card)
-			var from := write_from(card, aimed[0] if not aimed.is_empty() else null)
-			if from != "":
-				tip += "\n(" + from + ")"
-		if crew_running and not done:
-			tip += "\n" + CREW_HAS_IT
-		button.tooltip_text = Text.tip(tip)
+		var fresh := dealt_at.has(card) and clock - float(dealt_at[card]) < NEW_MINUTES
+		button.text = "%s%s%s" % [Plants.CARDS[card]["title"], "  ✎" if ahead.has(card) else "", "  ✦ new" if fresh else ""]
+		button.disabled = (why_not != "" and not writable) or crew_running
+		(button as HoverButton).set_card(card_hover(card, why_not, writable))
+	var done := played.filter(func(card): return hand.has(card))
+	played_chip.visible = not done.is_empty()
+	played_chip.text = "✓ Played: %d" % done.size()
+	played_chip.set_card({"title": "Played tonight", "stripe": "orange",
+		"rows": done.map(func(card): return [str(Plants.KINDS[Plants.kind_of(str(card))]["tag"]), str(Plants.CARDS[card]["title"])])})
 
 
-## A card's look on the desk, by its kind: a stripe down its side and a tag (EVENT, WRITE-IN,
-## SPONSOR), in the kind's colour.
+## A card's hover card: its title, what kind it is, what it does, who it's for (or why not).
+func card_hover(card: String, why_not: String, writable: bool) -> Dictionary:
+	var kind := Plants.kind_of(card)
+	var rows := [["Kind", str(Plants.KINDS[kind]["tag"])], ["Does", str(Plants.CARDS[card]["about"])]]
+	if why.has(card):
+		rows.append(["Dealt because", str(why[card])])
+	var note := ""
+	if why_not != "":
+		note = why_not
+	else:
+		var aimed := target(card)
+		var aim := aim_text(card)
+		if aim != "":
+			rows.append(["For", aim])
+		var from := write_from(card, aimed[0] if not aimed.is_empty() else null)
+		if from != "":
+			rows.append(["From", from])
+	if ahead.has(card):
+		rows.append(["Written", "«%s»" % ahead[card]])
+		note = (note + "\n" if note != "" else "") + "Click to play it; right-click to rewrite it."
+	elif writable:
+		note = (note + "\n" if note != "" else "") + "Click to write it: play it now, or keep it for later (Ctrl+Enter)."
+	if crew_running:
+		note = (note + "\n" if note != "" else "") + CREW_HAS_IT
+	return {"title": str(Plants.CARDS[card]["title"]), "subtitle": str(Plants.KINDS[kind]["about"]), "stripe": KIND_STRIPES[kind], "rows": rows, "note": note}
+
+
+## A card's look on the desk, by its kind: a thin stripe down its side in the kind's colour
+## (the kind's name is on its hover).
 static func style_card(button: Button, kind: String) -> void:
 	var colour: Color = KIND_COLOURS[kind]
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = Ktv.PANEL.lightened(0.12 if state == "hover" else (0.02 if state == "disabled" else 0.06))
 		box.border_color = colour if state != "disabled" else colour.darkened(0.5)
-		box.border_width_left = 6
+		box.border_width_left = 4
 		box.set_corner_radius_all(4)
-		box.content_margin_left = 14
-		box.content_margin_right = 118
+		box.content_margin_left = 10
+		box.content_margin_right = 8
 		box.content_margin_top = 6
 		box.content_margin_bottom = 6
 		button.add_theme_stylebox_override(state, box)
-	var tag := Ktv.label(str(Plants.KINDS[kind]["tag"]), 12, Ktv.INK)
-	tag.name = "Kind"
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var badge := StyleBoxFlat.new()
-	badge.bg_color = colour
-	badge.set_corner_radius_all(6)
-	badge.set_content_margin_all(6)
-	tag.add_theme_stylebox_override("normal", badge)
-	tag.anchor_left = 1.0
-	tag.anchor_right = 1.0
-	tag.anchor_top = 0.5
-	tag.anchor_bottom = 0.5
-	tag.offset_left = -106
-	tag.offset_right = -8
-	tag.offset_top = -13
-	tag.offset_bottom = 13
-	button.add_child(tag)
+	button.set_meta("kind", kind)
 
 
-## Who a card would happen to, for its hover: "→ Kim Ji-ho (the camera's on them)".
+## Who a card would happen to, for its hover: "Kim Ji-ho (the camera's on them)".
 func aim_text(card: String) -> String:
 	var aimed := target(card)
 	if aimed.is_empty():
@@ -596,7 +748,7 @@ func aim_text(card: String) -> String:
 	var subject: Variant = camera.subject() if camera != null else null
 	var on_camera: bool = subject == aimed[0]
 	var leaving: bool = not on_camera and subject != null and guests.call().has(subject)
-	return "\n→ %s (%s)" % [named, "the camera's on them" if on_camera else ("picked: whoever the camera's on is about to go" if leaving else "picked: follow someone with the camera to choose")]
+	return "%s (%s)" % [named, "the camera's on them" if on_camera else ("picked: whoever the camera's on is about to go" if leaving else "picked: follow someone with the camera to choose")]
 
 
 # --- Writing a card ----------------------------------------------------------------------------
@@ -622,9 +774,8 @@ func open_writing(card: String) -> void:
 		else "Not now (%s): Enter keeps it for later, Esc puts it back." % not_now.trim_suffix("."))
 	writing_problem.add_theme_color_override("font_color", Ktv.MUTED)
 	writing_box.visible = true
+	note_fit.call_deferred("with a write-in open")
 	writing_text.grab_focus()
-	if scroll != null:
-		scroll.ensure_control_visible.call_deferred(writing_text)
 
 
 ## Whether a write-in can be written (now, or ahead): in the hand, not played, the AI on, the PD at the desk.
@@ -714,9 +865,10 @@ func offer_edit(spins: Array, reply: Dictionary, lines: Array, names: Array, rol
 		button.focus_mode = Control.FOCUS_NONE
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = "%d   %s   %s" % [k + 1, str(spin["mood"]).to_upper(), spin["caption"]]
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # (a long caption wraps, never widens the desk)
-		button.custom_minimum_size = Vector2(0, 44)
-		button.add_theme_font_size_override("font_size", 19)
+		button.clip_text = true  # (one line each, a long caption cut short: the desk never grows, 29 Nov; the whole caption's on its hover)
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.custom_minimum_size = Vector2(0, 34)
+		button.add_theme_font_size_override("font_size", 18)
 		var colour := Color(str(data["colour"]))
 		button.add_theme_color_override("font_color", colour)
 		button.add_theme_color_override("font_hover_color", colour.lightened(0.3))
@@ -725,15 +877,14 @@ func offer_edit(spins: Array, reply: Dictionary, lines: Array, names: Array, rol
 		button.add_theme_stylebox_override("hover", _spin_style(colour, 0.6))
 		button.add_theme_stylebox_override("pressed", _spin_style(colour, 0.9))
 		button.add_theme_stylebox_override("disabled", _spin_style(colour, 0.2))
-		button.tooltip_text = Text.tip("%s%s: %s" % ["The AI's pick, " if k == 0 else "", str(spin["mood"]), data["means"]])
+		button.tooltip_text = Text.tip("«%s»\n%s%s: %s" % [spin["caption"], "The AI's pick, " if k == 0 else "", str(spin["mood"]), data["means"]])
 		button.pressed.connect(func():
 			if not crew_running:
 				air_edit(k))
 		button.disabled = crew_running
 		edit_buttons.add_child(button)
 	edit_box.visible = true
-	if scroll != null:
-		scroll.scroll_vertical = 0  # (it's on top: bring it into view)
+	note_fit.call_deferred("with the edit up")
 	var seconds := Draw.scaled(Captions.EDIT_SECONDS)
 	edit_seconds = seconds
 	_edit_left(1.0)

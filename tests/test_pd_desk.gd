@@ -92,15 +92,19 @@ func test_playing_a_card_tells_the_tent_once() -> void:
 	desk.refresh()
 	_seated = [_someone("Kim Ji-ho")]
 	desk.refresh()
-	assert_int(desk.cards.get_child_count()).is_equal(3)
-	assert_str((desk.cards.get_node("Plant_cue_card").get_node("Kind") as Label).text).is_equal("WRITE-IN")
+	assert_int(desk.cards.get_children().filter(func(n): return str(n.name).begins_with("Plant_")).size()).is_equal(3)
+	assert_object(desk.cards.get_child(desk.cards.get_child_count() - 1)).is_same(desk.played_chip)  # (the grid's last place: "✓ Played")
+	assert_str(str(desk.cards.get_node("Plant_cue_card").get_meta("kind"))).is_equal("write")  # (its stripe's colour; the kind on its hover)
+	assert_str(desk.cards.get_node("Plant_cue_card").tooltip_text).contains("WRITE-IN")
 	(desk.cards.get_node("Plant_phone") as Button).pressed.emit()
 	assert_int(_happened.size()).is_equal(1)
 	assert_str(str(_happened[0][0])).is_equal("phone")
 	assert_array(_happened[0][2]).is_equal([_seated[0]])
 	desk.press("phone")  # (played: not again)
 	assert_int(_happened.size()).is_equal(1)
-	assert_bool((desk.cards.get_node("Plant_phone") as Button).disabled).is_true()
+	assert_object(desk.cards.get_node_or_null("Plant_phone")).is_null()  # (played: folded into "Played")
+	assert_bool(desk.played_chip.visible).is_true()
+	assert_str(desk.played_chip.text).contains("Played: 1")
 
 
 func test_a_write_in_is_typed_on_the_desk_and_checked() -> void:
@@ -110,7 +114,7 @@ func test_a_write_in_is_typed_on_the_desk_and_checked() -> void:
 	_seated = [_someone("Kim Ji-ho")]
 	desk.press("cue_card")
 	assert_bool(desk.writing_box.visible).is_true()
-	assert_object(desk.scroll).is_not_null()  # (the desk scrolls: it never grows past the screen)
+	assert_bool(desk.card_area.is_ancestor_of(desk.writing_box)).is_true()  # (over the cards, so they don't move)
 	assert_str(desk.writing_label.text).contains("The conversation turns to").contains("Kim Ji-ho")
 	assert_array(_happened).is_empty()  # (nothing yet: it's being written)
 	desk.written("hi")
@@ -148,17 +152,20 @@ func test_the_edit_pops_up_big_and_counts_time_running_out() -> void:
 	var desk := _desk()
 	var spins := [{"mood": "sad", "caption": "A LONG DAY"}, {"mood": "roast", "caption": "THE CONFIDENCE, THOUGH"}]
 	desk.offer_edit(spins, {"who": "Kim Ji-ho"}, [], ["Kim Ji-ho"], 0.0)
-	# A popup on the desk's top, framed in the camera's red, pulsing, with the seconds left.
-	assert_int(desk.edit_box.get_index()).is_equal(0)
+	# Over the cards (nothing under it moves), framed in the camera's red, pulsing, with the seconds left.
+	assert_bool(desk.card_area.is_ancestor_of(desk.edit_box)).is_true()
+	assert_int(desk.edit_box.get_index()).is_equal(desk.card_area.get_child_count() - 1)  # (on top of the cards and the write-in)
 	var frame := desk.edit_box.get_theme_stylebox("panel") as StyleBoxFlat
 	assert_object(frame.border_color).is_equal(PdDesk.CAMERA_RED)
 	assert_int(frame.border_width_top).is_greater_equal(3)
 	assert_bool(desk.edit_pulse.is_running()).is_true()
 	assert_str(desk.edit_count.text).ends_with("s")
-	assert_float(desk.edit_bar.custom_minimum_size.y).is_greater_equal(14.0)
+	assert_float(desk.edit_bar.custom_minimum_size.y).is_greater_equal(10.0)
 	var button := desk.edit_buttons.get_node("Edit_1") as Button
-	assert_float(button.custom_minimum_size.y).is_greater_equal(44.0)
-	assert_int(button.get_theme_font_size("font_size")).is_greater_equal(19)
+	assert_float(button.custom_minimum_size.y).is_greater_equal(34.0)
+	assert_int(button.get_theme_font_size("font_size")).is_greater_equal(18)
+	assert_bool(button.clip_text).is_true()  # (one line: a long caption never makes the desk taller)
+	assert_str(button.tooltip_text).contains(str(spins[0]["caption"]).left(10))  # (... the whole of it on its hover)
 	assert_str(desk.edit_box.tooltip_text).is_not_empty()
 	# Time runs out: the AI's goes out, counted as missed (and the pulse stops).
 	desk.air_edit(0, true)
@@ -194,7 +201,7 @@ func test_the_rec_corner_and_the_viewfinder() -> void:
 func test_the_desk_says_who_the_camera_is_on() -> void:
 	var desk := _desk()
 	desk.refresh()
-	assert_str(desk.text.text).contains("PD CONTROLS").contains("not on anyone")
+	assert_str(desk.text.get_parsed_text()).contains("PD").contains("not on anyone").contains("PLANTS")
 	var ji_ho := _someone("Kim Ji-ho")
 	_seated = [ji_ho]
 	desk.camera.follow(ji_ho)
@@ -210,11 +217,13 @@ func test_three_lines_pinned_a_fourth_drops_the_oldest() -> void:
 	assert_dict(desk.pin(lines[0])).is_equal({"pinned": lines[0]})
 	desk.pin(lines[1])
 	desk.pin(lines[2])
-	assert_str(desk.text.get_parsed_text()).contains("Pinned 3/3").contains("Line 2.")
-	assert_str(desk.text.text).contains("[url=pin:2]")  # (a pinned line on the desk: click to let it go)
+	assert_str(desk.pins_text.get_parsed_text()).contains("Pinned 3/3")
+	var row: Button = desk.pin_rows[2]
+	assert_str(row.text).contains("Line 2.")
+	assert_str(row.tooltip_text).contains("Line 2.").contains("Kim Ji-ho").contains("let it go")  # (the whole line, who and when, on its hover)
 	var clicked: Array = []
 	desk.link = func(meta): clicked.append(meta)
-	desk.text.meta_clicked.emit("pin:2")
+	row.pressed.emit()  # (a pinned line on the desk: click to let it go)
 	assert_array(clicked).is_equal(["pin:2"])
 	var fourth := desk.pin(lines[3])
 	assert_int(int(fourth["dropped"]["id"])).is_equal(0)  # (three a night: the oldest goes)
@@ -289,7 +298,8 @@ func test_a_write_in_written_ahead_is_played_later_with_one_click() -> void:
 	assert_array(_happened).is_empty()  # (kept, not played)
 	assert_str(str(desk.ahead["breaking_news"])).is_equal("the subway's running all night from tomorrow")
 	assert_int(int(desk.night.stats.hand["written_ahead"])).is_equal(1)
-	assert_str(desk.cards.get_node("Plant_breaking_news").text).contains("written")
+	assert_str(desk.cards.get_node("Plant_breaking_news").text).contains("✎")
+	assert_str(desk.cards.get_node("Plant_breaking_news").tooltip_text).contains("the subway's running")
 	# Someone comes in: one click, and it happens, as written.
 	_seated = [_someone("Kim Ji-ho")]
 	desk.refresh()

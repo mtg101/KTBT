@@ -13,6 +13,7 @@ const Glossary = preload("res://scripts/rules/glossary.gd")
 const Tunes = preload("res://scripts/sound/tunes.gd")
 const Night = preload("res://scripts/bar/night.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
+const HoverButton = preload("res://scripts/ui/hover_button.gd")
 
 ## The block's heading's hover.
 const MEANS := "효과음 (hyogwaeum): sound effects. Fire one of K-TV's effects over what's happening now: the tent and the music dip under it. Now and then someone at the counter hears it, and plays along."
@@ -43,7 +44,8 @@ var crew_running := false  # the crew have the desk: a click does nothing
 var notice_chance := NOTICE_CHANCE  # (the tests set it)
 var dice := RandomNumberGenerator.new()
 var heading: RichTextLabel
-var buttons: HFlowContainer
+var buttons: GridContainer  # two by two, beside the pins
+var hover_seen: Callable  # (what): a hover card opened ("sfx": NightStats.desk_hovered)
 
 
 func setup(player: Ambience, tonight: Night = null) -> void:
@@ -58,21 +60,26 @@ func setup(player: Ambience, tonight: Night = null) -> void:
 	heading.bbcode_enabled = true
 	heading.fit_content = true
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_theme_font_size_override("normal_font_size", 17)
-	heading.add_theme_font_size_override("bold_font_size", 17)
+	heading.add_theme_font_size_override("normal_font_size", 16)
+	heading.add_theme_font_size_override("bold_font_size", 16)
 	heading.text = Glossary.explain_hangul("[b]%s[/b]" % Text.hint(MEANS, "효과음"))
 	add_child(heading)
-	buttons = HFlowContainer.new()
+	buttons = GridContainer.new()
 	buttons.name = "PdSoundboardButtons"
+	buttons.columns = 2
 	buttons.add_theme_constant_override("h_separation", 6)
 	buttons.add_theme_constant_override("v_separation", 6)
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(buttons)
 	for sound in SoundCues.SOUNDBOARD:
-		var button := Button.new()
+		var button := HoverButton.new()
 		button.name = "Sfx_" + str(sound)
 		button.focus_mode = Control.FOCUS_NONE
+		button.clip_text = true
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 15)
+		button.shown.connect(func(): if hover_seen.is_valid(): hover_seen.call("sfx"))
 		button.text = str(LABELS.get(sound, sound))
 		button.pressed.connect(func(): fire(str(sound)))
 		buttons.add_child(button)
@@ -86,7 +93,8 @@ func refresh() -> void:
 	for button in buttons.get_children():
 		var sound := str(button.name).trim_prefix("Sfx_")
 		(button as Button).disabled = crew_running
-		(button as Button).tooltip_text = Text.tip(str(ABOUT.get(sound, sound)) + "\nClick to play it over what's happening now." + ("\n" + CREW_HAS_IT if crew_running else ""))
+		(button as HoverButton).set_card({"title": str(ABOUT.get(sound, sound)).get_slice(": ", 0), "subtitle": str(ABOUT.get(sound, sound)).trim_prefix(str(ABOUT.get(sound, sound)).get_slice(": ", 0) + ": "), "stripe": "yellow",
+			"note": "Click to play it over what's happening now." + ("\n" + CREW_HAS_IT if crew_running else "")})
 
 
 ## The PD (or the crew: by "crew") fires an effect over the moment. False if it can't go: the
