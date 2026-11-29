@@ -1047,7 +1047,7 @@ func _new_cat(cat_name: String, coat: String, personality: String, sex: String, 
 func _show_cat() -> void:
 	_cat = Game.bar["cat"].duplicate()
 	_tent_cat.paint(_cat_label())
-	_cat_node.tooltip_text = _cat_tooltip()
+	_put_card(_cat_node as PortraitHover, _cat_card(), "cat", str(_cat.get("name", "")))
 	var hover := _cat_node as PortraitHover
 	if not hover.shown.is_connected(_cat_face_seen):
 		hover.shown.connect(_cat_face_seen)
@@ -3544,7 +3544,8 @@ func _finish_transcript(context: Dictionary) -> void:
 	_story.finish(bool(context["finished"]), str(context["clock"]), _stats.panel_text(_guests.size(), _kitchen.size() + _ready_dishes.size()).replace("[b]", "").replace("[/b]", ""))
 
 
-## Esc opens or closes the Options panel; 1, 2 and 3 pick the edit's spin while it's up.
+## Esc opens or closes the Options panel; 1, 2 and 3 pick the edit's spin while it's up; Q, W,
+## E and R play the soundboard's effects.
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER) and _setup_open and not _setting_up:
@@ -3558,6 +3559,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key != null and key.pressed and not key.echo and _pd != null and _pd.edit_up() and key.keycode >= KEY_1 and key.keycode <= KEY_3 and Game.autoplay == null:
 		_pd.air_edit(key.keycode - KEY_1)
 		get_viewport().set_input_as_handled()
+		return
+	if key != null and key.pressed and not key.echo and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed) and _soundboard != null and Game.autoplay == null and _soundboard.by_key(key.keycode):
+		get_viewport().set_input_as_handled()  # (Q, W, E, R: the soundboard; a write-in or the search being typed in keeps its keys)
 		return
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_F and key.ctrl_pressed and _stats_view != null and not _transcript_view.is_visible_in_tree():
 		_stats_view.show_tab(StatsPanel.TRANSCRIPT)  # (Ctrl+F from another tab: back to the transcript, to search it)
@@ -5651,7 +5655,7 @@ func _update_hover(guest: Guest) -> void:
 		area.gui_input.connect(_on_guest_clicked.bind(guest))
 		guest.node.add_child(area)
 	_give_portrait(area, guest.customer)
-	area.tooltip_text = _hover_text(guest)
+	_put_card(area as PortraitHover, _hover_card(guest), "customer", str(guest.customer.get("name", "")))
 
 
 ## Portraits: someone's face in their hover, once they have a look (rules/portraits.gd picks it
@@ -6341,37 +6345,39 @@ var _zoomed_tonight := false  # the night's first big moment's had the zoom (its
 
 
 func _hover_text(guest: Guest) -> String:
+	return Text.tip(Text.card_text(_hover_card(guest)))
+
+
+## A customer's hover as a card beside their face (29 Nov: it had grown past a block of words):
+## their name and age, who they are, then what's going on with them, and what a click does. Mint
+## for a regular, pink for someone new.
+func _hover_card(guest: Guest) -> Dictionary:
 	var c: Dictionary = guest.customer
-	var lines := PackedStringArray()
-	lines.append("%s, %s" % [_name_label(c), c.get("age", "")])
 	var who := str(c.get("job", ""))
 	var known: Dictionary = c.get("regular", {})
 	if not known.is_empty():
 		who += " · %s %s (%s visit)" % [Regulars.closeness_mark(known), Regulars.closeness_word(known), Regulars.ordinal(int(known.get("visits", 0)) + 1)]
 	else:
 		who += " · first time here"
-	lines.append(who)
+	var rows := []
 	if str(c.get("mood", "")) != "":
-		lines.append("Mood: %s" % c["mood"])
-	lines.append("Company: %s" % COMPANY_LABEL.get(guest.company, guest.company))
+		rows.append(["Mood", str(c["mood"])])
+	rows.append(["Company", str(COMPANY_LABEL.get(guest.company, guest.company))])
 	if not guest.served.is_empty():
-		lines.append("On the table: %s" % Orders.item_names(guest.served))
+		rows.append(["On the table", Orders.item_names(guest.served)])
 	var coming := _kitchen_part.food_coming(guest)
 	if not coming.is_empty():
-		lines.append("Cooking: %s" % Orders.item_names(coming))
-	if _drinks_had(guest) >= TIPSY_DRINKS:
-		lines.append("A bit tipsy (%d drinks)" % _drinks_had(guest))
+		rows.append(["Cooking", Orders.item_names(coming)])
+	var drinks := _drinks_had(guest)
+	if drinks > 0:
+		rows.append(["Drinks", ("%d, a bit tipsy" % drinks) if drinks >= TIPSY_DRINKS else str(drinks)])
 	if _cat_with == guest:
-		lines.append("%s is %s" % [_cat["name"], {"lap": "on their lap", "feet": "round their ankles", "food": "eyeing their food"}.get(_cat_spot, "with them")])
+		rows.append(["The cat", "%s is %s" % [_cat["name"], {"lap": "on their lap", "feet": "round their ankles", "food": "eyeing their food"}.get(_cat_spot, "with them")]])
 	var remembered := _remembered_briefly(known)
 	if remembered != "":
-		lines.append("The owner remembers: %s" % remembered)
-	lines.append("● The camera's on them: click to stop" if _camera.is_on(guest) else "Click to follow them with the camera")
-	# (Tooltips don't wrap: a long mood or memory would stretch it across the screen.)
-	return "\n".join(PackedStringArray(Array(lines).map(func(each): return Text.wrap(str(each), HOVER_WIDTH))))
-
-
-const HOVER_WIDTH := 44  # characters per line in a customer's hover
+		rows.append(["Remembered", "The owner remembers: %s" % remembered])
+	return {"title": "%s, %s" % [_name_label(c), c.get("age", "")], "subtitle": who, "stripe": "mint" if not known.is_empty() else "pink", "rows": rows,
+		"note": "● The camera's on them: click to stop" if _camera.is_on(guest) else "Click to follow them with the camera"}
 
 
 # --- The PD's camera ------------------------------------------------------------------------
@@ -6440,10 +6446,37 @@ func _update_owner_hover() -> void:
 		area = _owner_node.get_node_or_null("Hover") as Control
 	if area == null or _owner.is_empty():
 		return
-	var text := "%s, the owner of %s" % [_owner_label(), str(Game.bar.get("name", "the tent"))]
-	text += "\n" + ("● The camera's on them: click to stop" if _camera != null and _camera.on_owner else "Click to follow them with the camera")
 	_give_portrait(area, _owner)
-	area.tooltip_text = Text.tip(text)
+	_put_card(area as PortraitHover, _owner_card(), "owner", str(_owner.get("name", "")))
+
+
+## A person's hover card put on (only its words change when it's the same), its opening counted
+## in tonight's stats and noted (who: "customer", "owner" or "cat"; named: whose).
+func _put_card(area: PortraitHover, card: Dictionary, who: String, named: String) -> void:
+	if area == null:
+		return
+	if not area.has_meta("card_counted"):  # (connected once: a bound callable never reads as connected)
+		area.set_meta("card_counted", true)
+		area.card_shown.connect(_person_card_opened.bind(area, who))
+	area.set_meta("card_of", named)
+	area.set_card(card)
+
+
+func _person_card_opened(area: PortraitHover, who: String) -> void:
+	if _stats != null:
+		_stats.person_card_opened(who)
+	DebugLog.say("Portraits", "%s's card opened (%s)" % [str(area.get_meta("card_of", "?")), who])
+
+
+## The owner's hover as a card beside their face (orange, as the night's): who they are, and what a click does.
+func _owner_card() -> Dictionary:
+	var rows := []
+	if str(_owner.get("age", "")) != "":
+		rows.append(["Age", str(_owner["age"])])
+	if str(_owner.get("personality", "")) != "":
+		rows.append(["Nature", str(_owner["personality"])])
+	return {"title": _owner_label(), "subtitle": "the owner of %s" % str(Game.bar.get("name", "the tent")), "stripe": "orange", "rows": rows,
+		"note": "● The camera's on them: click to stop" if _camera != null and _camera.on_owner else "Click to follow them with the camera"}
 
 
 ## Clicking the cat: the camera follows it (the airtime goes to whoever it's with).
@@ -6533,7 +6566,7 @@ func _show_camera() -> void:
 	_update_owner_hover()
 	_update_desk()
 	if not _cat.is_empty() and _tent_cat != null and _tent_cat.node != null:
-		_cat_node.tooltip_text = _cat_tooltip()
+		_put_card(_cat_node as PortraitHover, _cat_card(), "cat", str(_cat.get("name", "")))
 
 
 ## The PD's desk, brought up to date (who the camera's on, tonight's cards).
@@ -7023,11 +7056,19 @@ func _plant_waiting() -> Variant:
 
 
 func _cat_tooltip() -> String:
-	var text := "%s, the tent's %s cat (%s)" % [_with_hangul(_cat), _cat["coat"], CatRules.CAT_PERSONALITIES.get(_cat["personality"], "")]
+	return Text.tip(Text.card_text(_cat_card()))
+
+
+## The cat's hover as a card beside its face (yellow): its name, coat and nature, a nickname's
+## meaning, who it's with, and what a click does.
+func _cat_card() -> Dictionary:
+	var rows := [["Nature", str(CatRules.CAT_PERSONALITIES.get(_cat["personality"], ""))]]
 	if CatRules.is_nickname(str(_cat["name"])):
-		text += "\nA stray that moved in: the regulars' nickname for it, %s, means %s." % [_cat["name"], CatRules.CAT_NICKNAMES[str(_cat["name"])]["means"]]
-	text += "\n" + ("● The camera's on it: click to stop" if _camera.on_cat else "Click to follow it with the camera")
-	return Text.tip(text)
+		rows.append(["Its name", "A stray that moved in: the regulars' nickname for it, %s, means %s." % [_cat["name"], CatRules.CAT_NICKNAMES[str(_cat["name"])]["means"]]])
+	if _cat_with != null and _guests.has(_cat_with):
+		rows.append(["With", "%s, %s" % [str(_cat_with.customer["name"]), {"lap": "on their lap", "feet": "round their ankles", "food": "eyeing their food"}.get(_cat_spot, "beside them")]])
+	return {"title": _with_hangul(_cat), "subtitle": "the tent's %s cat" % _cat["coat"], "stripe": "yellow", "rows": rows,
+		"note": "● The camera's on it: click to stop" if _camera != null and _camera.on_cat else "Click to follow it with the camera"}
 
 
 const HOVER_REMEMBERED := 60  # ...and at most this much of what the owner remembers

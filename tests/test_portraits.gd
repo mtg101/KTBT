@@ -139,6 +139,25 @@ func test_the_hover_shows_their_face_beside_the_words() -> void:
 	assert_int(shown[0]).is_equal(1)
 
 
+## With a card (29 Nov), their facts as a hover card beside the face, on the card's solid ground;
+## its words as the tooltip; with no face, the card alone. Each card opening says so.
+func test_the_hover_card_sits_beside_their_face() -> void:
+	var hover: PortraitHover = auto_free(PortraitHover.new())
+	var opened := [0, 0]
+	hover.card_shown.connect(func(): opened[0] += 1)
+	hover.shown.connect(func(): opened[1] += 1)
+	hover.set_card({"title": "Min-ji ♀, 24", "subtitle": "student · first time here", "stripe": "pink", "rows": [["Mood", "tired"]], "note": "Click to follow them with the camera"})
+	assert_str(hover.tooltip_text).contains("Min-ji ♀, 24").contains("Mood: tired").contains("Click to follow them")
+	var alone: Control = auto_free(hover._make_custom_tooltip(hover.tooltip_text))
+	assert_str(str(alone.name)).is_equal("HoverCard")  # (no face: the card on its own)
+	hover.portrait = PeopleArt.portrait(STUDENT, "w_20s_long_glasses")
+	var tip: Control = auto_free(hover._make_custom_tooltip(hover.tooltip_text))
+	assert_object(tip.get_node("Portrait")).is_not_null()
+	assert_object(tip.get_node("HoverCard")).is_not_null()
+	assert_object(tip.get_node_or_null("Words")).is_null()
+	assert_array(opened).is_equal([2, 1])  # (both cards counted; the face seen once)
+
+
 ## Whether two colours are the same at 8 bits a channel (a pixel against a ramp's step).
 func _same(pixel: Color, step: Color) -> bool:
 	return absi(step.r8 - pixel.r8) <= 1 and absi(step.g8 - pixel.g8) <= 1 and absi(step.b8 - pixel.b8) <= 1

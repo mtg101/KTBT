@@ -46,6 +46,7 @@ var poses := 0  # big moments shown in someone's pose (people_view.gd pose)
 ## Portraits in people's hovers (visit.gd _give_portrait): "own" (a face made for them, kept with the
 ## bar: ai/portrait_maker.gd), "matched" (the library's for their look), "fallback" (the
 ## nearest the library had), "none" (no portrait), one each per person; "seen": hovers opened with one;
+## "card_customer", "card_owner", "card_cat": their hover cards opened (person_card_opened);
 ## the cat's: "cat_face" (its coat's portrait) or "cat_none", and "cat_seen" (its hover opened with it).
 var portraits := {}
 ## Faces on the captions (captions_on_screen.gd, ui/face_sticker.gd): "beside" (slapped onto a
@@ -1248,7 +1249,27 @@ func portraits_text() -> String:
 	elif portraits.has("cat_none"):
 		cat = " · the cat: NO FACE"
 	return "Portraits: %smatched %d · fallback %d%s · seen in a hover %d%s" % [("their own %d · " % int(portraits["own"])) if int(portraits.get("own", 0)) > 0 else "", int(portraits.get("matched", 0)), int(portraits.get("fallback", 0)),
-		(" · NONE %d" % int(portraits["none"])) if int(portraits.get("none", 0)) > 0 else "", int(portraits.get("seen", 0)), cat]
+		(" · NONE %d" % int(portraits["none"])) if int(portraits.get("none", 0)) > 0 else "", int(portraits.get("seen", 0)), cat] + people_cards_text()
+
+
+## The people's hover cards opened tonight (29 Nov: a card beside the face), whose: " · cards
+## opened: customers 3, the owner 1, the cat 0" ("" for none).
+func people_cards_text() -> String:
+	var opened := 0
+	for kind in PEOPLE_CARDS:
+		opened += int(portraits.get("card_" + kind, 0))
+	if opened == 0:
+		return ""
+	return " · cards opened: " + ", ".join(PackedStringArray(PEOPLE_CARDS.map(func(kind): return "%s %d" % [PEOPLE_CARDS_SAID[kind], int(portraits.get("card_" + kind, 0))])))
+
+
+## A person's hover card opened (visit.gd: a customer's, the owner's or the cat's).
+func person_card_opened(kind: String) -> void:
+	portraits["card_" + kind] = int(portraits.get("card_" + kind, 0)) + 1
+
+
+const PEOPLE_CARDS := ["customer", "owner", "cat"]
+const PEOPLE_CARDS_SAID := {"customer": "customers", "owner": "the owner", "cat": "the cat"}
 
 
 ## Faces of their own made as the bar opened (visit.gd _cast_owner_face): the owner's, or why they
@@ -1479,6 +1500,8 @@ static func soundboard_text(board: Dictionary, heard: Array = [0, 0]) -> String:
 		var names := sounds.keys()
 		names.sort_custom(func(a, b): return int(sounds[a]) > int(sounds[b]) or (int(sounds[a]) == int(sounds[b]) and str(a) < str(b)))
 		said += "%d (%s) · %s" % [total, ", ".join(whose), ", ".join(PackedStringArray(names.map(func(n): return "%s %d" % [n, int(sounds[n])])))]
+	if int(board.get("keys", 0)) > 0:
+		said += " · by key %d" % int(board["keys"])
 	if int(board.get("dropped", 0)) > 0:
 		said += " · dropped by the mix %d" % int(board["dropped"])
 	if int(board.get("heard", 0)) > 0 or int(board.get("stale", 0)) > 0:

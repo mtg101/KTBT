@@ -912,7 +912,7 @@ func test_hovering_over_a_customer_says_who_they_are() -> void:
 	assert_str(tip).contains("On the table:")
 	assert_str(tip).not_contains("Here because")  # (a quick summary, not their whole story)
 	for line in tip.split("\n"):
-		assert_int(line.length()).is_less_equal(Visit.HOVER_WIDTH + 12)  # wrapped (a long name or word can run over a little)
+		assert_int(line.length()).is_less_equal(Visit.Text.TIP_WIDTH + 12)  # wrapped (the card in plain words, as every hover) (a long name or word can run over a little)
 	# The dishes beside them keep their own tooltips: the hover area doesn't cover them.
 	assert_bool(hover.get_global_rect().intersects(guest.food_row.get_global_rect())).is_false()
 	assert_bool(hover.get_global_rect().intersects(guest.drinks_row.get_global_rect())).is_false()
@@ -1066,10 +1066,22 @@ func test_everyone_has_their_portrait_in_their_hover() -> void:
 		assert_object(hover.portrait).override_failure_message(str(guest.customer.get("look", {}))).is_not_null()
 		var tip: Control = auto_free(hover._make_custom_tooltip(hover.tooltip_text))
 		assert_object(tip.get_node("Portrait")).is_not_null()
+		assert_object(tip.get_node("HoverCard")).is_not_null()  # (their facts as a card beside the face, 29 Nov)
+		assert_str(str(hover.card["stripe"])).is_equal("pink" if guest.customer.get("regular", {}).is_empty() else "mint")
+		assert_bool(hover.card["rows"].any(func(row): return row[0] == "Company")).is_true()
+		assert_str(hover.tooltip_text).contains(str(guest.customer.get("job", ""))).contains("Click to follow them")
 	assert_object(scene._owner_node.get_node("Hover").portrait).is_not_null()  # (the owner too)
+	DebugLog.everything_to_console = true
+	DebugLog.printed = []
+	var owner_tip: Control = auto_free(scene._owner_node.get_node("Hover")._make_custom_tooltip("x"))
+	DebugLog.everything_to_console = false
+	assert_bool(DebugLog.printed.any(func(l): return str(l).contains("card opened (owner)"))).is_true()  # (noted)
+	DebugLog.printed = []
+	assert_object(owner_tip.get_node("HoverCard")).is_not_null()
+	assert_str(str(scene._owner_node.get_node("Hover").card["stripe"])).is_equal("orange")
 	assert_int(int(scene._stats.portraits.get("matched", 0))).is_equal(3)  # (once each, however often the hover's updated)
-	assert_int(int(scene._stats.portraits.get("seen", 0))).is_equal(2)
-	assert_str(scene._stats.panel_text(0, 0)).contains("Portraits: matched 3 · fallback 0 · seen in a hover 2")
+	assert_int(int(scene._stats.portraits.get("seen", 0))).is_equal(3)  # (the owner's opened too)
+	assert_str(scene._stats.panel_text(0, 0)).contains("Portraits: matched 3 · fallback 0 · seen in a hover 3").contains("cards opened: customers 2, the owner 1, the cat 0")
 
 
 func test_the_pds_camera_follows_whoever_is_clicked() -> void:
@@ -1392,6 +1404,27 @@ func test_the_pds_edit() -> void:
 	assert_str(scene._stats.panel_text(0, 0)).contains("The edit: offered 2 · you picked a spin 1")
 	_time_up(scene)
 	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
+
+
+## Q, W, E and R play the soundboard's four from anywhere in the bar (29 Nov), counted as keys;
+## with Ctrl held, or a key that isn't one of them, nothing.
+func test_q_w_e_r_play_the_soundboard() -> void:
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	for keycode in [KEY_E, KEY_T]:
+		var press := InputEventKey.new()
+		press.keycode = keycode
+		press.pressed = true
+		scene._unhandled_input(press)
+	var held := InputEventKey.new()
+	held.keycode = KEY_Q
+	held.pressed = true
+	held.ctrl_pressed = true
+	scene._unhandled_input(held)
+	var board: Dictionary = scene._soundboard.counts()
+	assert_dict(board.get("sounds", {})).is_equal({str(SoundCues.SOUNDBOARD[2]): 1})
+	assert_int(int(board.get("keys", 0))).is_equal(1)
+	assert_str(scene._stats.panel_text(0, 0)).contains("by key 1")
 
 
 func test_more_of_the_pds_plant_cards() -> void:

@@ -81,7 +81,8 @@ func test_a_button_for_every_sound() -> void:
 	assert_int(board.buttons.get_child_count()).is_equal(SoundCues.SOUNDBOARD.size())
 	for sound in SoundCues.SOUNDBOARD:
 		var button: Button = board.buttons.get_node("Sfx_" + str(sound))
-		assert_str(button.text).is_equal(str(Soundboard.LABELS[sound]))
+		assert_str(button.text).is_equal("%s · %s" % ["QWER"[SoundCues.SOUNDBOARD.find(sound)], Soundboard.LABELS[sound]])  # (its key first)
+		assert_str(button.tooltip_text).contains("press %s" % "QWER"[SoundCues.SOUNDBOARD.find(sound)])
 		assert_bool(button.disabled).is_false()
 		assert_str(button.tooltip_text).contains(str(Soundboard.ABOUT[sound]).get_slice(": ", 0))
 		assert_bool(Soundboard.HEARD.has(sound)).is_true()
@@ -106,6 +107,24 @@ func test_a_press_is_fired_logged_and_counted() -> void:
 	assert_int(_notes("the mix dropped it").size()).is_equal(1)
 	assert_int(_notes("the PD's soundboard").size()).is_greater(0)  # (the cue's own note says what it's for)
 	assert_int(_notes("no such sound siren").size()).is_equal(1)
+
+
+## Q, W, E and R play the four in order, logged with the key and counted as keys; any other key
+## isn't the soundboard's; with the crew at the desk the key's used up but nothing plays.
+func test_q_w_e_r_play_the_sounds_in_order() -> void:
+	var board := _board()
+	assert_bool(board.by_key(KEY_W)).is_true()
+	assert_bool(board.by_key(KEY_R)).is_true()
+	assert_bool(board.by_key(KEY_T)).is_false()
+	assert_bool(board.by_key(KEY_1)).is_false()  # (the edit's)
+	assert_dict(board.counts()["sounds"]).is_equal({str(SoundCues.SOUNDBOARD[1]): 1, str(SoundCues.SOUNDBOARD[3]): 1})
+	assert_int(int(board.counts()["keys"])).is_equal(2)
+	assert_int(_notes("Soundboard: the PD (key W) fired %s" % SoundCues.SOUNDBOARD[1]).size()).is_equal(1)
+	board.crew_running = true
+	assert_bool(board.by_key(KEY_Q)).is_true()
+	assert_int(int(board.counts()["keys"])).is_equal(2)
+	assert_int(_notes("the crew have the desk, key Q").size()).is_equal(1)
+	assert_str(NightStats.soundboard_text(board.counts())).contains(" · by key 2")
 
 
 ## While the crew have the desk, a player's click does nothing (greyed out, the hover saying

@@ -7,6 +7,8 @@ extends VBoxContainer
 ## moment (Night.crew_sound_moment, used once by bar/conversation.gd, gone after NOTICE_SECONDS),
 ## and the same for a BGM pick (notice_tune). Every press logged ("Sound") and counted in the
 ## night's sound counts ("soundboard": NightStats.soundboard_text).
+## Q, W, E and R play the four in order (KEYS: by_key, from visit.gd's keys; 29 Nov, beside 1/2/3
+## for the edit), shown on the buttons and their hovers, counted as "keys".
 
 const Text = preload("res://scripts/rules/text.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
@@ -37,6 +39,7 @@ const TUNE_MOMENT := "The show's crew have just put music on over the moment, lo
 const NOTICE_CHANCE := 0.35  # how often the counter hears a press (or a BGM pick)
 const NOTICE_SECONDS := 20.0  # real seconds it's still "just played" for the next line
 const WHY := "the PD's soundboard"
+const KEYS := [KEY_Q, KEY_W, KEY_E, KEY_R]  # the soundboard's sounds, in order, by key
 
 var ambience: Ambience  # where the effects play (the scene's)
 var night: Night  # tonight: the counter's moment goes in it (null: nobody notices)
@@ -80,7 +83,7 @@ func setup(player: Ambience, tonight: Night = null) -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 15)
 		button.shown.connect(func(): if hover_seen.is_valid(): hover_seen.call("sfx"))
-		button.text = str(LABELS.get(sound, sound))
+		button.text = "%s · %s" % [key_name(SoundCues.SOUNDBOARD.find(sound)), LABELS.get(sound, sound)]
 		button.pressed.connect(func(): fire(str(sound)))
 		buttons.add_child(button)
 	refresh()
@@ -94,16 +97,31 @@ func refresh() -> void:
 		var sound := str(button.name).trim_prefix("Sfx_")
 		(button as Button).disabled = crew_running
 		(button as HoverButton).set_card({"title": str(ABOUT.get(sound, sound)).get_slice(": ", 0), "subtitle": str(ABOUT.get(sound, sound)).trim_prefix(str(ABOUT.get(sound, sound)).get_slice(": ", 0) + ": "), "stripe": "yellow",
-			"note": "Click to play it over what's happening now." + ("\n" + CREW_HAS_IT if crew_running else "")})
+			"note": "Click, or press %s, to play it over what's happening now." % key_name(SoundCues.SOUNDBOARD.find(sound)) + ("\n" + CREW_HAS_IT if crew_running else "")})
+
+
+## The key that plays the k'th sound ("Q"; "" past the keys).
+static func key_name(k: int) -> String:
+	return OS.get_keycode_string(KEYS[k]) if k >= 0 and k < KEYS.size() else ""
+
+
+## A key pressed at the desk: its sound if it's one of KEYS (true if it was one, played or not,
+## so the key's used up).
+func by_key(keycode: int) -> bool:
+	var k := KEYS.find(keycode)
+	if k == -1 or k >= SoundCues.SOUNDBOARD.size():
+		return false
+	fire(str(SoundCues.SOUNDBOARD[k]), "pd", "key")
+	return true
 
 
 ## The PD (or the crew: by "crew") fires an effect over the moment. False if it can't go: the
 ## crew have the desk (a player's click), it isn't on the soundboard, or the mix dropped it (a
 ## bigger sound playing, or it only just played). Logged and counted; now and then heard.
-func fire(sound: String, by: String = "pd") -> bool:
-	var who := "the crew" if by == "crew" else "the PD"
+func fire(sound: String, by: String = "pd", how: String = "click") -> bool:
+	var who := ("the crew" if by == "crew" else "the PD") + (" (key %s)" % key_name(SoundCues.SOUNDBOARD.find(sound)) if how == "key" else "")
 	if crew_running and by != "crew":
-		DebugLog.say("Sound", "Soundboard: %s not played (the crew have the desk)" % sound)
+		DebugLog.say("Sound", "Soundboard: %s not played (the crew have the desk%s)" % [sound, ", key " + key_name(SoundCues.SOUNDBOARD.find(sound)) if how == "key" else ""])
 		return false
 	if not SoundCues.SOUNDBOARD.has(sound):
 		DebugLog.say("Sound", "Soundboard: no such sound %s" % sound)
@@ -118,6 +136,8 @@ func fire(sound: String, by: String = "pd") -> bool:
 		var tally: Dictionary = board.get(key[0], {})
 		tally[key[1]] = int(tally.get(key[1], 0)) + 1
 		board[key[0]] = tally
+	if how == "key":
+		_count("keys")
 	DebugLog.say("Sound", "Soundboard: %s fired %s" % [who, sound])
 	_notice(SOUND_MOMENT % HEARD.get(sound, sound), sound)
 	return true

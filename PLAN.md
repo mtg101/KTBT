@@ -8,9 +8,6 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 What's left of the catch-up (how each sound's made and checked: [SOUND.md](SOUND.md), "How sounds are made"):
 
-- **The PD deck, what's left of it:**
-  - **Hover cards for people on stage?** Their facts in a card beside the portrait, as the desk's.
-  - **Hotkeys for the soundboard?** (Q/W/E/R), beside 1/2/3 for the edit.
 - **"Previously on…" with music under it** (SOUND.md, "The rest of the night").
 
 
