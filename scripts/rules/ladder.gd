@@ -227,11 +227,6 @@ static func progress(id: String, ratings: Array, total: int) -> String:
 	return "This season so far: averaging %s." % Ratings.percent_text(sum / ratings.size())
 
 
-## The summary's headline: "TV ratings 9.5%", "11,400 views · 680 likes", "12,400 subscribers (+390) · 86,000 views".
-static func headline(score: float, id: String, total: int = -1) -> String:
-	return ("TV ratings " + text(score, id)) if bool(rung(id)["percent"]) else text(score, id, total)
-
-
 ## "Previously on…"'s card: "RATINGS 9.5%", "11.4K VIEWS", "12.4K SUBSCRIBERS".
 static func card_text(score: float, id: String, total: int = -1) -> String:
 	return ("RATINGS " + text(score, id)) if bool(rung(id)["percent"]) else "%s %s" % [short(score, id, total), str(rung(id)["english"]).to_upper()]

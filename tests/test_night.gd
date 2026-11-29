@@ -94,12 +94,9 @@ func test_the_night_ends_at_three_with_a_summary() -> void:
 	assert_bool(await _wait_for_summary(runner)).override_failure_message("the night never ended").is_true()
 	assert_int(int(scene._clock)).is_greater_equal(27 * 60)  # the last customers may finish after 3am
 	assert_bool(scene._night_open).is_false()
-	var summary := (runner.find_child("SummaryText") as RichTextLabel).get_parsed_text()
-	assert_str(summary).contains("Night 1 at %s" % Game.bar["name"])
-	assert_str(summary).contains("customer")
-	assert_str(summary).contains(Ladder.text(float(scene._night_ratings["rating"]), "phone"))  # (a new bar's on the phone stream: views and likes)
-	assert_str(summary).contains("on a phone stream")
-	assert_str(summary).contains("Season 1, episode 1 of 8")  # (the show's first season)
+	assert_bool((runner.find_child("DiaryPage") as Control).visible).is_true()  # (the diary's the end of the night)
+	assert_str((runner.find_child("RatingsLabel") as Label).tooltip_text.replace("\n", " ")).contains(Ladder.text(float(scene._night_ratings["rating"]), "phone"))  # (a new bar's on the phone stream: views and likes)
+	assert_str(_transcript(runner)).contains("Night 1").contains("Season 1, episode 1 of 8").contains("on a phone stream")  # (the show's first season)
 	assert_bool((runner.find_child("SeasonButton") as Control).visible).is_false()  # (not a finale)
 	assert_str(_transcript(runner)).contains("pulls down the tarp")
 	assert_array(scene._guests).is_empty()
@@ -183,10 +180,11 @@ func test_the_customers_post_about_their_night_round_the_diary_page() -> void:
 	assert_str(_transcript(runner)).contains("Viewers, %s" % Viewers.place_of(str(board["rung"]))["hangul"])
 	# Kept with the bar, for the diary book.
 	assert_array(SaveStore.load_bar(str(Game.bar["id"]))["diary"][0]["socials"].map(func(p): return p["poster"])).contains([who])
-	# The stats up in the page's place: the posts come down with it, and back.
-	scene._on_summary_stats_toggled(true)
+	# The page away (the season page in its place): the posts come down with it, and back.
+	var page := runner.find_child("DiaryPage") as Control
+	page.visible = false
 	assert_bool(feed.visible).is_false()
-	scene._on_summary_stats_toggled(false)
+	page.visible = true
 	assert_bool(feed.visible).is_true()
 
 
@@ -238,16 +236,10 @@ func test_the_night_ends_with_the_owners_diary() -> void:
 	assert_float(ratings.position.x + ratings.size.x).is_less_equal(page.size.x - 20.0)
 	assert_str(page.ratings_text()).contains("떡상! blown up")  # (the banner's English beside it)
 	page.show_entry(entry, "Kim Sung-jin's diary")
-	# The numbers are behind the Stats button.
-	var numbers := runner.find_child("SummaryText") as Control
-	assert_bool(numbers.visible).is_false()
-	await _click(runner, runner.find_child("SummaryStatsButton"))
-	assert_bool(numbers.visible).is_true()
-	assert_bool(page.visible).is_false()
-	assert_float((runner.find_child("NightSummary") as Control).size.y).is_less(1080.0)  # the buttons still on screen
-	await _click(runner, runner.find_child("SummaryStatsButton"))  # now says "Diary": back to the page
-	assert_bool(page.visible).is_true()
-	assert_bool(numbers.visible).is_false()
+	# No Stats button under it (the numbers are in the side panel's Stats tab), and the buttons on screen.
+	assert_object(runner.find_child("SummaryStatsButton")).is_null()
+	assert_object(runner.find_child("SummaryText")).is_null()
+	assert_float((runner.find_child("NightSummary") as Control).size.y).is_less(1080.0)
 
 
 func test_the_ai_writes_the_diary_when_it_can() -> void:
@@ -438,21 +430,16 @@ func test_the_eighth_episode_is_the_finale_and_the_season_is_looked_back_on() ->
 	assert_str((page.find_child("SeasonVerdict", true, false) as Label).tooltip_text.replace("\n", " ")).contains("average ratings")  # (its hover: how it was decided)
 	assert_bool(SaveStore.load_bar(str(Game.bar["id"]))["show"]["seasons"].size() == 1).is_true()  # (saved)
 	assert_bool(bool(Game.bar["diary"][-1]["finale"])).is_true()
-	# Logged, counted, and in the summary.
+	# Logged, counted, and on the season page.
 	assert_str(_transcript(runner)).contains("That's season 1.").contains("Season 1, looked back on: EP 1 6.0%")
 	assert_str(scene._stats.panel_text(0, 0)).contains("Season: Season 1, episode 8 of 8, the finale · on network · the season before tonight: average 6.6%").contains("· Season 1: average")
-	assert_str((runner.find_child("SummaryText") as RichTextLabel).get_parsed_text()).contains(str(judged["words"]))
-	# The button beside Stats flips back to the diary, and to the season again; Stats still works.
+	# The season button flips back to the diary, and to the season again.
 	var button := runner.find_child("SeasonButton") as Button
 	assert_bool(button.visible).is_true()
 	await _click(runner, button)
 	assert_bool((runner.find_child("DiaryPage") as Control).visible).is_true()
 	assert_bool(page.visible).is_false()
 	await _click(runner, button)
-	assert_bool(page.visible).is_true()
-	await _click(runner, runner.find_child("SummaryStatsButton"))
-	assert_bool(page.visible).is_false()
-	await _click(runner, runner.find_child("SummaryStatsButton"))
 	assert_bool(page.visible).is_true()
 	# The next night's the new season's first.
 	Hooks.run_clock = false
@@ -509,7 +496,6 @@ func test_a_night_on_the_online_video_channel_adds_to_its_subscribers() -> void:
 	var total := Ladder.subscribers_after(1000, rating, "video")
 	assert_int(int(Game.bar["show"]["subscribers"])).is_equal(total)  # (the channel's total: won and lost, episode by episode)
 	assert_int(int(Game.bar["diary"][-1]["ratings"]["subscribers"])).is_equal(total)  # (kept with the episode)
-	assert_str((runner.find_child("SummaryText") as RichTextLabel).get_parsed_text()).contains(Ladder.text(rating, "video", total))
 	assert_str(runner.find_child("DiaryPage").ratings_text()).starts_with(Ladder.label(rating, "video", total))
 	assert_str((runner.find_child("RatingsLabel") as Label).text).is_equal("%s  ·  online video channel" % Ladder.label(rating, "video", total))
 	assert_int(int(SaveStore.load_bar(str(Game.bar["id"]))["show"]["subscribers"])).is_equal(total)  # (saved)

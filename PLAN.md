@@ -4,11 +4,6 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-### Small things
-
-- **Timestamps on Claude's replies in chat,** and more frequent progress updates.
-- **No stats button at the end of the night:** it's not needed; take it out.
-
 ### Sound
 
 - **Sound has fallen behind: the catch-up.** In this order, working down [SOUND.md](SOUND.md)'s checklist (what's silent, what borrows a sting, and the sound each wants, by step), on top of the cue table and the mix (`scripts/sound/cues.gd`: a new sound is an entry there and one made in `Ambience.make`; a new card, caption, reaction or night event can't come in without one); step 1 first, and the rest is mostly content; then the PD's mixing desk (under The PD, below) is built on it. Still made in code (recordings later, under Future ideas). Every step: tests, stats, every sound logged, docs; any Hangul on screen explained on hover.

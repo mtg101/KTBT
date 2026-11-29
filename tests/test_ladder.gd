@@ -32,7 +32,6 @@ func test_three_rungs_from_a_phone_stream_to_network_tv() -> void:
 func test_each_rung_shows_the_score_in_its_own_units() -> void:
 	assert_str(Ladder.text(9.5, "network")).is_equal("9.5%")
 	assert_str(Ladder.label(9.5, "network")).is_equal("시청률 ratings 9.5%")  # (the Korean, and the English beside it)
-	assert_str(Ladder.headline(9.5, "network")).is_equal("TV ratings 9.5%")
 	assert_str(Ladder.card_text(9.5, "network")).is_equal("RATINGS 9.5%")
 	assert_str(Ladder.text(9.5, "phone")).contains(" views · ").ends_with(" likes")
 	assert_str(Ladder.label(9.5, "phone")).starts_with("조회수 views ").ends_with("K")
@@ -53,7 +52,6 @@ func test_each_rung_shows_the_score_in_its_own_units() -> void:
 	assert_str(Ladder.short(1.5, "video")).starts_with("−")  # (an episode's change, without a total: the season page's rows)
 	assert_str(Ladder.label(9.5, "video", 12400)).is_equal("구독자 subscribers 12.4K")
 	assert_str(Ladder.card_text(9.5, "video", 12400)).is_equal("12.4K SUBSCRIBERS")
-	assert_str(Ladder.headline(9.5, "video", 12400)).starts_with("12,400 subscribers (+")
 	assert_str(Ladder.short(9.5, "video")).is_equal("+%s" % Ladder.short_number(change))
 	assert_str(Ladder.hover({"rating": 9.5, "parts": [], "subscribers": 12400}, "video")).contains("12,400 subscribers (+")
 	# The rules in each rung's own units, never the bare score (10 is a great rating, and a handful of views).

@@ -455,14 +455,12 @@ var _diary_page: Control  # the 3am diary page (see diary_page.gd)
 var _summary_buttons: Array = []  # disabled while the owner writes
 var _backstage: Label  # the summary page's note while the faces after closing are made (_tell_backstage)
 var _backstage_plan := {}  # {"total": pictures planned, "done", "since": msec of the first picture asked for}
-var _stats_button: Button
 var _recap_said := ""  # tonight's "Previously on…"
 var _setup_ai: Array = []  # the AI's answers while a night's being got ready (the bar opening: its menu, own dishes, recap), counted in that night's stats; [purpose, problem, reply] for a rejected reply
 var _getting_ready := true  # the bar's opening, or the next night's being got ready (not yet open)
 ## Its cliffhanger (Story.CLIFFHANGERS): {"kind", "who", "teaser", "answered"}, if tonight can answer it.
 var _cliffhanger := {}
 var _summary: PanelContainer
-var _summary_text: RichTextLabel
 
 # UI
 var _try_again: Button  # only shown if the owner couldn't be invented
@@ -1653,19 +1651,6 @@ func _end_night() -> void:
 	Game.save()
 	_narrate("%s. %s pulls down the tarp and stacks the stools." % [NightRules.clock_text(int(_clock)), _owner_display()])
 	_update_clock_label()
-	var t := "[center][font_size=34][b]Night %d at %s[/b][/font_size]\n" % [_night_number, _esc(Game.bar["name"])]
-	t += "[color=#%s]%s, %s[/color]\n\n" % [MUTED.to_html(false), _night_day, _esc(_night_weather)]
-	t += "%d %s tonight\n" % [_night_visits, "customer" if _night_visits == 1 else "customers"]
-	t += "[b]%s[/b]  ·  %s\n" % [Ladder.headline(float(_night_ratings["rating"]), str(_night_ratings["rung"]), int(_night_ratings.get("subscribers", -1))), _night_ratings["band"]]  # (the night's score, in its rung's units: takings aren't kept)
-	t += "[color=#%s]%s, %s[/color]" % [MUTED.to_html(false), ShowSeasons.label(_show_place), _esc(_on_air_text())]
-	if not _season_ended.is_empty():
-		t += "\n[b]%s[/b]  %s" % [Glossary.explain_hangul(_esc(str(_season_ended["stamp"]))), _esc(str(_season_ended["words"]))]  # (the stamp explains itself on hover)
-	if not line.is_empty():
-		t += "\n\n[i][color=#%s]\"%s\"[/color][/i]\n[color=#%s]%s[/color]" % [OWNER_TEXT.to_html(false), _esc(line["text"]), MUTED.to_html(false), _esc(line["speaker"])]
-	t += "[/center]\n\n" + _stats.panel_text(0, 0)
-	_summary_text.text = t
-	_summary_text.visible = false  # the numbers are behind the Stats button: the diary's the thing
-	_stats_button.button_pressed = false
 	_season_page.visible = false
 	_season_button.visible = false
 	_summary.visible = true
@@ -1714,13 +1699,12 @@ func _end_season() -> void:
 
 
 ## After the finale's diary: the season looked back on (ui/season_page.gd) in its place, an
-## episode a row from the diary, and the verdict; the button beside Stats flips back to the diary.
+## episode a row from the diary, and the verdict; the button beside it flips back to the diary.
 func _show_season_page() -> void:
 	var rows := ShowSeasons.recap_rows(_season_ended["nights"], _season_ended["ratings"], Game.bar.get("diary", []))
 	_season_page.show_season(rows, _season_ended, str(Game.bar.get("name", "")))
 	_season_button.text = "Diary"
 	_season_button.visible = true
-	_stats_button.button_pressed = false
 	_diary_page.visible = false
 	_season_page.visible = true
 	_ambience.cue("sparkle", 1.0, 0.0, "the season's page")
@@ -1737,8 +1721,6 @@ func _show_season_page() -> void:
 ## The summary's season button (after a finale): the season page or the diary, and back.
 func _on_season_toggled() -> void:
 	var to_season := not _season_page.visible
-	_stats_button.button_pressed = false
-	_summary_text.visible = false
 	_season_page.visible = to_season
 	_diary_page.visible = not to_season
 	_season_button.text = "Diary" if to_season else "Season %d" % int(_season_ended.get("season", 1))
@@ -2796,15 +2778,6 @@ func _open_diary() -> void:
 	var book := DiaryBook.new()
 	add_child(book)
 	book.open(Game.bar.get("diary", []), "%s's diary" % _owner.get("name", ""), -1, str(Game.bar.get("id", "")))
-
-
-## The end-of-night Stats button: the numbers instead of the diary page, and back.
-func _on_summary_stats_toggled(on: bool) -> void:
-	var season_up := _season_button.visible and _season_button.text == "Diary"  # (the season page was showing)
-	_summary_text.visible = on
-	_diary_page.visible = not on and not season_up
-	_season_page.visible = not on and season_up
-	_stats_button.text = ("Season" if season_up else "Diary") if on else "Stats"  # (and back)
 
 
 ## Every answer from the AI, for the stats: tonight's (and its diary, after), or, while the next
@@ -7353,7 +7326,7 @@ func _build_ui() -> void:
 	var summary_col := VBoxContainer.new()
 	summary_col.add_theme_constant_override("separation", 20)
 	_summary.add_child(summary_col)
-	# The owner's diary is the end of the night; the numbers are behind the Stats button.
+	# The owner's diary is the end of the night (the numbers are in the side panel's Stats tab).
 	_diary_page = DiaryPage.new()
 	_diary_page.name = "DiaryPage"
 	_diary_page.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -7369,20 +7342,6 @@ func _build_ui() -> void:
 	_season_page.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_season_page.visible = false
 	summary_col.add_child(_season_page)
-	_summary_text = RichTextLabel.new()
-	_summary_text.name = "SummaryText"
-	_summary_text.bbcode_enabled = true
-	_summary_text.fit_content = true
-	_summary_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_summary_text.add_theme_font_size_override("normal_font_size", 22)
-	_summary_text.add_theme_font_size_override("bold_font_size", 22)
-	_summary_text.add_theme_font_size_override("italics_font_size", 22)
-	summary_col.add_child(_summary_text)
-	# The same size as the diary page, scrolling (there are lots of numbers), so the buttons
-	# underneath stay where they are.
-	_summary_text.custom_minimum_size = Vector2(780, 600)
-	_summary_text.fit_content = false
-	_summary_text.scroll_active = true
 	_backstage = Label.new()  # (what's going on backstage while the faces after closing are made)
 	_backstage.name = "BackstageNote"
 	_backstage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -7401,14 +7360,6 @@ func _build_ui() -> void:
 	next_night.text = "Open for another night"
 	next_night.custom_minimum_size = Vector2(260, 48)
 	next_night.pressed.connect(_on_next_night_pressed)
-	_stats_button = Button.new()
-	_stats_button.name = "SummaryStatsButton"
-	_stats_button.text = "Stats"
-	_stats_button.toggle_mode = true
-	_stats_button.custom_minimum_size = Vector2(140, 48)
-	_stats_button.tooltip_text = Text.tip("Tonight's numbers, instead of the diary.")
-	_stats_button.toggled.connect(_on_summary_stats_toggled)
-	summary_buttons.add_child(_stats_button)
 	_season_button = Button.new()
 	_season_button.name = "SeasonButton"
 	_season_button.custom_minimum_size = Vector2(140, 48)
