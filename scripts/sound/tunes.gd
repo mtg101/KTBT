@@ -49,6 +49,12 @@ const TUNES := {
 		"about": "The Bridal Chorus from Wagner's Lohengrin (1850), \"Here comes the bride\": its two phrases on a soft organ over held strings, a last chord: a proposal, a couple everyone's rooting for."},
 	"turkish_march": {"title": "The Turkish March", "mood": "comic", "level": -1.0,
 		"about": "Mozart's Rondo alla turca (the Turkish March, from his Sonata K. 331, 1784): the turning sixteenths climbing, on a bright harpsichord-like pluck over an oom-pah bass: a comic scramble, someone making a fool of themselves."},
+	"miryang_arirang": {"title": "Miryang Arirang", "mood": "cheeky", "level": -3.0,
+		"about": "Miryang Arirang, the quick Arirang from Miryang in Gyeongsang Province (traditional: no known composer), its \"nal jom boso\" (look at me!) and the refrain, on a plucked gayageum over the janggu's lilting three and a low drone: someone showing off, hamming it up."},
+	"jindo_arirang": {"title": "Jindo Arirang", "mood": "sing-along", "level": -4.5,
+		"about": "Jindo Arirang, from Jindo island in South Jeolla (traditional: no known composer), its refrain that everyone joins in, on a bamboo flute over a plucked gayageum and the janggu, twice through, the gayageum louder the second time: the whole counter singing along."},
+	"ganggangsullae": {"title": "Ganggang-sullae", "mood": "together", "level": -7.5,
+		"about": "Ganggang-sullae, the full-moon circle dance from the southwest coast, sung at Chuseok (traditional: no known composer): the chorus answering \"ganggang-sullae\" to the flute's calls over a drum, twice through, the second time faster, as the circle speeds up: everyone together, a happy close."},
 }
 
 ## What each should measure as a WAV (tools/check_sounds.py, as KitSounds.EXPECT).
@@ -71,7 +77,59 @@ const EXPECT := {
 	"nachtmusik": {"seconds": [7.5, 10.5]},
 	"bridal_chorus": {"seconds": [10.0, 13.5]},
 	"turkish_march": {"seconds": [8.5, 11.5]},
+	"miryang_arirang": {"seconds": [27.0, 31.0]},
+	"jindo_arirang": {"seconds": [32.0, 36.0]},
+	"ganggangsullae": {"seconds": [38.0, 44.0]},
 }
+
+## Miryang Arirang in E minor (9/8), in quarters at 156, from its MIDI and score (in music/):
+## sixteen bars, "nal jom boso" (E5 D5 E5 D5) to the refrain and back.
+const MIRYANG_TEMPO := 156.0
+const MIRYANG := [
+	["E4", 1.0], ["E5", 0.5], ["D5", 0.5], ["E5", 0.5], ["D5", 0.5], ["B4", 1.5],
+	["E5", 1.0], ["E5", 0.5], ["D5", 0.5], ["E5", 0.5], ["D5", 0.5], ["B4", 1.5],
+	["E5", 1.0], ["E5", 0.5], ["D5", 0.5], ["E5", 0.5], ["D5", 0.5], ["B4", 0.5], ["A4", 0.5], ["B4", 0.5],
+	["E5", 1.5], ["E5", 0.5], ["F#5", 0.5], ["E5", 0.5], ["B4", 1.5],
+	["B4", 0.5], ["B4", 1.0], ["A4", 1.0], ["G4", 0.5], ["E4", 0.5], ["G4", 1.0],
+	["B4", 0.5], ["B4", 1.0], ["A4", 1.0], ["D5", 0.5], ["B4", 0.5], ["A4", 1.0],
+	["G4", 1.5], ["G4", 0.5], ["A4", 0.5], ["G4", 0.5], ["E4", 0.5], ["D4", 1.0],
+	["E4", 1.5], ["E4", 1.0], ["G4", 0.5], ["E4", 1.5],
+	["E4", 1.0], ["G4", 0.5], ["E4", 1.0], ["G4", 0.5], ["E4", 1.5],
+	["E4", 1.0], ["G4", 0.5], ["E4", 1.0], ["G4", 0.5], ["E4", 1.5],
+	["E5", 0.5], ["E5", 1.0], ["D5", 0.5], ["E5", 0.5], ["D5", 0.5], ["B4", 0.5], ["A4", 0.5], ["B4", 0.5],
+	["E5", 1.5], ["E5", 0.5], ["F#5", 0.5], ["E5", 0.5], ["B4", 1.5],
+	["B4", 0.5], ["B4", 1.0], ["A4", 1.0], ["G4", 0.5], ["E4", 0.5], ["G4", 1.0],
+	["B4", 0.5], ["B4", 1.0], ["A4", 1.0], ["D5", 0.5], ["B4", 1.0], ["A4", 0.5],
+	["G4", 1.5], ["G4", 0.5], ["A4", 0.5], ["G4", 0.5], ["E4", 0.5], ["D4", 1.0],
+	["E4", 1.5], ["E4", 1.0], ["G4", 0.5], ["E4", 1.5],
+]
+## The score's chord a bar (E minor or D), as the drone under it.
+const MIRYANG_BARS := ["E", "E", "E", "D", "E", "E", "D", "E", "E", "E", "E", "D", "E", "E", "D", "E"]
+const ARIRANG_DRONES := {"E": ["E2", "B2"], "D": ["D2", "A2"], "G": ["G2", "D3"], "F": ["F2", "C3"]}
+## Jindo Arirang's refrain in G minor (9/8), in quarters at 132, from its MIDI and score: eight bars.
+const JINDO_TEMPO := 132.0
+const JINDO := [
+	["D4", 1.0], ["G4", 0.5], ["D4", 1.0], ["G4", 0.5], ["G4", 1.5],
+	["D4", 1.0], ["G4", 0.5], ["D4", 1.0], ["G4", 0.5], ["G4", 1.5],
+	["G4", 0.5], ["G4", 1.0], ["G4", 0.5], ["Bb4", 0.5], ["A4", 0.5], ["Bb4", 0.5], ["A4", 1.0],
+	["G4", 2.5], ["D5", 0.5], ["Bb4", 0.5], ["D5", 1.0],
+	["D4", 2.5], ["G4", 0.5], ["G4", 1.5],
+	["G4", 1.5], ["G4", 1.5], ["Bb4", 0.5], ["A4", 1.0],
+	["G4", 1.0], ["Bb4", 0.5], ["D5", 0.5], ["Bb4", 0.5], ["G4", 0.5], ["D4", 1.5],
+	["G4", 1.5], ["G4", 3.0],
+]
+## Ganggang-sullae in F minor (12/8), in quarters, read from a score (the traditional melody):
+## six bars, the chorus's "ganggang-sullae" (bars 1, 2, 4, 6) answering the leader's calls (3, 5).
+## Twice through, the second time faster, as the circle speeds up.
+const GANGGANG_TEMPOS := [96.0, 132.0]
+const GANGGANG_ANSWER := [["C4", 1.5], ["C4", 0.5], ["F4", 1.0], ["Ab4", 0.25], ["G4", 0.25], ["F4", 1.0], ["F4", 1.5]]
+const GANGGANG_CALLS := [
+	[["Ab4", 0.5], ["F4", 1.0], ["Ab4", 0.5], ["F4", 1.0], ["C4", 0.5], ["C4", 0.75], ["Ab4", 0.25], ["Ab4", 0.5], ["F4", 1.0]],
+	[["F4", 1.0], ["Ab4", 0.5], ["C5", 0.5], ["Ab4", 0.5], ["G4", 0.5], ["F4", 0.5], ["F4", 0.75], ["Ab4", 0.25], ["Ab4", 0.5], ["F4", 1.0]],
+]
+## Who sings each bar: "answer" (the chorus) or the call's number.
+const GANGGANG_BARS := ["answer", "answer", 0, "answer", 1, "answer"]
+const GANGGANG_VOWELS := ["a", "a", "u", "u", "e", "e", "e"]  # (gang - gang - sul - lae, sung)
 
 ## Beethoven's Fifth, the opening, in C minor (2/4, Allegro con brio), in eighths at 216 a
 ## quarter: the motif, held (the fermata), a step down and held longer; then passed up (the
@@ -414,6 +472,12 @@ static func make(tune: String) -> AudioStreamWAV:
 			out = _bridal_chorus()
 		"turkish_march":
 			out = _turkish_march(rng)
+		"miryang_arirang":
+			out = _miryang(rng)
+		"jindo_arirang":
+			out = _jindo(rng)
+		"ganggangsullae":
+			out = _ganggang(rng)
 		_:
 			return null
 	return Synth.finish(Synth.faded(out, 0.005, 0.4), false)
@@ -482,6 +546,13 @@ static func seconds_of(tune: String) -> float:
 			return beats(BRIDAL) * 60.0 / BRIDAL_TEMPO
 		"turkish_march":
 			return beats(TURKISH) * 60.0 / TURKISH_TEMPO
+		"miryang_arirang":
+			return beats(MIRYANG) * 60.0 / MIRYANG_TEMPO
+		"jindo_arirang":
+			return 2.0 * beats(JINDO) * 60.0 / JINDO_TEMPO
+		"ganggangsullae":
+			var lap := beats(ganggang_notes())
+			return lap * 60.0 / float(GANGGANG_TEMPOS[0]) + lap * 60.0 / float(GANGGANG_TEMPOS[1])
 	return 0.0
 
 
@@ -800,6 +871,79 @@ static func _turkish_march(rng: RandomNumberGenerator) -> PackedFloat32Array:
 		bass.append([[_octave_up(root), _octave_up(_octave_up(root))], 1.0, 0.6])
 	var oompah := Synth.sequence(bass, TURKISH_TEMPO, func(hz, secs): return Synth.pluck(hz, minf(secs, 0.5), rng, 0.4, 0.99))
 	return Synth.reverb(Synth.add(Synth.scale(tune, 0.6), oompah, 0.0, 0.35), 0.35, 0.12)
+
+
+## A folk song's backing in 9/8: the janggu on each dotted quarter (the first of a bar
+## strongest), and a low drone on each bar's chord (ARIRANG_DRONES).
+static func _folk_backing(bars: Array, tempo: float, rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var beat := 60.0 / tempo
+	var drums := PackedFloat32Array()
+	var drone := []
+	for k in bars.size():
+		for d in 3:
+			drums = Synth.add(drums, _soft_drum(rng), (k * 4.5 + d * 1.5) * beat, 1.0 if d == 0 else 0.55)
+		drone.append([ARIRANG_DRONES[bars[k]], 4.5])
+	var low := Synth.low(Synth.sequence(drone, tempo, func(hz, secs): return _strings(hz, secs)), 900.0)
+	return Synth.add(Synth.scale(drums, 0.3), low, 0.0, 0.12)
+
+
+## Miryang Arirang: a plucked gayageum, the janggu's lilt and a drone.
+static func _miryang(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var gayageum := Synth.sequence(MIRYANG, MIRYANG_TEMPO, func(hz, secs): return Synth.pluck(hz, minf(secs + 0.5, 1.4), rng, 0.55, 0.996))
+	return Synth.reverb(Synth.add(Synth.scale(gayageum, 0.6), _folk_backing(MIRYANG_BARS, MIRYANG_TEMPO, rng), 0.0, 1.0), 0.45, 0.15)
+
+
+## Jindo Arirang: twice through, a bamboo flute over a plucked gayageum and the janggu, the
+## gayageum louder the second time (everyone joining in).
+static func _jindo(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var once := beats(JINDO) * 60.0 / JINDO_TEMPO
+	var flute := Synth.sequence(JINDO, JINDO_TEMPO, func(hz, secs): return _flute(hz, secs, rng))
+	var gayageum := Synth.sequence(JINDO, JINDO_TEMPO, func(hz, secs): return Synth.pluck(hz, minf(secs + 0.5, 1.4), rng, 0.5, 0.996))
+	var backing := _folk_backing(["G", "G", "G", "G", "G", "G", "G", "G"], JINDO_TEMPO, rng)
+	var out := PackedFloat32Array()
+	for k in 2:
+		var lap := Synth.add(Synth.scale(flute, 0.4), gayageum, 0.0, 0.35 if k == 0 else 0.6)
+		out = Synth.add(out, Synth.add(lap, backing, 0.0, 1.0), k * once)
+	return Synth.reverb(out, 0.5, 0.16)
+
+
+## Ganggang-sullae's notes, once round: the answers and the calls in the score's order.
+static func ganggang_notes() -> Array:
+	var notes := []
+	for bar in GANGGANG_BARS:
+		notes.append_array(GANGGANG_ANSWER if str(bar) == "answer" else GANGGANG_CALLS[int(bar)])
+	return notes
+
+
+## Ganggang-sullae: the chorus (two voices an octave apart, singing gang-gang-sul-lae) answering
+## the flute's calls over a drum and a drone on F, twice round, the second faster.
+static func _ganggang(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var at := 0.0
+	for tempo in GANGGANG_TEMPOS:
+		var beat := 60.0 / float(tempo)
+		var lap := PackedFloat32Array()
+		var bar_at := 0.0
+		for bar in GANGGANG_BARS:
+			if str(bar) == "answer":
+				var t := 0.0
+				for k in GANGGANG_ANSWER.size():
+					var secs := float(GANGGANG_ANSWER[k][1]) * beat
+					var hz := Synth.note_hz(GANGGANG_ANSWER[k][0])
+					var vowel: String = GANGGANG_VOWELS[k]
+					var sung := Synth.voice(secs, hz, hz, vowel, vowel, rng, 0.1, 1.2, 0.02)
+					sung = Synth.add(sung, Synth.voice(secs, hz * 0.5, hz * 0.5, vowel, vowel, rng, 0.1, 1.0, 0.02), 0.0, 0.6)
+					lap = Synth.add(lap, Synth.shaped(sung, [[0.0, 0.0], [0.04, 1.0], [maxf(secs - 0.05, 0.05), 0.8], [secs, 0.0]]), bar_at + t, 0.5)
+					t += secs
+			else:
+				lap = Synth.add(lap, Synth.sequence(GANGGANG_CALLS[int(bar)], float(tempo), func(hz, secs): return _flute(hz, secs, rng)), bar_at, 0.45)
+			for d in 4:  # (the drum on each dotted quarter of 12/8)
+				lap = Synth.add(lap, _soft_drum(rng), bar_at + d * 1.5 * beat, 0.35 if d == 0 else 0.2)
+			lap = Synth.add(lap, Synth.low(_strings(Synth.note_hz("F2"), 6.0 * beat), 900.0), bar_at, 0.1)
+			bar_at += 6.0 * beat
+		out = Synth.add(out, lap, at)
+		at += bar_at
+	return Synth.reverb(out, 0.55, 0.18)
 
 
 ## The William Tell finale: the call on a horn, the gallop and the galop on brass (doubled an

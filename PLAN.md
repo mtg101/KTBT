@@ -8,8 +8,13 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 What's left of the catch-up (how each sound's made and checked: [SOUND.md](SOUND.md), "How sounds are made"):
 
-- **The folk songs Korean TV uses, arranged in code:** Milyang and Jindo Arirang, Ganggang-sullae. Each from a score or MIDI (in `music/`, kept out of git: none there yet, so they wait for one each); making a long one in one pass a note keeps it quick (logged, "Tunes: made …"). Only compositions in the public domain, arranged by us: never a show's own music or anyone's recording.
+- **PD deck always scrolls now**
+  - want the whole control deck always visible
+  - can't see whole selected lines (makes sense to ... them but need a hover or something)
+  - maybe the viewers and graph are combined into the views area at the top somehow?
+    - summary there, hover/click for more details?
 - **"Previously on…" with music under it** (SOUND.md, "The rest of the night").
+
 
 ### Issues
 - **end of night faces brings system to its knees**
@@ -20,6 +25,10 @@ What's left of the catch-up (how each sound's made and checked: [SOUND.md](SOUND
   - or is comfyui just yoloing into system ram anyway?
   - you suggested before using nvidia settings to stop it using system ram but if i'm pretending to release this game... part of the install can't be "go to you nvidia settings and run...."
   - oh wow it's now on picture 11 of about 11!?
+- **startup of bar is stuttery**
+  - need to profile why
+  - oh and stays sturry for a while if you skip, so feels like it some startup code that drags everything?
+
 
 ### Tooling
 

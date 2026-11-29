@@ -260,3 +260,21 @@ func test_the_classical_five_are_their_tunes() -> void:
 		assert_bool(Tunes.TUNES.has(tune)).is_true()
 		assert_float(Tunes.seconds_of(tune)).is_greater(5.0)
 		assert_array(Tunes.by_mood(str(Tunes.TUNES[tune]["mood"]))).is_equal([tune])  # (a mood of its own on the desk)
+
+
+## The three folk songs (29 Nov, from their scores and MIDIs in music/): whole bars of their
+## time (9/8, 12/8), their famous openings, the backing a bar each, a mood each on the desk.
+func test_the_folk_songs_are_their_tunes() -> void:
+	assert_array(Tunes.MIRYANG.slice(1, 5).map(func(each): return str(each[0]))).is_equal(["E5", "D5", "E5", "D5"])  # (nal jom boso)
+	assert_float(Tunes.beats(Tunes.MIRYANG)).is_equal(4.5 * Tunes.MIRYANG_BARS.size())  # (sixteen bars of 9/8)
+	assert_float(fmod(Tunes.beats(Tunes.JINDO), 4.5)).is_equal(0.0)
+	assert_array(Tunes.JINDO.slice(0, 4).map(func(each): return str(each[0]))).is_equal(["D4", "G4", "D4", "G4"])
+	assert_str(str(Tunes.JINDO[Tunes.JINDO.size() - 1][0])).is_equal("G4")
+	assert_float(Tunes.beats(Tunes.GANGGANG_ANSWER)).is_equal(6.0)  # (a bar of 12/8)
+	for leader in Tunes.GANGGANG_CALLS:
+		assert_float(Tunes.beats(leader)).is_equal(6.0)
+	assert_float(Tunes.beats(Tunes.ganggang_notes())).is_equal(6.0 * Tunes.GANGGANG_BARS.size())
+	assert_float(float(Tunes.GANGGANG_TEMPOS[1])).is_greater(float(Tunes.GANGGANG_TEMPOS[0]))  # (the circle speeding up)
+	for tune in ["miryang_arirang", "jindo_arirang", "ganggangsullae"]:
+		assert_str(str(Tunes.TUNES[tune]["about"])).contains("traditional")
+		assert_array(Tunes.by_mood(str(Tunes.TUNES[tune]["mood"]))).is_equal([tune])
