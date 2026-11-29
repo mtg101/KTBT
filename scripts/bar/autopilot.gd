@@ -7,6 +7,7 @@ extends RefCounted
 ## marked as the autopilot's in the transcript and counted in the night's stats.
 
 const Plants = preload("res://scripts/rules/plants.gd")
+const Tunes = preload("res://scripts/sound/tunes.gd")
 
 const FIRST_CARD := 19 * 60  # 7pm: no card before (the tent needs people in)
 const LAST_CARD := 25 * 60  # 1am: every card's been tried by then
@@ -20,6 +21,8 @@ const MOST_PINS := 5  # (a fourth drops the oldest: a couple of those happen too
 const SPIN_CHANCE := 0.6  # an edit offered: a spin picked (otherwise the AI's goes out)
 const STEP_IN_CHANCE := 0.6  # the next day: steps in to cut the episode
 const SCENES_CHANCE := 0.5  # ... and chooses the scenes (the recap's rewritten from them)
+const MUSIC_EVERY := 45.0  # game minutes between thoughts about the BGM (from FIRST_CARD to GIVE_UP_AT)
+const MUSIC_CHANCE := 0.35  # ... that it puts a tune under what's happening
 const AHEAD_CHANCE := 0.5  # a write-in dealt: written ahead there and then (and played later, as written)
 const DEALT_SOONEST := 5  # a card dealt later: played this many game minutes on, at the soonest...
 const DEALT_LATEST := 60  # ... and at the latest
@@ -43,15 +46,18 @@ const WRITE_INS := {
 
 var dice := RandomNumberGenerator.new()
 var schedule: Array = []  # tonight's cards and when to play them: [{"card", "at"}], soonest first
+var music_dice := RandomNumberGenerator.new()  # the BGM picks' own (so they never shift the cards' or the camera's)
+var music_next := float(FIRST_CARD)  # game minutes: when it next thinks about the BGM
 var camera_next := 0.0  # game minutes: when it next thinks about the camera
 ## What it's done tonight, for the stats: how many cards played, camera moves, pins, spins
 ## picked, and whether it stepped in (and how) the next day.
-var counts := {"cards": 0, "camera": 0, "pins": 0, "spins": 0, "stepped_in": "", "cut": {}}
+var counts := {"cards": 0, "camera": 0, "pins": 0, "spins": 0, "music": 0, "stepped_in": "", "cut": {}}
 
 
 ## seed_text: the bar and night ("bar-1 night 3"), for its own dice.
 func _init(seed_text: String = "") -> void:
 	dice.seed = hash("autopilot " + seed_text)
+	music_dice.seed = hash("autopilot music " + seed_text)
 
 
 ## The night's opening: when to play each card in the hand, spread over the evening (or, when
@@ -122,6 +128,20 @@ func camera_due(minutes: float, people: int, following: bool) -> Dictionary:
 		return {}
 	counts["camera"] = int(counts["camera"]) + 1
 	return {"do": "follow", "who": dice.randi_range(0, people - 1)}
+
+
+## Now and then (every MUSIC_EVERY game minutes, at MUSIC_CHANCE): a tune to put under what's
+## happening (the desk's BGM 선곡, bar/bgm_desk.gd), "" for none; never while one's playing.
+func music_due(minutes: float, playing: bool) -> String:
+	if minutes < music_next or minutes >= GIVE_UP_AT:
+		return ""
+	music_next = minutes + MUSIC_EVERY
+	if playing or music_dice.randf() >= MUSIC_CHANCE:
+		return ""
+	var tunes := Tunes.TUNES.keys()
+	tunes.sort()
+	counts["music"] = int(counts["music"]) + 1
+	return str(tunes[music_dice.randi_range(0, tunes.size() - 1)])
 
 
 ## A line's just been said: whether to pin it.

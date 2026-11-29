@@ -182,6 +182,7 @@ const MEANINGS := {
 	"시청률 20% 돌파!": "sicheongnyul isip peosenteu dolpa!: ratings break 20%",
 	"돌파": "dolpa: breaking through",
 	# The minute-by-minute ratings on the PD's desk (rules/minute_ratings.gd)
+	"선곡": "seongok: picking the music (BGM 선곡: the PD choosing the tune under a scene)",
 	"분당 시청률": "bundang sicheongnyul: minute-by-minute ratings, how many were watching each minute",
 	"분당 최고": "bundang choego: the peak minute, the most watched minute of the episode",
 	"분당 조회수": "bundang johoesu: minute-by-minute views, how many views the episode's on course for, minute by minute",

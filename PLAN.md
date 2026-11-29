@@ -9,13 +9,11 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Sound
 
-**The focus: the PD's mixing desk** (29 Nov). Steps 1 and 2 are the shortest road to it (a tune for each of its ten moods is made); the rest of the sound catch-up waits until after.
+**The focus: the PD's mixing desk** (29 Nov). Steps 1 and 2 are the shortest road to it (a tune for each of its moods, and picking them from the desk, are done); the rest of the sound catch-up waits until after.
 
 - **How sounds are made:** working from [SOUND.md](SOUND.md)'s checklist (what's silent or borrows a sting, and the sound each wants, by step). How: each sound a recipe of the kit (`sound/synth.gd`) in its own file (`opening_sounds.gd`, `card_sounds.gd`, `tv_sounds.gd`...), listed in `sound/sound_list.gd`, mixed in the cue table (`sound/cues.gd`: a new card, caption, reaction or night event can't come in without a sound), and checked by its numbers (`tools/export_sounds.gd`, then `tools/check_sounds.py`: Claude can't hear the VM). No listening rounds (29 Nov): you flag any that sound wrong while playing. Still made in code; recordings later (Future ideas). Every step: tests, stats, every sound logged, docs, any Hangul on screen explained on hover.
   1. **The soundboard's missing sounds:** the sad trombone (also wanted by the ladder, later), and boing remade as the 띠용 spring. The crow's 까악, the ding and the old boing are already there.
-  2. **The PD at the mixing desk:**
-    - **Picking the music (BGM 선곡):** the music under a moment chosen from the desk (sad piano under a confession, a comic tune under the cat's theft), its picks grouped by mood (`Tunes.moods()`, `Tunes.by_mood()`). Make the desk's tunes ahead, on the worker thread as Arirang is (`Music._task`), not when first picked: made on the spot, a long one freezes the night for seconds.
-    - **The soundboard (효과음):** a few buttons on the desk for K-TV's effects (a crow's 까악 for an awkward silence, a ding, a boing, a sad trombone), over the moment, the counter now and then noticing.
+  2. **The soundboard on the mixing desk (효과음):** a few buttons on the desk for K-TV's effects (a crow's 까악 for an awkward silence, a ding, a boing, a sad trombone), beside the BGM picks (`bar/bgm_desk.gd`), over the moment, the counter now and then noticing (it and the BGM picked: nobody at the counter notices a tune yet).
 
 **After the desk** (the rest of the catch-up, in this order):
 
@@ -27,7 +25,8 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 - **Varying the music:** more of the public-domain tunes Korean TV uses (a tune for each of the desk's ten moods is made), arranged in code: folk songs (Milyang and Jindo Arirang, Ganggang-sullae) and more of the classical pieces variety shows love. Each from a score or MIDI (in `music/`, kept out of git), as Danse macabre, William Tell and Doraji were; making a long one in one pass a note keeps it quick (logged, "Tunes: made …"). Only compositions in the public domain, arranged by us: never a show's own music or anyone's recording.
   - **sound test**
     - need a new menu for testing liek this
-
+  - update all docs
+    - eg I noticed readme.md hasn't been updated since the 20th nov
 ### Saves
 
 - **Older saves kept up to date, the rest of it:** the refactor's step 6 put every upgrade in one place (`scripts/save/save_upgrades.gd`), but two things are left. Upgrade by the save's `version` (`save_store.gd`'s VERSION has been 1 since the start, and nothing reads it) rather than by what's missing. And fill in whatever a new feature needs: a bar from before the cat still has none (`visit.gd`: "bars saved before cats have none, for now").

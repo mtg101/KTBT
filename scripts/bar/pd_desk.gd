@@ -70,6 +70,7 @@ var link: Callable  # (meta): a link clicked on the desk (a pinned line's "pin:N
 # On screen.
 var panel: PanelContainer  # the desk itself
 var scroll: ScrollContainer  # ...which scrolls, so it never grows past the screen
+var monitor: VBoxContainer  # the Monitor column (the BGM picks go in it: bar/bgm_desk.gd)
 var text: RichTextLabel  # its heading, the camera and the pins (the Monitor column)
 var cards_text: RichTextLabel  # the Cards column's heading
 var cards: VBoxContainer  # tonight's cards
@@ -115,7 +116,7 @@ func build(desk: PanelContainer) -> void:
 	columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(columns)
-	var monitor := VBoxContainer.new()
+	monitor = VBoxContainer.new()
 	monitor.name = "PdMonitor"
 	monitor.add_theme_constant_override("separation", 10)
 	monitor.size_flags_horizontal = Control.SIZE_EXPAND_FILL

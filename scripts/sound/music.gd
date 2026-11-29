@@ -53,6 +53,9 @@ var _over_left := 0.0  # real seconds until it hands back
 var _mix := 0.0  # 0: the night's music; 1: the tune over it
 var _over_player: AudioStreamPlayer
 static var _made_tunes: Dictionary = {}  # each tune over the night, made once
+## The tunes being made ahead on the worker thread (make_ahead): name -> {"task", "box"}, the
+## box [the tune, ms it took] filled in by the worker and read once its task is done.
+static var _making: Dictionary = {}
 
 
 func _ready() -> void:
@@ -70,6 +73,7 @@ func _ready() -> void:
 	add_child(_over_player)
 	if _tune == null and _task == -1:
 		_task = WorkerThreadPool.add_task(func(): _tune = make_tune())
+	make_ahead(Tunes.TUNES.keys())  # (the PD's desk picks from them all: made now, never when first picked)
 
 
 ## The Music slider (0 is off), remembered for next time.
@@ -118,6 +122,7 @@ func _process(delta: float) -> void:
 		var task := _task
 		_task = -1
 		WorkerThreadPool.wait_for_task_completion(task)
+	collect_ahead()
 	_fade(delta)
 	if over_tune != "" or _mix > 0.0:
 		return  # (the quiet spell's held while a tune's over the night)
@@ -220,8 +225,67 @@ func event(kind: String, facts: Dictionary = {}, _about: Variant = null, _spot: 
 		over(str(song["tune"]), str(song.get("why", kind)))
 
 
-## A tune over the night, made once (the Sound test and tools/export_sounds.gd ask by name).
+## Tunes made ahead, each its own task on the worker thread (low priority), so the PD's desk
+## never makes one on the spot (a long one froze the night for seconds): the ones not made yet
+## and not already being made. Logged; collect_ahead picks them up as they're done.
+static func make_ahead(names: Array) -> void:
+	var started := 0
+	for each in names:
+		var tune_name := str(each)
+		if _made_tunes.has(tune_name) or _making.has(tune_name) or not Tunes.TUNES.has(tune_name):
+			continue
+		var box := [null, 0]  # (the worker fills it in; read only once its task is done)
+		var task := WorkerThreadPool.add_task(func():
+			var began := Time.get_ticks_msec()
+			box[0] = Tunes.make(tune_name)
+			box[1] = Time.get_ticks_msec() - began)
+		_making[tune_name] = {"task": task, "box": box}
+		started += 1
+	if started > 0:
+		DebugLog.say("Tunes", "making %d ahead on the worker thread" % started)
+
+
+## The tunes made ahead that are done, moved in with the rest (each frame, and before one's
+## asked for). Logged with how long each took.
+static func collect_ahead() -> void:
+	for tune_name in _making.keys():
+		if WorkerThreadPool.is_task_completed(int(_making[tune_name]["task"])):
+			_take_ahead(str(tune_name))
+
+
+static func _take_ahead(tune_name: String) -> void:
+	var making: Dictionary = _making[tune_name]
+	_making.erase(tune_name)
+	WorkerThreadPool.wait_for_task_completion(int(making["task"]))
+	var made: AudioStreamWAV = making["box"][0]
+	if made == null:
+		DebugLog.say("Tunes", "%s couldn't be made ahead" % tune_name)
+		return
+	_made_tunes[tune_name] = made
+	DebugLog.say("Tunes", "made %s (%.1fs long) ahead in %.2fs, on the worker thread%s" % [tune_name, made.get_length(), int(making["box"][1]) / 1000.0,
+		" (the last of them)" if _making.is_empty() else ""])
+
+
+## Whether a tune's ready to play without making it on the spot: made, or not being made ahead
+## (then tune_called makes it, as in tests, with no sound).
+static func is_ready(tune_name: String) -> bool:
+	if _making.has(tune_name) and WorkerThreadPool.is_task_completed(int(_making[tune_name]["task"])):
+		_take_ahead(tune_name)
+	return not _making.has(tune_name)
+
+
+## Whether a tune's being made ahead now (the desk's hover says so).
+static func is_making(tune_name: String) -> bool:
+	return _making.has(tune_name)
+
+
+## A tune over the night, made once (the Sound test and tools/export_sounds.gd ask by name):
+## one still being made ahead is waited for (logged), rather than made twice.
 static func tune_called(tune_name: String) -> AudioStreamWAV:
+	if _making.has(tune_name):
+		var waited := Time.get_ticks_msec()
+		_take_ahead(tune_name)
+		DebugLog.say("Tunes", "waited %.2fs for %s (still being made ahead)" % [(Time.get_ticks_msec() - waited) / 1000.0, tune_name])
 	if not _made_tunes.has(tune_name):
 		var started := Time.get_ticks_msec()
 		_made_tunes[tune_name] = Tunes.make(tune_name)
