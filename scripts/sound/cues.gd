@@ -35,6 +35,12 @@ const MIX := {
 	"tv_slaps": {"rank": 1, "duck": 4.0}, "tv_titanic": {"rank": 1, "duck": 4.0}, "tv_tick": {"rank": 1, "duck": 4.0},
 	"tv_dugeun": {"rank": 2, "duck": 6.0}, "tv_harp": {"rank": 2, "duck": 6.0}, "tv_caw": {"rank": 2, "duck": 8.0}, "tv_thwack": {"rank": 2, "duck": 6.0},  # (the desk's, as the click)
 	"tv_trombone": {"rank": 2, "duck": 7.0},
+	# The screens' (SCREENS): outside the pecking order, as the clicks, the big ones dipping the rest.
+	"screen_rung_up": {"rank": 0, "duck": 6.0}, "screen_drumroll": {"rank": 0, "duck": 5.0}, "screen_reveal": {"rank": 0, "duck": 6.0},
+	"screen_bump": {"rank": 0, "duck": 0.0}, "screen_peak": {"rank": 0, "duck": 3.0}, "screen_page": {"rank": 0, "duck": 0.0},
+	"screen_stamp": {"rank": 0, "duck": 0.0}, "screen_shutter": {"rank": 0, "duck": 0.0}, "screen_post": {"rank": 0, "duck": 0.0},
+	"screen_comment": {"rank": 0, "duck": 0.0}, "screen_tape": {"rank": 0, "duck": 0.0}, "screen_clock": {"rank": 0, "duck": 2.0},
+	"screen_pin": {"rank": 0, "duck": 0.0}, "screen_refused": {"rank": 0, "duck": 0.0},
 	"theme": {"rank": 0, "duck": 6.0}, "bumper": {"rank": 0, "duck": 6.0},  # (music: under the stings, never cutting one off)
 }
 
@@ -52,21 +58,22 @@ const DUCK_RELEASE := 0.5
 ## each with its pitch, its delay (real seconds) and how often (chance); [] for none (yet:
 ## SOUND.md has what each wants). Its TV caption, if it gets one, has its own sting.
 const EVENTS := {
-	"arrived": [], "walked_on": [],
+	"arrived": [{"sound": "steps"}], "walked_on": [],  # (walking up: in the wet, an umbrella shaken off too, Ambience)
 	"sat_down": [{"sound": "scrape", "delay": 1.0}],  # pulling up a stool
-	"greeted": [], "ordered": [],
+	"greeted": [], "ordered": [{"sound": "ladle", "delay": 1.5, "chance": 0.35}],  # (now and then, the ladle in the odeng pot)
 	"drinks_poured": [{"sound": "pour"}, {"sound": "clink", "delay": 0.8}],
-	"stove_backed": [],
-	"dish_served": [{"sound": "clink", "pitch": 0.55}],  # a bowl set down
+	"stove_backed": [{"sound": "pan", "delay": 0.3}],  # (a pan on the ring)
+	"dish_served": [{"sound": "clink", "pitch": 0.55}, {"sound": "chopsticks", "delay": 0.7, "chance": 0.6}],  # a bowl set down, the chopsticks picked up
 	"paid": [{"sound": "cash"}, {"sound": "scrape", "pitch": 0.9, "delay": 0.5}],
-	"left": [], "chat_started": [], "chat_continued": [], "joined_chat": [], "owner_joined": [],
-	"cat_moved": [{"sound": "meow", "chance": 0.25}],
+	"left": [{"sound": "steps", "pitch": 0.95, "delay": 0.6}],  # (walking off)
+	"chat_started": [], "chat_continued": [], "joined_chat": [], "owner_joined": [],
+	"cat_moved": [{"sound": "meow", "chance": 0.2}, {"sound": "chirp", "chance": 0.15}],
 	"became_regular": [], "friendlier": [], "big_moment": [], "dawn": [], "last_orders": [],
 	"cat_stole": [{"sound": "meow"}],
 	"closed_early": [], "first_snow": [], "cheered_on": [], "table_game": [], "table_game_offered": [],
 	"cliffhanger_answered": [], "menu_changed": [], "camera_on": [], "camera_off": [], "plant_played": [],
 	"saved_for_them": [], "bill_fight": [], "owner_noticed_camera": [], "owner_on_camera": [],
-	"cat_kept": [], "cat_fed": [],
+	"cat_kept": [{"sound": "purr", "delay": 0.5}], "cat_fed": [{"sound": "purr", "delay": 1.0}],
 	"cat_answered": [{"sound": "meow"}],
 	"cat_ignored": [],  # (the cat ignoring them is the joke)
 }
@@ -79,6 +86,27 @@ const EVENTS := {
 ## the moment from the mixing desk (sound step 2 puts the buttons there): the crow's caw for an
 ## awkward silence, a ding, 띠용's spring, the sad trombone.
 const SOUNDBOARD := ["tv_caw", "ding", "boing", "tv_trombone"]
+
+## The screens' sounds (Ambience.screen): what plays each, for the Sound test and the log.
+const SCREENS := {
+	"screen_rung_up": "the season's page, when the show moves up a rung",
+	"tv_trombone": "the season's page, when the show goes down a rung (and the PD's soundboard)",
+	"tv_fanfare_big": "the season's page, when the show stays where it is",
+	"screen_drumroll": "the ratings coming at 3am, as the diary page opens",
+	"screen_reveal": "the ratings revealed at 3am",
+	"screen_bump": "the desk's minute ratings: a bump",
+	"screen_peak": "the desk's minute ratings: the night's peak so far",
+	"screen_page": "the diary: a page turning (the book's pages, the 3am page)",
+	"screen_stamp": "the diary: its stamp thunked down",
+	"screen_shutter": "the diary's polaroids, a click each; the casting photos (recasting a regular)",
+	"screen_post": "the Dalbam posts at 3am: a blip for each",
+	"screen_comment": "the viewers' comments at 3am: a tick as each scrolls in",
+	"screen_tape": "the edit suite: the tape deck's keys (opening it, each pick, the cut)",
+	"screen_clock": "the edit waiting on the PD: \"the PD could step in\"",
+	"screen_pin": "pinning a line for the episode; a write-in kept for later",
+	"screen_refused": "a write-in the show won't air",
+	"card_slap": "a write-in played: the card slapped down (as any card)",
+}
 
 const SONGS := {
 	"cat_stole": {"tune": "can_can", "why": "the cat's theft"},

@@ -277,6 +277,7 @@ var _editing := false  # the edit suite's open
 var _recap_screen: Control  # "Previously on…", while it's playing
 var _writers_recap := {}  # last night's recap as the writers cut it (the PD's cut is made from it)
 var _said: Array = []  # the lines said, as said: {"id", "speaker", "text", "at", "night"} (a line's 📌 pins it: see _said_line)
+var _minute_peak_heard := 0  # (the minute ratings' peak last chimed for: a new one chimes)
 var _bgm: BgmDesk  # the PD's BGM 선곡 on the desk, in its Monitor column (scripts/bar/bgm_desk.gd)
 var _soundboard: Soundboard  # the PD's soundboard (효과음) on the desk, under the BGM picks (scripts/bar/soundboard.gd)
 var _pd: PdDesk  # the PD's desk: tonight's hand, the writing box, the edit, the REC corner (scripts/bar/pd_desk.gd)
@@ -472,7 +473,8 @@ var _try_again: Button  # only shown if the owner couldn't be invented
 var _leave_button: Button
 var _menu_buttons: VBoxContainer  # in the menu's Commands: Resume, closing the bar (then the crew's row, and Quit)
 var _menu_dim: ColorRect  # the screen dimmed behind the menu (a click on it closes the menu)
-var _sound_test: SoundTest  # Options → Sound test… (made the first time it's opened)
+var _sound_test: SoundTest  # Menu → Testing → Sound test… (made the first time it's opened)
+var _testing_menu: VBoxContainer  # the menu's Testing section: a button for each test tool
 var _quit_button: Button  # the menu's Quit game
 var _exit_dialog: ConfirmationDialog  # "The bar's still open": close up first, quit now, or keep playing
 var _quit_after_closing := false  # close up first, then quit: once tonight's written up
@@ -1664,6 +1666,7 @@ func _end_night() -> void:
 		_end_season()
 	Game.save()
 	_narrate("%s. %s pulls down the tarp and stacks the stools." % [NightRules.clock_text(int(_clock)), _owner_display()])
+	_ambience.close_up()  # (the stools stacked, the tarp coming down: in sound too)
 	_update_clock_label()
 	_season_page.visible = false
 	_season_button.visible = false
@@ -1722,7 +1725,8 @@ func _show_season_page() -> void:
 	_season_button.visible = true
 	_diary_page.visible = false
 	_season_page.visible = true
-	_ambience.cue("tv_fanfare_big", 1.0, 0.0, "the season's page")  # (a finale's fanfare, as the founding regulars')
+	var outcome := str(_season_ended.get("outcome", "stay"))  # (up a rung: a fanfare climbing; down: the sad trombone)
+	_ambience.cue({"up": "screen_rung_up", "down": "tv_trombone"}.get(outcome, "tv_fanfare_big"), 1.0, 0.0, "the season's page: %s" % {"up": "up a rung", "down": "down a rung"}.get(outcome, "the show stays"))
 	var said := PackedStringArray()
 	for row in rows:
 		var quote: Dictionary = row["quote"]
@@ -1989,10 +1993,17 @@ func _minute_card(who: String, card: String) -> void:
 	_minute_bumped(_minutes.add("card", _clock, "%s, on %s" % [title.left(1).to_lower() + title.substr(1), _minute_name(who)], _on_camera_named(who), 0, "card:%s:%s" % [card, who]))
 
 
-## A bump taken (or {}): logged and shown.
+## A bump taken (or {}): logged and shown, with a rising blip (a chime when it's the night's
+## new peak) on the desk.
 func _minute_bumped(one: Dictionary) -> void:
 	if one.is_empty():
 		return
+	var top := _minutes.peak()
+	if not top.is_empty() and top.hash() != _minute_peak_heard:
+		_minute_peak_heard = top.hash()
+		_ambience.cue("screen_peak", 1.0, 0.0, "the minute ratings: the night's peak so far")
+	else:
+		_ambience.cue("screen_bump", 1.0, 0.0, "the minute ratings: a bump")
 	DebugLog.say("Ratings", "minute: " + MinuteRatings.log_text(one, _minutes.now_level(_clock)))
 	_show_minutes()
 
@@ -2077,6 +2088,7 @@ func _write_diary() -> void:
 	Game.save()
 	_stats.story["diary_by"] = "ai" if by == "owner" else "game"
 	_stats.story["diary_stamp"] = str(entry["stamp"])
+	_sounds_at_3am(entry)
 	_diary_page.show_entry(entry, "%s's diary" % _owner["name"])
 	_feed.show_posts(entry.get("socials", []), str(Game.bar.get("id", "")), entry.get("viewers", {}))
 	_sync_feed()
@@ -2091,6 +2103,23 @@ func _write_diary() -> void:
 	_writing_up = false
 	for button in _summary_buttons:
 		button.disabled = Game.autoplay != null  # (the crew open the next night, while they're running it)
+
+
+## 3am, the diary page up: the ratings' drumroll and reveal (if it has them), then a blip for each
+## post as it goes up and a tick for each viewer's comment (Ambience.screen; the page's own:
+## its stamp and polaroids). Logged and counted with the rest.
+func _sounds_at_3am(entry: Dictionary) -> void:
+	var at := 0.0
+	if not entry.get("ratings", {}).is_empty():
+		_ambience.cue("screen_drumroll", 1.0, 0.0, "the ratings coming")
+		Ambience.screen("screen_reveal", "the ratings: %s" % Ladder.short(float(entry["ratings"].get("rating", 0.0)), _rung()), 1.7)
+		at = 2.4
+	var posts: Array = entry.get("socials", [])
+	for k in posts.size():
+		Ambience.screen("screen_post", "a Dalbam post going up (%d of %d)" % [k + 1, posts.size()], at + 0.8 + k * 0.4)
+	var comments: Array = entry.get("viewers", {}).get("comments", [])
+	for k in mini(comments.size(), 8):  # (a tick for each, the first few)
+		Ambience.screen("screen_comment", "a viewer's comment scrolling in", at + 1.0 + posts.size() * 0.4 + k * 0.18)
 
 
 ## 3am, before the diary page: a TV-style end card, the night's biggest moment again
@@ -3439,6 +3468,7 @@ func _on_transcript_link(meta: Variant) -> void:
 	if k < 0 or k >= _said.size() or int(_said[k]["night"]) != _night_number:
 		return  # (not a line, or one from an earlier night: the episode's tonight's)
 	var happened := _pd.pin(_said[k])
+	_ambience.cue("screen_pin" if happened.has("pinned") else "click", 1.0, 0.0, "a line pinned" if happened.has("pinned") else "a line unpinned")
 	_redraw_transcript()
 	var line: Dictionary = happened.get("pinned", happened.get("unpinned", {}))
 	var said := "%s: «%s»" % [line["speaker"], Text.shorten(str(line["text"]), 80)]
@@ -6935,6 +6965,8 @@ func _plant_in(transcript: Array, guest: Variant) -> void:
 func _log_card_line(who: String, hint: String, taken: bool, line: String, where: String) -> void:
 	if not hint.begins_with("plant_"):
 		return
+	if hint == "plant_phone":
+		_ambience.answer_phone(who)  # (their line on it: the phone picked up, the ringing stops)
 	if taken:
 		_minute_card(who, hint.trim_prefix("plant_"))
 	DebugLog.say("Plants", "%s's line on the %s card, %s: %s «%s»" % [who, hint.trim_prefix("plant_"), where, "taken up" if taken else "not taken up (by the words)", Text.shorten(line, 90)])
@@ -7258,9 +7290,9 @@ func _build_ui() -> void:
 	sound_test_button.name = "SoundTestButton"
 	sound_test_button.text = "Sound test…"
 	sound_test_button.tooltip_text = Text.tip("Every sound in the game by group, each with a play button and what it's for: listen to them all in a minute.")
-	sound_test_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	sound_test_button.custom_minimum_size = Vector2(0, MENU_BUTTON_HEIGHT)
 	sound_test_button.pressed.connect(_open_sound_test)
-	sound.add_child(sound_test_button)
+	_testing_menu.get_node("TestTools").add_child(sound_test_button)  # (the menu's Testing section)
 
 	# Godot's default tick boxes are dark: on this background an empty one disappears.
 	for toggle in [_reading_toggle, _sound_toggle, effects_toggle, _music_toggle, _bubbles_toggle, _captions_toggle]:
@@ -7504,6 +7536,19 @@ func _build_options_panel() -> VBoxContainer:
 	commands.add_child(_quit_button)
 	var options := _menu_section(column, "⚙ Options")
 	options.name = "Options"
+	# Testing: tools for trying one part of the game on its own (the Sound test first; more as
+	# they're needed), a section of their own rather than a button in Sound's corner (29 Nov).
+	_testing_menu = _menu_section(column, "🧪 Testing")
+	_testing_menu.name = "Testing"
+	var about_testing := Label.new()
+	about_testing.text = "Try one part of the game on its own."
+	about_testing.add_theme_font_size_override("font_size", 15)
+	about_testing.add_theme_color_override("font_color", Ktv.MUTED)
+	_testing_menu.add_child(about_testing)
+	var tools := HFlowContainer.new()
+	tools.name = "TestTools"
+	tools.add_theme_constant_override("h_separation", 8)
+	_testing_menu.add_child(tools)
 	return options
 
 
@@ -7539,7 +7584,7 @@ func _menu_group(options: VBoxContainer, title: String) -> VBoxContainer:
 	return group
 
 
-## Options → Sound test…: every sound by group, over the menu (ui/sound_test.gd).
+## Menu → Testing → Sound test…: every sound by group, over the menu (ui/sound_test.gd).
 func _open_sound_test() -> void:
 	if _sound_test == null:
 		_sound_test = SoundTest.new()

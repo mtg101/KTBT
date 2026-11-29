@@ -111,6 +111,9 @@ func show_state(state: Dictionary) -> void:
 		_photos_row.remove_child(child)
 		child.queue_free()
 	var faces: Array = state.get("faces", [])
+	if status == "ready" and pick < 0:  # (the photos just taken: a click each)
+		for k in faces.size():
+			Ambience.screen("screen_shutter", "a casting photo of %s" % who, k * 0.25)
 	for k in faces.size():
 		var photo := _photo_button("RecastPhoto_%d" % k, faces[k]["texture"])
 		photo.tooltip_text = Text.tip(("%s's face on the show (the split's score %.3f: lower is cleaner)" if k == pick else "Use this one for %s's face (the split's score %.3f: lower is cleaner)") % [who, float(faces[k].get("score", 0.0))])

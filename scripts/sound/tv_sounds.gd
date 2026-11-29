@@ -51,6 +51,30 @@ const EXPECT := {
 	"tv_harp": {"seconds": [1.2, 2.6]},
 	"tv_caw": {"seconds": [2.4, 3.4], "notes": [0.0, 0.75]},
 	"tv_thwack": {"seconds": [0.2, 0.9]},
+	# The six old shared stings remade in K-TV's way (sound step 1): the shock's dun-dun-DUN as
+	# an orchestra hit, 삐뽀삐뽀's siren, a swish, 반짝's celesta, 딩동댕's xylophone, 뿅's pop, 냥.
+	"dun": {"seconds": [2.0, 3.2], "notes": [0.0, 0.28, 0.56]},
+	"siren": {"seconds": [1.6, 2.5]},
+	"whoosh": {"seconds": [0.5, 1.0], "noisy": true},
+	"sparkle": {"seconds": [1.5, 2.6], "notes": [0.0, 0.12, 0.24, 0.36]},
+	"ding": {"seconds": [1.0, 2.0], "notes": [0.0, 0.15, 0.3]},
+	"pop": {"seconds": [0.2, 0.6]},
+	"nyang": {"seconds": [0.6, 1.3]},
+	# The screens' sounds (SoundCues.SCREENS: the 3am screens, the desk's ratings line, the edit).
+	"screen_rung_up": {"seconds": [2.6, 4.4]},
+	"screen_drumroll": {"seconds": [1.6, 2.4], "noisy": true},
+	"screen_reveal": {"seconds": [1.4, 2.6]},
+	"screen_bump": {"seconds": [0.15, 0.5], "rising": true},
+	"screen_peak": {"seconds": [1.0, 2.2], "notes": [0.0, 0.12, 0.24]},
+	"screen_page": {"seconds": [0.3, 0.7], "noisy": true},
+	"screen_stamp": {"seconds": [0.15, 0.5]},
+	"screen_shutter": {"seconds": [0.15, 0.45]},
+	"screen_post": {"seconds": [0.2, 0.6], "notes": [0.0, 0.09]},
+	"screen_comment": {"seconds": [0.03, 0.2]},
+	"screen_tape": {"seconds": [0.15, 0.5]},
+	"screen_clock": {"seconds": [1.8, 2.6], "notes": [0.0, 0.5, 1.0, 1.5]},
+	"screen_pin": {"seconds": [0.08, 0.35]},
+	"screen_refused": {"seconds": [0.3, 0.7]},
 	# The PD's soundboard (SoundCues.SOUNDBOARD): boing remade as 띠용, and the sad trombone.
 	"boing": {"seconds": [0.6, 1.2], "rising": true},
 	"tv_trombone": {"seconds": [2.4, 3.4], "pitch": [[0.2, 196.0]], "notes": [0.0, 0.45, 0.9, 1.35]},
@@ -179,6 +203,112 @@ static func make(sound: String) -> PackedFloat32Array:
 			var smack := Synth.shaped(Synth.biquad(Synth.white(Synth.seconds(0.1), rng), "band", 1200.0, 0.8), [[0.0, 1.0], [0.1, 0.0]])
 			var body := Synth.shaped(Synth.sweep(160.0, 50.0, 0.3), [[0.0, 1.0], [0.3, 0.0]])
 			return Synth.clip(Synth.add(smack, body, 0.0, 1.0), 2.0)
+		"dun":  # 충격!: the dun-dun-DUN as an orchestra hit: brass and strings stabbing down, timpani, the last with a crash
+			var hits := PackedFloat32Array()
+			for k in 3:
+				var root := float([110.0, 103.8, 92.5][k])
+				var last := k == 2
+				var secs := 1.0 if last else 0.22
+				var stab := PackedFloat32Array()
+				for ratio in [1.0, 1.5, 2.0, 2.4]:  # (a root, its fifth, the octave and a minor third over it)
+					stab = Synth.add(stab, OpeningSounds._brass(root * ratio * 2.0, secs), 0.0, 0.35)
+					stab = Synth.add(stab, Synth.shaped(Synth.biquad(Synth.tone(root * ratio, secs, "saw"), "low", 1800.0), [[0.0, 1.0], [secs, 0.0]]), 0.0, 0.3)
+				var timp := Synth.add(Synth.shaped(Synth.sweep(root * 0.9, root * 0.5, 0.5), [[0.0, 1.0], [0.5, 0.0]]), Synth.shaped(Synth.noise_band(0.05, rng, 100.0, 1500.0), [[0.0, 1.0], [0.05, 0.0]]), 0.0, 0.5)
+				stab = Synth.add(stab, timp, 0.0, 1.2)
+				if last:
+					stab = Synth.add(stab, OpeningSounds._crash(rng), 0.0, 0.5)
+				hits = Synth.add(hits, Synth.faded(stab, 0.004, 0.05), k * 0.28, 1.0 if last else 0.7)
+			return Synth.reverb(Synth.clip(hits, 1.3), 0.4, 0.22)
+		"siren":  # 삐뽀삐뽀: a cartoon emergency, two tones high-low with the warble of a light spinning
+			var m := Synth.seconds(1.6)
+			var wail := PackedFloat32Array()
+			wail.resize(m)
+			var phase := 0.0
+			for i in m:
+				var t := float(i) / Synth.RATE
+				var f := (988.0 if int(t / 0.2) % 2 == 0 else 740.0) * (1.0 + 0.012 * sin(TAU * 11.0 * t))
+				phase += TAU * f / Synth.RATE
+				wail[i] = (Synth.wave_at(phase / TAU, "square") * 0.35 + sin(phase)) * minf(1.0, t / 0.02) * minf(1.0, (1.6 - t) / 0.15)
+			return Synth.reverb(Synth.biquad(wail, "low", 3500.0), 0.3, 0.15)
+		"whoosh":  # a swish across the screen: air rising and falling, a swoop under it
+			var m := Synth.seconds(0.7)
+			var air := Synth.white(m, rng)
+			var low := Synth.band(air, 300.0, 900.0)
+			var high := Synth.band(air, 1500.0, 6000.0)
+			for i in m:
+				var u := float(i) / m
+				air[i] = (low[i] * (1.0 - sin(PI * u)) + high[i] * sin(PI * u)) * pow(sin(PI * u), 1.5)
+			return Synth.add(air, Synth.shaped(Synth.sweep(300.0, 900.0, 0.6), [[0.0, 0.0], [0.35, 0.15], [0.6, 0.0]]), 0.05)
+		"sparkle":  # 반짝: a celesta running up, a shimmer of chimes ringing on
+			var run := Synth.sequence([["G6", 0.25], ["C7", 0.25], ["E7", 0.25], ["G7", 0.25], ["C8", 1.0]], 125.0, func(hz, _secs): return Synth.bell(minf(hz, 4186.0), 0.8, 4.0, 1.2, 5.0))
+			for k in 6:
+				run = Synth.add(run, Synth.bell(rng.randf_range(3000.0, 4400.0), 0.4, 2.0, 0.6, 9.0), 0.55 + k * 0.07, 0.25)
+			return Synth.reverb(run, 0.4, 0.2)
+		"ding":  # 딩동댕: the right answer on a xylophone, three bright notes rising
+			return Synth.reverb(Synth.sequence([["C6", 0.375], ["E6", 0.375], ["G6", 1.0]], 150.0, func(hz, _secs): return Synth.bell(hz, 0.9, 3.98, 0.8, 6.0)), 0.3, 0.15)
+		"pop":  # 뿅: a bubbly blip shooting up, with a mouth-pop on the front
+			var m := Synth.seconds(0.28)
+			var blip := PackedFloat32Array()
+			blip.resize(m)
+			var phase := 0.0
+			for i in m:
+				var t := float(i) / Synth.RATE
+				phase += TAU * (420.0 + 2400.0 * minf(1.0, t / 0.08)) / Synth.RATE
+				blip[i] = (sin(phase) + 0.2 * sin(phase * 2.0)) * minf(1.0, t / 0.004) * exp(-t * 14.0)
+			return Synth.add(blip, Synth.shaped(Synth.noise_band(0.012, rng, 500.0, 3000.0), [[0.0, 1.0], [0.012, 0.0]]), 0.0, 0.4)
+		"nyang":  # 냥!: a cartoon cat's "nya-ang", up and down, bright
+			var cry := Synth.voice(0.45, 620.0, 760.0, "i", "a", rng, 0.08, 1.45, 0.02)
+			var tail := Synth.voice(0.2, 760.0, 560.0, "a", "eu", rng, 0.08, 1.45, 0.0)
+			var meow := Synth.add(Synth.shaped(cry, [[0.0, 0.0], [0.04, 0.8], [0.45, 1.0]]), Synth.shaped(tail, [[0.0, 1.0], [0.2, 0.0]]), 0.42)
+			return Synth.reverb(meow, 0.2, 0.12)
+		"screen_rung_up":  # the show moving up a rung: the brass climbing, drums, a crash on the top
+			return OpeningSounds._fanfare([["G4", 0.5], ["C5", 0.5], ["E5", 0.5], ["G5", 0.5], ["C6", 0.5], ["E6", 0.5], [["C5", "E5", "G5", "C6"], 2.0]],
+				[["C3", 1.0], ["G2", 1.0], ["C3", 1.0], ["C3", 2.0]], true, rng)
+		"screen_drumroll":  # the ratings coming: a snare roll swelling
+			var roll := PackedFloat32Array()
+			var at := 0.0
+			while at < 1.7:
+				roll = Synth.add(roll, OpeningSounds._snare(rng), at, 0.25 + 0.6 * at / 1.7)
+				at += 0.045
+			return roll
+		"screen_reveal":  # ...and the reveal: a cymbal crash and a bright brass chord
+			var chord := PackedFloat32Array()
+			for hz in [261.6, 329.6, 392.0, 523.3]:
+				chord = Synth.add(chord, OpeningSounds._brass(hz, 1.0), 0.0, 0.3)
+			chord = Synth.add(chord, OpeningSounds._kick(), 0.0, 0.9)
+			return Synth.reverb(Synth.add(chord, OpeningSounds._crash(rng), 0.0, 0.6), 0.35, 0.15)
+		"screen_bump":  # the minute ratings ticking up: a rising blip
+			return Synth.shaped(Synth.sweep(700.0, 1400.0, 0.18, "triangle"), [[0.0, 0.0], [0.01, 1.0], [0.18, 0.0]])
+		"screen_peak":  # the night's peak so far: a bright chime, three notes up
+			return Synth.reverb(Synth.sequence([["E6", 0.25], ["G#6", 0.25], ["B6", 1.0]], 125.0, func(hz, _secs): return Synth.bell(hz, 0.8, 2.0, 1.2, 4.0)), 0.3, 0.15)
+		"screen_page":  # a diary page turning: paper sliding and settling
+			var swish := Synth.shaped(Synth.noise_band(0.35, rng, 900.0, 6000.0), [[0.0, 0.0], [0.12, 1.0], [0.3, 0.3], [0.35, 0.0]])
+			return Synth.add(swish, Synth.shaped(Synth.noise_band(0.05, rng, 200.0, 1200.0), [[0.0, 1.0], [0.05, 0.0]]), 0.32, 0.5)
+		"screen_stamp":  # the diary's stamp thunked down: a dull knock with the rubber's slap
+			var knock := Synth.shaped(Synth.sweep(140.0, 70.0, 0.18), [[0.0, 1.0], [0.18, 0.0]])
+			return Synth.add(knock, Synth.shaped(Synth.noise_band(0.03, rng, 300.0, 2500.0), [[0.0, 1.0], [0.03, 0.0]]), 0.0, 0.6)
+		"screen_shutter":  # a camera's click: a polaroid, a casting photo
+			return KitSounds.make("kit_shutter")
+		"screen_post":  # a post going up: a made-up app's two-note blip
+			return Synth.sequence([["A6", 0.25], ["E7", 0.5]], 170.0, func(hz, secs): return Synth.shaped(Synth.tone(hz, secs + 0.05), [[0.0, 0.0], [0.005, 1.0], [secs + 0.05, 0.0]]))
+		"screen_comment":  # a viewer's comment scrolling in: a soft tick
+			return Synth.shaped(Synth.add(Synth.tone(2400.0, 0.04), Synth.noise_band(0.02, rng, 2000.0, 6000.0), 0.0, 0.3), [[0.0, 1.0], [0.04, 0.0]])
+		"screen_tape":  # the edit suite's tape deck: a key pressed down and the transport's clunk
+			var key := Synth.shaped(Synth.noise_band(0.02, rng, 1500.0, 6000.0), [[0.0, 1.0], [0.02, 0.0]])
+			return Synth.add(key, Synth.shaped(Synth.sweep(220.0, 110.0, 0.12, "triangle"), [[0.0, 1.0], [0.12, 0.0]]), 0.05, 0.8)
+		"screen_clock":  # the edit waiting on the PD: a clock ticking, tick-tock
+			var ticks := PackedFloat32Array()
+			for k in 4:
+				ticks = Synth.add(ticks, Synth.shaped(Synth.add(Synth.tone(2200.0 if k % 2 == 0 else 1700.0, 0.03), Synth.noise_band(0.02, rng, 2000.0, 7000.0), 0.0, 0.4), [[0.0, 1.0], [0.03, 0.0]]), k * 0.5, 0.8)
+			ticks.resize(Synth.seconds(2.0))
+			return ticks
+		"screen_pin":  # a line pinned for the episode (or a write-in kept): a pin's click
+			return Synth.add(Synth.shaped(Synth.noise_band(0.015, rng, 2500.0, 8000.0), [[0.0, 1.0], [0.015, 0.0]]), Synth.bell(3200.0, 0.12, 1.5, 0.5, 30.0), 0.0, 0.5)
+		"screen_refused":  # a write-in the show won't air: a dull bup-bup, down
+			var bup := PackedFloat32Array()
+			for k in 2:
+				bup = Synth.add(bup, Synth.shaped(Synth.tone(220.0 - k * 40.0, 0.14, "square"), [[0.0, 0.0], [0.01, 0.6], [0.14, 0.0]]), k * 0.18)
+			return Synth.biquad(bup, "low", 1500.0)
 		"boing":  # 띠용 (ttiyong): a doorstop spring twanged, rising and wobbling as it rings
 			var m := Synth.seconds(0.9)
 			var spring := PackedFloat32Array()

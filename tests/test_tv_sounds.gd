@@ -65,3 +65,29 @@ func test_the_soundboards_sounds() -> void:
 		assert_float(float(notes[k - 1]) / float(notes[k])).is_equal_approx(pow(2.0, 1.0 / 12.0), 0.01)
 	var horn := TvSounds.make("tv_trombone")
 	assert_float(Synth.pitch_of(horn, 1.5)).is_equal_approx(164.8, 164.8 * 0.05)
+
+
+## The screens' sounds (SoundCues.SCREENS): each a known Effects sound, outside the pecking
+## order (never dropped); played from any screen through the tent's Ambience (Ambience.screen),
+## nothing without one; each logged and counted.
+func test_the_screens_have_their_sounds() -> void:
+	for sound in SoundCues.SCREENS:
+		assert_bool(Ambience.STINGS.has(sound)).override_failure_message("%s has no level" % sound).is_true()
+		assert_bool(SoundList.used_by(sound).size() > 0).is_true()
+		if str(sound).begins_with("screen_"):
+			assert_int(int(SoundCues.MIX[sound]["rank"])).is_equal(0)
+	var was := Ambience.current
+	Ambience.current = null
+	Ambience.screen("screen_page", "nothing to play it")  # (no tent: nothing, and no error)
+	var ambience: Ambience = auto_free(Ambience.new())
+	add_child(ambience)
+	assert_object(Ambience.current).is_same(ambience)
+	Ambience.screen("screen_page", "a page turned")
+	Ambience.screen("screen_stamp", "the stamp", 0.1)
+	Ambience.screen("screen_stamp", "the stamp again", 0.2)  # (rank 0: never dropped as a repeat)
+	await await_millis(450)
+	assert_int(int(ambience.counts["played"]["screen_page"])).is_equal(1)
+	assert_int(int(ambience.counts["played"]["screen_stamp"])).is_equal(2)
+	remove_child(ambience)
+	assert_object(Ambience.current).is_null()
+	Ambience.current = was

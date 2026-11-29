@@ -8,6 +8,7 @@ const CardSounds = preload("res://scripts/sound/card_sounds.gd")
 const Plants = preload("res://scripts/rules/plants.gd")
 const SoundList = preload("res://scripts/sound/sound_list.gd")
 const Synth = preload("res://scripts/sound/synth.gd")
+const Tunes = preload("res://scripts/sound/tunes.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 const NightStats = preload("res://scripts/bar/night_stats.gd")
 
@@ -67,7 +68,61 @@ func test_a_card_played_is_heard() -> void:
 	assert_int(int(played["card_phone"])).is_equal(1)
 	assert_int(int(played["sponsor_banjjak"])).is_equal(1)
 	var log_text := "\n".join(PackedStringArray(lines))
-	assert_str(log_text).contains("card_slap (the phone card slapped down)").contains("tent: card_phone (the phone card) in 0.").contains("tent: sponsor_banjjak (the ppl card)")
+	assert_str(log_text).contains("card_slap (the phone card slapped down)").contains("tent: card_phone (the phone card, ring 1) in 0.").contains("tent: sponsor_banjjak (the ppl card)")
+
+
+## The phone card rings until their line picks it up (a ring every couple of seconds, at
+## most eight, then it rings out); the clack when answered, only by whoever it's ringing for.
+## Logged and counted, and in the night stats' Sound line.
+func test_the_phone_rings_until_answered() -> void:
+	assert_bool(CardSounds.rings_again(0)).is_true()
+	assert_bool(CardSounds.rings_again(CardSounds.MOST_RINGS - 1)).is_true()
+	assert_bool(CardSounds.rings_again(CardSounds.MOST_RINGS)).is_false()
+	var was_file = DebugLog._file
+	var was_waiting: Array = DebugLog._waiting
+	DebugLog._file = null
+	DebugLog._waiting = []
+	var ambience: Ambience = auto_free(Ambience.new())
+	add_child(ambience)
+	ambience.event("plant_played", {"card": "phone", "name": "Ji-yoon", "what": ""})
+	assert_str(ambience.ringing).is_equal("Ji-yoon")
+	ambience.answer_phone("Min-ho")  # (not their phone)
+	assert_str(ambience.ringing).is_equal("Ji-yoon")
+	await await_millis(300)
+	ambience.answer_phone("Ji-yoon")
+	assert_str(ambience.ringing).is_equal("")
+	await await_millis(int(CardSounds.RING_EVERY * 1000.0) + 300)  # (no second ring once it's answered)
+	var lines: Array = DebugLog._waiting.filter(func(line): return str(line).contains("  Sound: ")).map(func(line): return str(line))
+	DebugLog._file = was_file
+	DebugLog._waiting = was_waiting
+	var phone: Dictionary = ambience.counts["phone"]
+	assert_int(int(phone["calls"])).is_equal(1)
+	assert_int(int(phone["rings"])).is_equal(1)
+	assert_int(int(phone["answered"])).is_equal(1)
+	assert_int(int(ambience.counts["played"][CardSounds.ANSWER])).is_equal(1)
+	assert_str("\n".join(PackedStringArray(lines))).contains("the phone ringing for Ji-yoon, until they answer").contains("Ji-yoon answered the phone")
+	var stats := NightStats.new()
+	stats.sound = {"played": {}, "phone": {"calls": 2, "rings": 9, "answered": 1, "rang_out": 1}, "noraebang": 1}
+	assert_str(stats.sound_text()).contains("the phone: 2 calls, 9 rings, answered 1, rang out 1").contains("the noraebang's door 1")
+
+
+## The noraebang card: its door across the street opening three times through the moment,
+## Doraji's lines one after another, louder each time; each logged and counted.
+func test_the_noraebang_gets_louder() -> void:
+	var doors: Array = CardSounds.NORAEBANG_DOORS
+	assert_int(doors.size()).is_equal(3)
+	for k in range(1, doors.size()):
+		assert_float(CardSounds.SOUNDS[doors[k][0]]).is_greater(float(CardSounds.SOUNDS[doors[k - 1][0]]))
+		assert_float(float(doors[k][1])).is_greater(float(doors[k - 1][1]))
+	assert_float(Tunes.beats(CardSounds.song_part(0))).is_equal(12.0)
+	assert_float(Tunes.beats(CardSounds.song_part(1))).is_equal(12.0)
+	assert_float(Tunes.beats(CardSounds.song_part(2))).is_equal(12.0)
+	var ambience: Ambience = auto_free(Ambience.new())
+	add_child(ambience)
+	ambience.event("plant_played", {"card": "noraebang", "name": "", "what": "an old ballad"})
+	assert_int(int(ambience.counts["noraebang"])).is_equal(1)
+	for door in doors:
+		assert_int(int(ambience.counts["played"][door[0]])).is_equal(1)
 
 
 ## The power card: the hum and sizzle cut dead while it's dark (not faded), the rest carrying

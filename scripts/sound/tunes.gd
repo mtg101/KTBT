@@ -39,6 +39,16 @@ const TUNES := {
 		"about": "Doraji taryeong, the bellflower folk song from Eunyul in Hwanghae Province (traditional: no known composer), its two verses and its eheyo refrain on a plucked gayageum with a soft flute over a low drone: a cosy moment, a regular back."},
 	"william_tell": {"title": "The William Tell overture's finale", "mood": "triumphant", "level": -5.0,  # (as loud as the others by its rms: -15.2dB made)
 		"about": "The finale of Rossini's William Tell overture (1829): the trumpet call, the galloping, then the galop on brass over a galloping bass, low and then an octave up: a win, the ratings' peak."},
+	"fate": {"title": "Beethoven's Fifth", "mood": "shock", "level": -4.5,
+		"about": "The opening of Beethoven's Fifth Symphony (1808): da-da-da-DUM on the strings in unison, held, and again a step down, then passed up through the strings and slammed out again with the timpani: a bombshell, the truth coming out."},
+	"fur_elise": {"title": "Für Elise", "mood": "wistful", "level": -7.0,
+		"about": "Für Elise (Beethoven's Bagatelle in A minor, about 1810): its rocking E and D-sharp and the phrase falling to A, twice, on a soft piano over the left hand's broken chords: an old flame, thinking back."},
+	"nachtmusik": {"title": "Eine kleine Nachtmusik", "mood": "posh", "level": -6.0,
+		"about": "The opening of Mozart's Eine kleine Nachtmusik (1787): the rocket up the G chord and its answer on D, on bright strings: someone rich walking in, putting on airs."},
+	"bridal_chorus": {"title": "The Bridal Chorus", "mood": "romance", "level": -7.0,
+		"about": "The Bridal Chorus from Wagner's Lohengrin (1850), \"Here comes the bride\": its two phrases on a soft organ over held strings, a last chord: a proposal, a couple everyone's rooting for."},
+	"turkish_march": {"title": "The Turkish March", "mood": "comic", "level": -1.0,
+		"about": "Mozart's Rondo alla turca (the Turkish March, from his Sonata K. 331, 1784): the turning sixteenths climbing, on a bright harpsichord-like pluck over an oom-pah bass: a comic scramble, someone making a fool of themselves."},
 }
 
 ## What each should measure as a WAV (tools/check_sounds.py, as KitSounds.EXPECT).
@@ -56,7 +66,78 @@ const EXPECT := {
 	"danse_macabre": {"seconds": [26.5, 29.5]},
 	"doraji": {"seconds": [40.0, 43.0]},
 	"william_tell": {"seconds": [24.0, 27.0]},
+	"fate": {"seconds": [8.0, 11.0], "notes": [0.14, 0.28, 0.42]},
+	"fur_elise": {"seconds": [9.5, 13.0]},
+	"nachtmusik": {"seconds": [7.5, 10.5]},
+	"bridal_chorus": {"seconds": [10.0, 13.5]},
+	"turkish_march": {"seconds": [8.5, 11.5]},
 }
+
+## Beethoven's Fifth, the opening, in C minor (2/4, Allegro con brio), in eighths at 216 a
+## quarter: the motif, held (the fermata), a step down and held longer; then passed up (the
+## second violins, the violas, the first violins); then the motif again, the orchestra's chord.
+const FATE_TEMPO := 216.0
+const FATE := [
+	["-", 0.5], ["G4", 0.5], ["G4", 0.5], ["G4", 0.5], ["Eb4", 4.0],
+	["-", 0.5], ["F4", 0.5], ["F4", 0.5], ["F4", 0.5], ["D4", 5.0],
+	["-", 0.5], ["G4", 0.5], ["G4", 0.5], ["G4", 0.5], ["Eb4", 1.0],
+	["-", 0.5], ["Ab4", 0.5], ["Ab4", 0.5], ["Ab4", 0.5], ["G4", 1.0],
+	["-", 0.5], ["Eb5", 0.5], ["Eb5", 0.5], ["Eb5", 0.5], ["C5", 2.0],
+	["-", 0.5], ["G4", 0.5], ["G4", 0.5], ["G4", 0.5], [["C4", "Eb4", "G4", "C5"], 4.0],
+]
+## Für Elise, in A minor (3/8, poco moto), in sixteenths at 300 a minute: the pickup, then the
+## first phrase twice (its second ending falling home to A).
+const ELISE_TEMPO := 300.0
+const ELISE := [
+	["E5", 1.0], ["D#5", 1.0],
+	["E5", 1.0], ["D#5", 1.0], ["E5", 1.0], ["B4", 1.0], ["D5", 1.0], ["C5", 1.0],
+	["A4", 2.0], ["-", 1.0], ["C4", 1.0], ["E4", 1.0], ["A4", 1.0],
+	["B4", 2.0], ["-", 1.0], ["E4", 1.0], ["G#4", 1.0], ["B4", 1.0],
+	["C5", 2.0], ["-", 1.0], ["E4", 1.0], ["E5", 1.0], ["D#5", 1.0],
+	["E5", 1.0], ["D#5", 1.0], ["E5", 1.0], ["B4", 1.0], ["D5", 1.0], ["C5", 1.0],
+	["A4", 2.0], ["-", 1.0], ["C4", 1.0], ["E4", 1.0], ["A4", 1.0],
+	["B4", 2.0], ["-", 1.0], ["E4", 1.0], ["C5", 1.0], ["B4", 1.0],
+	["A4", 6.0],
+]
+## The left hand under it: a bar of three sixteenths up from the bass, a bar each (A minor, E, A minor...).
+const ELISE_LEFT := [["-", 2.0], ["-", 6.0], ["A2", 1.0], ["E3", 1.0], ["A3", 1.0], ["-", 3.0], ["E2", 1.0], ["E3", 1.0], ["G#3", 1.0], ["-", 3.0],
+	["A2", 1.0], ["E3", 1.0], ["A3", 1.0], ["-", 3.0], ["-", 6.0], ["A2", 1.0], ["E3", 1.0], ["A3", 1.0], ["-", 3.0], ["E2", 1.0], ["E3", 1.0], ["G#3", 1.0], ["-", 3.0],
+	[["A2", "E3", "A3"], 6.0]]
+## Eine kleine Nachtmusik, the opening, in G (4/4, Allegro), in quarters at 140: the rocket up
+## the G chord and its answer on D, and the last chord.
+const NACHT_TEMPO := 140.0
+const NACHT := [
+	["G4", 1.0], ["-", 0.5], ["D4", 0.5], ["G4", 1.0], ["-", 0.5], ["D4", 0.5],
+	["G4", 0.5], ["D4", 0.5], ["G4", 0.5], ["B4", 0.5], ["D5", 1.0], ["-", 1.0],
+	["C5", 1.0], ["-", 0.5], ["A4", 0.5], ["C5", 1.0], ["-", 0.5], ["A4", 0.5],
+	["C5", 0.5], ["A4", 0.5], ["F#4", 0.5], ["A4", 0.5], ["D4", 1.0], ["-", 1.0],
+	[["G3", "B3", "D4", "G4"], 2.0],
+]
+const NACHT_BASS := [["G2", 4.0], ["G2", 4.0], ["D2", 4.0], ["D2", 4.0], ["G2", 2.0]]
+## The Bridal Chorus ("Here comes the bride"), in F (4/4), at 66: its two phrases and the chord.
+const BRIDAL_TEMPO := 66.0
+const BRIDAL := [
+	["C4", 1.0], ["F4", 0.75], ["F4", 0.25], ["F4", 2.0],
+	["C4", 1.0], ["G4", 0.75], ["E4", 0.25], ["F4", 2.0],
+	[["F3", "A3", "C4", "F4"], 3.0],
+]
+const BRIDAL_CHORDS := [[["F2", "C3", "A3"], 4.0], [["C3", "E3", "Bb3"], 2.0], [["F2", "C3", "A3"], 2.0], [["F2", "C3"], 3.0]]
+## The Turkish March (Rondo alla turca), in A minor (2/4, Allegretto), in quarters at 120: the
+## turn up from B, from D, from F, the run, the high C, the falling turns home to E.
+const TURKISH_TEMPO := 120.0
+const TURKISH := [
+	["B4", 0.25], ["A4", 0.25], ["G#4", 0.25], ["A4", 0.25],
+	["C5", 0.5], ["-", 0.5], ["D5", 0.25], ["C5", 0.25], ["B4", 0.25], ["C5", 0.25],
+	["E5", 0.5], ["-", 0.5], ["F5", 0.25], ["E5", 0.25], ["D#5", 0.25], ["E5", 0.25],
+	["B5", 0.25], ["A5", 0.25], ["G#5", 0.25], ["A5", 0.25], ["B5", 0.25], ["A5", 0.25], ["G#5", 0.25], ["A5", 0.25],
+	["C6", 1.0], ["A5", 0.5], ["C6", 0.5],
+	["B5", 0.5], ["A5", 0.5], ["G5", 0.5], ["A5", 0.5],
+	["B5", 0.5], ["A5", 0.5], ["G5", 0.5], ["A5", 0.5],
+	["B5", 0.5], ["A5", 0.5], ["G5", 0.5], ["F#5", 0.5],
+	["E5", 1.0], ["-", 1.0],
+]
+## Its oom-pah bass, a bar (two beats) each after the pickup: the root, then the chord.
+const TURKISH_BASS := ["A2", "A2", "A2", "A2", "A2", "E2", "E2", "E2"]
 
 ## Happy Birthday in C, 3/4: the pickup, then eight bars.
 const BIRTHDAY_TEMPO := 112.0
@@ -323,6 +404,16 @@ static func make(tune: String) -> AudioStreamWAV:
 			out = _william_tell(rng)
 		"doraji":
 			out = _doraji(rng)
+		"fate":
+			out = _fate(rng)
+		"fur_elise":
+			out = _fur_elise()
+		"nachtmusik":
+			out = _nachtmusik()
+		"bridal_chorus":
+			out = _bridal_chorus()
+		"turkish_march":
+			out = _turkish_march(rng)
 		_:
 			return null
 	return Synth.finish(Synth.faded(out, 0.005, 0.4), false)
@@ -381,6 +472,16 @@ static func seconds_of(tune: String) -> float:
 			return beats(tell_notes()) * 60.0 / TELL_TEMPO
 		"doraji":
 			return beats(DORAJI) * 60.0 / DORAJI_TEMPO
+		"fate":
+			return beats(FATE) * 60.0 / FATE_TEMPO
+		"fur_elise":
+			return beats(ELISE) * 60.0 / ELISE_TEMPO
+		"nachtmusik":
+			return beats(NACHT) * 60.0 / NACHT_TEMPO
+		"bridal_chorus":
+			return beats(BRIDAL) * 60.0 / BRIDAL_TEMPO
+		"turkish_march":
+			return beats(TURKISH) * 60.0 / TURKISH_TEMPO
 	return 0.0
 
 
@@ -652,6 +753,53 @@ static func _doraji(rng: RandomNumberGenerator) -> PackedFloat32Array:
 	out = Synth.add(out, drone, 0.0, 0.12)
 	out = Synth.add(out, drums, 0.0, 0.3)
 	return Synth.reverb(out, 0.5, 0.16)
+
+
+## Beethoven's Fifth: the motif on the strings in unison, doubled an octave down, a timpani on
+## each held note and under the last chord.
+static func _fate(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var high := Synth.sequence(FATE, FATE_TEMPO, func(hz, secs): return _strings(hz, secs))
+	var low := Synth.sequence(FATE, FATE_TEMPO, func(hz, secs): return _strings(hz * 0.5, secs))
+	var out := Synth.low(Synth.add(Synth.scale(high, 0.5), low, 0.0, 0.4), 2600.0)
+	var beat := 60.0 / FATE_TEMPO
+	var at := 0.0
+	for each in FATE:
+		if float(each[1]) >= 2.0:  # (the held notes: the timpani under them)
+			out = Synth.add(out, _timpani(Synth.note_hz("C2" if each[0] is Array else "G2"), rng), at * beat, 0.5)
+		at += float(each[1])
+	return Synth.reverb(out, 0.6, 0.2)
+
+
+## Für Elise: the melody on a soft piano, the left hand's broken chords under it.
+static func _fur_elise() -> PackedFloat32Array:
+	var right := Synth.sequence(ELISE, ELISE_TEMPO, func(hz, secs): return _piano(hz, secs, 1.6 if secs < 1.0 else 3.0))
+	var left := Synth.low(Synth.sequence(ELISE_LEFT, ELISE_TEMPO, func(hz, secs): return _piano(hz, secs, 1.2 if secs < 1.0 else 3.0)), 2000.0)
+	return Synth.reverb(Synth.add(Synth.scale(right, 0.6), left, 0.0, 0.35), 0.6, 0.2)
+
+
+## Eine kleine Nachtmusik: bright violins over a held bass.
+static func _nachtmusik() -> PackedFloat32Array:
+	var violins := Synth.low(Synth.sequence(NACHT, NACHT_TEMPO, func(hz, secs): return _violin(hz, secs)), 3400.0)
+	var bass := Synth.low(Synth.sequence(NACHT_BASS, NACHT_TEMPO, func(hz, secs): return _strings(hz, secs)), 900.0)
+	return Synth.reverb(Synth.add(Synth.scale(violins, 0.6), bass, 0.0, 0.25), 0.45, 0.16)
+
+
+## The Bridal Chorus: a soft organ (a horn's voice, held) over held strings.
+static func _bridal_chorus() -> PackedFloat32Array:
+	var organ := Synth.sequence(BRIDAL, BRIDAL_TEMPO, func(hz, secs): return _horn(hz, secs))
+	var under := Synth.low(Synth.sequence(BRIDAL_CHORDS, BRIDAL_TEMPO, func(hz, secs): return _strings(hz, secs)), 1200.0)
+	return Synth.reverb(Synth.add(Synth.scale(organ, 0.55), under, 0.0, 0.3), 0.75, 0.25)
+
+
+## The Turkish March: a bright pluck, a little like a harpsichord, over an oom-pah bass.
+static func _turkish_march(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var tune := Synth.sequence(TURKISH, TURKISH_TEMPO, func(hz, secs): return Synth.pluck(hz, minf(secs + 0.25, 0.8), rng, 0.8, 0.993))
+	var bass := [["-", 1.0]]  # (the pickup)
+	for root in TURKISH_BASS:
+		bass.append([root, 1.0])
+		bass.append([[_octave_up(root), _octave_up(_octave_up(root))], 1.0, 0.6])
+	var oompah := Synth.sequence(bass, TURKISH_TEMPO, func(hz, secs): return Synth.pluck(hz, minf(secs, 0.5), rng, 0.4, 0.99))
+	return Synth.reverb(Synth.add(Synth.scale(tune, 0.6), oompah, 0.0, 0.35), 0.35, 0.12)
 
 
 ## The William Tell finale: the call on a horn, the gallop and the galop on brass (doubled an

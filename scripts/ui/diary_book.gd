@@ -74,6 +74,7 @@ func open(entries: Array, whose: String, night: int = -1, bar_id: String = "") -
 	for k in _entries.size():
 		if int(_entries[k].get("night", 0)) == night:
 			_at = k
+	Ambience.screen("screen_page", "the diary book opened")
 	_show_page()
 
 
@@ -92,7 +93,10 @@ func showing_night() -> int:
 
 
 func _flip(by: int) -> void:
+	var was := _at
 	_at = clampi(_at + by, 0, maxi(0, _entries.size() - 1))
+	if _at != was:
+		Ambience.screen("screen_page", "the diary book: a page turned")
 	_show_page()
 
 

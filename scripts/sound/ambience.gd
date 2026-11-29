@@ -14,6 +14,7 @@ const KitSounds = preload("res://scripts/sound/kit_sounds.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const OpeningSounds = preload("res://scripts/sound/opening_sounds.gd")
 const CardSounds = preload("res://scripts/sound/card_sounds.gd")
+const NightSounds = preload("res://scripts/sound/night_sounds.gd")
 const TvSounds = preload("res://scripts/sound/tv_sounds.gd")
 const Synth = preload("res://scripts/sound/synth.gd")
 
@@ -29,12 +30,12 @@ const BUS := "Ambience"
 const EFFECTS_BUS := "Effects"  # the TV's stings, the reactions and the desk's clicks (the Effects slider)
 ## Each loop's loudness when fully up, and each one-off's (dB).
 const LOOPS := {"hum": -20.0, "drizzle": -16.0, "rain": -11.0, "wind": -17.0, "simmer": -32.0,
-	"sizzle": -21.0, "murmur": -23.0, "cicadas": -27.0}
+	"sizzle": -21.0, "murmur": -23.0, "cicadas": -27.0, "runoff": -21.0, "hush": -27.0}
 const SOUNDS := {"car": -17.0, "truck": -15.0, "scooter": -19.0, "subway": -19.0, "clink": -15.0,
 	"pour": -22.0, "scrape": -19.0, "cash": -17.0, "meow": -17.0}
 ## The Effects sounds (the TV captions' stings, Captions.CAPTION_STINGS; the reactions'; the
 ## desk's click), louder than the scene, never muffled; how they're mixed is SoundCues.MIX.
-const STINGS := {"siren": -13.0, "whoosh": -14.0, "ding": -12.0, "sparkle": -14.0, "nyang": -11.0, "pop": -12.0,
+const STINGS := {"siren": -16.0, "whoosh": -14.0, "ding": -12.0, "sparkle": -14.0, "nyang": -11.0, "pop": -12.0,
 	"dun": -10.0, "sad": -13.0, "boing": -12.0, "thunder": -8.0, "click": -20.0,
 	"theme": -11.0, "bumper": -11.0, "card_slap": -15.0,
 	# The TV pops (TvSounds): the captions' own stings, and the reactions'.
@@ -44,10 +45,15 @@ const STINGS := {"siren": -13.0, "whoosh": -14.0, "ding": -12.0, "sparkle": -14.
 	"tv_coins": -14.0, "tv_claps": -13.0, "tv_owl": -13.0, "tv_lonely": -13.0, "tv_cheers": -14.0,
 	"tv_cap": -13.0, "tv_slaps": -13.0, "tv_titanic": -13.0, "tv_tick": -14.0,
 	"tv_dugeun": -11.0, "tv_harp": -12.0, "tv_caw": -12.0, "tv_thwack": -11.0,
-	"tv_trombone": -14.0}  # (the desk's card slapped down: CardSounds)  # (the show's theme and its bumper: OpeningSounds)
+	"tv_trombone": -14.0,
+	# The screens' sounds (TvSounds, SoundCues.SCREENS).
+	"screen_rung_up": -11.0, "screen_drumroll": -14.0, "screen_reveal": -9.0, "screen_bump": -20.0, "screen_peak": -15.0,
+	"screen_page": -16.0, "screen_stamp": -12.0, "screen_shutter": -15.0, "screen_post": -18.0, "screen_comment": -22.0,
+	"screen_tape": -15.0, "screen_clock": -17.0, "screen_pin": -15.0, "screen_refused": -18.0}  # (the desk's card slapped down: CardSounds)  # (the show's theme and its bumper: OpeningSounds)
 const FADE_PER_SECOND := 0.5  # how fast a loop moves to its new level
 const LAST_TRAIN := 24 * 60 + 60  # no subway rumbling under the street after 1am
 
+static var current: Ambience = null  # the one in the tent now (so a screen can play its sound: screen)
 static var _made: Dictionary = {}  # name -> AudioStreamWAV, made once per run
 
 var enabled := true  # the Sound toggle
@@ -64,6 +70,8 @@ var opening: Dictionary = {}
 var power_out := false
 const DARK_LOOPS := ["hum", "sizzle"]
 var _opening_run := 0
+var ringing := ""  # whose phone's ringing (the phone card), "" for none
+var _phone_call := 0  # (a new call, or an answer, stops the last one's rings)
 var _playing: Array = []  # the Effects sounds still sounding: {"sound", "rank", "at", "until", "player"}
 var _last_at: Dictionary = {}  # each Effects sound's last start (real seconds)
 var _duck_until := -INF  # the tent and music are down until then (real seconds)...
@@ -74,7 +82,9 @@ var _level: Dictionary = {}  # layer -> how far up it is now (0 to 1)
 var _target: Dictionary = {}  # layer -> how far up it should be
 var _busy := 0.5  # how busy the street is (0 to 1)
 var _minutes := 18 * 60
-var _next := {"car": 3.0, "scooter": 20.0, "subway": 40.0}  # real seconds until each comes by
+var _next := {"car": 3.0, "scooter": 20.0, "subway": 40.0, "tarp_flap": 25.0, "passersby": 30.0}  # real seconds until each comes by
+var _weather := ""  # tonight's (a NightRules.weather_kind): the umbrellas, the tarp's flap
+var _open := false  # the night's running (the passers-by)
 
 
 func _ready() -> void:
@@ -90,7 +100,13 @@ func _ready() -> void:
 	_build()
 
 
+func _enter_tree() -> void:
+	current = self
+
+
 func _exit_tree() -> void:
+	if current == self:
+		current = null
 	if make_sound:
 		AudioServer.set_bus_volume_db(Cues.under_bus(), 0.0)  # (never left ducked)
 
@@ -184,6 +200,8 @@ static func save_enabled(on: bool) -> void:
 func set_scene(scene: Dictionary) -> void:
 	_target = mix(scene)
 	_minutes = int(scene.get("minutes", _minutes))
+	_weather = str(scene.get("weather", _weather))
+	_open = bool(scene.get("open", _open))
 	_busy = clampf(NightRules.arrivals_per_hour(_minutes) / 4.0, 0.0, 1.0)
 	if make_sound:
 		AudioServer.set_bus_effect_enabled(_bus(), 0, muffled(str(scene.get("weather", ""))))
@@ -214,6 +232,13 @@ static func mix(scene: Dictionary) -> Dictionary:
 			levels["wind"] = 0.25
 		"muggy":
 			levels["cicadas"] = 1.0
+	match weather:  # (the rain running off the tarp's edge; snow's hush)
+		"rain":
+			levels["runoff"] = 1.0
+		"drizzle":
+			levels["runoff"] = 0.3
+		"snow":
+			levels["hush"] = 1.0
 	return levels
 
 
@@ -317,13 +342,29 @@ func cue(sound: String, pitch: float = 1.0, delay: float = 0.0, why: String = ""
 	player.play()
 
 
+## A screen's sound (SoundCues.SCREENS: the 3am screens, the desk's ratings line, the edit),
+## from anywhere: played by the tent's Ambience if there is one (none: nothing, as in a test of
+## the screen alone). delay: real seconds from now.
+static func screen(sound: String, why: String, delay: float = 0.0) -> void:
+	if current != null and is_instance_valid(current) and current.is_inside_tree():
+		current._screen(sound, why, delay)
+
+
+func _screen(sound: String, why: String, delay: float) -> void:
+	if delay > 0.0:
+		await get_tree().create_timer(delay).timeout
+		if not is_inside_tree():
+			return
+	cue(sound, 1.0, 0.0, why)
+
+
 ## A one-off in the tent (Ambience.SOUNDS, or the opening's: OpeningSounds.SOUNDS).
 static func is_tent_sound(sound: String) -> bool:
-	return SOUNDS.has(sound) or OpeningSounds.SOUNDS.has(sound) or CardSounds.SOUNDS.has(sound)
+	return SOUNDS.has(sound) or OpeningSounds.SOUNDS.has(sound) or CardSounds.SOUNDS.has(sound) or NightSounds.SOUNDS.has(sound)
 
 
 static func tent_level(sound: String) -> float:
-	return float(SOUNDS.get(sound, OpeningSounds.SOUNDS.get(sound, CardSounds.SOUNDS.get(sound, -18.0))))
+	return float(SOUNDS.get(sound, OpeningSounds.SOUNDS.get(sound, CardSounds.SOUNDS.get(sound, NightSounds.SOUNDS.get(sound, -18.0)))))
 
 
 ## Opening the bar in sound, under the loading screen (OpeningSounds.scene): each of its sounds
@@ -370,6 +411,13 @@ func power_cut(out: bool) -> void:
 	cue(CardSounds.POWER_BACK, 1.0, 0.6, "the fridge back on")
 
 
+## 3am, closing up: the stools stacked and the tarp coming down. Counted (counts["closed_up"]).
+func close_up() -> void:
+	counts["closed_up"] = int(counts.get("closed_up", 0)) + 1
+	cue("stools_stacked", 1.0, 0.0, "closing up: the stools stacked")
+	cue("tarp_down", 1.0, 1.6, "closing up: the tarp coming down")
+
+
 ## The loading screen's gone: the rest of the opening isn't heard.
 func stop_opening() -> void:
 	if not opening.is_empty() and int(opening["played"]) < OpeningSounds.scene(opening["scene"] == "reopening").size():
@@ -395,11 +443,67 @@ func event(kind: String, facts: Dictionary = {}, _about: Variant = null, _spot: 
 		var card := str(facts.get("card", ""))
 		cue(CardSounds.DESK, 1.0, 0.0, "the %s card slapped down" % card.replace("_", " "))
 		var own := Cues.card_sound(card, str(facts.get("what", "")))
-		if own != "":
+		if card == "phone":
+			ring_phone(str(facts.get("name", "")))
+		elif card == "noraebang":
+			noraebang_doors()
+		elif own != "":
 			cue(own, 1.0, 0.15, "the %s card" % card.replace("_", " "))
+	if kind == "arrived" and NightSounds.WET.has(_weather):  # (in the wet: their umbrella shaken off at the tarp)
+		cue("umbrella", 1.0, 0.9, "an umbrella shaken off")
 	for each in Cues.EVENTS.get(kind, []):
 		if not each.has("chance") or randf() < float(each["chance"]):
 			cue(str(each["sound"]), float(each.get("pitch", 1.0)), float(each.get("delay", 0.0)), kind)
+
+
+## The phone card: ringing (CardSounds.RING_EVERY apart) until their line picks it up
+## (answer_phone), or it rings out after CardSounds.MOST_RINGS. One phone at a time (a new
+## one hangs the last up). Counted in counts["phone"] {"calls", "rings", "answered", "rang_out"}.
+func ring_phone(who: String) -> void:
+	_phone_call += 1
+	var mine := _phone_call
+	ringing = who if who != "" else "someone"
+	_count_phone("calls")
+	DebugLog.say("Sound", "the phone ringing for %s, until they answer" % ringing)
+	var rings := 0
+	while mine == _phone_call and CardSounds.rings_again(rings):
+		rings += 1
+		_count_phone("rings")
+		cue("card_phone", 1.0, 0.15 if rings == 1 else 0.0, "the phone card, ring %d" % rings)
+		await get_tree().create_timer(CardSounds.RING_EVERY).timeout
+		if not is_inside_tree():
+			return
+	if mine == _phone_call:
+		_count_phone("rang_out")
+		DebugLog.say("Sound", "the phone rang out after %d rings: %s never picked up" % [rings, ringing])
+		ringing = ""
+
+
+## Their line on the phone card's been said: the phone picked up, the ringing stops.
+func answer_phone(who: String) -> void:
+	if ringing == "" or (who != ringing and ringing != "someone"):
+		return
+	_phone_call += 1
+	_count_phone("answered")
+	DebugLog.say("Sound", "%s answered the phone" % ringing)
+	ringing = ""
+	cue(CardSounds.ANSWER, 1.0, 0.0, "the phone answered")
+
+
+func _count_phone(what: String) -> void:
+	if not counts.has("phone"):
+		counts["phone"] = {}
+	counts["phone"][what] = int(counts["phone"].get(what, 0)) + 1
+
+
+## The noraebang card: the booth's door across the street opening a few times through the
+## moment, the song louder each time (CardSounds.NORAEBANG_DOORS). Counted in counts["noraebang"].
+func noraebang_doors() -> void:
+	counts["noraebang"] = int(counts.get("noraebang", 0)) + 1
+	DebugLog.say("Sound", "the noraebang's door opening %d times over %.0fs, louder each time" % [CardSounds.NORAEBANG_DOORS.size(), float(CardSounds.NORAEBANG_DOORS[-1][1])])
+	for k in CardSounds.NORAEBANG_DOORS.size():
+		var door: Array = CardSounds.NORAEBANG_DOORS[k]
+		cue(str(door[0]), 1.0, 0.15 + float(door[1]), "the noraebang card, its door opening (%d of %d)" % [k + 1, CardSounds.NORAEBANG_DOORS.size()])
 
 
 func _count_played(sound: String, heard: bool) -> void:
@@ -438,6 +542,14 @@ func _process(delta: float) -> void:
 				if _minutes < LAST_TRAIN:
 					play("subway")
 				_next[sound] = randf_range(70.0, 140.0)
+			"tarp_flap":  # (the wind catching the tarp, now and then: logged and counted, as the counter's sounds)
+				if NightSounds.WINDY.has(_weather):
+					cue("tarp_flap", randf_range(0.9, 1.1), 0.0, "the wind catching the tarp")
+				_next[sound] = randf_range(25.0, 60.0)
+			"passersby":  # (people going by talking, more when the street's busy)
+				if _open:
+					cue("passersby", randf_range(0.9, 1.1), 0.0, "people going by, talking")
+				_next[sound] = traffic_gap(_busy, randf()) * 4.0
 
 
 ## The Ambience bus: everything plays through it, so the toggle mutes it, and its low-pass
@@ -490,7 +602,7 @@ func _build() -> void:
 		_loops[layer] = player
 		_level[layer] = 0.0
 	_built = true
-	for sound in CardSounds.SOUNDS:  # (the PD's cards' last: none's played before the night's started)
+	for sound in NightSounds.SOUNDS.keys() + CardSounds.SOUNDS.keys():  # (the busier night's and the PD's cards' last: none's played before the night's started)
 		if not _made.has(sound):
 			_made[sound] = make(sound)
 			if not is_inside_tree():
@@ -512,6 +624,8 @@ static func make(sound: String) -> AudioStreamWAV:
 		return Synth.finish(TvSounds.make(sound), false)
 	if CardSounds.EXPECT.has(sound):
 		return Synth.finish(CardSounds.make(sound), false)
+	if NightSounds.EXPECT.has(sound):
+		return Synth.finish(NightSounds.make(sound), false)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(sound)
 	var n := roundi((LOOP_SECONDS + CROSSFADE_SECONDS) * RATE)
@@ -521,24 +635,37 @@ static func make(sound: String) -> AudioStreamWAV:
 			for i in n:
 				hum[i] *= 0.8 + 0.2 * sin(TAU * 2.0 * i / (LOOP_SECONDS * RATE))
 			return Synth.finish(hum, true)
-		"drizzle":
-			var drops := Synth.drops(n, rng, 30.0 * LOOP_SECONDS, 80, 0.3)
-			return Synth.finish(Synth.mix(Synth.high(drops, 2500.0), 1.0, Synth.high(Synth.white(n, rng), 1500.0), 0.12), true)
-		"rain":
-			var thumps := Synth.low(Synth.drops(n, rng, 260.0 * LOOP_SECONDS, 220, 0.2), 1200.0)
-			var wash := Synth.mix(Synth.low(Synth.white(n, rng), 2500.0), 0.6, Synth.high(Synth.white(n, rng), 500.0), 0.3)
-			return Synth.finish(Synth.mix(thumps, 1.0, wash, 0.35), true)
-		"wind":
+		"drizzle":  # drizzle on the tarp: light taps ringing a little on the stretched plastic, a fine hiss
+			var taps := Synth.biquad(Synth.drops(n, rng, 45.0 * LOOP_SECONDS, 90, 0.25), "band", 1800.0, 1.2)
+			taps = Synth.mix(taps, 1.0, Synth.biquad(taps, "band", 650.0, 3.0), 0.5)  # (the tarp answering each)
+			return Synth.finish(Synth.mix(taps, 1.0, Synth.high(Synth.white(n, rng), 3000.0), 0.08), true)
+		"rain":  # a downpour drumming on the tarp: dense thumps with the tarp's boom, a heavy wash under them
+			var drum := Synth.low(Synth.drops(n, rng, 320.0 * LOOP_SECONDS, 260, 0.2), 1400.0)
+			drum = Synth.mix(drum, 1.0, Synth.biquad(drum, "band", 180.0, 2.0), 0.6)  # (the stretched tarp's low drum)
+			var wash := Synth.mix(Synth.low(Synth.white(n, rng), 2200.0), 0.6, Synth.high(Synth.white(n, rng), 600.0), 0.25)
+			return Synth.finish(Synth.mix(drum, 1.0, wash, 0.3), true)
+		"wind":  # wind gusting round the tent: a body that swells and falls, gusts whistling at the top
 			var body := Synth.low(Synth.brown(n, rng), 500.0)
 			var gusts := Synth.band(Synth.white(n, rng), 300.0, 1200.0)
+			var whistle := Synth.biquad(Synth.white(n, rng), "band", 900.0, 8.0)
 			var p1 := rng.randf() * TAU
 			var p2 := rng.randf() * TAU
-			var p3 := rng.randf() * TAU
 			for i in n:
 				var t := TAU * i / (LOOP_SECONDS * RATE)
-				var swell := 0.5 + 0.5 * (0.5 * sin(t + p1) + 0.3 * sin(2.0 * t + p2) + 0.2 * sin(3.0 * t + p3))
-				body[i] = body[i] * (0.35 + 0.65 * swell) + gusts[i] * swell * swell * 0.3
+				var swell := clampf(0.5 + 0.5 * (0.7 * sin(t + p1) + 0.3 * sin(3.0 * t + p2)), 0.0, 1.0)
+				body[i] = body[i] * (0.35 + 0.65 * swell) + gusts[i] * swell * swell * 0.3 + whistle[i] * pow(swell, 4.0) * 0.5
 			return Synth.finish(body, true)
+		"runoff":  # the rain running off the tarp's edge: a steady trickle splashing on the pavement, bubbling
+			var stream := Synth.band(Synth.white(n, rng), 900.0, 3500.0)
+			var splash := Synth.high(Synth.drops(n, rng, 90.0 * LOOP_SECONDS, 120, 0.4), 1500.0)
+			for i in n:
+				stream[i] *= 0.6 + 0.4 * sin(TAU * 3.0 * i / (LOOP_SECONDS * RATE) + sin(TAU * 7.0 * i / (LOOP_SECONDS * RATE)))
+			return Synth.finish(Synth.mix(stream, 0.5, splash, 1.0), true)
+		"hush":  # snow's hush: a soft, airy stillness, the street gone quiet under it
+			var air := Synth.band(Synth.white(n, rng), 2500.0, 7000.0)
+			for i in n:
+				air[i] *= 0.8 + 0.2 * sin(TAU * i / (LOOP_SECONDS * RATE))
+			return Synth.finish(air, true)
 		"simmer":  # a gentle, steady bubbling: lots of small, soft bubbles rather than a few pops
 			var pot := Synth.scale(Synth.low(Synth.brown(n, rng), 300.0), 0.6)
 			var bubbles := PackedFloat32Array()
@@ -575,7 +702,7 @@ static func make(sound: String) -> AudioStreamWAV:
 				for i in n:
 					room[i] += carrier[i] * envelope[i]
 			return Synth.finish(room, true)
-		"cicadas":
+		"cicadas":  # cicadas on a muggy night: two, pulsing, swelling and easing but never gone (it fell near silent: 29 Nov)
 			var song := PackedFloat32Array()
 			song.resize(n)
 			for cicada in 2:
@@ -586,8 +713,8 @@ static func make(sound: String) -> AudioStreamWAV:
 				for i in n:
 					var t := float(i) / RATE
 					var beat := pow(maxf(0.0, sin(TAU * pulse * t)), 4.0)
-					var swell := 0.5 + 0.5 * sin(TAU * swells * i / (LOOP_SECONDS * RATE) + p)
-					song[i] += sin(TAU * f * t) * beat * swell * swell
+					var swell := 0.65 + 0.35 * sin(TAU * swells * i / (LOOP_SECONDS * RATE) + p)
+					song[i] += sin(TAU * f * t) * beat * swell
 			return Synth.finish(song, true)
 		"car", "truck":
 			var truck := sound == "truck"
@@ -695,51 +822,6 @@ static func make(sound: String) -> AudioStreamWAV:
 					voice += sin(phase * h) * weight
 				cry[i] = voice * minf(1.0, u / 0.06) * pow(maxf(0.0, sin(PI * minf(1.0, u * 1.05))), 0.5)
 			return Synth.finish(cry, false)
-		"siren":  # the emergency: a two-tone wail, high-low, high-low
-			var m := roundi(1.6 * RATE)
-			var wail := PackedFloat32Array()
-			wail.resize(m)
-			var phase := 0.0
-			for i in m:
-				var t := float(i) / RATE
-				var f := 960.0 if int(t / 0.2) % 2 == 0 else 720.0
-				phase += TAU * f / RATE
-				var tone := sin(phase) + 0.4 * sin(phase * 3.0) / 3.0 + 0.25 * sin(phase * 5.0) / 5.0
-				wail[i] = tone * minf(1.0, t / 0.02) * minf(1.0, (1.6 - t) / 0.15)
-			return Synth.finish(Synth.low(wail, 3500.0), false)
-		"whoosh":  # a swoosh across the screen: noise rising and falling in pitch
-			var m := roundi(0.7 * RATE)
-			var air := Synth.white(m, rng)
-			var low := Synth.band(air, 300.0, 900.0)
-			var high := Synth.band(air, 1500.0, 5000.0)
-			for i in m:
-				var u := float(i) / m
-				var sweep := sin(PI * u)
-				air[i] = (low[i] * (1.0 - sweep) + high[i] * sweep) * pow(sin(PI * u), 1.5)
-			return Synth.finish(air, false)
-		"ding":  # a game-show ding-dong, rising
-			var m := roundi(1.0 * RATE)
-			var bell := PackedFloat32Array()
-			bell.resize(m)
-			for hit in [[0.0, 1318.5], [0.16, 1760.0]]:
-				var start := roundi(float(hit[0]) * RATE)
-				for k in 3:
-					var f: float = float(hit[1]) * float([1.0, 2.0, 3.01][k])
-					for i in range(start, m):
-						var t := float(i - start) / RATE
-						bell[i] += sin(TAU * f * t) * float([1.0, 0.35, 0.15][k]) * exp(-t * (4.0 + k * 3.0))
-			return Synth.finish(bell, false)
-		"sparkle":  # twinkling notes running up
-			var m := roundi(0.9 * RATE)
-			var twinkle := PackedFloat32Array()
-			twinkle.resize(m)
-			var notes := [1568.0, 2093.0, 2637.0, 3136.0, 4186.0]
-			for n_i in notes.size():
-				var start := roundi(n_i * 0.06 * RATE)
-				for i in range(start, m):
-					var t := float(i - start) / RATE
-					twinkle[i] += (sin(TAU * float(notes[n_i]) * t) + 0.3 * sin(TAU * float(notes[n_i]) * 2.0 * t)) * exp(-t * 7.0)
-			return Synth.finish(twinkle, false)
 		"thunder":  # a crack, then a long low rumble rolling away
 			var m := roundi(2.8 * RATE)
 			var noise := Synth.white(m, rng)
@@ -750,20 +832,6 @@ static func make(sound: String) -> AudioStreamWAV:
 				var roll_away := 0.7 + 0.3 * sin(TAU * 1.7 * t)  # (it rolls)
 				noise[i] = crack[i] * exp(-t * 18.0) * 0.8 + rumble[i] * 6.0 * minf(1.0, t / 0.08) * exp(-t * 1.1) * roll_away
 			return Synth.finish(noise, false)
-		"dun":  # the dramatic "dun dun DUN!" of a shock
-			var m := roundi(1.5 * RATE)
-			var hit := PackedFloat32Array()
-			hit.resize(m)
-			for note in [[0.0, 110.0, 0.6], [0.28, 103.8, 0.6], [0.56, 92.5, 1.0]]:
-				var start := roundi(float(note[0]) * RATE)
-				for i in range(start, m):
-					var t := float(i - start) / RATE
-					var f := float(note[1])
-					var tone := 0.0
-					for h in range(1, 7):
-						tone += sin(TAU * f * h * t) / h
-					hit[i] += tone * float(note[2]) * exp(-t * (5.0 if note[2] < 1.0 else 1.8))
-			return Synth.finish(Synth.low(hit, 2000.0), false)
 		"sad":  # a soft, falling "aww": three slow notes down
 			var m := roundi(1.6 * RATE)
 			var aww := PackedFloat32Array()
@@ -783,30 +851,4 @@ static func make(sound: String) -> AudioStreamWAV:
 				var t := float(i) / RATE
 				tick[i] = (sin(TAU * 1800.0 * t) * 0.7 + rng.randf_range(-0.3, 0.3)) * exp(-t * 160.0)
 			return Synth.finish(tick, false)
-		"pop":  # a bubbly cartoon pop: a quick upward blip
-			var m := roundi(0.22 * RATE)
-			var blip := PackedFloat32Array()
-			blip.resize(m)
-			var phase := 0.0
-			for i in m:
-				var t := float(i) / RATE
-				phase += TAU * (500.0 + 2600.0 * minf(1.0, t / 0.06)) / RATE
-				blip[i] = sin(phase) * minf(1.0, t / 0.004) * exp(-t * 22.0)
-			return Synth.finish(blip, false)
-		"nyang":  # a cartoon "nyang!": short and bright
-			var m := roundi(0.4 * RATE)
-			var cry := PackedFloat32Array()
-			cry.resize(m)
-			var phase := 0.0
-			for i in m:
-				var u := float(i) / m
-				var f := 700.0 + 500.0 * sin(PI * minf(1.0, u * 1.4)) - 200.0 * u
-				phase += TAU * f / RATE
-				var openness := pow(sin(PI * u), 0.5)
-				var formant := 900.0 + 1100.0 * openness
-				var voice := 0.0
-				for h in range(1, 9):
-					voice += sin(phase * h) * (exp(-pow((h * f - formant) / 700.0, 2.0)) + 0.25 / h)
-				cry[i] = voice * minf(1.0, u / 0.05) * pow(1.0 - u, 0.7)
-			return Synth.finish(cry, false)
 	return Synth.finish(PackedFloat32Array([0.0, 0.0]), false)

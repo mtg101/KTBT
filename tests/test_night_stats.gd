@@ -90,8 +90,8 @@ func test_the_sound_cues_are_counted() -> void:
 	var stats := NightStats.new()
 	assert_str(stats.sound_text()).is_equal("Sound: cues 0 (the tent 0 · effects 0) · ducked 0 · cut off 0 · waited for a gap 0 · dropped 0 · events with no sound 0")
 	stats.sound.merge({"played": {"clink": 3, "ding": 1, "dun": 1}, "muted": 5, "ducked": 2, "cut": 1, "delayed": 1, "dropped": {"busy": 2}})
-	stats.event_counts = {"arrived": 2, "left": 1, "paid": 1}  # (paid has its sounds)
-	assert_str(stats.sound_text()).is_equal("Sound: cues 5 (the tent 3 · effects 2): clink 3, ding 1, dun 1 · not heard 5 · ducked 2 · cut off 1 · waited for a gap 1 · dropped 2 (a bigger one playing 2) · events with no sound 3 (arrived 2, left 1)")
+	stats.event_counts = {"greeted": 2, "chat_started": 1, "paid": 1}  # (paid has its sounds)
+	assert_str(stats.sound_text()).is_equal("Sound: cues 5 (the tent 3 · effects 2): clink 3, ding 1, dun 1 · not heard 5 · ducked 2 · cut off 1 · waited for a gap 1 · dropped 2 (a bigger one playing 2) · events with no sound 3 (greeted 2, chat_started 1)")
 	assert_str(stats.panel_text(0, 0)).contains("Sound: cues 5")
 	assert_int(int(stats.summary({})["sound"]["played"]["clink"])).is_equal(3)
 

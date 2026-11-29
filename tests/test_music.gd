@@ -239,3 +239,24 @@ func test_the_night_stats_say_what_came_in_over_the_music() -> void:
 	var stats := NightStats.new()
 	stats.sound["music"] = {"over": {"mountain_king": 1}}
 	assert_str(stats.sound_text()).ends_with(" · music: over the night 1 (mountain_king 1)")
+
+
+## The five classical pieces for the desk (29 Nov): each its own tune (its first notes as the
+## score has them), a mood of its own on the desk, whole as written.
+func test_the_classical_five_are_their_tunes() -> void:
+	assert_array(Tunes.FATE.slice(1, 5).map(func(each): return str(each[0]))).is_equal(["G4", "G4", "G4", "Eb4"])  # (da-da-da-DUM)
+	assert_array(Tunes.FATE.slice(6, 10).map(func(each): return str(each[0]))).is_equal(["F4", "F4", "F4", "D4"])  # (and a step down)
+	assert_array(Tunes.ELISE.slice(0, 7).map(func(each): return str(each[0]))).is_equal(["E5", "D#5", "E5", "D#5", "E5", "B4", "D5"])
+	assert_str(str(Tunes.ELISE[Tunes.ELISE.size() - 1][0])).is_equal("A4")
+	assert_float(fmod(Tunes.beats(Tunes.ELISE) - 2.0, 6.0)).is_equal(0.0)  # (the pickup, then whole bars of 3/8)
+	assert_float(Tunes.beats(Tunes.ELISE_LEFT)).is_equal(Tunes.beats(Tunes.ELISE))
+	assert_array(Tunes.NACHT.slice(0, 5).map(func(each): return str(each[0]))).is_equal(["G4", "-", "D4", "G4", "-"])
+	assert_float(Tunes.beats(Tunes.NACHT)).is_equal(Tunes.beats(Tunes.NACHT_BASS))
+	assert_array(Tunes.BRIDAL.slice(0, 4).map(func(each): return str(each[0]))).is_equal(["C4", "F4", "F4", "F4"])  # (here comes the bride)
+	assert_float(Tunes.beats(Tunes.BRIDAL)).is_equal(Tunes.beats(Tunes.BRIDAL_CHORDS))
+	assert_array(Tunes.TURKISH.slice(0, 5).map(func(each): return str(each[0]))).is_equal(["B4", "A4", "G#4", "A4", "C5"])
+	assert_float(Tunes.beats(Tunes.TURKISH)).is_equal(1.0 + 2.0 * Tunes.TURKISH_BASS.size())  # (the pickup, then a bar of oom-pah each)
+	for tune in ["fate", "fur_elise", "nachtmusik", "bridal_chorus", "turkish_march"]:
+		assert_bool(Tunes.TUNES.has(tune)).is_true()
+		assert_float(Tunes.seconds_of(tune)).is_greater(5.0)
+		assert_array(Tunes.by_mood(str(Tunes.TUNES[tune]["mood"]))).is_equal([tune])  # (a mood of its own on the desk)

@@ -340,6 +340,7 @@ func end() -> void:
 ## pop-up saying so as it starts. Never stops anything: pressed (or Enter, in the tent), it ends
 ## here, and plays again once it's cut.
 func show_step_in() -> void:
+	Ambience.screen("screen_clock", "the PD could step in")  # (the edit waiting on the PD)
 	var button := Button.new()
 	button.name = "RecapStepIn"
 	button.text = "✂  Step in as the PD  (Enter)"

@@ -140,7 +140,7 @@ func pick(tune: String, by: String = "pd") -> bool:
 		_count("not_ready")
 		return false
 	var cutting := music.over_tune
-	if not music.over(tune, str(WHY.get(by, WHY["pd"]))):
+	if not music.over(tune, str(WHY.get(by, WHY["pd"])), Music.PICK_BOOST):
 		return false
 	var picks: Dictionary = music.counts.get("picks", {})
 	for key in [["by", by], ["tunes", tune], ["moods", str(Tunes.TUNES[tune]["mood"])]]:

@@ -9,6 +9,7 @@ const SoundTest = preload("res://scripts/ui/sound_test.gd")
 const KitSounds = preload("res://scripts/sound/kit_sounds.gd")
 const OpeningSounds = preload("res://scripts/sound/opening_sounds.gd")
 const CardSounds = preload("res://scripts/sound/card_sounds.gd")
+const NightSounds = preload("res://scripts/sound/night_sounds.gd")
 const Synth = preload("res://scripts/sound/synth.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 
@@ -18,7 +19,7 @@ const DebugLog = preload("res://scripts/debug_log.gd")
 func test_every_sound_is_listed_once_and_made_by_name() -> void:
 	var made := ["arirang"]
 	made.append_array(Tunes.TUNES.keys())  # (the tunes over the night: sound/tunes.gd)
-	for table in [Ambience.LOOPS, Ambience.SOUNDS, Ambience.STINGS, KitSounds.SOUNDS, OpeningSounds.SOUNDS, CardSounds.SOUNDS]:
+	for table in [Ambience.LOOPS, Ambience.SOUNDS, Ambience.STINGS, KitSounds.SOUNDS, OpeningSounds.SOUNDS, CardSounds.SOUNDS, NightSounds.SOUNDS]:
 		made.append_array(table.keys())
 	var listed := SoundList.all()
 	assert_array(listed).contains_exactly_in_any_order(made)

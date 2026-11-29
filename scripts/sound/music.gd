@@ -21,6 +21,9 @@ const TEMPO := 66.0  # beats a minute, three to a bar
 const DO := 392.0  # G4: "1" in the tune
 const GAP := Vector2(20.0, 60.0)  # real seconds of quiet between plays
 const FADE_SECONDS := 0.8  # the night's music down and a tune over it up (and back)
+## How far up (dB) a tune the PD (or the crew) picks on the desk plays, over its own level: the
+## night's music is meant to sit quietly under the tent, a pick to be heard (29 Nov: "very quiet").
+const PICK_BOOST := 8.0
 
 ## Arirang in numbered notation: 1 2 3 5 6 are do re mi sol la, "l5" and "l6" the low sol
 ## and la; each note with its length in beats (3/4 time, four lines of four bars).
@@ -49,6 +52,7 @@ var _wait := 0.0  # straight away the first time, as soon as it's made
 var counts: Dictionary = {}
 var over_tune := ""  # the tune over the night's music now ("" for none)
 var over_why := ""
+var _over_boost := 0.0  # (the tune over it: how far up, a pick's PICK_BOOST)
 var _over_left := 0.0  # real seconds until it hands back
 var _mix := 0.0  # 0: the night's music; 1: the tune over it
 var _over_player: AudioStreamPlayer
@@ -138,7 +142,7 @@ func _process(delta: float) -> void:
 
 ## A tune over the night's music (Tunes.TUNES), handing back when it's done; why: what
 ## brought it in, for the log. False if there's no such tune, or it's already playing.
-func over(tune_name: String, why: String = "") -> bool:
+func over(tune_name: String, why: String = "", boost: float = 0.0) -> bool:
 	var for_what := (" (%s)" % why) if why != "" else ""
 	if not Tunes.TUNES.has(tune_name):
 		DebugLog.say("Music", "no such tune: %s%s" % [tune_name, for_what])
@@ -168,14 +172,21 @@ func over(tune_name: String, why: String = "") -> bool:
 		counts["not_heard"] = int(counts.get("not_heard", 0)) + 1
 	over_tune = tune_name
 	over_why = why
+	_over_boost = boost
 	_over_left = maxf(made.get_length() - FADE_SECONDS * 0.5, 0.5)
-	DebugLog.say("Music", "%s over the night%s, %s, back in %.1fs, mood %s%s" % [tune_name, for_what, under, _over_left, mood,
+	DebugLog.say("Music", "%s over the night%s, %s, back in %.1fs, mood %s%s%s" % [tune_name, for_what, under, _over_left, mood, (", %.0fdB up (a pick)" % boost) if boost > 0.0 else "",
 		"" if heard else " · not heard (%s)" % ("Music off" if not enabled or volume <= 0.0 else "no sound device")])
 	if heard:
 		_over_player.stream = made
-		_over_player.volume_db = float(Tunes.TUNES[tune_name]["level"]) + linear_to_db(maxf(_mix, 0.001))
+		_over_player.volume_db = over_db(tune_name, _mix, boost)
 		_over_player.play()
 	return true
+
+
+## A tune over the night's level (dB): its own (Tunes.TUNES), faded in by mix (0 to 1), and
+## boost dB up (the PD's picks: PICK_BOOST, so a pick's heard over the tent; 29 Nov: "very quiet").
+static func over_db(tune_name: String, mix: float, boost: float = 0.0) -> float:
+	return float(Tunes.TUNES[tune_name]["level"]) + boost + linear_to_db(maxf(mix, 0.001))
 
 
 ## The night's music back now (before the tune's done); why for the log.
@@ -212,7 +223,7 @@ func _fade(delta: float) -> void:
 		if _mix <= 0.0 and over_tune == "":
 			_over_player.stop()
 		elif over_tune != "":
-			_over_player.volume_db = float(Tunes.TUNES[over_tune]["level"]) + linear_to_db(maxf(_mix, 0.001))
+			_over_player.volume_db = over_db(over_tune, _mix, _over_boost)
 		else:
 			_over_player.volume_db = linear_to_db(maxf(_mix, 0.001)) - 6.0
 

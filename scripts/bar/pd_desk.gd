@@ -12,6 +12,7 @@ const Plants = preload("res://scripts/rules/plants.gd")
 const Captions = preload("res://scripts/rules/captions.gd")
 const Talk = preload("res://scripts/rules/talk.gd")
 const Text = preload("res://scripts/rules/text.gd")
+const Names = preload("res://scripts/rules/names.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const Draw = preload("res://scripts/bar/draw.gd")
@@ -24,6 +25,9 @@ const DebugLog = preload("res://scripts/debug_log.gd")
 const CAMERA_RED := Color("ff4f6d")  # the camera's REC (the shock caption's red)
 const KIND_COLOURS := {"event": Ktv.MINT, "write": Ktv.PINK, "sponsor": Ktv.YELLOW}  # (the cards' stripes and tags)
 const MAX_PINS := 3  # lines kept for the episode a night ("Previously on…" is three things): a fourth drops the oldest
+const PIN_MOST := 30  # (a pinned line on the desk, cut short: one line, so the desk doesn't jump as pins come and go)
+const CAMERA_MOST := 34  # (who the camera's on, cut short: one line)
+const RECUT_MOST := 52  # (the recut link, cut short: one line)
 const STAY_LEFT := 20.0  # game minutes someone needs left for a card picked for them (a pair: both)
 const NEW_MINUTES := 30.0  # a card dealt later says "new" on the desk for this long (game minutes)
 ## What a PD is, on the desk's title's hover.
@@ -134,6 +138,7 @@ func build(desk: PanelContainer) -> void:
 	text.name = "PdDeskText"
 	text.bbcode_enabled = true
 	text.fit_content = true
+	text.scroll_active = false  # (its own scrolling off: the mouse wheel over it scrolls the desk, 29 Nov)
 	text.meta_underlined = false
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.add_theme_font_size_override("normal_font_size", 17)
@@ -144,9 +149,11 @@ func build(desk: PanelContainer) -> void:
 	cards_text.name = "PdCardsText"
 	cards_text.bbcode_enabled = true
 	cards_text.fit_content = true
+	cards_text.scroll_active = false  # (its own scrolling off: the mouse wheel over it scrolls the desk, 29 Nov)
 	cards_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cards_text.add_theme_font_size_override("normal_font_size", 17)
 	cards_text.add_theme_font_size_override("bold_font_size", 17)
+	cards_text.custom_minimum_size = Vector2(0, 48)  # (two lines, whether it wraps or not: the cards under it stay put)
 	card_column.add_child(cards_text)
 	edit_box = PanelContainer.new()  # the edit: a popup across the desk's top, framed in the camera's red and pulsing, so it can't be missed
 	edit_box.name = "PdEdit"
@@ -214,8 +221,10 @@ func build(desk: PanelContainer) -> void:
 	minutes_text.name = "PdMinutesText"
 	minutes_text.bbcode_enabled = true
 	minutes_text.fit_content = true
+	minutes_text.scroll_active = false  # (its own scrolling off: the mouse wheel over it scrolls the desk, 29 Nov)
 	minutes_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	minutes_text.add_theme_font_size_override("normal_font_size", 15)
+	minutes_text.custom_minimum_size = Vector2(0, 44)  # (two lines, whatever the heading says: the rest stays put)
 	minutes_box.add_child(minutes_text)
 	minutes_graph = MinuteGraph.new()
 	minutes_graph.name = "PdMinutesGraph"
@@ -489,23 +498,29 @@ func refresh() -> void:
 	var muted := Ktv.MUTED.to_html(false)
 	var red := CAMERA_RED.to_html(false)
 	var t := "[color=#%s][b]%s[/b][/color]\n\n" % [Ktv.ORANGE.to_html(false), Text.hint(PD_MEANS, "PD CONTROLS")]
-	if recut != "":
-		t += "[url=edit][color=#%s][b]%s[/b][/color][/url]\n\n" % [red, _esc(recut)]
+	# Every line here is always there, one line each (a short name, a short line), so nothing
+	# under it (the BGM picks, the soundboard) jumps about as the camera moves or a pin comes
+	# and goes (29 Nov: "the deck's buttons bounce around").
+	t += ("[url=edit][color=#%s][b]%s[/b][/color][/url]\n\n" % [red, _esc(Text.shorten(recut, RECUT_MOST))]) if recut != "" else "\n\n"
 	t += "[b]%s[/b]  " % Text.hint("Click someone at the counter, the cat or the owner to follow them: their story gets the airtime. Click again to stop.", "Camera")
 	if camera != null and camera.on_cat:
 		var with: Variant = camera.subject()
-		t += "[color=#%s]● REC[/color] %s, the cat%s\n" % [red, _esc(cat.call().get("name", "")),
-			(", with %s" % _esc(with.customer["name"])) if with != null else ", on its own"]
+		t += "[color=#%s]● REC[/color] %s\n" % [red, _esc(Text.shorten("%s, the cat%s" % [cat.call().get("name", ""),
+			(", with %s" % Names.given_name(str(with.customer["name"]))) if with != null else ", on its own"], CAMERA_MOST))]
 	elif camera != null and camera.on_owner:
-		t += "[color=#%s]● REC[/color] %s, the owner\n" % [red, _esc(owner_called.call() if owner_called.is_valid() else "the owner")]
+		t += "[color=#%s]● REC[/color] %s\n" % [red, _esc(Text.shorten("%s, the owner" % (owner_called.call() if owner_called.is_valid() else "the owner"), CAMERA_MOST))]
 	elif camera != null and camera.following != null:
-		t += "[color=#%s]● REC[/color] %s\n" % [red, _esc(camera.following.customer["name"])]
+		t += "[color=#%s]● REC[/color] %s\n" % [red, _esc(Text.shorten(str(camera.following.customer["name"]), CAMERA_MOST))]
 	else:
-		t += "[color=#%s]not on anyone: click someone to follow them[/color]\n" % muted
+		t += "[color=#%s]not on anyone: click someone[/color]\n" % muted
 	t += "\n[b]%s[/b] %d/%d" % [Text.hint("Click a line's 📌 in the transcript to keep it for the episode: three a night, for \"Previously on…\" (a fourth drops the oldest). Click a pinned line here to let it go.", "Pinned"), pins.size(), MAX_PINS]
 	t += ("  [color=#%s]click a line's 📌 in the transcript[/color]\n" % muted) if pins.is_empty() else "\n"
-	for kept in pins:
-		t += "[url=pin:%d][color=#%s]📌[/color] %s: [i]%s[/i]  [color=#%s]✕[/color][/url]\n" % [int(kept["id"]), red, _esc(kept["speaker"]), _esc(Text.shorten(str(kept["text"]), 48)), muted]
+	for k in MAX_PINS:  # (a row for each, empty or not: the same height whatever's pinned)
+		if k >= pins.size():
+			t += "[color=#%s]·[/color]\n" % muted
+			continue
+		var kept: Dictionary = pins[k]
+		t += "[url=pin:%d][color=#%s]📌[/color] %s: [i]%s[/i]  [color=#%s]✕[/color][/url]\n" % [int(kept["id"]), red, _esc(Names.given_name(str(kept["speaker"]))), _esc(Text.shorten(str(kept["text"]), PIN_MOST)), muted]
 	text.text = Glossary.explain_hangul(t)
 	var coming := ("  ·  the next card at about %s" % NightRules.clock_text(int(next_deal))) if next_deal <= float(Plants.LAST_DEAL) else ""
 	cards_text.text = "[color=#%s][b]PLANTS[/b][/color]  [color=#%s]%d to play%s: play one, and see what comes of it[/color]" % [Ktv.ORANGE.to_html(false), muted, waiting().size(), coming]
@@ -675,7 +690,9 @@ func written(typed: String, later: bool = false) -> void:
 			writing_problem.text = problem_kept
 			writing_problem.add_theme_color_override("font_color", CAMERA_RED)
 			night.stats.written_refused += 1
+			Ambience.screen("screen_refused", "a write-in refused")
 			return
+		Ambience.screen("screen_pin", "a write-in kept for later")
 		close_writing()
 		return
 	var checked := Plants.check_written(writing_card, typed)
@@ -690,6 +707,7 @@ func written(typed: String, later: bool = false) -> void:
 		writing_problem.text = problem
 		writing_problem.add_theme_color_override("font_color", CAMERA_RED)
 		night.stats.written_refused += 1
+		Ambience.screen("screen_refused", "a write-in refused")
 		return
 	var card := writing_card
 	close_writing()

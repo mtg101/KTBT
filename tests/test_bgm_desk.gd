@@ -88,6 +88,8 @@ func test_a_pick_goes_over_the_night_and_is_counted() -> void:
 	assert_str(lines[1]).contains("the crew picked doraji (warm), over saeya_saeya")
 	assert_str(lines[2]).contains("the PD stopped doraji early")
 	assert_str("\n".join(PackedStringArray(_notes("  Music: ")))).contains("back to the night's music after doraji (the PD stopped it)")
+	assert_str("\n".join(PackedStringArray(_notes("  Music: ")))).contains("%.0fdB up (a pick)" % Music.PICK_BOOST)  # (a pick's heard over the tent: 29 Nov)
+	assert_float(Music.over_db("doraji", 1.0, Music.PICK_BOOST)).is_equal_approx(float(Tunes.TUNES["doraji"]["level"]) + Music.PICK_BOOST, 0.01)
 	assert_str(NightStats.bgm_text(desk.music.counts)).is_equal("BGM picks: 2 (the PD's 1, the crew's 1) · sad 1, warm 1 · stopped early 1")
 
 

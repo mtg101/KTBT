@@ -1,5 +1,5 @@
 extends PanelContainer
-## The Sound test (Options → Sound test…): every sound in the game by group (sound/sound_list.gd),
+## The Sound test (Menu → Testing → Sound test…): every sound in the game by group (sound/sound_list.gd),
 ## each with a play button, what it's for on its hover, so you can listen to them all in a
 ## minute. Heard straight through the speakers at its level in the night, whatever the
 ## Sound, Effects and Music sliders say (so it's always heard). The start of the PD's

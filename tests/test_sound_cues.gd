@@ -26,7 +26,7 @@ func test_everything_that_happens_names_a_sound() -> void:
 	for kind in SoundCues.EVENTS:
 		assert_bool(NightEvents.KINDS.has(kind)).override_failure_message("SoundCues.EVENTS has %s, which isn't a night event" % kind).is_true()
 		for each in SoundCues.EVENTS[kind]:
-			assert_bool(Ambience.SOUNDS.has(str(each["sound"]))).override_failure_message("%s plays %s, which isn't a tent sound" % [kind, each["sound"]]).is_true()
+			assert_bool(Ambience.is_tent_sound(str(each["sound"]))).override_failure_message("%s plays %s, which isn't a tent sound" % [kind, each["sound"]]).is_true()
 	assert_array(SoundCues.MIX.keys()).contains_exactly_in_any_order(Ambience.STINGS.keys())
 	assert_bool(Ambience.make("click").get_length() > 0.0).is_true()
 
@@ -73,7 +73,7 @@ func test_every_cue_is_logged_and_counted() -> void:
 	var ambience: Ambience = auto_free(Ambience.new())
 	add_child(ambience)
 	ambience.event("paid")
-	ambience.event("arrived")  # (nothing yet: no cue)
+	ambience.event("greeted")  # (nothing yet: no cue)
 	ambience.sting("dun", "a reaction")
 	ambience.sting("pop", "new_face")  # (under the dun: dropped)
 	ambience.effects_enabled = false

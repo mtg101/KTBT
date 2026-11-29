@@ -530,10 +530,25 @@ func test_the_panels_under_the_tent() -> void:
 	assert_str((runner.find_child("PdDeskText") as RichTextLabel).get_parsed_text()).contains("PD CONTROLS").contains("not on anyone")
 	scene._on_cat_clicked(_left_press())
 	assert_str((runner.find_child("PdDeskText") as RichTextLabel).get_parsed_text()).contains("● REC").contains(str(scene._cat["name"]))
+	# The camera moving and pins coming and going don't move what's under them (29 Nov: the
+	# buttons bounced about), and the desk's text doesn't take the mouse wheel from the desk.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var bgm_at: float = scene._bgm.global_position.y
+	scene._camera.stop()
+	scene._update_desk()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_float(scene._bgm.global_position.y).is_equal_approx(bgm_at, 0.5)
+	assert_bool((runner.find_child("PdDeskText") as RichTextLabel).scroll_active).is_false()
 	# Everything on the desk at once (the edit, long spins, three pins): it scrolls, and never
 	# grows past the screen (it did, at 1920x1080: 17 Nov).
 	for k in 3:
 		scene._pd.pins.append({"id": 100 + k, "speaker": "Kim Ji-ho", "text": "A long line, said at the counter late at night, that goes on and on and on for a while."})
+	scene._update_desk()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_float(scene._bgm.global_position.y).override_failure_message("three pins moved the BGM picks").is_equal_approx(bgm_at, 0.5)
 	scene._pd.offer_edit([{"mood": "sad", "caption": "SOMEONE GET HIM A TISSUE PLEASE NOW"}, {"mood": "funny", "caption": "NAP TIME, THEN? REALLY THOUGH, REALLY"},
 		{"mood": "roast", "caption": "THE CONFIDENCE, THOUGH, HONESTLY NOW"}], {"who": "x"}, [], ["x"], 0.0)
 	scene._update_desk()
@@ -2051,7 +2066,8 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	assert_int(int(scene._stats.sound["played"]["cash"])).is_equal(1)
 	await _click(runner, runner.find_child("OptionsButton") as Button)
 	assert_int(int(scene._stats.sound["played"].get("click", 0))).is_greater_equal(1)
-	(runner.find_child("SoundTestButton") as Button).pressed.emit()  # Options → Sound test…: over the menu, counted
+	assert_bool((runner.find_child("Testing") as Control).is_ancestor_of(runner.find_child("SoundTestButton"))).is_true()  # (the menu's own Testing section: 29 Nov)
+	(runner.find_child("SoundTestButton") as Button).pressed.emit()  # Menu → Testing → Sound test…: over the menu, counted
 	var sound_test := runner.find_child("SoundTest") as Control
 	assert_bool(sound_test != null and sound_test.visible).is_true()
 	(sound_test.find_child("Play_rain", true, false) as Button).pressed.emit()

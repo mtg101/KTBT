@@ -10,6 +10,7 @@ const Cues = preload("res://scripts/sound/cues.gd")
 const KitSounds = preload("res://scripts/sound/kit_sounds.gd")
 const OpeningSounds = preload("res://scripts/sound/opening_sounds.gd")
 const CardSounds = preload("res://scripts/sound/card_sounds.gd")
+const NightSounds = preload("res://scripts/sound/night_sounds.gd")
 const TvSounds = preload("res://scripts/sound/tv_sounds.gd")
 const Tunes = preload("res://scripts/sound/tunes.gd")
 
@@ -18,9 +19,11 @@ const GROUPS := [
 	["The street", "Going by on the overpass and the road, now and then (more when it's busy).", "Ambience",
 		["car", "truck", "scooter", "subway"]],
 	["The tent's loops", "Always there under the night, each faded up and down to match the weather, the hour and the counter.", "Ambience",
-		["hum", "drizzle", "rain", "wind", "simmer", "sizzle", "murmur", "cicadas"]],
+		["hum", "drizzle", "rain", "runoff", "wind", "hush", "simmer", "sizzle", "murmur", "cicadas"]],
 	["In the tent", "What happens at the counter (the cue table's night events, SoundCues.EVENTS).", "Ambience",
 		["clink", "pour", "scrape", "cash", "meow"]],
+	["The busier night", "Footsteps, umbrellas, the tarp, passers-by; chopsticks, the ladle, a pan; the cat's purr and chirp; closing up (the cue table's night events, and the tent's own).", "Ambience",
+		["steps", "umbrella", "tarp_flap", "passersby", "chopsticks", "ladle", "pan", "purr", "chirp", "stools_stacked", "tarp_down"]],
 	["The TV's stings", "Under the TV captions, the reactions and the PD's cards (the Effects slider).", "Effects",
 		["dun", "siren", "thunder", "sad", "boing", "ding", "sparkle", "whoosh", "pop", "nyang"]],
 	["The TV pops", "Each caption's and reaction's own sting, made in K-TV's way (the Effects slider).", "Effects",
@@ -29,9 +32,12 @@ const GROUPS := [
 		"tv_claps", "tv_owl", "tv_lonely", "tv_cheers", "tv_cap", "tv_slaps", "tv_titanic", "tv_tick",
 		"tv_dugeun", "tv_harp", "tv_caw", "tv_thwack", "tv_trombone"]],
 	["The desk", "The PD's buttons, and a card slapped down.", "Effects", ["click", "card_slap"]],
+	["The screens", "The 3am screens (the ratings, the ladder, the diary, the posts and comments), the desk's ratings line, pins, write-ins and the edit (the Effects slider).", "Effects",
+		["screen_rung_up", "screen_drumroll", "screen_reveal", "screen_bump", "screen_peak", "screen_page", "screen_stamp", "screen_shutter",
+		"screen_post", "screen_comment", "screen_tape", "screen_clock", "screen_pin", "screen_refused"]],
 	["The PD's cards", "Each card's own sound in the scene as it's played (its \"sound\" in rules/plants.gd), besides its caption's sting; the sponsor's card, that sponsor's jingle.", "Ambience",
-		["card_phone", "card_text", "card_text_from", "card_regular_in", "card_rain", "card_first_snow", "card_wild_weather", "card_power_goes",
-		"card_noraebang", "card_breaking_news", "card_ex_walks_past", "card_chaebol", "card_joseon", "card_gossip", "card_quiz", "card_hidden_camera",
+		["card_phone", "card_phone_answer", "card_text", "card_text_from", "card_regular_in", "card_rain", "card_first_snow", "card_wild_weather", "card_power_goes",
+		"card_noraebang", "card_noraebang_2", "card_noraebang_3", "card_breaking_news", "card_ex_walks_past", "card_chaebol", "card_joseon", "card_gossip", "card_quiz", "card_hidden_camera",
 		"card_penalty", "card_blind_date", "card_mission", "card_round_on", "card_small_world", "card_cue_card", "card_interview", "card_power_back",
 		"sponsor_haejang_hero", "sponsor_glow_up", "sponsor_kkul_ginseng", "sponsor_banjjak", "sponsor_dalbit_taxi"]],
 	["Opening the bar", "Under the loading screen: the tent going up (a new bar), or opening again (a saved one); and the crew's captions.", "Ambience",
@@ -40,7 +46,7 @@ const GROUPS := [
 	["The show's theme", "The show's own fanfare, the same every night: under the series opener and \"Previously on…\"'s title card; its bumper in and out of the 3am screens.", "Effects",
 		["theme", "bumper"]],
 	["Music", "Under the night, now and then; and the tunes that come in over it, handing back after (the Music slider).", "Music",
-		["arirang", "happy_birthday", "can_can", "mountain_king", "canon", "mars", "saeya_saeya", "bumblebee", "nocturne", "lullaby", "spring", "danse_macabre", "william_tell", "doraji"]],
+		["arirang", "happy_birthday", "can_can", "mountain_king", "canon", "mars", "saeya_saeya", "bumblebee", "nocturne", "lullaby", "spring", "danse_macabre", "william_tell", "doraji", "fate", "fur_elise", "nachtmusik", "bridal_chorus", "turkish_march"]],
 	["The kit (try-outs)", "One of each of the kit's building blocks (sound/synth.gd), the start of the sounds still to come: not in a night yet.", "Effects",
 		["kit_pluck", "kit_chime", "kit_gong", "kit_oh", "kit_gasp", "kit_caw", "kit_whisper", "kit_shutter", "kit_tarp",
 		"kit_buzz", "kit_jingle", "kit_jingle_phone", "kit_jingle_tv", "kit_jingle_street", "kit_jingle_tent"]],
@@ -53,28 +59,55 @@ const ABOUT := {
 	"scooter": "A delivery scooter buzzing past.",
 	"subway": "The subway rumbling under the street (not after the last train, at 1am).",
 	"hum": "The city's hum, under everything.",
-	"drizzle": "Drizzle pattering on the tarp.",
-	"rain": "Rain drumming on the tarp.",
-	"wind": "Wind gusting round the tent.",
+	"drizzle": "Drizzle on the tarp: light taps, each ringing a little on the stretched plastic, and a fine hiss.",
+	"rain": "A downpour drumming on the tarp: dense thumps with the tarp's low boom, a heavy wash under them.",
+	"runoff": "The rain running off the tarp's edge onto the pavement: a trickle, splashing and bubbling (in the rain, and a little in drizzle).",
+	"wind": "Wind gusting round the tent, whistling at the top of each gust.",
+	"hush": "Snow's hush: a soft, airy stillness (in the snow, with everything else muffled).",
+	"steps": "Footsteps on the pavement: someone walking up to the tent, or off.",
+	"umbrella": "An umbrella shaken off at the tarp's edge, the drops flung off (someone arriving in the wet).",
+	"tarp_flap": "The tarp catching the wind: a snap and its flutter (now and then, when it's windy or raining).",
+	"passersby": "Two people going by on the pavement, talking (now and then while the bar's open, more when it's busy).",
+	"chopsticks": "Metal chopsticks picked up and tapped together (a dish served, now and then).",
+	"ladle": "The ladle in the odeng pot: a dip, the broth's slosh and a clank on the rim (an order, now and then).",
+	"pan": "A pan set down on the gas ring.",
+	"purr": "The cat purring, breathing in and out.",
+	"chirp": "The cat's chirp: a quick trill up.",
+	"stools_stacked": "Closing up at 3am: plastic stools stacked, three of them.",
+	"tarp_down": "Closing up at 3am: the tarp pulled down, its rustle and a last flap.",
 	"simmer": "The odeng pot simmering on the stove.",
 	"sizzle": "The griddle sizzling while something's cooking.",
 	"murmur": "The counter's murmur of talk, louder the more are in.",
-	"cicadas": "Cicadas on a summer night.",
+	"cicadas": "Cicadas on a muggy summer night: two, pulsing, swelling and easing but never gone quiet.",
 	"clink": "Glasses clinking (lower: a bowl set down).",
 	"pour": "A drink poured into a glass.",
 	"scrape": "A plastic stool pulled up, or pushed back.",
 	"cash": "The cash tin, when someone pays.",
 	"meow": "The cat.",
-	"dun": "Dun dun DUN: a shock.",
-	"siren": "A two-tone wail: an emergency.",
+	"screen_rung_up": "Up a rung: the brass climbing, drums, a crash on the top.",
+	"screen_drumroll": "A snare roll swelling: the ratings coming.",
+	"screen_reveal": "The reveal: a cymbal crash and a bright brass chord.",
+	"screen_bump": "A rising blip: the minute ratings ticking up.",
+	"screen_peak": "A bright chime, three notes up: the night's peak so far.",
+	"screen_page": "A diary page turning.",
+	"screen_stamp": "A rubber stamp thunked down on the page.",
+	"screen_shutter": "A camera's click.",
+	"screen_post": "A made-up app's two-note notification blip.",
+	"screen_comment": "A soft tick, a comment scrolling in.",
+	"screen_tape": "A tape deck's key and the transport's clunk.",
+	"screen_clock": "A clock ticking: tick-tock, tick-tock.",
+	"screen_pin": "A pin's click.",
+	"screen_refused": "A dull bup-bup, down: not that.",
+	"dun": "Dun dun DUN, a shock, as K-TV does it: an orchestra hit, brass and strings stabbing down over timpani, the last with a cymbal crash.",
+	"siren": "A cartoon emergency (ppippo ppippo): two tones, high and low, warbling like a spinning light.",
 	"thunder": "A crack and a long rumble rolling away.",
 	"sad": "A soft, falling aww.",
 	"boing": "띠용 (ttiyong): a doorstop spring twanged, rising and wobbling, for a laugh.",
-	"ding": "A game-show ding-dong.",
-	"sparkle": "Twinkling notes running up.",
-	"whoosh": "A swoosh across the screen.",
-	"pop": "A bubbly cartoon pop.",
-	"nyang": "A cartoon nyang!, short and bright.",
+	"ding": "The right answer (ding-dong-daeng): three bright notes rising on a xylophone.",
+	"sparkle": "A twinkle (banjjak): a celesta running up, a shimmer of chimes ringing on.",
+	"whoosh": "A swish across the screen: air rising and falling, a swoop under it.",
+	"pop": "A bubbly cartoon blip (ppyong) shooting up, with a mouth-pop on the front.",
+	"nyang": "A cartoon cat's nya-ang!, up and down, bright.",
 	"click": "A soft tick for every button.",
 	"open_tarp": "The tarp unrolled, flapping, and snapping taut.",
 	"open_unzip": "The tarp's door unzipped (opening up again).",
@@ -91,7 +124,8 @@ const ABOUT := {
 	"theme": "The show's theme: an original fanfare, brass and drums, about six seconds.",
 	"bumper": "The theme's bumper: its last flourish, two seconds.",
 	"card_slap": "A PD's card slapped down on the desk.",
-	"card_phone": "A phone buzzing on the counter, a made-up ringtone through its speaker twice, then the clack of it answered.",
+	"card_phone": "One ring of a phone buzzing on the counter, a made-up ringtone through its speaker: it rings again every couple of seconds until their line picks it up (or rings out after eight).",
+	"card_phone_answer": "The phone picked up at last: the clack of it answered, the ringing cut off.",
 	"card_text": "A text: a double buzz on the table and a made-up chime.",
 	"card_text_from": "A text from someone: the double buzz and a different chime.",
 	"card_regular_in": "Ringing a regular: the keys dialled, the ringback's long tones, answered.",
@@ -99,7 +133,9 @@ const ABOUT := {
 	"card_first_snow": "The first snow: a soft, slow chime and the street hushing.",
 	"card_wild_weather": "Wild weather: a thunder crack and its roll, the tarp snapping, the sign rattling.",
 	"card_power_goes": "The power going: the breaker's clunk and the hum dying away.",
-	"card_noraebang": "A song drifting across the street from the noraebang: a cheap backing, a tipsy voice off-key in vowels, the score's fanfare and a cheer.",
+	"card_noraebang": "The noraebang's door across the street opening: Doraji taryeong's first two lines (traditional), sung tipsy and off-key over a cheap backing, then the door swinging shut.",
+	"card_noraebang_2": "The noraebang's door opening again, louder: the song's next two lines.",
+	"card_noraebang_3": "The noraebang's door again, loudest: the eheyo refrain, the machine's score fanfare and a cheer.",
 	"card_breaking_news": "Breaking news: a made-up bulletin's dum-de-dum (timpani, a brass stab), a teletype ticking, on a TV.",
 	"card_ex_walks_past": "The ex walking past: one heavy piano chord and a heartbeat, time slowing.",
 	"card_chaebol": "The chaebol: a big car's deep horn down the street, its engine pulling up, the door's thunk.",
@@ -163,6 +199,11 @@ const ABOUT := {
 	"danse_macabre": "Danse macabre (Saint-Saëns, 1874): midnight on a harp, Death tuning his fiddle to the tritone, then the waltz on a dry fiddle over plucked strings: for the PD's desk, coming next.",
 	"william_tell": "The William Tell overture's finale (Rossini, 1829): the trumpet call, the galloping, then the galop on brass over a galloping bass: for the PD's desk, coming next.",
 	"doraji": "Doraji taryeong, the bellflower folk song (traditional), on a plucked gayageum with a soft flute over a low drone: for the PD's desk, coming next.",
+	"fate": "Beethoven's Fifth, its opening da-da-da-DUM on the strings with timpani: for the PD's desk (shock).",
+	"fur_elise": "Für Elise on a soft piano: for the PD's desk (wistful).",
+	"nachtmusik": "Eine kleine Nachtmusik's opening on bright strings: for the PD's desk (posh).",
+	"bridal_chorus": "The Bridal Chorus, \"Here comes the bride\", on a soft organ over strings: for the PD's desk (romance).",
+	"turkish_march": "Mozart's Turkish March on a bright pluck over an oom-pah bass: for the PD's desk (comic).",
 	"kit_pluck": "A plucked string (Karplus-Strong): a gayageum's falling run, ringing in the tent.",
 	"kit_chime": "Bells (FM): a quiz's ding-dong, two chimes falling a third.",
 	"kit_gong": "Bells (FM), clangy and low: a gong.",
@@ -213,7 +254,7 @@ static func level(sound: String) -> float:
 		return MUSIC_LEVEL
 	if Tunes.TUNES.has(sound):
 		return float(Tunes.TUNES[sound]["level"])
-	for table in [Ambience.LOOPS, Ambience.SOUNDS, Ambience.STINGS, KitSounds.SOUNDS, OpeningSounds.SOUNDS, CardSounds.SOUNDS]:
+	for table in [Ambience.LOOPS, Ambience.SOUNDS, Ambience.STINGS, KitSounds.SOUNDS, OpeningSounds.SOUNDS, CardSounds.SOUNDS, NightSounds.SOUNDS]:
 		if table.has(sound):
 			return float(table[sound])
 	return -12.0
@@ -259,6 +300,8 @@ static func used_by(sound: String) -> PackedStringArray:
 			songs.append(str(Cues.SONGS[key].get("why", key)))
 	if not songs.is_empty():
 		said.append("songs as reactions: " + ", ".join(songs))
+	if Cues.SCREENS.has(sound):
+		said.append("the screens: " + str(Cues.SCREENS[sound]))
 	if Cues.SOUNDBOARD.has(sound):
 		said.append("the PD's soundboard (효과음)")
 	return said
@@ -282,8 +325,8 @@ static func about(sound: String) -> String:
 ## own (KitSounds.EXPECT); every loop joins up with no gap; everything is heard and not
 ## clipped.
 static func expect(sound: String) -> Dictionary:
-	var wanted: Dictionary = KitSounds.EXPECT.get(sound, OpeningSounds.EXPECT.get(sound, CardSounds.EXPECT.get(sound, TvSounds.EXPECT.get(sound, Tunes.EXPECT.get(sound, {}))))).duplicate(true)
+	var wanted: Dictionary = KitSounds.EXPECT.get(sound, OpeningSounds.EXPECT.get(sound, CardSounds.EXPECT.get(sound, TvSounds.EXPECT.get(sound, NightSounds.EXPECT.get(sound, Tunes.EXPECT.get(sound, {})))))).duplicate(true)
 	if is_loop(sound):
 		wanted["loop"] = true
-		wanted["no_gaps"] = not ["murmur", "cicadas"].has(sound)  # (talk has its pauses; the cicadas' song swells and dies away)
+		wanted["no_gaps"] = sound != "murmur"  # (talk has its pauses)
 	return wanted

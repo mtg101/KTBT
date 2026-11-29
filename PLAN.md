@@ -6,41 +6,43 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Sound
 
-The rest of the catch-up, in this order (how each sound's made and checked: [SOUND.md](SOUND.md), "How sounds are made"):
+What's left of the catch-up (how each sound's made and checked: [SOUND.md](SOUND.md), "How sounds are made"):
 
-- **The rest of sounds that sound like what they are**:
-   - **Two cards that want more than a one-off:** the phone ringing until their line picks it up (it rings three times now, whenever they answer); the noraebang louder each time their door opens (a few plays through the moment), on a real public-domain tune (with varying the music).
-   - **The old shared stings remade** in K-TV's way: the dun-dun-DUN as an orchestra hit (and the other shared ones looked at again: siren, whoosh, sparkle, ding, pop, nyang).
-   - **The screens' sounds** (SOUND.md, "The rest of the night"): the ladder (a fanfare up a rung, the sad trombone down one, `tv_trombone`), the ratings at 3am (a drumroll and the reveal), the minute ratings (a rising blip for a bump, a chime at the night's peak), the diary (a page turning, the stamp's thunk, a click for each polaroid), the Dalbam posts' notification blips, the viewers' comments' tick, the casting photos' clicks, the edit's ticking clock and click, the edit suite's tape-deck clicks, pinning a line and the write-ins (a click, a stamp).
-- **Background sounds updated:** rain that sounds like rain (the weather's loops remade with the kit: drizzle, a downpour drumming on the tarp and running off its edge, wind gusting, snow's hush), and a busier night (footsteps arriving and leaving, an umbrella shaken off, the tarp's flap, people going by talking; chopsticks, glasses, a ladle in the pot, pans; the cat's purr and chirp; closing up at 3am: stools stacked, the tarp coming down).
-- **Varying the music:** more of the public-domain tunes Korean TV uses, arranged in code: folk songs (Milyang and Jindo Arirang, Ganggang-sullae) and more of the classical pieces variety shows love. Each from a score or MIDI (in `music/`, kept out of git); making a long one in one pass a note keeps it quick (logged, "Tunes: made …"). Only compositions in the public domain, arranged by us: never a show's own music or anyone's recording.
-  - **sound test**
-    - need a new menu for testing liek this
-  - update all docs
-    - eg I noticed readme.md hasn't been updated since the 20th nov
-### Saves
+- **The folk songs Korean TV uses, arranged in code:** Milyang and Jindo Arirang, Ganggang-sullae. Each from a score or MIDI (in `music/`, kept out of git: none there yet, so they wait for one each); making a long one in one pass a note keeps it quick (logged, "Tunes: made …"). Only compositions in the public domain, arranged by us: never a show's own music or anyone's recording.
+- **"Previously on…" with music under it** (SOUND.md, "The rest of the night").
 
-- **Older saves kept up to date** (in `scripts/save/save_upgrades.gd`): upgrade by the save's `version` (`save_store.gd`'s VERSION has been 1 since the start, and nothing reads it) rather than by what's missing. And fill in whatever a new feature needs: a bar from before the cat still has none (`visit.gd`: "bars saved before cats have none, for now").
-
-### The PD
-
-- **PD's screens (stepping in and the setup).** Both are just a list of stuff now; neither gets opened (the edit suite never, 26–28 Nov).
-  - **A better layout for both:** laid out as an edit bay and a production meeting rather than a list, the choices grouped, what's picked at a glance.
-  - **More of the show's setup:** choosing more than the rung: the niece or nephew, the season's length, the content setting, perhaps the owner's kind or the bar's look (good for sandbox play, and makes testing a feature easier).
-  - **Booking a guest (섭외, 특별출연):** before the night (on the step-in screen, and a new bar's setup), the PD asks someone to come: a regular they'd like back, or a made-up celebrity cameo in disguise. Their turning up is a game fact; never a real person.
-  - **Pins and the edit paying off on the night:** a pinned line a small bump on the ratings and a "clip"; at 3am a one-click choice of the editors' cut or yours, before the full suite the next day.
-  - **The next-episode teaser (다음 회 예고):** at 3am, a teaser cut from tonight (the writers' or the PD's pick of moments, a line of the AI's over it), now and then a bait teaser (낚시 예고) that misleads on purpose; the next night's "Previously on…" pays it off or owns up to the troll.
-- **PD: the camera deciding what airs, and leads.** A big moment the camera's on gets the full caption, TV box and bump; off camera it still happens, "caught on the B-cam", a little smaller (doing nothing stays fine). Leads on the desk: things worth watching, from what the game already knows (a card in play, a regular's thread, a pair hitting it off, last night's cliffhanger due), as hints for the camera and the cards. **Viewer requests:** the live chat (on the phone stream) or the comments and board (higher up) ask for things during the night ("show the cat!!", "ask her about the ring"), as leads to follow or ignore, never goals; one followed gets the viewers' cheer in the 3am comments.
+### Issues
+- **end of night faces brings system to its knees**
+  - while faces are created at end of the night just using chrome or scrolling vscode is reaaaaly slow and stuttery - don't even think about trying to watch netflix while you wait!
+  - and it takes ages - feels like over 10mins as the estimate keeps creeping up - 5mins left on image 5/10...
+  - oh and once again it's grabbed like 10gig of system ram...
+  - is ollama really freeing up it's mem?
+  - or is comfyui just yoloing into system ram anyway?
+  - you suggested before using nvidia settings to stop it using system ram but if i'm pretending to release this game... part of the install can't be "go to you nvidia settings and run...."
+  - oh wow it's now on picture 11 of about 11!?
 
 ### Tooling
 
-- **VM disk full keeps costing us time:** still happening (29 Nov: the session disk `/sessions` 100% full, 82 MB free of 9.8 GB). It's 57 old chats' session folders, which belong to another user in the VM, so Claude can't read or delete them from inside. The VM's main disk (`/tmp`) still had 2.9 GB free, which is why START-HERE's keep-it-in-`/tmp` rule keeps the tests running. The fix is on the PC, between chats: quit Claude, delete the VM's session-data disk file (`sessiondata.vhdx` on Windows, according to other users' GitHub reports, not an official page; some needed a PC restart too), then restart. Your project folders aren't touched. No setting or reset button for it found yet.
+- **VM disk full keeps costing us time:** still happening 
+  - (29 Nov: the session disk `/sessions` 100% full, 82 MB free of 9.8 GB). It's 57 old chats' session folders, which belong to another user in the VM, so Claude can't read or delete them from inside. The VM's main disk (`/tmp`) still had 2.9 GB free, which is why START-HERE's keep-it-in-`/tmp` rule keeps the tests running. The fix is on the PC, between chats: quit Claude, delete the VM's session-data disk file (`sessiondata.vhdx` on Windows, according to other users' GitHub reports, not an official page; some needed a PC restart too), then restart. Your project folders aren't touched. No setting or reset button for it found yet.
+
+
 
 ## Future ideas and improvements
 
 ### Richer play
 
-- **Weather that changes:** one weather at 6pm today; it could change during the night (rain setting in after midnight), the sound and visuals fading across.
+- **Older saves kept up to date** (in `scripts/save/save_upgrades.gd`): upgrade by the save's `version` (`save_store.gd`'s VERSION has been 1 since the start, and nothing reads it) rather than by what's missing. And fill in whatever a new feature needs: a bar from before the cat still has none (`visit.gd`: "bars saved before cats have none, for now").
+- **finish up PD controls**
+  - **PD's screens (stepping in and the setup).** Both are just a list of stuff now; neither gets opened (the edit suite never, 26–28 Nov).
+    - **A better layout for both:** laid out as an edit bay and a production meeting rather than a list, the choices grouped, what's picked at a glance.
+    - **More of the show's setup:** choosing more than the rung: the niece or nephew, the season's length, the content setting, perhaps the owner's kind or the bar's look (good for sandbox play, and makes testing a feature easier).
+    - **Booking a guest (섭외, 특별출연):** before the night (on the step-in screen, and a new bar's setup), the PD asks someone to come: a regular they'd like back, or a made-up celebrity cameo in disguise. Their turning up is a game fact; never a real person.
+    - **Pins and the edit paying off on the night:** a pinned line a small bump on the ratings and a "clip"; at 3am a one-click choice of the editors' cut or yours, before the full suite the next day.
+    - **The next-episode teaser (다음 회 예고):** at 3am, a teaser cut from tonight (the writers' or the PD's pick of moments, a line of the AI's over it), now and then a bait teaser (낚시 예고) that misleads on purpose; the next night's "Previously on…" pays it off or owns up to the troll.
+  - **PD: the camera deciding what airs, and leads.** A big moment the camera's on gets the full caption, TV box and bump; off camera it still happens, "caught on the B-cam", a little smaller (doing nothing stays fine). Leads on the desk: things worth watching, from what the game already knows (a card in play, a regular's thread, a pair hitting it off, last night's cliffhanger due), as hints for the camera and the cards. **Viewer requests:** the live chat (on the phone stream) or the comments and board (higher up) ask for things during the night ("show the cat!!", "ask her about the ring"), as leads to follow or ignore, never goals; one followed gets the viewers' cheer in the 3am comments.
+- **Weather that changes:** 
+  - one weather at 6pm today; it could change during the night (rain setting in after midnight), the sound and visuals fading across.
 - **Videos:**
   - if we can take pics... why not a video clip?
   - can be social media or the TV show using it
@@ -61,11 +63,13 @@ The rest of the catch-up, in this order (how each sound's made and checked: [SOU
     - hmm doesn't this already happen?
   - **Speaking for the right person:** in a three- or four-way chat, small models are likelier to write someone else's line, or a whole exchange: the checks that strip "Name:" and cut off second lines should know every name in the chat.
   - **Drinking too much:** past three or four bottles, someone dozes face-down on the counter (the owner drapes something over them), someone heartbroken makes the 2am call to an ex (술김에?! on TV), and one of a pair piggybacks the other home. Drunkenness played for drama, so alongside 
-- **Tuning the seasons/ladder:** going down the ladder nearly never happens. We want it cozy, but we already have it so you can't 'die' in the game. So we should have shows having bad runs and being able to drop down. Can use simulated runs but real testing mean leaving the GPU spinning for hours...
+- **Tuning the seasons/ladder:** 
+  - going down the ladder nearly never happens. We want it cozy, but we already have it so you can't 'die' in the game. So we should have shows having bad runs and being able to drop down. Can use simulated runs but real testing mean leaving the GPU spinning for hours...
 
 ### Presentation
 
-- **Recordings instead of made-in-code sounds** (once the made-in-code ones have settled how the sounds work, sound step 1's kit): CC0 recordings and real arrangements of the public-domain tunes (Kenney's packs, Musopen), each cue using a recording when there is one and its made-in-code sound otherwise; every file in LICENSE-ASSETS.md.
+- **Recordings instead of made-in-code sounds** 
+  - (once the made-in-code ones have settled how the sounds work, sound step 1's kit): CC0 recordings and real arrangements of the public-domain tunes (Kenney's packs, Musopen), each cue using a recording when there is one and its made-in-code sound otherwise; every file in LICENSE-ASSETS.md.
 - **Instant replay (리플레이):** a moment played again slowed and zoomed, "다시 보기" on screen, as variety shows do with a great reaction.
   - and the classic triple-mwoya moments
 - **Voices:** characters speak their lines, a setting choosing **off**, **babble**, **system voices** or **AI voices**; the game picks each voice from facts it owns (gender, age, mood).
@@ -100,3 +104,4 @@ The rest of the catch-up, in this order (how each sound's made and checked: [SOU
   - can we sign up for Steam or itch.io and make a game page, and preview it
   - then never actually publish?
   - or maybe do for free?
+  - do stores allow GPL- & CC-based games?

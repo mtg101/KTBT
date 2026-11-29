@@ -55,6 +55,7 @@ func _init() -> void:
 ## writers' teaser, the cliffhangers the night can answer, the scenes it could be made of, and
 ## the faces its diary entry kept (name -> {"key", "look"}).
 func open(episode: String, titles: Array, writers_teaser: String, options: Array, scenes: Array = [], faces: Dictionary = {}) -> void:
+	Ambience.screen("screen_tape", "the edit suite opening")  # (the tape deck, the reels going)
 	_titles = titles.duplicate(true)
 	_options = options.duplicate(true)
 	_scenes = scenes.duplicate(true)
@@ -93,6 +94,7 @@ func open(episode: String, titles: Array, writers_teaser: String, options: Array
 			var scene: Dictionary = _scenes[k]
 			var tick := CheckBox.new()
 			tick.name = "Scene%d" % k
+			tick.pressed.connect(func(): Ambience.screen("screen_tape", "the edit suite: a scene ticked"))
 			tick.focus_mode = Control.FOCUS_NONE
 			tick.add_theme_font_size_override("font_size", 19)
 			tick.add_theme_color_override("checkbox_unchecked_color", Ktv.MUTED)
@@ -198,6 +200,7 @@ func _pick(text: String, group: Array) -> CheckBox:
 	else:
 		pick.button_group = (group[0] as CheckBox).button_group
 	pick.name = "Pick%d" % group.size()
+	pick.pressed.connect(func(): Ambience.screen("screen_tape", "the edit suite: a pick"))  # (the tape deck's key)
 	group.append(pick)
 	return pick
 
@@ -312,6 +315,7 @@ func leave_it() -> void:
 
 
 func _finish(chosen: Dictionary) -> void:
+	Ambience.screen("screen_tape", "the edit suite: %s" % ("the cut sent out" if not chosen.is_empty() else "the writers' cut"))
 	_done = true
 	finished.emit(chosen)
 	queue_free()

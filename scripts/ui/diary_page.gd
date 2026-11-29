@@ -192,6 +192,9 @@ func show_entry(entry: Dictionary, whose: String) -> void:
 	_stamp.scale = Vector2(1.6, 1.6)  # thumped down onto the page
 	_stamp.modulate.a = 0.0
 	var thump := _stamp.create_tween()
+	Ambience.screen("screen_stamp", "the diary's stamp", 0.3)  # (as it lands)
+	for k in _photos.get_child_count():
+		Ambience.screen("screen_shutter", "the diary's polaroid %d" % (k + 1), 0.05 + k * 0.2)
 	thump.tween_interval(0.3)
 	thump.tween_property(_stamp, "modulate:a", 0.85, 0.05)
 	thump.parallel().tween_property(_stamp, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

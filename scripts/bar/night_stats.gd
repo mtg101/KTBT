@@ -1354,7 +1354,19 @@ func sound_text() -> String:
 		int(sound.get("ducked", 0)), int(sound.get("cut", 0)), int(sound.get("delayed", 0)), dropped_all,
 		(" (%s)" % ", ".join(PackedStringArray(dropped.keys().map(func(why): return "%s %d" % [{"busy": "a bigger one playing", "repeat": "the same again", "gap": "too many at once"}.get(why, why), int(dropped[why])])))) if dropped_all > 0 else "",
 		silent_all, (" (%s)" % ", ".join(PackedStringArray(silent.slice(0, 6).map(func(kind): return "%s %d" % [kind, int(event_counts[kind])])))) if silent_all > 0 else ""] + ((" · power cuts in silence %d" % int(sound["power_cut"])) if int(sound.get("power_cut", 0)) > 0 else "")
-	return said + music_text(sound.get("music", {}))
+	return said + card_sounds_text(sound) + music_text(sound.get("music", {}))
+
+
+## The cards that play for more than a moment (sound/ambience.gd ring_phone, noraebang_doors),
+## "" for neither: " · the phone: 2 calls, 5 rings, answered 1, rang out 1 · the noraebang's door 1".
+static func card_sounds_text(counts: Dictionary) -> String:
+	var said := ""
+	var phone: Dictionary = counts.get("phone", {})
+	if int(phone.get("calls", 0)) > 0:
+		said += " · the phone: %d calls, %d rings, answered %d, rang out %d" % [int(phone["calls"]), int(phone.get("rings", 0)), int(phone.get("answered", 0)), int(phone.get("rang_out", 0))]
+	if int(counts.get("noraebang", 0)) > 0:
+		said += " · the noraebang's door %d" % int(counts["noraebang"])
+	return said
 
 
 ## The tunes over the night's music tonight (songs as reactions), "" for none: " · music: over
