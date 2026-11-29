@@ -8,11 +8,15 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 What's left of the catch-up (how each sound's made and checked: [SOUND.md](SOUND.md), "How sounds are made"):
 
-- **PD deck always scrolls now**
-  - want the whole control deck always visible
-  - can't see whole selected lines (makes sense to ... them but need a hover or something)
-  - maybe the viewers and graph are combined into the views area at the top somehow?
-    - summary there, hover/click for more details?
+- **The PD deck, all on screen (no scrolling)**: every control always visible, so a cue's never missed. Agreed 29 Nov:
+  - **Out of the scroll:** the desk's ScrollContainer goes; a test builds the worst case (the biggest hand, the edit up, a write-in being typed, three pins) and checks the desk's minimum height fits its panel (about 924×523); the desk's height logged.
+  - **Overlays, not pushes:** the edit and the write-in box float over the card grid, so nothing under them moves when they appear.
+  - **A status strip across the desk's top:** "● REC who", the recut link, and "Plants N to play · next 9:45pm" on one line; the "PD CONTROLS" title and its blank lines go (its meaning on the strip's hover).
+  - **Cards in a 3-wide grid:** a thinner kind stripe instead of the EVENT/WRITE-IN/SPONSOR badge (the kind on the hover); played cards fold into one "Played: N" chip.
+  - **Pins beside the soundboard (2×2):** each pin's full line (and who, and when) on its hover, still a click to let it go.
+  - **BGM across the full width at the bottom:** an 8-wide grid of the mood words (always the same places) (the tune's title on hover), "■ night" as the first button.
+  - **Maybe:** hotkeys for the soundboard (Q/W/E/R?), beside 1/2/3 for the edit.
+  - If it's still tight once built: the desk a little over half the width (55/45 against the transcript).
 - **"Previously on…" with music under it** (SOUND.md, "The rest of the night").
 
 
@@ -25,6 +29,10 @@ What's left of the catch-up (how each sound's made and checked: [SOUND.md](SOUND
   - or is comfyui just yoloing into system ram anyway?
   - you suggested before using nvidia settings to stop it using system ram but if i'm pretending to release this game... part of the install can't be "go to you nvidia settings and run...."
   - oh wow it's now on picture 11 of about 11!?
+  - even if we get it playing nicely... 
+    - it's still going to be minutes... 
+    - let's allow the user to 'do it another time' and keep what's been done so far
+    - also it might help if you could see the images as they're generated (step in as pd to view the shoot?)
 - **startup of bar is stuttery**
   - need to profile why
   - oh and stays sturry for a while if you skip, so feels like it some startup code that drags everything?
@@ -35,6 +43,12 @@ What's left of the catch-up (how each sound's made and checked: [SOUND.md](SOUND
 - **VM disk full keeps costing us time:** still happening 
   - (29 Nov: the session disk `/sessions` 100% full, 82 MB free of 9.8 GB). It's 57 old chats' session folders, which belong to another user in the VM, so Claude can't read or delete them from inside. The VM's main disk (`/tmp`) still had 2.9 GB free, which is why START-HERE's keep-it-in-`/tmp` rule keeps the tests running. The fix is on the PC, between chats: quit Claude, delete the VM's session-data disk file (`sessiondata.vhdx` on Windows, according to other users' GitHub reports, not an official page; some needed a PC restart too), then restart. Your project folders aren't touched. No setting or reset button for it found yet.
 
+### Time for appraising some runs
+
+- **before anything else, let's check how our nights are looking:** 
+  - clear down all old bars
+  - autoplays for Claude to review
+  - plus I play it myself for my human take
 
 
 ## Future ideas and improvements

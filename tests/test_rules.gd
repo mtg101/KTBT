@@ -1210,6 +1210,31 @@ func test_weather_kinds() -> void:
 	assert_str(NightRules.weather_kind("a warm spring breeze")).is_equal("breeze")
 
 
+func test_the_top_bars_middle_line_is_short_and_never_shifts() -> void:
+	# Each weather's icon (plain, not a colour emoji), a clear night the moon.
+	assert_str(NightRules.weather_icon("light drizzle")).is_equal("☂" + NightRules.TEXT_LOOK)
+	assert_str(NightRules.weather_icon("monsoon downpour: heavy rain hammering the tarp")).starts_with("☔")
+	assert_str(NightRules.weather_icon("the first snow of winter")).starts_with("❄")
+	assert_str(NightRules.weather_icon("a mild, clear evening")).starts_with("☾")
+	for season in Seasons.WEATHER:  # (every weather the game can roll has one)
+		for option in Seasons.WEATHER[season]:
+			assert_bool(NightRules.WEATHER_ICONS.has(NightRules.weather_kind(str(option["text"])))).is_true()
+	# The speed always there, at real speed too.
+	assert_str(NightRules.speed_text(1.0)).is_equal("▶ 1×")
+	assert_str(NightRules.speed_text(0.8)).is_equal("▶ 1×")
+	assert_str(NightRules.speed_text(5.7)).is_equal("▶▶ 6×")
+	var line := NightRules.moment_line("S2 · EP 4/10", "Thursday", "14 Nov", 23 * 60 + 42, "light drizzle", 1.0)
+	assert_str(line).is_equal("S2 · EP 4/10  ·  Thu 14 Nov  ·  11:42pm  ·  ☂%s  ·  ▶ 1×" % NightRules.TEXT_LOOK)
+	assert_str(line).not_contains("Night").not_contains("drizzle")
+	# Its hover: everything it leaves out.
+	var hover := NightRules.moment_hover({"night": 12, "episode": "Season 2, episode 4 of 10", "day": "Thursday", "date": "14 November", "weather": "light drizzle",
+		"clock": 23 * 60 + 42, "seated": 3, "waiting": 1, "cat": "Nabi", "speed": 1.0, "people": 4})
+	assert_str(hover).contains("Night 12 of the bar").contains("Season 2, episode 4 of 10").contains("Thursday 14 November").contains("3h 18m to closing")
+	assert_str(hover).contains("Weather: light drizzle").contains("3 of 5 stools, 1 waiting").contains("Nabi").contains("real speed")
+	var late := NightRules.moment_hover({"clock": 27 * 60 + 10, "people": 0, "speed": 6.0})
+	assert_str(late).contains("Past closing").contains("▶▶ 6×").contains("Nobody's in").not_contains("The cat")
+
+
 func test_the_calendar_runs_through_the_seasons() -> void:
 	assert_str(str(Seasons.date(0)["text"])).is_equal("1 January")
 	assert_str(str(Seasons.date(318)["text"])).is_equal("15 November")

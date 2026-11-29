@@ -519,12 +519,14 @@ func test_the_panels_under_the_tent() -> void:
 	scene._unhandled_input(ctrl_f)
 	assert_bool(transcript_view.visible).is_true()
 	assert_str(scene._stats_view.tab).is_equal("TRANSCRIPT")
-	# The desk in two columns: the Monitor (the ratings line, the camera, the pins) and the Cards.
+	# The desk in two columns: the Monitor (the camera, the pins) and the Cards; the minute
+	# line's in the top bar, not on the desk too (29 Nov: shown twice).
 	var monitor := runner.find_child("PdMonitor") as Control
 	var card_column := runner.find_child("PdCards") as Control
 	await get_tree().process_frame
 	assert_float(monitor.position.x + monitor.size.x).is_less_equal(card_column.position.x)
-	assert_bool(monitor.is_ancestor_of(runner.find_child("PdMinutesGraph"))).is_true()
+	assert_object(runner.find_child("PdMinutesGraph")).is_null()
+	assert_bool((runner.find_child("PdDesk") as Control).is_ancestor_of(runner.find_child("TopMinutesGraph"))).is_false()
 	assert_bool(card_column.is_ancestor_of(runner.find_child("PlantCards"))).is_true()
 	assert_str((runner.find_child("PdCardsText") as RichTextLabel).get_parsed_text()).contains("PLANTS")
 	assert_str((runner.find_child("PdDeskText") as RichTextLabel).get_parsed_text()).contains("PD CONTROLS").contains("not on anyone")
@@ -3215,13 +3217,15 @@ func test_a_card_is_kept_in_mind_stayed_with_asked_about_later_and_said_goodbye_
 	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
 
 
-func test_the_minute_ratings_on_the_desk() -> void:
+func test_the_minute_ratings_in_the_top_bar() -> void:
 	var runner := await _open_bar()
 	var scene = runner.scene()
 	Hooks.stay_minutes_override = 600
-	assert_object(runner.find_child("PdMinutesGraph")).is_not_null()
-	var heading := runner.find_child("PdMinutesText") as RichTextLabel
-	assert_str(heading.get_parsed_text()).contains(MinuteRatings.word(scene._rung()))
+	var graph := runner.find_child("TopMinutesGraph") as Control
+	assert_object(graph).is_not_null()
+	scene._show_minutes()
+	assert_bool(graph.visible).is_true()
+	assert_str(graph.tooltip_text).contains(MinuteRatings.word(scene._rung()))  # (its figures on the hover: one number in the top bar, the 시청률's)
 	assert_int(scene._minutes.samples.size()).is_greater_equal(1)
 	_crowd(scene, 2)
 	assert_bool(await _wait_until(func(): return scene._guests.size() == 2)).is_true()
@@ -3245,7 +3249,7 @@ func test_the_minute_ratings_on_the_desk() -> void:
 	scene._clock += 3.0
 	scene._tick_minutes()
 	assert_str(str(scene._minutes.peak().get("why", ""))).contains("big moment")
-	assert_str(heading.get_parsed_text()).contains("peak")
+	assert_str(graph.tooltip_text).contains("peak")
 	# At 3am the peak's part of the score, and in the stats.
 	scene._rate_night()
 	assert_bool(scene._night_ratings["parts"].any(func(p): return str(p[0]).begins_with("the peak minute"))).is_true()

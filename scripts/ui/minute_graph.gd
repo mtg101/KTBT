@@ -1,7 +1,7 @@
 extends Control
-## The minute-by-minute ratings' line on the PD's desk (bar/minute_line.gd's samples): the
+## The minute-by-minute ratings' line in the top bar, beside the 시청률 (bar/minute_line.gd's samples): the
 ## night from 6pm to 3am across, the line so far in mint, the level it settles to faint under
-## it, and the peak minute marked in the camera's red. Its hover is set by the desk.
+## it, and the peak minute marked in the camera's red. Its hover is set by the tent (visit.gd _show_minutes).
 
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")

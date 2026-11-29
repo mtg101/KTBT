@@ -53,9 +53,11 @@ func test_the_first_night_starts_at_six() -> void:
 	var runner := await _open_bar()
 	assert_str(_transcript(runner)).contains("Night 1")
 	assert_str(_transcript(runner)).contains("6:00pm")
-	var moment := (runner.find_child("MomentLabel") as Label).text
-	assert_str(moment).contains("Night 1")
-	assert_str(moment).contains("6:00pm")
+	var moment_label := runner.find_child("MomentLabel") as Label
+	var moment := moment_label.text
+	assert_str(moment).contains("6:00pm").contains("▶")  # (the speed always shown: the line never shifts)
+	assert_str(moment).not_contains("Night 1")  # (the bar's night number: on its hover)
+	assert_str(moment_label.tooltip_text).contains("Night 1 of the bar").contains("Weather:")
 	assert_bool((runner.find_child("NightSummary") as Control).visible).is_false()
 
 
@@ -349,7 +351,8 @@ func test_a_saved_bar_carries_on_from_its_next_night() -> void:
 	Hooks.run_clock = false
 	var runner := await _open_bar()
 	assert_str(_transcript(runner)).contains("Night 4")
-	assert_str((runner.find_child("MomentLabel") as Label).text).contains("Thursday")
+	assert_str((runner.find_child("MomentLabel") as Label).text).contains("Thu ")
+	assert_str((runner.find_child("MomentLabel") as Label).tooltip_text).contains("Thursday")
 
 
 func test_autoplay_plays_its_nights_then_stops() -> void:

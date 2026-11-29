@@ -143,3 +143,62 @@ static func weather_kind(weather: String) -> String:
 	if w.contains("breeze") or w.contains("wind"):
 		return "breeze"
 	return ""
+
+
+# --- The top bar's middle line ------------------------------------------------------------------
+
+## The weather at a glance, beside the clock (its words on the hover), by its kind. Each with
+## U+FE0E after it, asking for the plain (text) look of the symbol rather than a colour emoji:
+## the UI's font hasn't these, so they come from the system's fallback, as 📌 and ✦ do.
+const WEATHER_ICONS := {"rain": "☔", "drizzle": "☂", "snow": "❄", "fog": "≡", "cold": "☾", "muggy": "♨", "breeze": "≈", "": "☾"}
+const TEXT_LOOK := "︎"
+
+
+## The icon for tonight's weather ("☂" for "light drizzle"; a clear night, the moon).
+static func weather_icon(weather: String) -> String:
+	return str(WEATHER_ICONS[weather_kind(weather)]) + TEXT_LOOK
+
+
+## How fast the night's running, always shown (so the line never shifts as it changes): "▶ 1×"
+## at real speed, "▶▶ 6×" when the tent's quiet and time runs fast.
+static func speed_text(speed: float) -> String:
+	var times := maxi(1, roundi(speed))
+	return "%s %d×" % ["▶▶" if times > 1 else "▶", times]
+
+
+## The top bar's middle line: "S2 · EP 4/10 · Thu 14 Nov · 11:42pm · ☂ · ▶ 1×". The rest (the
+## bar's night number, the weather's words, who's in) is on its hover (moment_hover).
+static func moment_line(episode: String, day: String, date: String, clock: int, weather: String, speed: float) -> String:
+	var when := ("%s %s" % [day.substr(0, 3), date]).strip_edges()
+	return "  ·  ".join(PackedStringArray([episode, when, clock_text(clock), weather_icon(weather), speed_text(speed)]))
+
+
+## Why time's running at the speed it is, for the hover (by how many are in: TIME_SPEEDS).
+static func speed_why(people: int) -> String:
+	if people <= 0:
+		return "Nobody's in: time runs fast till someone comes."
+	if people < TIME_SPEEDS.size() - 1:
+		return "Only one in: time runs a little fast."
+	return "The tent's busy: real speed."
+
+
+## The middle line's hover: everything it leaves out. facts: "night" (the bar's night number),
+## "episode" (in words: "Episode 4 of 10, season 2"), "day", "date" (in full), "weather",
+## "clock" (game minutes), "seated", "waiting", "cat" (its name, "" if none here), "speed",
+## "people" (how many are in, for why the speed's what it is).
+static func moment_hover(facts: Dictionary) -> String:
+	var clock := int(facts.get("clock", OPEN_MINUTES))
+	var lines := PackedStringArray()
+	lines.append("Night %d of the bar · %s" % [int(facts.get("night", 1)), str(facts.get("episode", ""))])
+	lines.append("%s %s, %s" % [str(facts.get("day", "")), str(facts.get("date", "")), clock_text(clock)])
+	var left := CLOSE_MINUTES - clock
+	lines.append(("%dh %02dm to closing (3am)" % [floori(left / 60.0), left % 60]) if left > 0 else "Past closing: the last customers finishing up.")
+	lines.append("Weather: %s" % str(facts.get("weather", "")))
+	var seated := int(facts.get("seated", 0))
+	var waiting := int(facts.get("waiting", 0))
+	lines.append("At the counter: %d of %d stools%s" % [seated, SEATS, (", %d waiting" % waiting) if waiting > 0 else ""])
+	var cat := str(facts.get("cat", ""))
+	if cat != "":
+		lines.append("The cat: %s's about" % cat)
+	lines.append("Speed: %s. %s" % [speed_text(float(facts.get("speed", 1.0))), speed_why(int(facts.get("people", 0)))])
+	return "\n".join(lines)

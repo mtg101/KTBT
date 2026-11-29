@@ -95,6 +95,10 @@ var crew_run := {}
 ## "compact" (as it is: set as the night opens, then as it's changed)}.
 var transcript_use := {}
 var esc_menu := 0  # times the Esc menu was opened tonight
+## The top bar tonight (visit.gd _update_clock_label, _show_minutes): "moment" and "graph" (times
+## the middle line's hover and the minute line's were opened), "icons" (each weather icon shown
+## -> the weather's words: one a night, for now, till the weather can change in the night).
+var top_bar := {}
 var sound_test := {"opened": 0, "played": {}}  # the Sound test (Options): opened, and each sound played from it
 var quit_asked := {}  # quitting with the bar open (the window's ✕ or the menu's Quit game): "asked" and the answer ("close_up_first", "quit_now", "kept_playing") -> times
 var ratings_before: Array = []
@@ -541,6 +545,25 @@ func record_quit(what: String) -> void:
 
 
 ## The menu's line for the panel: how often it was opened, and quitting asked about (if it was).
+## The top bar's hovers opened ("moment": the middle line's, "graph": the minute line's).
+func top_bar_hovered(what: String) -> void:
+	top_bar[what] = int(top_bar.get(what, 0)) + 1
+
+
+## A weather icon shown on the middle line (the icon -> the weather's words).
+func top_bar_icon(icon: String, weather: String) -> void:
+	var icons: Dictionary = top_bar.get("icons", {})
+	icons[icon] = weather
+	top_bar["icons"] = icons
+
+
+## THE PD's line for the top bar: "Top bar: the night's hover opened 2 · the minute line's 5 · weather ☂ (light drizzle)".
+func top_bar_text() -> String:
+	var icons: Dictionary = top_bar.get("icons", {})
+	return "Top bar: the night's hover opened %d · the minute line's %d · weather %s" % [int(top_bar.get("moment", 0)), int(top_bar.get("graph", 0)),
+		", ".join(PackedStringArray(icons.keys().map(func(icon): return "%s (%s)" % [icon, icons[icon]]))) if not icons.is_empty() else "none shown"]
+
+
 func esc_menu_text() -> String:
 	var quit := ""
 	if not quit_asked.is_empty():
@@ -1021,6 +1044,7 @@ func panel_text(seated: int, cooking: int) -> String:
 	lines.append("")
 	lines.append("[b]THE PD[/b]")
 	lines.append(esc_menu_text())
+	lines.append(top_bar_text())
 	if transcript_use.has("size"):
 		var t := transcript_use
 		lines.append("Transcript: searched %d (went through matches %d) · showed Talk %d, Events %d, All %d · caught up %d (%d new lines) · text %d%s" % [int(t.get("searches", 0)), int(t.get("jumps", 0)),
@@ -1511,7 +1535,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", "")},
 		"pocha_life": {"rituals": rituals.duplicate(), "table_games": table_games(), "double_takes": [int(hints_given.get("stunned", 0)), int(hints_taken.get("stunned", 0))],
 			"hwaiting_chorus": int(event_counts.get("cheered_on", 0)), "first_snow": int(event_counts.get("first_snow", 0)) > 0},
-		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "sound_test": sound_test.duplicate(true)},
+		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "top_bar": top_bar.duplicate(true), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "sound_test": sound_test.duplicate(true)},
 			"noticed_camera": [int(hints_given.get("camera", 0)), int(hints_taken.get("camera", 0))]},
 		"menu": {"chosen_by": story.get("menu_by", ""), "its_own": story.get("menu_own", []), "board_opened": menu_opened,
 			"signatures": signature_orders(), "signatures_by": story.get("signatures_by", ""), "change": story.get("menu_change", {})},

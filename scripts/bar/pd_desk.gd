@@ -18,7 +18,6 @@ const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const Draw = preload("res://scripts/bar/draw.gd")
 const Night = preload("res://scripts/bar/night.gd")
 const PdCamera = preload("res://scripts/bar/camera.gd")
-const MinuteGraph = preload("res://scripts/ui/minute_graph.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 
@@ -90,8 +89,6 @@ var edit_tween: Tween
 var edit_pulse: Tween  # ... its frame pulsing while it's up
 var edit_seconds := 0.0  # ... how long it's up for
 var rec: Label  # "● REC" and who, in the stage's top corner
-var minutes_text: RichTextLabel  # the minute-by-minute ratings' heading ("분당 시청률 · 4.2% · peak 11:42pm")
-var minutes_graph: MinuteGraph  # ...and its line (rules/minute_ratings.gd)
 
 
 func _init(tonight: Night) -> void:
@@ -102,8 +99,8 @@ func _init(tonight: Night) -> void:
 
 ## The desk's insides, in its panel (the right half under the tent; scrolling, so it never
 ## grows past the screen): the edit across the top (where your eye is when it pops up), then
-## two columns: the Monitor (the minute-by-minute ratings, the heading, the camera and the
-## pins) and the Cards (tonight's hand and the writing box).
+## two columns: the Monitor (the heading, the camera and the pins; the minute-by-minute
+## ratings are in the top bar, beside the 시청률) and the Cards (tonight's hand and the writing box).
 func build(desk: PanelContainer) -> void:
 	panel = desk
 	scroll = ScrollContainer.new()
@@ -213,24 +210,6 @@ func build(desk: PanelContainer) -> void:
 	edit_inside.add_child(edit_buttons)
 	box.add_child(edit_box)
 	box.move_child(edit_box, 0)  # (on top: where your eye is when it pops up)
-	var minutes_box := VBoxContainer.new()  # the minute-by-minute ratings, under the edit: the desk's monitor
-	minutes_box.name = "PdMinutes"
-	minutes_box.add_theme_constant_override("separation", 2)
-	minutes_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	minutes_text = RichTextLabel.new()
-	minutes_text.name = "PdMinutesText"
-	minutes_text.bbcode_enabled = true
-	minutes_text.fit_content = true
-	minutes_text.scroll_active = false  # (its own scrolling off: the mouse wheel over it scrolls the desk, 29 Nov)
-	minutes_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	minutes_text.add_theme_font_size_override("normal_font_size", 15)
-	minutes_text.custom_minimum_size = Vector2(0, 44)  # (two lines, whatever the heading says: the rest stays put)
-	minutes_box.add_child(minutes_text)
-	minutes_graph = MinuteGraph.new()
-	minutes_graph.name = "PdMinutesGraph"
-	minutes_box.add_child(minutes_graph)
-	monitor.add_child(minutes_box)
-	monitor.move_child(minutes_box, 0)  # (the Monitor's top: the desk's own screen)
 	cards = VBoxContainer.new()
 	cards.name = "PlantCards"
 	cards.add_theme_constant_override("separation", 8)
@@ -259,17 +238,6 @@ func build(desk: PanelContainer) -> void:
 	writing_problem.name = "PlantWritingProblem"
 	writing_problem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	writing_box.add_child(writing_problem)
-
-
-## The minute-by-minute ratings as they are: the heading (its Hangul explained on hover), the
-## line (bar/minute_line.gd's samples) and the hover (MinuteRatings.hover).
-func show_minutes(heading: String, tip: String, line_samples: Array, peak: Dictionary) -> void:
-	if minutes_text == null:
-		return
-	minutes_text.text = Glossary.explain_hangul("[color=#%s]%s[/color]" % [Ktv.MINT.to_html(false), _esc(heading)])
-	minutes_text.tooltip_text = Text.tip(tip)
-	minutes_graph.tooltip_text = Text.tip(tip)
-	minutes_graph.show_line(line_samples, peak)
 
 
 ## A link clicked on the desk: the tent handles it (a pinned line's: let it go).

@@ -31,6 +31,7 @@ const Kitchen = preload("res://scripts/bar/kitchen.gd")
 const CaptionsOnScreen = preload("res://scripts/bar/captions_on_screen.gd")
 const PdDesk = preload("res://scripts/bar/pd_desk.gd")
 const BgmDesk = preload("res://scripts/bar/bgm_desk.gd")
+const MinuteGraph = preload("res://scripts/ui/minute_graph.gd")
 const Soundboard = preload("res://scripts/bar/soundboard.gd")
 const EditSuite = preload("res://scripts/ui/edit_suite.gd")
 const Autopilot = preload("res://scripts/bar/autopilot.gd")
@@ -126,6 +127,7 @@ const OWNER_TEXT := Ktv.YELLOW
 # Screen layout (pixels, at the project's 1920x1080; Godot scales it to the window).
 const SCREEN := Vector2(1920, 1080)
 const COUNTER_ART_AT := Vector2(99, 249)  # the counter's pixel art's corner on the stage (tools/art/tent.py COUNTER: on the grid's lines)
+const TOP_GRAPH_SIZE := Vector2(170, 30)  # the minute line in the top bar, beside the 시청률 (a glance: its hover has the figures)
 const STAGE_ROOM := 81.0  # the street above the tent's stage (the overpass, the tops of the blocks: street_art.gd)
 const PANELS_TOP := 533.0  # The two panels (the transcript and its tabs, the PD's desk) fill the screen below the tent (60 + STAGE_ROOM + 380 + 12).
 const PANEL_WIDTH := (SCREEN.x - 3 * 24.0) / 2.0  # the two panels under the tent, half each: the transcript and its tabs on the left, the PD's desk on the right
@@ -489,7 +491,10 @@ var _stats_tabs: HFlowContainer  # the left panel's tabs (bar/stats_panel.gd)
 var _stats_sections: HFlowContainer  # ...and under them, on the Stats tab, a button for each section of the stats, and All
 var _stats_view: StatsPanel  # what the stats panel shows, in its tabs (scripts/bar/stats_panel.gd)
 var _log_panel: PanelContainer
-var _moment_label: Label
+var _moment_label: Label  # the top bar's middle line: "S2 · EP 4/10 · Thu 14 Nov · 11:42pm · ☂ · ▶ 1×" (NightRules.moment_line)
+var _moment_hover := ""  # ...its hover as last set (NightRules.moment_hover)
+var _moment_icon := ""  # ...and the weather icon it last showed
+var _minutes_graph: MinuteGraph  # the minute-by-minute line, beside the 시청률 in the top bar (ui/minute_graph.gd)
 var _mode_label: Label
 ## The autopilot PD (an autoplay batch only: see autopilot.gd), or null: a player's at the desk.
 var _autopilot: Autopilot = null
@@ -1320,6 +1325,11 @@ func _short_date() -> String:
 	return "" if _night_date.is_empty() else "%d %s" % [int(_night_date["day"]), str(Seasons.MONTHS[int(_night_date["month"]) - 1]).substr(0, 3)]
 
 
+## "14 November" (the middle line's hover).
+func _long_date() -> String:
+	return "" if _night_date.is_empty() else "%d %s" % [int(_night_date["day"]), str(Seasons.MONTHS[int(_night_date["month"]) - 1])]
+
+
 ## The tent opens at 6pm: a new night number, its day and its weather.
 func _start_night() -> void:
 	_night_number = int(Game.bar.get("nights", 0)) + 1
@@ -1349,6 +1359,7 @@ func _start_night() -> void:
 	_night_visits = 0
 	_night_lines = []
 	_stats = NightStats.new()
+	_moment_icon = ""  # (tonight's weather icon logged and counted afresh, with tonight's stats)
 	_ambience.counts = _stats.sound  # (tonight's cues counted in tonight's stats)
 	_music.counts = _stats.sound["music"]  # (and tonight's tunes over the music)
 	_zoomed_tonight = false
@@ -1938,14 +1949,16 @@ func _tick_minutes() -> void:
 		_show_minutes()
 
 
-## The desk's heading, hover and line, as they are now.
+## The top bar's minute line and its hover, as they are now.
 func _show_minutes() -> void:
-	if _pd == null:
+	if _minutes_graph == null:
 		return
 	var now_level := _minutes.now_level(minf(_clock, float(NightRules.CLOSE_MINUTES)))
 	var top := _minutes.peak()
 	var total := int(Game.bar.get("show", {}).get("subscribers", 0)) if Ladder.counts_subscribers(_rung()) else -1  # (the channel's, before tonight: as the top bar's)
-	_pd.show_minutes(MinuteRatings.heading(now_level, top, _rung(), _minutes.base, total), MinuteRatings.hover(now_level, top, _rung(), _minutes.base, total), _minutes.samples, top)
+	_minutes_graph.visible = true
+	_minutes_graph.tooltip_text = Text.tip(MinuteRatings.heading(now_level, top, _rung(), _minutes.base, total) + "\n" + MinuteRatings.hover(now_level, top, _rung(), _minutes.base, total))
+	_minutes_graph.show_line(_minutes.samples, top)
 
 
 ## Whether the camera's on whoever this is (a customer, the owner by name or as the desk names
@@ -3033,9 +3046,24 @@ func _update_clock_label() -> void:
 	_update_crew()
 	if _night_number == 0:
 		return
-	_moment_label.text = "Night %d  ·  %s  ·  %s %s  ·  %s  ·  %s" % [_night_number, ShowSeasons.short_label(_show_place), _night_day, _short_date(), NightRules.clock_text(int(_clock)), _night_weather]
-	if _night_open and _time_speed > 1.05:
-		_moment_label.text += "  ·  ▶▶ %.0f×" % _time_speed  # time's running fast: the tent's quiet
+	# Short, and always the same parts (the speed too), so the centred line never shifts (29 Nov):
+	# the rest is on its hover (NightRules.moment_hover).
+	var line := NightRules.moment_line(ShowSeasons.short_label(_show_place), _night_day, _short_date(), int(_clock), _night_weather, _time_speed)
+	var facts := {"night": _night_number, "episode": ShowSeasons.label(_show_place), "day": _night_day, "date": _long_date(), "weather": _night_weather,
+		"clock": int(_clock), "seated": _guests.size(), "waiting": _waiting.size(), "cat": str(_cat.get("name", "")) if _cat_here(null) != "none" else "",
+		"speed": _time_speed, "people": _people_in()}
+	var hover := NightRules.moment_hover(facts)
+	if line != _moment_label.text:
+		_moment_label.text = line
+	var icon := NightRules.weather_icon(_night_weather)
+	if icon != _moment_icon:  # (tonight's weather at a glance: logged and counted as it's first shown)
+		_moment_icon = icon
+		DebugLog.say("Night", "the top bar's weather: %s for \"%s\" (%s)" % [icon, _night_weather, NightRules.weather_kind(_night_weather) if NightRules.weather_kind(_night_weather) != "" else "clear"])
+		if _stats != null:
+			_stats.top_bar_icon(icon, _night_weather)
+	if hover != _moment_hover:  # (only when it changes: this runs every frame)
+		_moment_hover = hover
+		_moment_label.tooltip_text = Text.tip(hover)
 
 
 # --- What the owner does next ------------------------------------------------
@@ -7175,6 +7203,8 @@ func _build_ui() -> void:
 	_moment_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_moment_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_moment_label.clip_text = true
+	_moment_label.mouse_filter = Control.MOUSE_FILTER_STOP  # (for its hover: the rest of the night's facts)
+	_moment_label.mouse_entered.connect(func(): _stats.top_bar_hovered("moment") if _stats != null else null)
 	bar.add_child(_moment_label)
 
 	_ratings_label = Label.new()
@@ -7187,6 +7217,18 @@ func _build_ui() -> void:
 			_show_the_show())
 	_ratings_label.visible = false
 	bar.add_child(_ratings_label)
+
+	# The minute-by-minute line beside it (29 Nov: it was on the desk too, as a second number in
+	# the same units): the night so far at a glance, its last point now and its red dot the peak;
+	# the hover has the figures (MinuteRatings.hover).
+	_minutes_graph = MinuteGraph.new()
+	_minutes_graph.name = "TopMinutesGraph"
+	_minutes_graph.custom_minimum_size = TOP_GRAPH_SIZE
+	_minutes_graph.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_minutes_graph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_minutes_graph.visible = false  # (till a night's open)
+	_minutes_graph.mouse_entered.connect(func(): _stats.top_bar_hovered("graph") if _stats != null else null)
+	bar.add_child(_minutes_graph)
 
 	# The menu (Esc, or the top bar's one button) drops down over the tent: the diary, closing
 	# the bar, the ladder's rules, and the settings, so they don't crowd the top bar (see
