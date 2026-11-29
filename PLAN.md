@@ -6,15 +6,25 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Sound
 
-- **Sound has fallen behind: the catch-up.** In this order, working down [SOUND.md](SOUND.md)'s checklist (what's silent or borrows a sting, and the sound each wants, by step). How: each sound a recipe of the kit (`sound/synth.gd`) in its own file (`opening_sounds.gd`, `card_sounds.gd`, `tv_sounds.gd`...), listed in `sound/sound_list.gd`, mixed in the cue table (`sound/cues.gd`: a new card, caption, reaction or night event can't come in without a sound), and checked by its numbers (`tools/export_sounds.gd`, then `tools/check_sounds.py`: Claude can't hear the VM). No listening rounds (29 Nov): you flag any that sound wrong while playing. Still made in code; recordings later (Future ideas). Every step: tests, stats, every sound logged, docs, any Hangul on screen explained on hover. Then the PD's mixing desk (under The PD) is built on it.
-  1. **The rest of sounds that sound like what they are** (the opening, the theme, every card and every caption and reaction have their own now):
-     - **Two cards that want more than a one-off:** the phone ringing until their line picks it up (it rings three times now, whenever they answer); the noraebang louder each time their door opens (a few plays through the moment), on a real public-domain tune (with step 4).
-     - **The old shared stings remade** in K-TV's way: the dun-dun-DUN as an orchestra hit, boing as the 띠용 spring (and the other four shared ones looked at again: siren, whoosh, sparkle, ding, pop, nyang).
-     - **The screens' sounds** (SOUND.md, "The rest of the night"): the ladder (a fanfare up a rung, a sad trombone down one), the ratings at 3am (a drumroll and the reveal), the minute ratings (a rising blip for a bump, a chime at the night's peak), the diary (a page turning, the stamp's thunk, a click for each polaroid), the Dalbam posts' notification blips, the viewers' comments' tick, the casting photos' clicks, the edit's ticking clock and click, the edit suite's tape-deck clicks, pinning a line and the write-ins (a click, a stamp).
-  2. **Background sounds updated:** rain that sounds like rain (the weather's loops remade with the kit: drizzle, a downpour drumming on the tarp and running off its edge, wind gusting, snow's hush), and a busier night (footsteps arriving and leaving, an umbrella shaken off, the tarp's flap, people going by talking; chopsticks, glasses, a ladle in the pot, pans; the cat's purr and chirp; closing up at 3am: stools stacked, the tarp coming down).
-  3. **Music that can be interrupted:** the music under the night can stop for another tune and hand back after (a crossfade), as one system for songs as reactions and the PD's picks.
+**The focus: the PD's mixing desk** (29 Nov). Steps 1 to 4 are the shortest road to it; the rest of the sound catch-up waits until after.
+
+- **How sounds are made:** working from [SOUND.md](SOUND.md)'s checklist (what's silent or borrows a sting, and the sound each wants, by step). How: each sound a recipe of the kit (`sound/synth.gd`) in its own file (`opening_sounds.gd`, `card_sounds.gd`, `tv_sounds.gd`...), listed in `sound/sound_list.gd`, mixed in the cue table (`sound/cues.gd`: a new card, caption, reaction or night event can't come in without a sound), and checked by its numbers (`tools/export_sounds.gd`, then `tools/check_sounds.py`: Claude can't hear the VM). No listening rounds (29 Nov): you flag any that sound wrong while playing. Still made in code; recordings later (Future ideas). Every step: tests, stats, every sound logged, docs, any Hangul on screen explained on hover.
+  1. **Music that can be interrupted:** the music under the night can stop for another tune and hand back after (a crossfade), as one system for songs as reactions and the PD's picks.
      - **Songs as reactions:** an event cueing its own tune, not just a change of background: Happy Birthday, something sinister, the Can-can.
-  4. **Varying the music:** more public-domain tunes Korean TV uses, arranged in code: folk songs (Doraji taryeong, Milyang and Jindo Arirang, Ganggang-sullae, Saeya saeya) and the classical pieces variety shows love (Flight of the Bumblebee for a rush, a Chopin nocturne at 2am, Vivaldi, the Can-can). Only compositions in the public domain, arranged by us: never a show's own music or anyone's recording.
+  2. **Enough music to pick from** (the start of varying the music): there's one tune now (Arirang), so four or five public-domain tunes with different moods (sad, comic, tense, warm), arranged in code, chosen from the list in "Varying the music" below.
+  3. **The soundboard's missing sounds:** the sad trombone (also wanted by the ladder, later), and boing remade as the 띠용 spring. The crow's 까악, the ding and the old boing are already there.
+  4. **The PD at the mixing desk:**
+    - **Picking the music (BGM 선곡):** the music under a moment chosen from the desk (sad piano under a confession, a comic tune under the cat's theft).
+    - **The soundboard (효과음):** a few buttons on the desk for K-TV's effects (a crow's 까악 for an awkward silence, a ding, a boing, a sad trombone), over the moment, the counter now and then noticing.
+
+**After the desk** (the rest of the catch-up, in this order):
+
+- **The rest of sounds that sound like what they are** (the opening, the theme, every card and every caption and reaction have their own now):
+   - **Two cards that want more than a one-off:** the phone ringing until their line picks it up (it rings three times now, whenever they answer); the noraebang louder each time their door opens (a few plays through the moment), on a real public-domain tune (with varying the music).
+   - **The old shared stings remade** in K-TV's way: the dun-dun-DUN as an orchestra hit (boing's 띠용 comes with the desk; and the other four shared ones looked at again: siren, whoosh, sparkle, ding, pop, nyang).
+   - **The screens' sounds** (SOUND.md, "The rest of the night"): the ladder (a fanfare up a rung, a sad trombone down one), the ratings at 3am (a drumroll and the reveal), the minute ratings (a rising blip for a bump, a chime at the night's peak), the diary (a page turning, the stamp's thunk, a click for each polaroid), the Dalbam posts' notification blips, the viewers' comments' tick, the casting photos' clicks, the edit's ticking clock and click, the edit suite's tape-deck clicks, pinning a line and the write-ins (a click, a stamp).
+- **Background sounds updated:** rain that sounds like rain (the weather's loops remade with the kit: drizzle, a downpour drumming on the tarp and running off its edge, wind gusting, snow's hush), and a busier night (footsteps arriving and leaving, an umbrella shaken off, the tarp's flap, people going by talking; chopsticks, glasses, a ladle in the pot, pans; the cat's purr and chirp; closing up at 3am: stools stacked, the tarp coming down).
+- **Varying the music:** the rest of the public-domain tunes Korean TV uses (step 2 makes the first few), arranged in code: folk songs (Doraji taryeong, Milyang and Jindo Arirang, Ganggang-sullae, Saeya saeya) and the classical pieces variety shows love (Flight of the Bumblebee for a rush, a Chopin nocturne at 2am, Vivaldi, the Can-can). Only compositions in the public domain, arranged by us: never a show's own music or anyone's recording.
   - **sound test**
     - need a new menu for testing liek this
 
@@ -24,6 +34,8 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### The PD
 
+(The PD's mixing desk is under Sound, as the end of its steps 1 to 4.)
+
 - **PD's screens (stepping in and the setup).** Both are just a list of stuff now; neither gets opened (the edit suite never, 26–28 Nov).
   - **A better layout for both:** laid out as an edit bay and a production meeting rather than a list, the choices grouped, what's picked at a glance.
   - **More of the show's setup:** choosing more than the rung: the niece or nephew, the season's length, the content setting, perhaps the owner's kind or the bar's look (good for sandbox play, and makes testing a feature easier).
@@ -31,9 +43,6 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
   - **Pins and the edit paying off on the night:** a pinned line a small bump on the ratings and a "clip"; at 3am a one-click choice of the editors' cut or yours, before the full suite the next day.
   - **The next-episode teaser (다음 회 예고):** at 3am, a teaser cut from tonight (the writers' or the PD's pick of moments, a line of the AI's over it), now and then a bait teaser (낚시 예고) that misleads on purpose; the next night's "Previously on…" pays it off or owns up to the troll.
 - **PD: the camera deciding what airs, and leads.** A big moment the camera's on gets the full caption, TV box and bump; off camera it still happens, "caught on the B-cam", a little smaller (doing nothing stays fine). Leads on the desk: things worth watching, from what the game already knows (a card in play, a regular's thread, a pair hitting it off, last night's cliffhanger due), as hints for the camera and the cards. **Viewer requests:** the live chat (on the phone stream) or the comments and board (higher up) ask for things during the night ("show the cat!!", "ask her about the ring"), as leads to follow or ignore, never goals; one followed gets the viewers' cheer in the 3am comments.
-- **The PD at the mixing desk** (after sound steps 1 to 4):
-  - **Picking the music (BGM 선곡):** the music under a moment chosen from the desk (sad piano under a confession, a comic tune under the cat's theft).
-  - **The soundboard (효과음):** a few buttons on the desk for K-TV's effects (a crow's 까악 for an awkward silence, a ding, a boing, a sad trombone), over the moment, the counter now and then noticing.
 
 ### Tooling
 
