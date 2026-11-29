@@ -37,7 +37,7 @@ Night after night, the bar fills with characters who fit the hour: salarymen fle
 - **You're the PD:** the night runs itself, and you shape the episode without ever pausing it: follow someone with the camera (they get the airtime; the cat, or the owner, too), play plant cards from tonight's hand of six (a regular rung and asked down, a downpour, the power going, a word from the show's made-up sponsor…), type write-ins the AI answers (two a night: a cue card, an interview question, a text someone gets), put music under the moment and fire sound effects from the mixing desk (BGM 선곡 and the soundboard, 효과음), give a big moment's caption its spin in five seconds (the AI's own, the flip, or a roast), pin up to three lines a night for the episode (they're its quote, the diary's, and "Previously on…"), and, the next day, step in to cut the episode (its title, scenes and cliffhanger) before "Previously on…" airs. Every episode gets its TV ratings at 3am, and good ones bring a few more customers; every eight make a season, and its verdict moves the show up or down a ladder from a phone stream to a network.
 - **The mood of a night:** lighter before midnight (teasing between friends, the owner's nagging, food fights, embarrassing stories), more open after it, and teasing that stays warm (see [CONCEPT.md](CONCEPT.md), "Cheeky, not 'bants'").
 - **Offline mode:** runs without the AI too.
-- **For testing:** a debug stats panel, nightly stats logs and night transcripts, and 1019 automated tests (rules, prompts, asking the AI, offline mode, saves, stats, and whole visits, bars and nights played by clicking).
+- **For testing:** a debug stats panel, nightly stats logs and night transcripts, and 1020 automated tests (rules, prompts, asking the AI, offline mode, saves, stats, and whole visits, bars and nights played by clicking).
 
 The bar runs itself; you play its PD. Talking to customers yourself comes later.
 
@@ -103,7 +103,7 @@ The bar runs itself; you play its PD. Talking to customers yourself comes later.
 | `scripts/game.gd` | The `Game` autoload: which bar is open, opening and closing bars, saving on close, and the music (which carries on between scenes) |
 | `scripts/pipeline_test.gd` | Pipeline test logic |
 | `scripts/test_hooks.gd` | Every test hook in one place (the game only reads them) |
-| `scripts/title.gd` | Title screen logic (and its Music slider) |
+| `scripts/title.gd` | Title screen logic |
 | `scripts/visit.gd` | The bar's night: new or saved bar, the clock and its loop, arrivals, what the owner does next, orders, asking the AI for each line, stays, bills, the night summary and autosave, putting the parts in `scripts/bar/` together |
 | `tests/` | GdUnit4 tests (with a shared base in `tests/support/`): rules, menu, prompts, offline mode, saves, stats, and click-through visits, bars and nights (see [TESTS.md](TESTS.md)) |
 | `.github/workflows/tests.yml` | Runs all the tests on GitHub on every push |
@@ -131,6 +131,7 @@ The bar runs itself; you play its PD. Talking to customers yourself comes later.
 | `scripts/sound/ambience.gd` | The tent's background sound: loops and one-off sounds made in code, following the scene |
 | `scripts/sound/cues.gd` | The cue table: which sound goes with what happens (each night event's here; captions', reactions' and cards' in their own tables), and the mix (the Effects slider, the pecking order, gaps, the tent and music ducking under a sting) |
 | `scripts/sound/music.gd` | The background music: Arirang, arranged in code, from the title screen on; a tune coming in over it and handing back (songs as reactions) |
+| `scripts/sound/background_quiet.gd` | Quiet in the background: the Sound menu's tick box (on to start with), every sound muted while the game's window is behind another, remembered |
 | `scripts/sound/tunes.gd` | The tunes that come in over the night's music, arranged in code from public-domain compositions, each with a mood: Happy Birthday, the Can-can, In the Hall of the Mountain King, Pachelbel's Canon, Holst's Mars, Saeya saeya, Flight of the Bumblebee, Chopin's Nocturne in E-flat, Brahms' Lullaby, Vivaldi's Spring, Danse macabre, the William Tell finale, Doraji taryeong |
 | `scripts/sound/synth.gd` | The kit every sound is made from: noise, filters, a plucked string, bells, a voice, a buzzing motor, a sequencer, places to hear it from |
 | `scripts/sound/kit_sounds.gd` | A try-out of each of the kit's building blocks, with what it should measure |

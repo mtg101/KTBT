@@ -17,6 +17,9 @@ var _real_folder := ""
 func test_the_faces_line_says_how_long_the_splits_took() -> void:
 	assert_str(NightStats.comfy_text({"made": 3, "failed": 0, "seconds": 95, "split_ms": 2400})).is_equal(" · 3 made, 0 failed · 95s · split in 2.4s")
 	assert_str(NightStats.comfy_text({"made": 3, "failed": 0, "split_ms": 0})).is_equal(" · 3 made, 0 failed")
+	assert_str(NightStats.shoot_text({"made": 3, "shown": 3})).is_equal(" · 3 shown on the summary page as they came out")  # (the shoot: visit.gd _show_shoot)
+	assert_str(NightStats.shoot_text({"made": 1, "shown": 1})).is_equal(" · 1 shown on the summary page as it came out")
+	assert_str(NightStats.shoot_text({"made": 3})).is_empty()
 	assert_str(NightStats.comfy_text({"made": 8, "failed": 0, "retries": 1})).is_equal(" · 8 made, 0 failed (1 a mood's second try)")
 	assert_str(NightStats.comfy_text({"made": 3, "failed": 0, "started": true, "stopped": true, "start_ms": 31000, "early": true, "waited_ms": 0})).is_equal(" · 3 made, 0 failed · ComfyUI started in 31.0s and stopped · started early, 0.0s waited for it")
 	assert_str(NightStats.comfy_text({"made": 9, "failed": 0, "started": true, "stopped": true, "start_ms": 12400, "seconds": 95, "gpu_ms": 57300, "first_ms": 30100, "split_ms": 16000})).is_equal(
@@ -94,6 +97,10 @@ func test_the_sound_cues_are_counted() -> void:
 	assert_str(stats.sound_text()).is_equal("Sound: cues 5 (the tent 3 · effects 2): clink 3, ding 1, dun 1 · not heard 5 · ducked 2 · cut off 1 · waited for a gap 1 · dropped 2 (a bigger one playing 2) · events with no sound 3 (greeted 2, chat_started 1)")
 	assert_str(stats.panel_text(0, 0)).contains("Sound: cues 5")
 	assert_int(int(stats.summary({})["sound"]["played"]["clink"])).is_equal(3)
+	stats.sound["background"] = {"times": 1, "seconds": 12.4}  # quiet while the window was behind another (Game.quiet_counts)
+	assert_str(stats.sound_text()).ends_with(" · quiet in the background 1 time, 12s in all")
+	stats.sound["background"] = {"times": 2, "seconds": 305.0}
+	assert_str(stats.sound_text()).ends_with(" · quiet in the background 2 times, 305s in all")
 
 
 func test_the_esc_menu_and_quitting_are_counted() -> void:

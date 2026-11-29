@@ -57,6 +57,9 @@ const HEIGHT := PortraitSplit.H * PortraitSplit.SAMPLE
 var last_error := ""
 ## After each picture asked for, made or not (make() and redraw()): for the PD's backstage note.
 signal picture_done
+## Each picture that came out (make() and redraw()), as ComfyUI made it, before it's split: for
+## the summary page, so the PD can watch the shoot (person: as given; mood: "" for a casting photo).
+signal picture_made(picture: Image, person: String, mood: String)
 ## What it did, for the night's stats: "started" and "stopped" (ComfyUI, by us), "already" (it was
 ## running), "made", "failed" (pictures), "seconds" (open to close).
 var counts := {}
@@ -499,6 +502,7 @@ func make(prompt: String, person: String, count: int, first_seed: int, split_nam
 		if not is_inside_tree():
 			return made
 		counts["made"] = int(counts.get("made", 0)) + 1
+		picture_made.emit(picture, person, "")
 		picture_done.emit()
 		await _note_gpu(true)
 		if not is_inside_tree():
@@ -601,6 +605,7 @@ func redraw(calm: Image, person: String, glasses: bool, moods: Array, seeds: int
 			if not is_inside_tree():
 				return _only_done(out)
 			counts["made"] = int(counts.get("made", 0)) + 1
+			picture_made.emit(picture, person, mood)
 			picture_done.emit()
 			await _note_gpu(true)
 			if not is_inside_tree():

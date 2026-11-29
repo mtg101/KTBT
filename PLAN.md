@@ -9,12 +9,12 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
   - the user runs `tools/make_small_text_encoder.bat` once, then checks `logs/small_text_encoder.log` ends "done" and the first few faces made with the 8-bit file against the old ones (an 8-bit copy can change them a little)
   - check the night's stats and notes: "the 8-bit text encoder file", "text encoder" about 4 GB (not FULL SIZE), "GPU lowest free" over 1 GB, "Ollama let go in Ns", and the mood pictures back to a few seconds each
   - let the user 'do it another time' and keep what's been done so far
-  - see the images as they're generated (step in as PD to view the shoot?)
 - **mars tune sounds... wrong time signature?**
-  - something's off about it
-- **mute when note in focus option**
-  - so you can watch netflix while the faces work without the tune getting in the way
+  - something's off about it: the file's beats are Holst's 5/4 exactly (measured 29 Nov), so it needs an ear to say what (the triplet lost under the timpani's boom? the speed?)
+  - it's liek it rests too quickly - starts nciely 5/4 suhh, duh duh... but then it clips a beat or something
+  - maybe we should just restart afresh from a midi?
 
+  
 ### Tooling
 
 - **VM disk full keeps costing us time:** still happening 

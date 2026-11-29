@@ -200,30 +200,6 @@ func _build_ui() -> void:
 	subtitle.add_theme_color_override("font_outline_color", Ktv.INK)
 	col.add_child(subtitle)
 
-	var music_row := HBoxContainer.new()  # the music's volume (it plays from here on)
-	music_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(music_row)
-	var music_toggle := CheckBox.new()
-	music_toggle.name = "MusicToggle"
-	music_toggle.text = "Music"
-	music_toggle.button_pressed = Game.music.enabled
-	music_toggle.tooltip_text = Text.tip("Arirang, now and then.")
-	music_toggle.add_theme_color_override("font_color", MUTED)
-	music_toggle.toggled.connect(Game.music.set_enabled)
-	Ktv.light_ticks(music_toggle)
-	music_row.add_child(music_toggle)
-	var music := HSlider.new()
-	music.name = "MusicVolume"
-	music.min_value = 0.0
-	music.max_value = 1.0
-	music.step = 0.05
-	music.value = Game.music.volume
-	music.custom_minimum_size = Vector2(160, 0)
-	music.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	music.tooltip_text = Text.tip("Arirang, now and then (all the way down for none).")
-	music.value_changed.connect(Game.music.set_volume)
-	music_row.add_child(music)
-
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 30)
 	col.add_child(spacer)

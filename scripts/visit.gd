@@ -466,6 +466,14 @@ var _diary_page: Control  # the 3am diary page (see diary_page.gd)
 var _summary_buttons: Array = []  # disabled while the owner writes
 var _backstage: Label  # the summary page's note while the faces after closing are made (_tell_backstage)
 var _backstage_plan := {}  # {"total": pictures planned, "done", "since": msec of the first picture asked for}
+## The shoot, beside the backstage note: each picture as it's made after closing (_show_shoot),
+## the newest big, the ones before it small beside it; whose photos are being taken (_shoot_who).
+var _shoot: HBoxContainer
+var _shoot_latest: TextureRect
+var _shoot_caption: Label
+var _shoot_strip: HBoxContainer
+var _shoot_who := ""
+var _shoot_shown := 0
 var _recap_said := ""  # tonight's "Previously on…"
 var _setup_ai: Array = []  # the AI's answers while a night's being got ready (the bar opening: its menu, own dishes, recap), counted in that night's stats; [purpose, problem, reply] for a rejected reply
 var _getting_ready := true  # the bar's opening, or the next night's being got ready (not yet open)
@@ -1365,6 +1373,9 @@ func _start_night() -> void:
 	_moment_icon = ""  # (tonight's weather icon logged and counted afresh, with tonight's stats)
 	_ambience.counts = _stats.sound  # (tonight's cues counted in tonight's stats)
 	_music.counts = _stats.sound["music"]  # (and tonight's tunes over the music)
+	_clear_shoot()  # (last night's shoot gone from the summary page)
+	_stats.sound["background"] = {}
+	Game.quiet_counts = _stats.sound["background"]  # (and the window behind another, quiet: Game.quiet_check)
 	_stats.sound["files"] = SoundFiles.counts  # (the sounds read from their files, or made: since the game started)
 	_zoomed_tonight = false
 	var owner_hover := (_owner_node.get_node_or_null("Hover") as PortraitHover) if is_instance_valid(_owner_node) else null
@@ -5975,6 +5986,9 @@ func _cast_regulars(people: Array) -> Dictionary:
 
 
 const REGULARS_A_GAP := 3  # regulars' faces made in one gap (each about 20 seconds: three pictures and their splits)
+const SHOOT_EARLIER := 8  # the shoot's earlier pictures kept beside the newest
+const SHOOT_BIG := Vector2(96, 120)  # (the newest picture: the model's are 768 x 960)
+const SHOOT_SMALL := Vector2(40, 50)
 
 
 ## Three casting photos of a regular, the cleanest split their face if it's clean enough
@@ -5983,6 +5997,7 @@ func _shoot_regular(regular: Dictionary) -> String:
 	var who := str(regular.get("name", "a regular"))
 	var look: Dictionary = regular.get("look", {})
 	_typing_label.text = "The casting photographer's taking %s's photos..." % who
+	_shoot_who = who
 	_tell_backstage()
 	var prompt := PortraitRules.prompt_for(str(regular.get("gender", "")), look, int(regular.get("age", 0)), str(regular.get("appearance", "")))
 	DebugLog.say("Faces", "%s's casting photos: %s" % [who, prompt])
@@ -6029,6 +6044,7 @@ func _faces_after_closing() -> void:
 	for button in _summary_buttons:
 		button.disabled = true
 	_backstage_plan = {"total": _planned_pictures(people), "done": 0, "since": 0}
+	_clear_shoot()
 	_typing_label.text = "The image model's being set up for the make-up artist..."
 	_tell_backstage()
 	DebugLog.say("Faces", "after closing: about %d pictures to make (%d regulars' casting photos, then the moods)" % [int(_backstage_plan["total"]), mini(people.size(), REGULARS_A_GAP)])
@@ -6039,6 +6055,7 @@ func _faces_after_closing() -> void:
 		_maker = PortraitMaker.new()
 		add_child(_maker)
 		_maker.picture_done.connect(_picture_backstage)
+		_maker.picture_made.connect(_show_shoot)
 		var problem: String = await _maker.open()
 		_maker.counts.merge(_ai.last_let_go, true)  # (whether Ollama really let go of the GPU first: ai.gd let_go)
 		_backstage_plan["since"] = Time.get_ticks_msec()
@@ -6058,6 +6075,9 @@ func _faces_after_closing() -> void:
 				story.merge(_maker.counts, true)
 				_maker.queue_free()
 				_maker = null
+	if _shoot_shown > 0:
+		story["shown"] = _shoot_shown
+		_shoot_caption.text = "Tonight's shoot: %d %s, the last one big" % [_shoot_shown, "picture" if _shoot_shown == 1 else "pictures"]
 	_stats.story["faces_after"] = story
 	_backstage_plan = {}
 	_tell_backstage()
@@ -6081,6 +6101,59 @@ func _planned_pictures(people: Array) -> int:
 	for wanted in moody.slice(0, MOODS_A_GAP):
 		total += int(wanted)
 	return total
+
+
+## A picture's come out after closing (PortraitMaker.picture_made): shown on the summary page
+## under the backstage note, the newest big and the ones before it small beside it (up to
+## SHOOT_EARLIER), each saying whose and what on hover. Counted (tonight's faces_after "shown")
+## and noted.
+func _show_shoot(picture: Image, person: String, mood: String) -> void:
+	if _shoot == null or not is_instance_valid(_shoot) or picture == null or picture.is_empty():
+		return
+	var what := "%s's %s" % [_shoot_who if _shoot_who != "" else person, ("face for the TV, %s" % mood) if mood != "" else "casting photo"]
+	if _shoot_latest.texture != null:  # (the last newest moves into the strip, the newest of them first)
+		var earlier := _shoot_picture(_shoot_latest.texture, SHOOT_SMALL, _shoot_latest.tooltip_text)
+		earlier.name = "ShootEarlier%d" % _shoot_shown
+		_shoot_strip.add_child(earlier)
+		_shoot_strip.move_child(earlier, 0)
+		while _shoot_strip.get_child_count() > SHOOT_EARLIER:
+			var oldest := _shoot_strip.get_child(_shoot_strip.get_child_count() - 1)
+			_shoot_strip.remove_child(oldest)
+			oldest.queue_free()
+	var small := picture.duplicate() as Image  # (kept small: the model's picture is still being split)
+	small.resize(int(SHOOT_BIG.x) * 2, int(SHOOT_BIG.y) * 2, Image.INTERPOLATE_BILINEAR)
+	_shoot_latest.texture = ImageTexture.create_from_image(small)
+	_shoot_latest.tooltip_text = Text.tip(what)
+	_shoot_caption.text = "Just made: " + what
+	_shoot.visible = true
+	_shoot_shown += 1
+	DebugLog.say("Faces", "the shoot on the summary page: %s (picture %d tonight)" % [what, _shoot_shown])
+
+
+## One of the shoot's pictures: a texture at a size, whose and what on hover.
+func _shoot_picture(texture: Texture2D, at_size: Vector2, tip: String) -> TextureRect:
+	var shown := TextureRect.new()
+	shown.texture = texture
+	shown.custom_minimum_size = at_size
+	shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	shown.tooltip_text = tip
+	return shown
+
+
+## The shoot emptied for a new gap's pictures, and hidden until the first comes out.
+func _clear_shoot() -> void:
+	_shoot_shown = 0
+	_shoot_who = ""
+	if _shoot == null or not is_instance_valid(_shoot):
+		return
+	for each in _shoot_strip.get_children():
+		_shoot_strip.remove_child(each)
+		each.queue_free()
+	_shoot_latest.texture = null
+	_shoot_latest.tooltip_text = ""
+	_shoot_caption.text = ""
+	_shoot.visible = false
 
 
 ## A picture's done (made or not): the backstage note moves on.
@@ -6200,6 +6273,7 @@ func _make_moods_for(person: Dictionary, tag: String, is_owner: bool) -> Diction
 	var wanted := _moods_wanting(face)
 	var id := str(Game.bar.get("id", ""))
 	_typing_label.text = "The make-up artist's doing %s's faces for the TV..." % who
+	_shoot_who = who
 	_tell_backstage()
 	DebugLog.say("Faces", "%s's moods (%s): redrawn from their calm picture" % [who, ", ".join(PackedStringArray(wanted))])
 	var calm := SaveStore.load_picture(id, str(face.get("picture", "")))
@@ -7434,6 +7508,13 @@ func _build_ui() -> void:
 	music.value_changed.connect(_music.set_volume)
 	music.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	music_row.add_child(music)
+	var background_toggle := CheckBox.new()  # (every sound quiet while the window's behind another: Game.quiet_check)
+	background_toggle.name = "BackgroundQuietToggle"
+	background_toggle.text = "Quiet in the background"
+	background_toggle.button_pressed = Game.quiet_in_background  # on unless it was turned off last time
+	background_toggle.tooltip_text = Text.tip("Every sound goes quiet while you're in another window (watching something while the faces are made after closing), and comes back as soon as you click back in.")
+	background_toggle.toggled.connect(Game.set_quiet_in_background)
+	sound.add_child(background_toggle)
 
 	var sound_test_button := Button.new()  # every sound by group, to listen to (ui/sound_test.gd)
 	sound_test_button.name = "SoundTestButton"
@@ -7444,7 +7525,7 @@ func _build_ui() -> void:
 	_testing_menu.get_node("TestTools").add_child(sound_test_button)  # (the menu's Testing section)
 
 	# Godot's default tick boxes are dark: on this background an empty one disappears.
-	for toggle in [_reading_toggle, _sound_toggle, effects_toggle, _music_toggle, _bubbles_toggle, _captions_toggle]:
+	for toggle in [_reading_toggle, _sound_toggle, effects_toggle, _music_toggle, background_toggle, _bubbles_toggle, _captions_toggle]:
 		Ktv.light_ticks(toggle)
 
 	_try_again = Button.new()
@@ -7590,6 +7671,31 @@ func _build_ui() -> void:
 	_backstage.add_theme_color_override("font_color", MUTED)
 	_backstage.visible = false
 	summary_col.add_child(_backstage)
+	_shoot = HBoxContainer.new()  # (each picture as it's made after closing: _show_shoot)
+	_shoot.name = "BackstageShoot"
+	_shoot.alignment = BoxContainer.ALIGNMENT_CENTER
+	_shoot.add_theme_constant_override("separation", 16)
+	_shoot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shoot.visible = false
+	summary_col.add_child(_shoot)
+	_shoot_latest = _shoot_picture(null, SHOOT_BIG, "")
+	_shoot_latest.name = "ShootLatest"
+	_shoot.add_child(_shoot_latest)
+	var shoot_col := VBoxContainer.new()
+	shoot_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	shoot_col.add_theme_constant_override("separation", 6)
+	shoot_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shoot.add_child(shoot_col)
+	_shoot_caption = Label.new()
+	_shoot_caption.name = "ShootCaption"
+	_shoot_caption.add_theme_font_size_override("font_size", 16)
+	_shoot_caption.add_theme_color_override("font_color", MUTED)
+	shoot_col.add_child(_shoot_caption)
+	_shoot_strip = HBoxContainer.new()
+	_shoot_strip.name = "ShootStrip"
+	_shoot_strip.add_theme_constant_override("separation", 6)
+	_shoot_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shoot_col.add_child(_shoot_strip)
 	var summary_buttons := HBoxContainer.new()
 	summary_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	summary_buttons.add_theme_constant_override("separation", 20)

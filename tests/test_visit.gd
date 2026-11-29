@@ -28,6 +28,7 @@ const PeopleArt = preload("res://scripts/ui/people_art.gd")
 const CatRules = preload("res://scripts/rules/cat_rules.gd")
 const Looks = preload("res://scripts/rules/looks.gd")
 const Names = preload("res://scripts/rules/names.gd")
+const BackgroundQuiet = preload("res://scripts/sound/background_quiet.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const Orders = preload("res://scripts/rules/orders.gd")
 const People = preload("res://scripts/rules/people.gd")
@@ -2113,6 +2114,7 @@ func test_a_customer_with_no_umbrella_runs_in() -> void:
 
 func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Ambience.settings_path))
+	Game.quiet_in_background = BackgroundQuiet.load_enabled()  # (as the game starts: Game read it when the tests began)
 	var runner := await _open_bar()
 	var toggle := runner.find_child("SoundToggle") as CheckBox
 	assert_bool(toggle.button_pressed).is_true()
@@ -2141,6 +2143,21 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	effects.value = 0.4
 	assert_float(Ambience.load_effects_volume()).is_equal_approx(0.4, 0.001)
 	var scene = runner.scene()  # tonight's cues counted in tonight's stats: an event's, and a button's click
+	var background := runner.find_child("BackgroundQuietToggle") as CheckBox  # quiet while the window's behind another: on to start with
+	assert_bool(background.button_pressed).is_true()
+	Game.in_front = true
+	Game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)  # (another window clicked)
+	assert_bool(Game.quiet_now).is_true()
+	assert_int(int(scene._stats.sound["background"]["times"])).is_equal(1)  # counted in tonight's stats
+	Game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)  # (clicked back in)
+	assert_bool(Game.quiet_now).is_false()
+	assert_float(float(scene._stats.sound["background"]["seconds"])).is_greater_equal(0.0)
+	assert_str(scene._stats.sound_text()).contains(" · quiet in the background 1 time")
+	background.button_pressed = false  # turned off: left playing behind another window
+	assert_bool(BackgroundQuiet.load_enabled()).is_false()  # remembered for next time
+	Game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	assert_bool(Game.quiet_now).is_false()
+	Game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	scene._ambience.event("paid")
 	assert_int(int(scene._stats.sound["played"]["cash"])).is_equal(1)
 	await _click(runner, runner.find_child("OptionsButton") as Button)
@@ -2156,6 +2173,45 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	scene._options_button.button_pressed = false
 	assert_bool(sound_test.visible).is_false()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Ambience.settings_path))
+	Game.quiet_in_background = true  # (back to how it starts)
+	Game.in_front = true
+
+
+## The shoot after closing: each picture as it comes out shown on the summary page under the
+## backstage note (PLAN.md 29 Nov: watch the faces being made), the newest big with whose and
+## what, the ones before it small beside it (SHOOT_EARLIER at most), counted and noted; emptied
+## for the next gap.
+func test_the_faces_after_closing_are_shown_as_they_come_out() -> void:
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	var shoot := runner.find_child("BackstageShoot") as Control
+	assert_bool(shoot.visible).is_false()  # (nothing to show till a picture's out)
+	var picture := Image.create(768, 960, false, Image.FORMAT_RGBA8)
+	DebugLog.everything_to_console = true
+	DebugLog.printed = []
+	scene._shoot_who = "Minji"
+	scene._show_shoot(picture, "regular-1", "")
+	assert_bool(shoot.visible).is_true()
+	assert_str((runner.find_child("ShootCaption") as Label).text).is_equal("Just made: Minji's casting photo")
+	var latest := runner.find_child("ShootLatest") as TextureRect
+	assert_object(latest.texture).is_not_null()
+	assert_int(latest.texture.get_width()).is_equal(int(Visit.SHOOT_BIG.x) * 2)  # (kept small)
+	var strip := runner.find_child("ShootStrip") as HBoxContainer
+	assert_int(strip.get_child_count()).is_equal(0)
+	for _k in Visit.SHOOT_EARLIER + 2:
+		scene._show_shoot(picture, "regular-1", "shock")
+	assert_int(strip.get_child_count()).is_equal(Visit.SHOOT_EARLIER)  # (the oldest dropped)
+	assert_str(latest.tooltip_text).contains("Minji's face for the TV, shock")
+	assert_str((strip.get_child(strip.get_child_count() - 1) as TextureRect).tooltip_text).contains("shock")
+	assert_int(scene._shoot_shown).is_equal(Visit.SHOOT_EARLIER + 3)
+	assert_str("\n".join(DebugLog.printed)).contains("Faces: the shoot on the summary page: Minji's casting photo (picture 1 tonight)")
+	DebugLog.everything_to_console = false
+	scene._show_shoot(null, "regular-1", "sad")  # (nothing to show: ignored)
+	assert_int(scene._shoot_shown).is_equal(Visit.SHOOT_EARLIER + 3)
+	scene._clear_shoot()
+	assert_bool(shoot.visible).is_false()
+	assert_int(strip.get_child_count()).is_equal(0)
+	assert_object(latest.texture).is_null()
 
 
 func test_people_are_drawn_in_their_look() -> void:

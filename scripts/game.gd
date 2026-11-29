@@ -11,6 +11,7 @@ const SaveStore = preload("res://scripts/save/save_store.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 const Autoplay = preload("res://scripts/autoplay.gd")
 const Ai = preload("res://scripts/ai/ai.gd")
+const BackgroundQuiet = preload("res://scripts/sound/background_quiet.gd")
 
 const TITLE_SCENE := "res://scenes/title.tscn"
 const VISIT_SCENE := "res://scenes/visit.tscn"
@@ -36,9 +37,19 @@ var autoplay: Autoplay = null
 var warmed := {}
 var _warming: Ai = null
 
+## Quiet in the background (sound/background_quiet.gd): the Sound menu's tick box, whether the
+## window's the one in front, whether it's muted for it now, and the count the bar hands
+## tonight's stats ({"times": muted, "seconds": how long}: NightStats.sound["background"]).
+var quiet_in_background := true
+var in_front := true
+var quiet_now := false
+var quiet_counts := {}
+var _quiet_since := 0
+
 
 func _ready() -> void:
 	DebugLog.from_args(OS.get_cmdline_user_args())  # (-- --log-all: every note on the console too)
+	quiet_in_background = BackgroundQuiet.load_enabled()
 	autoplay = Autoplay.from_args(OS.get_cmdline_user_args())
 	if autoplay != null:
 		OS.add_logger(autoplay.errors)  # (the batch counts the errors, for its summary)
@@ -158,3 +169,37 @@ func _notification(what: int) -> void:
 		save()
 		if autoplay != null:
 			Autoplay.clear_running()  # (the batch closed by hand: not running any more)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		in_front = false
+		quiet_check()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		in_front = true
+		quiet_check()
+
+
+## The Sound menu's "Quiet in the background" tick box: remembered, and applied straight away.
+func set_quiet_in_background(on: bool) -> void:
+	quiet_in_background = on
+	BackgroundQuiet.save_enabled(on)
+	DebugLog.say("Sound", "Quiet in the background %s" % ("on" if on else "off"))
+	quiet_check()
+
+
+## Every sound muted while the window's behind another (the tick box on), back when it's in front
+## again: logged and counted each time (quiet_counts).
+func quiet_check() -> void:
+	var batch := autoplay != null and autoplay.from_command_line
+	var want := BackgroundQuiet.wanted(quiet_in_background, in_front, batch)
+	if want == quiet_now:
+		return
+	quiet_now = want
+	if want:
+		_quiet_since = Time.get_ticks_msec()
+		quiet_counts["times"] = int(quiet_counts.get("times", 0)) + 1
+		DebugLog.say("Sound", "The window's in the background: every sound quiet until it's back")
+	else:
+		var seconds := (Time.get_ticks_msec() - _quiet_since) / 1000.0
+		quiet_counts["seconds"] = float(quiet_counts.get("seconds", 0.0)) + seconds
+		DebugLog.say("Sound", "The window's back in front: sound on again (quiet for %.0fs)" % seconds)
+	if Ambience.make_sound:
+		AudioServer.set_bus_mute(0, want)

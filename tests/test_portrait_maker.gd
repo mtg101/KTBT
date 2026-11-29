@@ -64,9 +64,12 @@ func test_pictures_are_made_and_split_and_counted() -> void:
 	var maker = auto_free(PortraitMaker.new())
 	add_child(maker)
 	assert_str(await maker.open()).is_empty()
+	var shown: Array = []  # (each picture that came out, handed on for the summary page)
+	maker.picture_made.connect(func(pic: Image, who: String, mood: String): shown.append([pic != null, who, mood]))
 	var made: Array = await maker.make("a portrait", "owner", 3, 500)
 	maker.close()
 	assert_int(made.size()).is_equal(2)  # (the second "picture" failed, and the rest carried on)
+	assert_array(shown).is_equal([[true, "owner", ""], [true, "owner", ""]])  # (casting photos: no mood; the failed one not shown)
 	assert_array(made.map(func(m): return m["seed"])).is_equal([500, 502])
 	var split: Dictionary = made[0]["split"]
 	assert_object(split["layer"]).is_not_null()
@@ -179,8 +182,11 @@ func test_a_face_is_redrawn_in_its_moods_and_each_moods_best_seed_picked() -> vo
 	assert_str(await maker.open()).is_empty()
 	DebugLog.everything_to_console = true
 	DebugLog.printed = []
+	var shown: Array = []  # (each picture handed on for the summary page, with its mood)
+	maker.picture_made.connect(func(_pic: Image, who: String, mood: String): shown.append("%s %s" % [who, mood]))
 	var moods: Dictionary = await maker.redraw(_picture(CALM), "owner", false, ["shock", "sad", "sweet"], 2, 41400)
 	maker.close()
+	assert_array(shown).is_equal(["owner shock", "owner shock", "owner sad", "owner sad", "owner sweet", "owner sweet"])
 	# Noted: the upload, each picture (who, mood, seed, made in, split in, score) and each mood's pick.
 	var noted := "\n".join(DebugLog.printed)
 	assert_str(noted).contains("Faces: the calm picture sent up as ktbt/ktbt_owner_calm.png")

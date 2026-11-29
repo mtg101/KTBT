@@ -62,7 +62,8 @@ var stings := {}
 ## how many ("busy": a bigger one playing, "repeat", "gap", "unknown"), "silent": events with
 ## no sound of their own (by kind in event_counts); "music": the tunes over the night's music
 ## (sound/music.gd counts: "over" tune -> times, "moods" mood -> times, "not_heard",
-## "cut_short", "unknown").
+## "cut_short", "unknown"); "background": the window behind another and every sound quiet
+## (Game.quiet_counts: "times", "seconds").
 var sound := {"music": {}}
 ## The edit's clipart stuck to people on stage (rules/clipart.gd, ui/clipart_sticker.gd): each
 ## clipart -> how many captions it went on; "missing": one picked whose art wasn't there.
@@ -1188,7 +1189,7 @@ func panel_text(seated: int, cooking: int) -> String:
 	if story.get("faces_recast", {}) is Dictionary and not story.get("faces_recast", {}).is_empty():  # (the PD, before tonight)
 		lines.append(recast_text(story["faces_recast"]))
 	if story.get("faces_after", {}) is Dictionary and not story.get("faces_after", {}).is_empty():  # (after closing: the regulars without one)
-		lines.append("Faces of their own after closing: " + after_closing_text(story["faces_after"]) + comfy_text(story["faces_after"]))
+		lines.append("Faces of their own after closing: " + after_closing_text(story["faces_after"]) + comfy_text(story["faces_after"]) + shoot_text(story["faces_after"]))
 	if story.has("cliffhanger"):
 		lines.append("Cliffhanger: %s · %s" % [story["cliffhanger"], "came true!" if bool(story.get("cliffhanger_answered", false)) else "not yet"])
 	lines.append("")
@@ -1355,6 +1356,13 @@ static func after_closing_text(after: Dictionary) -> String:
 	return " · ".join(PackedStringArray(parts))
 
 
+## The pictures shown on the summary page as they were made after closing (visit.gd _show_shoot),
+## "" for none: " · 7 shown on the summary page as they came out".
+static func shoot_text(after: Dictionary) -> String:
+	var shown := int(after.get("shown", 0))
+	return (" · %d shown on the summary page as %s came out" % [shown, "it" if shown == 1 else "they"]) if shown > 0 else ""
+
+
 ## Faces of their own's TV moods made tonight: kept, the calm face's, who's still to do.
 static func moods_text(moods: Dictionary) -> String:
 	var left := (", %d still to do" % int(moods["left"])) if int(moods.get("left", 0)) > 0 else ""
@@ -1446,7 +1454,16 @@ func sound_text() -> String:
 		int(sound.get("ducked", 0)), int(sound.get("cut", 0)), int(sound.get("delayed", 0)), dropped_all,
 		(" (%s)" % ", ".join(PackedStringArray(dropped.keys().map(func(why): return "%s %d" % [{"busy": "a bigger one playing", "repeat": "the same again", "gap": "too many at once"}.get(why, why), int(dropped[why])])))) if dropped_all > 0 else "",
 		silent_all, (" (%s)" % ", ".join(PackedStringArray(silent.slice(0, 6).map(func(kind): return "%s %d" % [kind, int(event_counts[kind])])))) if silent_all > 0 else ""] + ((" · power cuts in silence %d" % int(sound["power_cut"])) if int(sound.get("power_cut", 0)) > 0 else "")
-	return said + sound_files_text(sound.get("files", {})) + card_sounds_text(sound) + music_text(sound.get("music", {}))
+	return said + sound_files_text(sound.get("files", {})) + card_sounds_text(sound) + music_text(sound.get("music", {})) + background_text(sound.get("background", {}))
+
+
+## The Sound line's part on the game going quiet while its window was behind another (Game's
+## quiet_counts: sound/background_quiet.gd), "" for never: " · quiet in the background 2 times, 305s in all".
+static func background_text(background: Dictionary) -> String:
+	var times := int(background.get("times", 0))
+	if times == 0:
+		return ""
+	return " · quiet in the background %d %s, %.0fs in all" % [times, "time" if times == 1 else "times", float(background.get("seconds", 0.0))]
 
 
 ## The Sound line's part on the sounds' files (sound/sound_files.gd counts): " · sounds from files 120 (0.4s), made in code 0".
