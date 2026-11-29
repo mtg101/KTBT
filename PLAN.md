@@ -9,16 +9,11 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Sound
 
-**The focus: the PD's mixing desk** (29 Nov). Steps 1 to 3 are the shortest road to it; the rest of the sound catch-up waits until after.
+**The focus: the PD's mixing desk** (29 Nov). Steps 1 and 2 are the shortest road to it (a tune for each of its ten moods is made); the rest of the sound catch-up waits until after.
 
 - **How sounds are made:** working from [SOUND.md](SOUND.md)'s checklist (what's silent or borrows a sting, and the sound each wants, by step). How: each sound a recipe of the kit (`sound/synth.gd`) in its own file (`opening_sounds.gd`, `card_sounds.gd`, `tv_sounds.gd`...), listed in `sound/sound_list.gd`, mixed in the cue table (`sound/cues.gd`: a new card, caption, reaction or night event can't come in without a sound), and checked by its numbers (`tools/export_sounds.gd`, then `tools/check_sounds.py`: Claude can't hear the VM). No listening rounds (29 Nov): you flag any that sound wrong while playing. Still made in code; recordings later (Future ideas). Every step: tests, stats, every sound logged, docs, any Hangul on screen explained on hover.
-  1. **Enough music to pick from:** three more moods, a public-domain tune for each, arranged in code in `sound/tunes.gd` with its `mood` (a few a chat):
-     - **warm:** Doraji taryeong (folk), a cosy moment, a regular back. Needs a score or letter notes to work from (not remembered well enough to arrange)
-     - **tense:** Danse macabre (Saint-Saëns), a standoff, a secret about to come out. Needs a score or letter notes too (none found free to check against, 29 Nov)
-     - **triumphant:** the William Tell overture's finale (Rossini), a win, the ratings' peak. Needs a score or letter notes too
-     - Each new one listed in LICENSE-ASSETS.md. Keep an eye on how long each takes to make (logged, "Tunes: made …"): the Canon takes about 3s in the VM, on the main thread; making each note in one pass (as the Nocturne's piano) keeps a long one quick.
-  2. **The soundboard's missing sounds:** the sad trombone (also wanted by the ladder, later), and boing remade as the 띠용 spring. The crow's 까악, the ding and the old boing are already there.
-  3. **The PD at the mixing desk:**
+  1. **The soundboard's missing sounds:** the sad trombone (also wanted by the ladder, later), and boing remade as the 띠용 spring. The crow's 까악, the ding and the old boing are already there.
+  2. **The PD at the mixing desk:**
     - **Picking the music (BGM 선곡):** the music under a moment chosen from the desk (sad piano under a confession, a comic tune under the cat's theft), its picks grouped by mood (`Tunes.moods()`, `Tunes.by_mood()`). Make the desk's tunes ahead, on the worker thread as Arirang is (`Music._task`), not when first picked: made on the spot, a long one freezes the night for seconds.
     - **The soundboard (효과음):** a few buttons on the desk for K-TV's effects (a crow's 까악 for an awkward silence, a ding, a boing, a sad trombone), over the moment, the counter now and then noticing.
 
@@ -29,7 +24,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
    - **The old shared stings remade** in K-TV's way: the dun-dun-DUN as an orchestra hit (boing's 띠용 comes with the desk; and the other four shared ones looked at again: siren, whoosh, sparkle, ding, pop, nyang).
    - **The screens' sounds** (SOUND.md, "The rest of the night"): the ladder (a fanfare up a rung, a sad trombone down one), the ratings at 3am (a drumroll and the reveal), the minute ratings (a rising blip for a bump, a chime at the night's peak), the diary (a page turning, the stamp's thunk, a click for each polaroid), the Dalbam posts' notification blips, the viewers' comments' tick, the casting photos' clicks, the edit's ticking clock and click, the edit suite's tape-deck clicks, pinning a line and the write-ins (a click, a stamp).
 - **Background sounds updated:** rain that sounds like rain (the weather's loops remade with the kit: drizzle, a downpour drumming on the tarp and running off its edge, wind gusting, snow's hush), and a busier night (footsteps arriving and leaving, an umbrella shaken off, the tarp's flap, people going by talking; chopsticks, glasses, a ladle in the pot, pans; the cat's purr and chirp; closing up at 3am: stools stacked, the tarp coming down).
-- **Varying the music:** the rest of the public-domain tunes Korean TV uses (step 1 makes the first few), arranged in code: folk songs (Doraji taryeong, Milyang and Jindo Arirang, Ganggang-sullae, Saeya saeya) and the classical pieces variety shows love (Flight of the Bumblebee for a rush, a Chopin nocturne at 2am, Vivaldi). Only compositions in the public domain, arranged by us: never a show's own music or anyone's recording.
+- **Varying the music:** more of the public-domain tunes Korean TV uses (a tune for each of the desk's ten moods is made), arranged in code: folk songs (Milyang and Jindo Arirang, Ganggang-sullae) and more of the classical pieces variety shows love. Each from a score or MIDI (in `music/`, kept out of git), as Danse macabre, William Tell and Doraji were; making a long one in one pass a note keeps it quick (logged, "Tunes: made …"). Only compositions in the public domain, arranged by us: never a show's own music or anyone's recording.
   - **sound test**
     - need a new menu for testing liek this
 
@@ -39,7 +34,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### The PD
 
-(The PD's mixing desk is under Sound, as the end of its steps 1 to 3.)
+(The PD's mixing desk is under Sound, as the end of its steps 1 and 2.)
 
 - **PD's screens (stepping in and the setup).** Both are just a list of stuff now; neither gets opened (the edit suite never, 26–28 Nov).
   - **A better layout for both:** laid out as an edit bay and a production meeting rather than a list, the choices grouped, what's picked at a glance.

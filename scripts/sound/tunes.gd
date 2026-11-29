@@ -33,6 +33,12 @@ const TUNES := {
 		"about": "Brahms' Lullaby (Wiegenlied, 1868), on a music box over a gently plucked harp, the octave leap into its second half: someone dozing face-down on the counter."},
 	"spring": {"title": "Spring, from Vivaldi's Four Seasons", "mood": "bright", "level": -4.5,  # (as loud as the others by its rms: -15.9dB made)
 		"about": "Spring, the first movement of Vivaldi's The Four Seasons (published 1725): its opening ritornello on violins over a plucked continuo, the first phrase played out and echoed softly, as the score has it: a pair hitting it off, a sunny mood."},
+	"danse_macabre": {"title": "Danse macabre", "mood": "tense", "level": -3.5,  # (as loud as the others by its rms: -17.0dB made)
+		"about": "Danse macabre (Saint-Saëns, 1874): midnight striking on a harp, Death tuning his fiddle (its top string down to E-flat, a tritone against the open A), then the waltz on a dry staccato fiddle over plucked strings, low and then an octave up: a standoff, a secret about to come out."},
+	"doraji": {"title": "Doraji taryeong (Bellflower)", "mood": "warm", "level": -2.0,  # (as loud as the others by its rms: -18.5dB made)
+		"about": "Doraji taryeong, the bellflower folk song from Eunyul in Hwanghae Province (traditional: no known composer), its two verses and its eheyo refrain on a plucked gayageum with a soft flute over a low drone: a cosy moment, a regular back."},
+	"william_tell": {"title": "The William Tell overture's finale", "mood": "triumphant", "level": -5.0,  # (as loud as the others by its rms: -15.2dB made)
+		"about": "The finale of Rossini's William Tell overture (1829): the trumpet call, the galloping, then the galop on brass over a galloping bass, low and then an octave up: a win, the ratings' peak."},
 }
 
 ## What each should measure as a WAV (tools/check_sounds.py, as KitSounds.EXPECT).
@@ -47,6 +53,9 @@ const EXPECT := {
 	"nocturne": {"seconds": [24.0, 27.5]},
 	"lullaby": {"seconds": [38.5, 41.5]},
 	"spring": {"seconds": [23.0, 26.0]},
+	"danse_macabre": {"seconds": [26.5, 29.5]},
+	"doraji": {"seconds": [40.0, 43.0]},
+	"william_tell": {"seconds": [24.0, 27.0]},
 }
 
 ## Happy Birthday in C, 3/4: the pickup, then eight bars.
@@ -207,6 +216,80 @@ const SPRING_BASS := [
 	["E3", "E3", "A2", "E3"], ["E3", "E3", "A2", "A2"], ["E3", "A2", "A2", "E3"], ["B2", "B2", "B2", "E3"],
 ]
 
+## Danse macabre (Saint-Saëns) in G minor, 3/4, in quarters, read from a piano reduction of the
+## tone poem: midnight striking (four of its twelve D's), Death tuning his fiddle (the
+## tritone A-E-flat against the open D-A, bars 25 to 28), then the waltz (bars 33 to 49): the
+## G-minor phrase and the A-flat one, then both an octave up, ending on a G-minor chord.
+const DANSE_TEMPO := 168.0
+const DANSE_STRIKES := 4
+const DANSE_TUNING := [
+	[["A4", "Eb5"], 3.0], [["D4", "A4"], 3.0],
+	[["A4", "Eb5"], 2.0], [["A4", "Eb5"], 1.0], [["D4", "A4"], 2.0], [["D4", "A4"], 1.0],
+]
+## The waltz's first eight bars (its first beat in bar 33 the G-minor chord), played low and
+## then an octave up (the second time from G4 into G5: see danse_notes()).
+const DANSE_WALTZ := [
+	["G4", 1.0], ["G4", 0.5], ["Bb4", 0.5], ["G4", 0.5], ["A4", 0.5],
+	["Bb4", 1.0], ["A4", 0.5], ["Bb4", 0.5], ["G4", 0.5], ["Bb4", 0.5],
+	["A4", 0.5], ["G4", 0.5], ["G4", 0.5], ["Bb4", 0.5], ["G4", 0.5], ["A4", 0.5],
+	["Bb4", 1.0], ["A4", 0.5], ["Bb4", 0.5], ["G4", 0.5], ["Bb4", 0.5],
+	["Ab4", 0.5], ["-", 0.5], ["Ab4", 0.5], ["C5", 0.5], ["Ab4", 0.5], ["Bb4", 0.5],
+	["C5", 1.0], ["Bb4", 0.5], ["C5", 0.5], ["Ab4", 0.5], ["C5", 0.5],
+	["Bb4", 0.5], ["Ab4", 0.5], ["Ab4", 0.5], ["C5", 0.5], ["Ab4", 0.5], ["Bb4", 0.5],
+	["C5", 1.0], ["Ab4", 0.5], ["C5", 0.5], ["Bb4", 0.5], ["Ab4", 0.5],
+]
+const DANSE_END := [["G4", "Bb4", "D5", "G5"], 3.0]
+## The waltz's oom-pah-pah under each of its eight bars: [bass, beat two's chord, beat three's]
+## (the A-flat bars' third chord with an A natural, as the score has it).
+const DANSE_BARS := [
+	["G2", ["Bb3", "D4"], ["Bb3", "D4"]], ["G2", ["Bb3", "D4"], ["Bb3", "D4"]],
+	["G2", ["Bb3", "D4"], ["Bb3", "D4"]], ["G2", ["Bb3", "D4"], ["Bb3", "D4"]],
+	["F2", ["Ab3", "C4", "Eb4"], ["A3", "C4", "Eb4"]], ["F2", ["Ab3", "C4", "Eb4"], ["A3", "C4", "Eb4"]],
+	["F2", ["Ab3", "C4", "Eb4"], ["A3", "C4", "Eb4"]], ["F2", ["Ab3", "C4", "Eb4"], ["A3", "C4", "Eb4"]],
+]
+
+## Doraji taryeong in G, 3/4, in quarters, from a letter-perfect transcription (a flute solo,
+## its MIDI read note for note): the first verse (eight bars, from B-B-B to the low D), the
+## second (the same shape, B-B to the low D again), then the 에헤요 refrain (E-D-E-G-E-D twice,
+## G-G-A, and the last G). Only G pentatonic's notes (D, E, G, A, B).
+const DORAJI_TEMPO := 90.0
+const DORAJI := [
+	["B4", 1.0], ["B4", 1.0], ["B4", 1.0], ["B4", 1.5], ["A4", 0.5], ["G4", 1.0],
+	["D5", 2.0], ["E5", 0.5], ["D5", 0.5], ["B4", 1.5], ["A4", 0.5], ["G4", 1.0],
+	["A4", 0.5], ["B4", 0.5], ["B4", 2.0], ["A4", 0.5], ["B4", 0.5], ["A4", 0.5], ["G4", 0.5], ["E4", 0.5], ["D4", 0.5],
+	["E4", 1.0], ["G4", 1.5], ["E4", 0.5], ["D4", 3.0],
+	["B4", 1.0], ["B4", 2.0], ["B4", 1.0], ["B4", 1.0], ["A4", 0.5], ["B4", 0.5],
+	["D5", 2.0], ["E5", 0.5], ["D5", 0.5], ["B4", 1.5], ["A4", 0.5], ["G4", 1.0],
+	["A4", 0.5], ["B4", 0.5], ["B4", 0.5], ["B4", 0.5], ["B4", 1.0], ["A4", 0.5], ["B4", 0.5], ["A4", 0.5], ["G4", 0.5], ["E4", 0.5], ["D4", 0.5],
+	["E4", 1.0], ["G4", 1.5], ["E4", 0.5], ["D4", 3.0],
+	["E4", 0.5], ["D4", 0.5], ["E4", 0.5], ["G4", 0.5], ["E4", 0.5], ["D4", 0.5],
+	["E4", 0.5], ["D4", 0.5], ["E4", 0.5], ["G4", 0.5], ["E4", 0.5], ["D4", 0.5],
+	["G4", 1.0], ["G4", 1.5], ["A4", 0.5], ["G4", 3.0],
+]
+
+## The William Tell overture's finale (Rossini) in E, 4/4, in quarters, read from a piano
+## reduction: the trumpet call twice (bars 1 and 2), the galloping B's (bars 6 to 8, the last
+## held, then the galop's pickup), then the galop (bars 10 to 17), low and then an octave up,
+## and the last E chord.
+const TELL_TEMPO := 160.0
+const TELL_CALL := [
+	["B4", 1.5], ["B4", 0.25], ["B4", 0.25], ["B4", 1.5], ["B4", 0.25], ["B4", 0.25],
+	["B4", 0.5], ["G#4", 0.5], ["E4", 0.5], ["G#4", 0.5], ["B4", 0.5], ["G#4", 0.5], ["B4", 0.5], ["E5", 0.5],
+]
+const TELL_GALLOP := [["B4", 0.5], ["B4", 0.25], ["B4", 0.25], ["B4", 0.5], ["B4", 0.5]]  # (half a bar)
+const TELL_HOLD := [["B4", 2.0], ["-", 1.5], ["B3", 0.25], ["B3", 0.25]]
+## The galop's four bars, low (the second time an octave up: see tell_notes()).
+const TELL_GALOP := [
+	["B3", 0.5], ["B3", 0.25], ["B3", 0.25], ["B3", 0.5], ["B3", 0.25], ["B3", 0.25], ["E4", 0.5], ["F#4", 0.5], ["G#4", 0.5], ["B3", 0.25], ["B3", 0.25],
+	["B3", 0.5], ["B3", 0.25], ["B3", 0.25], ["E4", 0.5], ["G#4", 0.25], ["G#4", 0.25], ["F#4", 0.5], ["D#4", 0.5], ["B3", 0.5], ["B3", 0.25], ["B3", 0.25],
+	["B3", 0.5], ["B3", 0.25], ["B3", 0.25], ["B3", 0.5], ["B3", 0.25], ["B3", 0.25], ["E4", 0.5], ["F#4", 0.5], ["G#4", 0.5], ["E4", 0.25], ["G#4", 0.25],
+	["B4", 1.25], ["A4", 0.25], ["G#4", 0.25], ["F#4", 0.25], ["E4", 0.5], ["G#4", 0.5], ["E4", 0.5], ["B3", 0.25], ["B3", 0.25],
+]
+const TELL_END := [["E4", "G#4", "B4", "E5"], 4.0]  # (a whole bar, ringing)
+## The galloping bass under the galop, a chord each half bar (E or B), as low-high eighths.
+const TELL_HALVES := ["E", "E", "E", "B", "E", "E", "B", "E"]
+const TELL_CHORDS := {"E": ["E2", "B2"], "B": ["B1", "F#2"]}
+
 
 ## The tune, made ("" or an unknown name: none).
 static func make(tune: String) -> AudioStreamWAV:
@@ -234,6 +317,12 @@ static func make(tune: String) -> AudioStreamWAV:
 			out = _lullaby(rng)
 		"spring":
 			out = _spring(rng)
+		"danse_macabre":
+			out = _danse_macabre(rng)
+		"william_tell":
+			out = _william_tell(rng)
+		"doraji":
+			out = _doraji(rng)
 		_:
 			return null
 	return Synth.finish(Synth.faded(out, 0.005, 0.4), false)
@@ -286,6 +375,12 @@ static func seconds_of(tune: String) -> float:
 			return beats(LULLABY) * 60.0 / LULLABY_TEMPO
 		"spring":
 			return beats(spring_notes()) * 60.0 / SPRING_TEMPO
+		"danse_macabre":
+			return beats(danse_notes()) * 60.0 / DANSE_TEMPO
+		"william_tell":
+			return beats(tell_notes()) * 60.0 / TELL_TEMPO
+		"doraji":
+			return beats(DORAJI) * 60.0 / DORAJI_TEMPO
 	return 0.0
 
 
@@ -485,6 +580,129 @@ static func spring_notes() -> Array:
 		notes.append([each[0], each[1], SPRING_ECHO])
 	notes.append(["-", 1.0])
 	notes.append_array(SPRING_SECOND)
+	return notes
+
+
+## Danse macabre: the harp striking midnight (a bell's clang under it), the fiddle's tuning on
+## sustained strings, then the waltz on a dry fiddle over plucked strings' oom-pah-pah.
+static func _danse_macabre(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var beat := 60.0 / DANSE_TEMPO
+	var out := PackedFloat32Array()
+	for strike in DANSE_STRIKES:
+		var at := strike * 3.0 * beat
+		out = Synth.add(out, Synth.pluck(Synth.note_hz("D4"), 2.2, rng, 0.5, 0.997), at, 0.5)
+		out = Synth.add(out, Synth.bell(Synth.note_hz("D3"), 2.2, 2.76, 1.5, 2.5), at, 0.3)
+	var tuning_at := DANSE_STRIKES * 3.0 * beat
+	var tuning := Synth.low(Synth.sequence(DANSE_TUNING, DANSE_TEMPO, func(hz, secs): return _strings(hz, secs)), 2800.0)
+	out = Synth.add(out, tuning, tuning_at, 0.4)
+	var waltz_at := tuning_at + beats(DANSE_TUNING) * beat
+	var waltz := danse_notes().slice(_danse_intro().size())
+	var fiddle := Synth.low(Synth.sequence(waltz, DANSE_TEMPO, func(hz, secs): return _violin(hz, secs)), 3000.0)
+	var under := []
+	for bar in DANSE_BARS.size() * 2:
+		var chords: Array = DANSE_BARS[bar % DANSE_BARS.size()]
+		under.append([chords[0], 1.0])
+		under.append([chords[1], 1.0, 0.6])
+		under.append([chords[2], 1.0, 0.6])
+	under.append([["G2", "D3", "G3"], 3.0])  # (the last chord, ringing)
+	var pizz := Synth.sequence(under, DANSE_TEMPO, func(hz, secs): return Synth.pluck(hz, minf(secs + 0.2, 0.6), rng, 0.45, 0.99))
+	out = Synth.add(out, Synth.scale(fiddle, 0.5), waltz_at, 1.0)
+	out = Synth.add(out, pizz, waltz_at, 0.45)
+	return Synth.reverb(out, 0.6, 0.2)
+
+
+## Danse macabre's notes, start to end (the harp's strikes and the tuning as their beats, then
+## the waltz low, the waltz an octave up from its G, and the last chord).
+static func danse_notes() -> Array:
+	var notes := _danse_intro()
+	notes.append_array(DANSE_WALTZ)
+	notes[_danse_intro().size()] = [["G4", "Bb4", "D5", "G5"], 1.0]  # (bar 33's first beat: the chord)
+	for each in DANSE_WALTZ:
+		notes.append([_octave_up(str(each[0])) if str(each[0]) != "-" else "-", each[1]])
+	notes[_danse_intro().size() + DANSE_WALTZ.size()] = ["G4", 1.0]  # (the low phrase's last G, then up)
+	notes.append(DANSE_END)
+	return notes
+
+
+## Midnight's strikes (a D each bar) and the tuning, as notes.
+static func _danse_intro() -> Array:
+	var notes := []
+	for _strike in DANSE_STRIKES:
+		notes.append(["D4", 3.0])
+	notes.append_array(DANSE_TUNING)
+	return notes
+
+
+## Doraji taryeong: the melody plucked on a gayageum, a soft flute doubling it, over a low
+## drone (G and D, bowed quietly a bar at a time) and a soft drum on each bar's first beat.
+static func _doraji(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var beat := 60.0 / DORAJI_TEMPO
+	var bars := int(beats(DORAJI) / 3.0)
+	var gayageum := Synth.sequence(DORAJI, DORAJI_TEMPO, func(hz, secs): return Synth.pluck(hz, minf(secs + 0.6, 1.8), rng, 0.5, 0.996))
+	var flute := Synth.sequence(DORAJI, DORAJI_TEMPO, func(hz, secs): return _flute(hz, secs, rng))
+	var drone_notes := []
+	for _bar in bars:
+		drone_notes.append([["G2", "D3"], 3.0])
+	var drone := Synth.low(Synth.sequence(drone_notes, DORAJI_TEMPO, func(hz, secs): return _strings(hz, secs)), 900.0)
+	var drums := PackedFloat32Array()
+	for bar in bars:
+		drums = Synth.add(drums, _soft_drum(rng), bar * 3.0 * beat, 1.0 if bar % 2 == 0 else 0.7)
+	var out := Synth.scale(gayageum, 0.6)
+	out = Synth.add(out, flute, 0.0, 0.18)
+	out = Synth.add(out, drone, 0.0, 0.12)
+	out = Synth.add(out, drums, 0.0, 0.3)
+	return Synth.reverb(out, 0.5, 0.16)
+
+
+## The William Tell finale: the call on a horn, the gallop and the galop on brass (doubled an
+## octave down the second time), over a galloping plucked bass with a hi-hat on the off-beats.
+static func _william_tell(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var beat := 60.0 / TELL_TEMPO
+	var notes := tell_notes()
+	var call_beats := beats(TELL_CALL) * 2.0
+	var end_beats := beats([TELL_END])
+	var lead := Synth.sequence(notes, TELL_TEMPO, func(hz, secs): return _brass(hz, secs))
+	var up_at := beats(notes) - beats(TELL_GALOP) - end_beats  # (beats: where the galop goes up)
+	var doubled := notes.slice(notes.size() - TELL_GALOP.size(), notes.size() - 1).map(
+		func(each): return [_octave_down(str(each[0])) if str(each[0]) != "-" else "-", each[1]])
+	var low_double := Synth.sequence(doubled, TELL_TEMPO, func(hz, secs): return _brass(hz, secs))
+	var under := []
+	for _half in 4:  # (the gallop: B, in its rhythm)
+		under.append_array([["B1", 0.5], ["B2", 0.25], ["B2", 0.25], ["B1", 0.5], ["B2", 0.5]])
+	under.append([["B1", "B2"], 2.0])
+	under.append(["-", 2.0])
+	for half in TELL_HALVES + TELL_HALVES:
+		var chord: Array = TELL_CHORDS[half]
+		under.append_array([[chord[0], 0.5], [chord[1], 0.5], [chord[0], 0.5], [chord[1], 0.5]])
+	under.append([["E2", "E3"], end_beats])
+	var bass := Synth.sequence(under, TELL_TEMPO, func(hz, secs): return Synth.pluck(hz, minf(secs + 0.1, 0.4), rng, 0.4, 0.985))
+	var hats := PackedFloat32Array()
+	var hat_beats := beats(notes) - call_beats - end_beats
+	for eighth in int(hat_beats * 2.0):
+		if eighth % 2 == 1:  # (the off-beats)
+			hats = Synth.add(hats, _hat(rng), (call_beats + eighth * 0.5) * beat, 1.0)
+	var out := Synth.scale(lead, 0.5)
+	out = Synth.add(out, low_double, up_at * beat, 0.25)
+	out = Synth.add(out, bass, call_beats * beat, 0.45)
+	out = Synth.add(out, hats, 0.0, 0.15)
+	return Synth.reverb(out, 0.45, 0.15)
+
+
+## The William Tell finale's notes, start to end: the call twice, two bars of galloping and the
+## held B into the pickup, the galop low and then an octave up, and the last chord.
+static func tell_notes() -> Array:
+	var notes := []
+	notes.append_array(TELL_CALL)
+	notes.append_array(TELL_CALL)
+	for _half in 4:
+		notes.append_array(TELL_GALLOP)
+	notes.append_array(TELL_HOLD)
+	notes.append_array(TELL_GALOP)
+	for each in TELL_GALOP:
+		notes.append([_octave_up(str(each[0])), each[1]])
+	notes[notes.size() - 2] = ["-", 0.5]  # (no pickup after the last bar: a breath, then the chord)
+	notes.remove_at(notes.size() - 1)
+	notes.append(TELL_END)
 	return notes
 
 

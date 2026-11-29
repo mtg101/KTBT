@@ -28,3 +28,7 @@ Thumbs.db
 
 # Python caches (tools/art)
 __pycache__/
+
+# Scores read for the tunes (someone else's engraving; only the notes are used, in sound/tunes.gd)
+/music/*.pdf
+/music/*.mid

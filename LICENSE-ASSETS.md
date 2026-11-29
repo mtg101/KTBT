@@ -21,7 +21,11 @@ domain: Happy Birthday (1893), the Can-can (Offenbach, 1858), In the Hall of the
 (Grieg, 1875), Pachelbel's Canon (about 1680 to 1706), Mars from The Planets (Holst, 1914 to 1916;
 Holst died in 1934), Saeya saeya (a Korean folk song, 1894), Flight of the Bumblebee
 (Rimsky-Korsakov, 1900), Chopin's Nocturne in E-flat, Op. 9 No. 2 (1830 to 1832), Brahms'
-Lullaby (1868) and Spring from Vivaldi's The Four Seasons (1725). No recording or published arrangement is used.
+Lullaby (1868), Spring from Vivaldi's The Four Seasons (1725), Saint-Saëns' Danse macabre (1874),
+the finale of Rossini's William Tell overture (1829) and Doraji taryeong (a Korean folk song,
+traditional). The arrangements are our own, in code; no recording is used. Where a score was needed to
+get the notes right (Danse macabre, William Tell, Doraji taryeong), the notes were read from a score
+or its MIDI and arranged afresh; the scores themselves aren't in the game or the repository.
 
 ## Fonts (`fonts/`)
 

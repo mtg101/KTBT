@@ -5,6 +5,7 @@ extends GdUnitTestSuite
 ## by another and handing back, logged and counted; and the night stats' line.
 
 const Tunes = preload("res://scripts/sound/tunes.gd")
+const Synth = preload("res://scripts/sound/synth.gd")
 const Plants = preload("res://scripts/rules/plants.gd")
 const NightEvents = preload("res://scripts/bar/night_events.gd")
 const SoundList = preload("res://scripts/sound/sound_list.gd")
@@ -38,14 +39,18 @@ func test_every_song_is_a_tune_that_is_made() -> void:
 		if songs.has(tune):
 			assert_str(SoundList.about(str(tune))).contains("songs as reactions")
 		assert_str(SoundList.about(str(tune))).contains("Its mood: %s." % Tunes.TUNES[tune]["mood"])
-		assert_object(year.search(str(Tunes.TUNES[tune]["about"]))).override_failure_message("%s's about doesn't say when it was written" % tune).is_not_null()  # (and so that it's in the public domain)
-		assert_int(int(year.search(str(Tunes.TUNES[tune]["about"])).get_string())).override_failure_message("%s is too new to be in the public domain" % tune).is_less_equal(1929)
+		var about := str(Tunes.TUNES[tune]["about"])
+		if about.contains("traditional: no known composer"):  # (a folk song with no date: in the public domain all the same)
+			continue
+		assert_object(year.search(about)).override_failure_message("%s's about doesn't say when it was written, or that it's traditional" % tune).is_not_null()  # (and so that it's in the public domain)
+		assert_int(int(year.search(about).get_string())).override_failure_message("%s is too new to be in the public domain" % tune).is_less_equal(1929)
 	assert_object(Tunes.make("nope")).is_null()
 	assert_float(Tunes.seconds_of("nope")).is_equal(0.0)
 
 
 ## Every tune has a mood; the moods listed once each, sorted, and every tune found by its own.
-## The desk's music so far: heartfelt, showdown, sad, rush, late night, lullaby and bright.
+## The desk's music: heartfelt, showdown, sad, rush, late night, lullaby, bright, tense,
+## triumphant and warm.
 func test_every_tune_has_a_mood() -> void:
 	var moods := Tunes.moods()
 	for tune in Tunes.TUNES:
@@ -56,7 +61,7 @@ func test_every_tune_has_a_mood() -> void:
 	var sorted := moods.duplicate()
 	sorted.sort()
 	assert_array(moods).is_equal(sorted)
-	for mood in ["birthday", "chaos", "sneaky", "heartfelt", "showdown", "sad", "rush", "late night", "lullaby", "bright"]:
+	for mood in ["birthday", "chaos", "sneaky", "heartfelt", "showdown", "sad", "rush", "late night", "lullaby", "bright", "tense", "triumphant", "warm"]:
 		assert_bool(moods.has(mood)).override_failure_message("no %s tune" % mood).is_true()
 	assert_array(Tunes.by_mood("heartfelt")).is_equal(["canon"])
 	assert_array(Tunes.by_mood("nope")).is_empty()
@@ -69,7 +74,12 @@ func test_every_tune_has_a_mood() -> void:
 ## into G-F-G-F-E-flat, in whole bars of twelve eighths, ending on E-flat; the Lullaby opens
 ## E-E-G, leaps the octave from low C to C into its second half, and ends on the low C; Spring
 ## opens E into G#-G#-G#-F#-E up to B, echoes its first phrase softly, in whole bars after the
-## pickup, its second phrase reaching C# and E, and ends on E.
+## pickup, its second phrase reaching C# and E, and ends on E. Danse macabre strikes midnight
+## on D, tunes the fiddle to the tritone A-E-flat, opens its waltz on the G-minor chord into
+## G-B-flat-G-A, plays it again an octave up, in whole bars of three, and ends on G minor; the
+## William Tell finale opens on its B's, calls twice, gallops into the galop (B-B-B up to E-F#-G#)
+## and plays it again an octave up, in whole bars of four, ending on E; Doraji taryeong opens
+## B-B-B, keeps to G pentatonic, in whole bars of three, its refrain E-D-E-G-E-D, ending on G.
 func test_the_new_tunes_are_their_tunes() -> void:
 	assert_str(str(Tunes.CANON_FIRST[0][0])).is_equal("F#5")
 	assert_str(str(Tunes.CANON_BASS[0])).is_equal("D3")
@@ -107,6 +117,42 @@ func test_the_new_tunes_are_their_tunes() -> void:
 	var second := Tunes.SPRING_SECOND.map(func(each): return str(each[0]))
 	assert_bool(second.has("C#6") and second.has("E6")).is_true()
 	assert_str(str(spring[spring.size() - 1][0])).is_equal("E5")
+	var danse := Tunes.danse_notes()
+	for strike in Tunes.DANSE_STRIKES:
+		assert_str(str(danse[strike][0])).is_equal("D4")
+	assert_array(Tunes.DANSE_TUNING[0][0]).is_equal(["A4", "Eb5"])  # (the tritone)
+	var waltz := danse.slice(Tunes.DANSE_STRIKES + Tunes.DANSE_TUNING.size())
+	assert_array(waltz[0][0]).is_equal(["G4", "Bb4", "D5", "G5"])
+	assert_array(waltz.slice(1, 5).map(func(each): return str(each[0]))).is_equal(["G4", "Bb4", "G4", "A4"])
+	var half := Tunes.DANSE_WALTZ.size()
+	assert_str(str(waltz[half][0])).is_equal("G4")  # (the low phrase's last G, then up)
+	for i in range(1, half):
+		var low := str(waltz[i][0])
+		var high := str(waltz[half + i][0])
+		if low != "-":
+			assert_float(Synth.note_hz(high) / Synth.note_hz(low)).override_failure_message("%s isn't %s an octave up" % [high, low]).is_equal_approx(2.0, 0.001)
+	assert_float(fmod(Tunes.beats(danse), 3.0)).is_equal(0.0)  # (whole bars of three)
+	assert_float(Tunes.beats(Tunes.DANSE_WALTZ)).is_equal(3.0 * Tunes.DANSE_BARS.size())  # (a chord a bar)
+	assert_array(danse[danse.size() - 1][0]).is_equal(["G4", "Bb4", "D5", "G5"])
+	var tell := Tunes.tell_notes()
+	assert_array(tell.slice(0, 3).map(func(each): return str(each[0]))).is_equal(["B4", "B4", "B4"])
+	assert_array(tell.slice(Tunes.TELL_CALL.size(), Tunes.TELL_CALL.size() * 2)).is_equal(Tunes.TELL_CALL)  # (the call twice)
+	var galop := tell.map(func(each): return str(each[0]))
+	var rise := galop.find("F#4") - 1  # (the call has no F#)
+	assert_array(galop.slice(rise, rise + 3)).is_equal(["E4", "F#4", "G#4"])
+	var up := tell.size() - Tunes.TELL_GALOP.size()
+	assert_str(str(tell[up][0])).is_equal("B4")  # (the galop again, from B3 an octave up)
+	assert_float(fmod(Tunes.beats(tell), 4.0)).is_equal(0.0)  # (whole bars of four)
+	assert_float(Tunes.beats(Tunes.TELL_GALOP)).is_equal(2.0 * Tunes.TELL_HALVES.size())  # (a chord each half bar)
+	assert_array(tell[tell.size() - 1][0]).is_equal(["E4", "G#4", "B4", "E5"])
+	var doraji := Tunes.DORAJI.map(func(each): return str(each[0]))
+	assert_array(doraji.slice(0, 3)).is_equal(["B4", "B4", "B4"])
+	for note in doraji:
+		assert_bool(["D4", "E4", "G4", "A4", "B4", "D5", "E5"].has(note)).override_failure_message("%s isn't in G pentatonic" % note).is_true()
+	assert_float(fmod(Tunes.beats(Tunes.DORAJI), 3.0)).is_equal(0.0)  # (whole bars of three)
+	var refrain := doraji.size() - 16  # (the refrain: two lines of six, then G-G-A-G)
+	assert_array(doraji.slice(refrain, refrain + 6)).is_equal(["E4", "D4", "E4", "G4", "E4", "D4"])
+	assert_str(doraji[doraji.size() - 1]).is_equal("G4")
 
 
 ## Songs as reactions: the cat's theft brings the Can-can, the hidden camera the Mountain
