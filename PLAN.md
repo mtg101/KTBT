@@ -4,35 +4,25 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-- timestamps in chat - it's not working - 4:17 here, chat says 4:49...
-  - plus compare your estimates to actual time taken - be intesrestnging ro know how closse you get
-
 ### Sound
 
-**The focus: the PD's mixing desk** (29 Nov). Step 1 is the last of the road to it (a tune for each of its moods, picking them from the desk, and the soundboard's sounds are done); the rest of the sound catch-up waits until after.
+The rest of the catch-up, in this order (how each sound's made and checked: [SOUND.md](SOUND.md), "How sounds are made"):
 
-- **How sounds are made:** working from [SOUND.md](SOUND.md)'s checklist (what's silent or borrows a sting, and the sound each wants, by step). How: each sound a recipe of the kit (`sound/synth.gd`) in its own file (`opening_sounds.gd`, `card_sounds.gd`, `tv_sounds.gd`...), listed in `sound/sound_list.gd`, mixed in the cue table (`sound/cues.gd`: a new card, caption, reaction or night event can't come in without a sound), and checked by its numbers (`tools/export_sounds.gd`, then `tools/check_sounds.py`: Claude can't hear the VM). No listening rounds (29 Nov): you flag any that sound wrong while playing. Still made in code; recordings later (Future ideas). Every step: tests, stats, every sound logged, docs, any Hangul on screen explained on hover.
-  1. **The soundboard on the mixing desk (효과음):** a button on the desk for each of K-TV's effects in `SoundCues.SOUNDBOARD` (the crow's 까악 for an awkward silence, a ding, 띠용, the sad trombone), beside the BGM picks (`bar/bgm_desk.gd`), over the moment, the counter now and then noticing (it and the BGM picked: nobody at the counter notices a tune yet).
-
-**After the desk** (the rest of the catch-up, in this order):
-
-- **The rest of sounds that sound like what they are** (the opening, the theme, every card and every caption and reaction have their own now):
+- **The rest of sounds that sound like what they are**:
    - **Two cards that want more than a one-off:** the phone ringing until their line picks it up (it rings three times now, whenever they answer); the noraebang louder each time their door opens (a few plays through the moment), on a real public-domain tune (with varying the music).
-   - **The old shared stings remade** in K-TV's way: the dun-dun-DUN as an orchestra hit (boing's 띠용 comes with the desk; and the other four shared ones looked at again: siren, whoosh, sparkle, ding, pop, nyang).
-   - **The screens' sounds** (SOUND.md, "The rest of the night"): the ladder (a fanfare up a rung, the sad trombone down one: `tv_trombone`, made), the ratings at 3am (a drumroll and the reveal), the minute ratings (a rising blip for a bump, a chime at the night's peak), the diary (a page turning, the stamp's thunk, a click for each polaroid), the Dalbam posts' notification blips, the viewers' comments' tick, the casting photos' clicks, the edit's ticking clock and click, the edit suite's tape-deck clicks, pinning a line and the write-ins (a click, a stamp).
+   - **The old shared stings remade** in K-TV's way: the dun-dun-DUN as an orchestra hit (and the other shared ones looked at again: siren, whoosh, sparkle, ding, pop, nyang).
+   - **The screens' sounds** (SOUND.md, "The rest of the night"): the ladder (a fanfare up a rung, the sad trombone down one, `tv_trombone`), the ratings at 3am (a drumroll and the reveal), the minute ratings (a rising blip for a bump, a chime at the night's peak), the diary (a page turning, the stamp's thunk, a click for each polaroid), the Dalbam posts' notification blips, the viewers' comments' tick, the casting photos' clicks, the edit's ticking clock and click, the edit suite's tape-deck clicks, pinning a line and the write-ins (a click, a stamp).
 - **Background sounds updated:** rain that sounds like rain (the weather's loops remade with the kit: drizzle, a downpour drumming on the tarp and running off its edge, wind gusting, snow's hush), and a busier night (footsteps arriving and leaving, an umbrella shaken off, the tarp's flap, people going by talking; chopsticks, glasses, a ladle in the pot, pans; the cat's purr and chirp; closing up at 3am: stools stacked, the tarp coming down).
-- **Varying the music:** more of the public-domain tunes Korean TV uses (a tune for each of the desk's ten moods is made), arranged in code: folk songs (Milyang and Jindo Arirang, Ganggang-sullae) and more of the classical pieces variety shows love. Each from a score or MIDI (in `music/`, kept out of git), as Danse macabre, William Tell and Doraji were; making a long one in one pass a note keeps it quick (logged, "Tunes: made …"). Only compositions in the public domain, arranged by us: never a show's own music or anyone's recording.
+- **Varying the music:** more of the public-domain tunes Korean TV uses, arranged in code: folk songs (Milyang and Jindo Arirang, Ganggang-sullae) and more of the classical pieces variety shows love. Each from a score or MIDI (in `music/`, kept out of git); making a long one in one pass a note keeps it quick (logged, "Tunes: made …"). Only compositions in the public domain, arranged by us: never a show's own music or anyone's recording.
   - **sound test**
     - need a new menu for testing liek this
   - update all docs
     - eg I noticed readme.md hasn't been updated since the 20th nov
 ### Saves
 
-- **Older saves kept up to date, the rest of it:** the refactor's step 6 put every upgrade in one place (`scripts/save/save_upgrades.gd`), but two things are left. Upgrade by the save's `version` (`save_store.gd`'s VERSION has been 1 since the start, and nothing reads it) rather than by what's missing. And fill in whatever a new feature needs: a bar from before the cat still has none (`visit.gd`: "bars saved before cats have none, for now").
+- **Older saves kept up to date** (in `scripts/save/save_upgrades.gd`): upgrade by the save's `version` (`save_store.gd`'s VERSION has been 1 since the start, and nothing reads it) rather than by what's missing. And fill in whatever a new feature needs: a bar from before the cat still has none (`visit.gd`: "bars saved before cats have none, for now").
 
 ### The PD
-
-(The PD's mixing desk is under Sound, as the end of its steps 1 and 2.)
 
 - **PD's screens (stepping in and the setup).** Both are just a list of stuff now; neither gets opened (the edit suite never, 26–28 Nov).
   - **A better layout for both:** laid out as an edit bay and a production meeting rather than a list, the choices grouped, what's picked at a glance.

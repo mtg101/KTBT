@@ -31,6 +31,7 @@ const Kitchen = preload("res://scripts/bar/kitchen.gd")
 const CaptionsOnScreen = preload("res://scripts/bar/captions_on_screen.gd")
 const PdDesk = preload("res://scripts/bar/pd_desk.gd")
 const BgmDesk = preload("res://scripts/bar/bgm_desk.gd")
+const Soundboard = preload("res://scripts/bar/soundboard.gd")
 const EditSuite = preload("res://scripts/ui/edit_suite.gd")
 const Autopilot = preload("res://scripts/bar/autopilot.gd")
 const CrewControls = preload("res://scripts/ui/crew_controls.gd")
@@ -277,6 +278,7 @@ var _recap_screen: Control  # "Previously on…", while it's playing
 var _writers_recap := {}  # last night's recap as the writers cut it (the PD's cut is made from it)
 var _said: Array = []  # the lines said, as said: {"id", "speaker", "text", "at", "night"} (a line's 📌 pins it: see _said_line)
 var _bgm: BgmDesk  # the PD's BGM 선곡 on the desk, in its Monitor column (scripts/bar/bgm_desk.gd)
+var _soundboard: Soundboard  # the PD's soundboard (효과음) on the desk, under the BGM picks (scripts/bar/soundboard.gd)
 var _pd: PdDesk  # the PD's desk: tonight's hand, the writing box, the edit, the REC corner (scripts/bar/pd_desk.gd)
 var _planted_regular := ""  # the regular the PD rang tonight, until they're in (their id)
 var _blind_date: Variant = null  # the Guest a blind date's on its way for (the blind date card), until the date sits down
@@ -1776,6 +1778,10 @@ func _autopilot_tick() -> void:
 	if tune != "" and _bgm != null:
 		_autopilot_did("puts %s under it (BGM)" % BgmDesk.Tunes.TUNES[tune]["title"])
 		_bgm.pick(tune, "crew")
+	var sfx := _autopilot.sfx_due(_clock)
+	if sfx != "" and _soundboard != null:
+		_autopilot_did("fires the soundboard's %s" % str(Soundboard.HEARD.get(sfx, sfx)).get_slice(",", 0))
+		_soundboard.fire(sfx, "crew")
 	_stats.autopilot = _autopilot.counts.duplicate(true)
 
 
@@ -2920,6 +2926,9 @@ func _update_crew() -> void:
 	_reading_toggle.disabled = running
 	if _bgm != null:
 		_bgm.crew_running = running
+	if _soundboard != null and _soundboard.crew_running != running:
+		_soundboard.crew_running = running
+		_soundboard.refresh()
 	if _pd != null and _pd.crew_running != running:
 		_pd.crew_running = running
 		if running:
@@ -7347,6 +7356,10 @@ func _build_ui() -> void:
 	_bgm = BgmDesk.new()  # (BGM 선곡: under the camera and the pins)
 	_bgm.setup(_music)
 	_pd.monitor.add_child(_bgm)
+	_soundboard = Soundboard.new()  # (효과음: under the BGM picks)
+	_soundboard.setup(_ambience, _night)
+	_pd.monitor.add_child(_soundboard)
+	_bgm.picked.connect(_soundboard.notice_tune)  # (now and then the counter hears a tune too)
 
 	_stats_text = RichTextLabel.new()
 	_stats_text.name = "StatsText"

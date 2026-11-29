@@ -648,6 +648,7 @@ const HINT_TELLS := {
 	"cat": ["kitty", "puss", "good girl", "good boy", "get down", "get off", "little one", "you little", "naughty", "meow"],  # (and its name)
 	"stunned": ["mwo", "heol", "what", "jinjja", "really", "seriously", "wait", "no way"],
 	"camera": ["camera", "film", "on tv", "episode", "crew", "broadcast"],
+	"crew_sound": ["sound", "crow", "caw", "ding", "boing", "trombone", "music", "song", "tune", "crew", "pd", "effect", "wah"],  # (the soundboard or a BGM pick, heard)
 	"plant_regular_in": ["rang", "phoned", "called me", "invited", "producer", "pd", "on tv", "camera", "episode"],
 	"plant_rain": ["rain", "pour", "umbrella", "wet", "soaked", "downpour", "drumming", "tarp"],
 	"plant_phone": ["phone", "call", "ring", "answer", "text", "message", "mum", "mom", "boss", "eomma", "brother", "number", "ignore"],

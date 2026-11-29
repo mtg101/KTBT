@@ -1,0 +1,143 @@
+extends VBoxContainer
+## The PD's soundboard (효과음, hyogwaeum: sound effects) on the desk, in the Monitor column under
+## the BGM picks (bar/bgm_desk.gd): a button for each of K-TV's effects in SoundCues.SOUNDBOARD
+## (the crow's 까악 for an awkward silence, a ding, 띠용's spring, the sad trombone), fired over
+## the moment as an Effects cue (Ambience.cue: the tent and music dip under it). Nothing pauses.
+## Now and then (NOTICE_CHANCE) the counter hears it: the next line in the tent is given the
+## moment (Night.crew_sound_moment, used once by bar/conversation.gd, gone after NOTICE_SECONDS),
+## and the same for a BGM pick (notice_tune). Every press logged ("Sound") and counted in the
+## night's sound counts ("soundboard": NightStats.soundboard_text).
+
+const Text = preload("res://scripts/rules/text.gd")
+const Glossary = preload("res://scripts/rules/glossary.gd")
+const Tunes = preload("res://scripts/sound/tunes.gd")
+const Night = preload("res://scripts/bar/night.gd")
+const DebugLog = preload("res://scripts/debug_log.gd")
+
+## The block's heading's hover.
+const MEANS := "효과음 (hyogwaeum): sound effects. Fire one of K-TV's effects over what's happening now: the tent and the music dip under it. Now and then someone at the counter hears it, and plays along."
+const CREW_HAS_IT := "The crew are at the desk (Let the crew run it): stop them from the menu to play it yourself."
+const LABELS := {"tv_caw": "까악 까악", "ding": "Ding!", "boing": "띠용", "tv_trombone": "Sad trombone"}
+const ABOUT := {
+	"tv_caw": "까악 까악 (kkaak kkaak): a crow cawing, K-TV's sound for an awkward silence.",
+	"ding": "Ding!: the right answer, a good point, a light coming on.",
+	"boing": "띠용 (ttiyong): a spring twanged, for a surprise or a joke landing.",
+	"tv_trombone": "The sad trombone (wah wah wahhh): a flop, a let-down.",
+}
+## What the counter hears, in the moment the AI's given (English only: it's a direction).
+const HEARD := {
+	"tv_caw": "a crow cawing, the TV's sound for an awkward silence",
+	"ding": "a bright ding, as if someone just got something right",
+	"boing": "a cartoon spring's boing",
+	"tv_trombone": "a sad trombone's wah-wah-wahhh",
+}
+const SOUND_MOMENT := "The show's crew have just played a sound effect over the moment, loud enough to hear at the counter: %s. They notice, and might call it out or play along."
+const TUNE_MOMENT := "The show's crew have just put music on over the moment, loud enough to hear at the counter: %s (%s). They notice, and might call it out or play along."
+const NOTICE_CHANCE := 0.35  # how often the counter hears a press (or a BGM pick)
+const NOTICE_SECONDS := 20.0  # real seconds it's still "just played" for the next line
+const WHY := "the PD's soundboard"
+
+var ambience: Ambience  # where the effects play (the scene's)
+var night: Night  # tonight: the counter's moment goes in it (null: nobody notices)
+var crew_running := false  # the crew have the desk: a click does nothing
+var notice_chance := NOTICE_CHANCE  # (the tests set it)
+var dice := RandomNumberGenerator.new()
+var heading: RichTextLabel
+var buttons: HFlowContainer
+
+
+func setup(player: Ambience, tonight: Night = null) -> void:
+	ambience = player
+	night = tonight
+	dice.randomize()
+	name = "PdSoundboard"
+	add_theme_constant_override("separation", 6)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heading = RichTextLabel.new()
+	heading.name = "PdSoundboardHeading"
+	heading.bbcode_enabled = true
+	heading.fit_content = true
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_theme_font_size_override("normal_font_size", 17)
+	heading.add_theme_font_size_override("bold_font_size", 17)
+	heading.text = Glossary.explain_hangul("[b]%s[/b]" % Text.hint(MEANS, "효과음"))
+	add_child(heading)
+	buttons = HFlowContainer.new()
+	buttons.name = "PdSoundboardButtons"
+	buttons.add_theme_constant_override("h_separation", 6)
+	buttons.add_theme_constant_override("v_separation", 6)
+	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(buttons)
+	for sound in SoundCues.SOUNDBOARD:
+		var button := Button.new()
+		button.name = "Sfx_" + str(sound)
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", 15)
+		button.text = str(LABELS.get(sound, sound))
+		button.pressed.connect(func(): fire(str(sound)))
+		buttons.add_child(button)
+	refresh()
+
+
+## The buttons as they are now: greyed out while the crew have the desk, each hover saying what it is.
+func refresh() -> void:
+	if buttons == null:
+		return
+	for button in buttons.get_children():
+		var sound := str(button.name).trim_prefix("Sfx_")
+		(button as Button).disabled = crew_running
+		(button as Button).tooltip_text = Text.tip(str(ABOUT.get(sound, sound)) + "\nClick to play it over what's happening now." + ("\n" + CREW_HAS_IT if crew_running else ""))
+
+
+## The PD (or the crew: by "crew") fires an effect over the moment. False if it can't go: the
+## crew have the desk (a player's click), it isn't on the soundboard, or the mix dropped it (a
+## bigger sound playing, or it only just played). Logged and counted; now and then heard.
+func fire(sound: String, by: String = "pd") -> bool:
+	var who := "the crew" if by == "crew" else "the PD"
+	if crew_running and by != "crew":
+		DebugLog.say("Sound", "Soundboard: %s not played (the crew have the desk)" % sound)
+		return false
+	if not SoundCues.SOUNDBOARD.has(sound):
+		DebugLog.say("Sound", "Soundboard: no such sound %s" % sound)
+		return false
+	ambience.cue(sound, 1.0, 0.0, WHY if by != "crew" else "the crew's soundboard")
+	if ambience.last_dropped:
+		_count("dropped")
+		DebugLog.say("Sound", "Soundboard: %s fired %s, but the mix dropped it" % [who, sound])
+		return false
+	var board := counts()
+	for key in [["by", by], ["sounds", sound]]:
+		var tally: Dictionary = board.get(key[0], {})
+		tally[key[1]] = int(tally.get(key[1], 0)) + 1
+		board[key[0]] = tally
+	DebugLog.say("Sound", "Soundboard: %s fired %s" % [who, sound])
+	_notice(SOUND_MOMENT % HEARD.get(sound, sound), sound)
+	return true
+
+
+## A BGM pick (bar/bgm_desk.gd's picked): now and then the counter hears that too.
+func notice_tune(tune: String, _by: String = "pd") -> void:
+	if Tunes.TUNES.has(tune):
+		_notice(TUNE_MOMENT % [Tunes.TUNES[tune]["title"], Tunes.TUNES[tune]["mood"]], tune)
+
+
+## Tonight's soundboard counts (in the night's sound counts, so they're in tonight's stats).
+func counts() -> Dictionary:
+	if not ambience.counts.has("soundboard"):
+		ambience.counts["soundboard"] = {}
+	return ambience.counts["soundboard"]
+
+
+## Whether the counter hears it (a roll under notice_chance): the next line's moment if so.
+func _notice(moment: String, what: String) -> void:
+	if night == null or dice.randf() >= notice_chance:
+		return
+	night.crew_sound_moment = moment
+	night.crew_sound_until = Time.get_ticks_msec() + int(NOTICE_SECONDS * 1000.0)
+	_count("heard")
+	DebugLog.say("Sound", "Soundboard: the counter heard %s (the next line's given it)" % what)
+
+
+func _count(what: String) -> void:
+	var board := counts()
+	board[what] = int(board.get(what, 0)) + 1

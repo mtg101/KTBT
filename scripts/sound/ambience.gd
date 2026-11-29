@@ -57,6 +57,7 @@ var effects_volume := 0.8  # the Effects slider, 0 to 1
 ## Where tonight's cues are counted (the night's stats' `sound`): {"played": {sound: n},
 ## "muted", "delayed", "cut", "ducked", "dropped": {why: n}}. Set by the bar.
 var counts: Dictionary = {}
+var last_dropped := false  # the last cue was dropped (unknown, or the mix said no): the soundboard reads it
 ## Opening the bar in sound (open_up): {"scene": "a new bar" | "reopening", "played", "captions", "stopped"}; {} if not.
 var opening: Dictionary = {}
 ## The power card: the lights out, and with them the tent's electric loops (DARK_LOOPS).
@@ -257,10 +258,12 @@ func sting(sound: String, why: String = "a sting") -> void:
 ## how it's checked). why: what it's for, for the log.
 func cue(sound: String, pitch: float = 1.0, delay: float = 0.0, why: String = "") -> void:
 	var for_what := (" (%s)" % why) if why != "" else ""
+	last_dropped = false
 	if not STINGS.has(sound):
 		if not is_tent_sound(sound):
 			DebugLog.say("Sound", "no such sound: %s%s" % [sound, for_what])
 			_count("dropped", "unknown")
+			last_dropped = true
 			return
 		_count_played(sound, enabled)
 		DebugLog.say("Sound", "tent: %s%s%s%s" % [sound, for_what, (" in %.1fs" % delay) if delay > 0.0 else "", "" if enabled else " · Sound off"])
@@ -272,6 +275,7 @@ func cue(sound: String, pitch: float = 1.0, delay: float = 0.0, why: String = ""
 	if not bool(said["play"]):
 		DebugLog.say("Sound", "%s dropped%s: %s" % [sound, for_what, {"busy": "a bigger sound's playing", "repeat": "it only just played", "gap": "too many at once"}[str(said["why"])]])
 		_count("dropped", str(said["why"]))
+		last_dropped = true
 		return
 	for i in said["cut"]:
 		var cut: Dictionary = _playing[i]

@@ -23,6 +23,8 @@ const STEP_IN_CHANCE := 0.6  # the next day: steps in to cut the episode
 const SCENES_CHANCE := 0.5  # ... and chooses the scenes (the recap's rewritten from them)
 const MUSIC_EVERY := 45.0  # game minutes between thoughts about the BGM (from FIRST_CARD to GIVE_UP_AT)
 const MUSIC_CHANCE := 0.35  # ... that it puts a tune under what's happening
+const SFX_EVERY := 30.0  # game minutes between thoughts about the soundboard (from FIRST_CARD to GIVE_UP_AT)
+const SFX_CHANCE := 0.3  # ... that it fires one of its effects
 const AHEAD_CHANCE := 0.5  # a write-in dealt: written ahead there and then (and played later, as written)
 const DEALT_SOONEST := 5  # a card dealt later: played this many game minutes on, at the soonest...
 const DEALT_LATEST := 60  # ... and at the latest
@@ -48,16 +50,19 @@ var dice := RandomNumberGenerator.new()
 var schedule: Array = []  # tonight's cards and when to play them: [{"card", "at"}], soonest first
 var music_dice := RandomNumberGenerator.new()  # the BGM picks' own (so they never shift the cards' or the camera's)
 var music_next := float(FIRST_CARD)  # game minutes: when it next thinks about the BGM
+var sfx_dice := RandomNumberGenerator.new()  # the soundboard's own (so it never shifts the cards', the camera's or the BGM's)
+var sfx_next := float(FIRST_CARD)  # game minutes: when it next thinks about the soundboard
 var camera_next := 0.0  # game minutes: when it next thinks about the camera
 ## What it's done tonight, for the stats: how many cards played, camera moves, pins, spins
 ## picked, and whether it stepped in (and how) the next day.
-var counts := {"cards": 0, "camera": 0, "pins": 0, "spins": 0, "music": 0, "stepped_in": "", "cut": {}}
+var counts := {"cards": 0, "camera": 0, "pins": 0, "spins": 0, "music": 0, "sfx": 0, "stepped_in": "", "cut": {}}
 
 
 ## seed_text: the bar and night ("bar-1 night 3"), for its own dice.
 func _init(seed_text: String = "") -> void:
 	dice.seed = hash("autopilot " + seed_text)
 	music_dice.seed = hash("autopilot music " + seed_text)
+	sfx_dice.seed = hash("autopilot sfx " + seed_text)
 
 
 ## The night's opening: when to play each card in the hand, spread over the evening (or, when
@@ -142,6 +147,18 @@ func music_due(minutes: float, playing: bool) -> String:
 	tunes.sort()
 	counts["music"] = int(counts["music"]) + 1
 	return str(tunes[music_dice.randi_range(0, tunes.size() - 1)])
+
+
+## Now and then (every SFX_EVERY game minutes, at SFX_CHANCE): one of the soundboard's effects
+## to fire over what's happening (bar/soundboard.gd, SoundCues.SOUNDBOARD), "" for none.
+func sfx_due(minutes: float) -> String:
+	if minutes < sfx_next or minutes >= GIVE_UP_AT:
+		return ""
+	sfx_next = minutes + SFX_EVERY
+	if sfx_dice.randf() >= SFX_CHANCE:
+		return ""
+	counts["sfx"] = int(counts["sfx"]) + 1
+	return str(SoundCues.SOUNDBOARD[sfx_dice.randi_range(0, SoundCues.SOUNDBOARD.size() - 1)])
 
 
 ## A line's just been said: whether to pin it.

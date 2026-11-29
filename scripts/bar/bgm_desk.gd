@@ -14,6 +14,9 @@ const Glossary = preload("res://scripts/rules/glossary.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 
+## A tune's gone under the moment (by: "pd" or "crew"): the soundboard hears of it (now and then the counter notices).
+signal picked(tune: String, by: String)
+
 ## The block's heading's hover.
 const MEANS := "BGM 선곡 (seongok): picking the music. Put a tune under what's happening now: the night's music fades down, the tune plays over the moment, and the night's music comes back when it's done. Nothing pauses."
 const CREW_HAS_IT := "The crew are at the desk (Let the crew run it): stop them from the menu to play it yourself."
@@ -147,6 +150,7 @@ func pick(tune: String, by: String = "pd") -> bool:
 	music.counts["picks"] = picks
 	DebugLog.say("Music", "BGM 선곡: %s picked %s (%s)%s" % [who, tune, Tunes.TUNES[tune]["mood"], (", over %s" % cutting) if cutting != "" else ""])
 	refresh()
+	picked.emit(tune, by)
 	return true
 
 

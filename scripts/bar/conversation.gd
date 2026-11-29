@@ -89,6 +89,11 @@ static func owner_line(night: Night, guest: Variant, line: int, late: bool, wet:
 			night.owner_cat_moment = ""
 		else:
 			guest.cat_moment = ""
+	if hint == "" and line > 0:  # (the crew's sound effect or music, heard at the counter: whoever's next)
+		var crew_heard := crew_sound(night)
+		if crew_heard != "":
+			direction = (crew_heard + " " + direction).strip_edges()
+			hint = "crew_sound"
 	if used_steer:
 		CardSlots.use_steer(guest)
 	direction = (direction + " " + Talk.worn_out_note(night.stats.worn_out())).strip_edges()
@@ -171,6 +176,12 @@ static func chat_line(night: Night, chat: Variant, speaker: String, addressee: S
 		direction = speaking.camera_moment + " " + direction
 		hint = "camera"
 		speaking.camera_moment = ""
+	# The crew's sound effect or music, heard at the counter (bar/soundboard.gd).
+	if hint == "" and not first:
+		var crew_heard := crew_sound(night)
+		if crew_heard != "":
+			direction = crew_heard + " " + direction
+			hint = "crew_sound"
 	if used_steer:
 		CardSlots.use_steer(chat)
 	if speaking != null and "company" in speaking and str(speaking.company) == "quiet":
@@ -209,3 +220,18 @@ static func last_speaker(transcript: Array) -> String:
 		if transcript[i].has("text"):
 			return str(transcript[i]["speaker"])
 	return ""
+
+
+## The crew's sound effect or music, heard at the counter (bar/soundboard.gd): its moment for
+## this line, used once; "" if there's none, or it's gone stale (counted: "stale").
+static func crew_sound(night: Night) -> String:
+	var moment := night.crew_sound_moment
+	if moment == "":
+		return ""
+	night.crew_sound_moment = ""
+	if Time.get_ticks_msec() > night.crew_sound_until:
+		var board: Dictionary = night.stats.sound.get("soundboard", {})
+		board["stale"] = int(board.get("stale", 0)) + 1
+		night.stats.sound["soundboard"] = board
+		return ""
+	return moment

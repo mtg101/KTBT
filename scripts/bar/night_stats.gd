@@ -436,7 +436,7 @@ func hints_text(tropes := false) -> String:
 
 
 static func _is_trope(kind: String) -> bool:
-	return kind.begins_with("game_") or kind.begins_with("plant_") or kind == "stunned" or kind == "camera"  # (in their own sections)
+	return kind.begins_with("game_") or kind.begins_with("plant_") or kind == "stunned" or kind == "camera" or kind == "crew_sound"  # (in their own sections)
 
 
 ## A write-in card played: what the PD wrote, and who for (the replies come in record_written_line).
@@ -1031,9 +1031,10 @@ func panel_text(seated: int, cooking: int) -> String:
 			(" · stopped: %s" % crew_run["stopped"]) if crew_run.has("stopped") else "",
 			(" · handed back %s" % (("at " + str(crew_run["handed_back"])) if not str(crew_run["handed_back"]).begins_with("after") else str(crew_run["handed_back"]))) if crew_run.has("handed_back") else ""])
 	if not autopilot.is_empty():
-		lines.append("Autopilot PD (an autoplay batch): cards played %d · camera moves %d · BGM picks %d · pinned %d · spins picked %d · stepped in: %s" % [int(autopilot.get("cards", 0)),
-			int(autopilot.get("camera", 0)), int(autopilot.get("music", 0)), int(autopilot.get("pins", 0)), int(autopilot.get("spins", 0)), str(autopilot.get("stepped_in", "")) if str(autopilot.get("stepped_in", "")) != "" else "no"])
+		lines.append("Autopilot PD (an autoplay batch): cards played %d · camera moves %d · BGM picks %d · sound effects %d · pinned %d · spins picked %d · stepped in: %s" % [int(autopilot.get("cards", 0)),
+			int(autopilot.get("camera", 0)), int(autopilot.get("music", 0)), int(autopilot.get("sfx", 0)), int(autopilot.get("pins", 0)), int(autopilot.get("spins", 0)), str(autopilot.get("stepped_in", "")) if str(autopilot.get("stepped_in", "")) != "" else "no"])
 	lines.append(bgm_text(sound.get("music", {})))
+	lines.append(soundboard_text(sound.get("soundboard", {}), [int(hints_given.get("crew_sound", 0)), int(hints_taken.get("crew_sound", 0))]))
 	lines.append(minute_ratings_text())
 	var follows := camera_follows()
 	lines.append("Camera: %s" % ("followed %d · %s" % [follows.size(), " · ".join(PackedStringArray(follows.map(func(f): return "%s %s" % [f["name"], ("%d min" % int(f["minutes"])) if int(f["minutes"]) >= 0 else "(still on)"])))] if not follows.is_empty() else "not used tonight"))
@@ -1389,6 +1390,32 @@ static func bgm_text(music: Dictionary) -> String:
 		if int(by.get(key, 0)) > 0:
 			whose.append("%s %d" % ["the PD's" if key == "pd" else "the crew's", int(by[key])])
 	return "BGM picks: %d (%s) ·%s%s" % [total, ", ".join(whose), music_moods_text(picks.get("moods", {})).trim_prefix(" · moods:"), extra]
+
+
+## The PD's line for the desk's soundboard (bar/soundboard.gd: the sound counts' "soundboard"):
+## "Soundboard: 3 (the PD's 2, the crew's 1) · boing 2, ding 1 · dropped by the mix 1 · heard at
+## the counter 2 (said 2, taken up 1, gone stale 0)", or "Soundboard: none tonight". heard: the
+## crew_sound hints [given, taken up] (a BGM pick heard counts too).
+static func soundboard_text(board: Dictionary, heard: Array = [0, 0]) -> String:
+	var by: Dictionary = board.get("by", {})
+	var total := int(by.get("pd", 0)) + int(by.get("crew", 0))
+	var said := "Soundboard: "
+	if total == 0:
+		said += "none tonight"
+	else:
+		var whose := PackedStringArray()
+		for key in ["pd", "crew"]:
+			if int(by.get(key, 0)) > 0:
+				whose.append("%s %d" % ["the PD's" if key == "pd" else "the crew's", int(by[key])])
+		var sounds: Dictionary = board.get("sounds", {})
+		var names := sounds.keys()
+		names.sort_custom(func(a, b): return int(sounds[a]) > int(sounds[b]) or (int(sounds[a]) == int(sounds[b]) and str(a) < str(b)))
+		said += "%d (%s) · %s" % [total, ", ".join(whose), ", ".join(PackedStringArray(names.map(func(n): return "%s %d" % [n, int(sounds[n])])))]
+	if int(board.get("dropped", 0)) > 0:
+		said += " · dropped by the mix %d" % int(board["dropped"])
+	if int(board.get("heard", 0)) > 0 or int(board.get("stale", 0)) > 0:
+		said += " · heard at the counter %d (said %d, taken up %d, gone stale %d)" % [int(board.get("heard", 0)), int(heard[0]), int(heard[1]), int(board.get("stale", 0))]
+	return said
 
 
 ## The tunes' moods tonight, the most first: " · moods: chaos 2, birthday 1" ("" for none).
