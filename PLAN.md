@@ -3,18 +3,20 @@
 What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when something's built, it moves to [DEVLOG.md](DEVLOG.md) (and how it works, to CONCEPT.md), and a part-built item keeps only what's still to do. AI quirks are in [LLM-TUNING.md](LLM-TUNING.md).
 
 ## Next stages
-- **Sound has fallen behind - time to catch up!**
-- **More sound reactions:** korean TV is famous for it alongside the TV pops
-  - event cards need sounds - phone ringing is obvious!
-  - TV pops need korean TV sounds
-- **general bg sounds**
-  - need an update now we have much more going on
-- **Varying the music:** more public-domain tunes Korean TV uses, arranged in code: folk songs (Doraji taryeong, Milyang and Jindo Arirang, Ganggang-sullae, Saeya saeya) and the classical pieces variety shows love (Flight of the Bumblebee for a rush, a Chopin nocturne at 2am, Vivaldi, the Can-can)
-- **songs as reactions**
-  - not just changing bg songs
-  - but if an event happens where we should play happy birthday, or sinister music, or the can can...
-- **The PD picking the music (BGM 선곡):** the music under a moment chosen from the desk (sad piano under a confession, a comic tune under the cat's theft), with Varying the music above.
-- **The PD's soundboard (효과음):** a few buttons on the desk for K-TV's effects (a crow's 까악 for an awkward silence, a ding, a boing, a sad trombone), over the moment, the counter now and then noticing.
+- **Sound has fallen behind: the catch-up.** In this order, working down [SOUND.md](SOUND.md)'s checklist (what's silent, what borrows a sting, and the sound each wants, by step); steps 1 and 2 first, and the rest is mostly content on top. Still made in code (recordings later, under Future ideas). Every step: tests, stats, every sound logged, docs; any Hangul on screen explained on hover.
+  1. **The cues, the mix and the effects slider:**
+     - **Cues as data:** one table naming a sound for each thing that happens (a card's entry says `"sound": "phone_ring"`), as cards and captions are, so a new sound is an entry and a made-in-code sound (taking over from SOUND.md's lists as the record); a test that every card and caption kind has one, so sound can't fall behind again.
+     - **Mixing:** music and ambience dipping under a sting or reaction (ducking), a pecking order when sounds pile up, and gaps between them as captions have, so more sounds doesn't mean noise.
+     - **An Effects slider and tick box** (the TV stings, reactions and cards), apart from Sound (the tent) and Music, in Options, remembered.
+     - **Logged and counted:** every cue played in the log (autoplay has no audio device, so the log is how it's checked), and the night stats counting plays per cue and things that happened with no sound.
+  2. **Cards and TV pops:** a sound for every PD card (a phone ringing, a text's buzz, thunder for wild weather, the power going down with a clunk, the noraebang song across the street) and Korean-TV sounds for the reaction pops.
+  3. **Background sounds updated:** for a busier night (more going on at the counter, the street, the weather cards).
+  4. **Music that can be interrupted:** the music under the night can stop for another tune and hand back after (a crossfade), as one system for songs as reactions and the PD's picks.
+     - **Songs as reactions:** an event cueing its own tune, not just a change of background: Happy Birthday, something sinister, the Can-can.
+  5. **Varying the music:** more public-domain tunes Korean TV uses, arranged in code: folk songs (Doraji taryeong, Milyang and Jindo Arirang, Ganggang-sullae, Saeya saeya) and the classical pieces variety shows love (Flight of the Bumblebee for a rush, a Chopin nocturne at 2am, Vivaldi, the Can-can). Only compositions in the public domain, arranged by us: never a show's own music or anyone's recording.
+  6. **The PD at the mixing desk:**
+     - **Picking the music (BGM 선곡):** the music under a moment chosen from the desk (sad piano under a confession, a comic tune under the cat's theft).
+     - **The soundboard (효과음):** a few buttons on the desk for K-TV's effects (a crow's 까악 for an awkward silence, a ding, a boing, a sad trombone), over the moment, the counter now and then noticing.
 
 ===
 
@@ -67,6 +69,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Presentation
 
+- **Recordings instead of made-in-code sounds:** CC0 recordings and real arrangements of the public-domain tunes (Kenney's packs, Musopen), each cue using a recording when there is one and its made-in-code sound otherwise; every file in LICENSE-ASSETS.md.
 - **Instant replay (리플레이):** a moment played again slowed and zoomed, "다시 보기" on screen, as variety shows do with a great reaction.
 - **Voices:** characters speak their lines, a setting choosing **off**, **babble**, **system voices** or **AI voices**; the game picks each voice from facts it owns (gender, age, mood).
   - **Babble (first):** Animal Crossing-style syllables per word, pitched and paced per character (deeper and slower for an old ajusshi, quicker when nervous), from a few CC0 sounds. No AI, runs anywhere.
@@ -92,13 +95,21 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Pretending to release it
 
+- **Local AI**
+  - You need a GFX card to play this game - just you need it for AI not raytracing
+  - Can we include the local AI models as part of the install?
+    - Or we have to explain it in docs with fallback modes?
+    - Ollama plus model... COmfyUI plus model... I mena.. ti's all opensource?
 - **A first night for someone new:** a guided first episode, the producer explaining one control per beat (the desk, cards, pins, spins, the edit suite).
-- **Packaging, first-run setup and releasing:** a big part of the point is learning to ship a Godot game.
-  - **Exporting:** export templates, a Windows preset, an icon, the name and version in the build, and a check that it runs on a clean machine (saves and logs in the user folder).
-  - **Can we include the local AI models as part of the install?** Or we have to explain it in docs with fallback modes.
+- how does it install?
+  - scripts? compiled? 
 - **A store page, as if for real:**
   - **The overview:** a one-line pitch ("Coffee Talk with soju: a Korean tent bar where every customer is invented by an AI, and every night is an episode"), short and long descriptions, features as bullets (AI customers with memories, regulars who come back, Korean TV captions, the owner's diary, Hangul names, offline mode), tags.
   - **Screenshots:** five or six moments at full resolution: a full house in the rain, a TV caption mid-pop, a reaction ("충격!"), the 3am diary, the "Previously on…" card, the title screen; perhaps a screenshot mode with the panels hidden.
   - **A promo video:** a 30–60 second K-drama-teaser cut: the tarp going up, customers ducking in, captions popping, a big moment, the diary, the title card; Arirang (or another of our arrangements) under it, and the game's stings.
   - **The rest:** a cover and a banner (from the title and loading art), a GIF or two, system requirements (an NVIDIA GPU with about 10GB, or offline mode), what the AI does and doesn't do (it runs on your machine; nothing's sent anywhere), credits, licences, a press kit.
   - **Being open about the AI:** the page says plainly that a local AI model writes the characters and the game was built with AI help.
+- **A store page we never make public?**
+  - can we sign up for Steam or itch.io and make a game page, and preview it
+  - then never actually publish?
+  - or maybe do for free?

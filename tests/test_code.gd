@@ -138,6 +138,24 @@ func test_the_docs_list_every_file() -> void:
 			assert_str(tests).override_failure_message("%s isn't in TESTS.md" % path).contains(str(path).get_file())
 
 
+
+## SOUND.md, the sound catch-up's checklist, names every PD card, TV caption kind, TV reaction
+## and night event (each as `code`), so nothing new comes in without its sound thought about
+## (until the cue table, PLAN.md's sound step 1, takes over from it).
+func test_the_sound_checklist_names_everything() -> void:
+	var sound := FileAccess.get_file_as_string("res://SOUND.md")
+	assert_str(sound).is_not_empty()
+	var named: Array = []
+	named.append_array(preload("res://scripts/rules/plants.gd").CARDS.keys())
+	named.append_array(preload("res://scripts/rules/captions.gd").CAPTIONS.keys())
+	named.append_array(preload("res://scripts/rules/captions.gd").REACTIONS.keys())
+	named.append_array(preload("res://scripts/bar/night_events.gd").KINDS)
+	assert_int(named.size()).is_greater(120)
+	for what in named:
+		if not sound.contains("`%s`" % what):
+			fail("SOUND.md doesn't list `%s`: add it to the sound checklist, with what it sounds like now and what it wants" % what)
+
+
 ## Every script under a folder, its subfolders too.
 func _scripts(folder: String) -> Array:
 	var found: Array = []
