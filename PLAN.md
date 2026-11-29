@@ -8,10 +8,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 - **end of night faces: try a night with the fixes (29 Nov)**, then what's left
   - the user runs `tools/make_small_text_encoder.bat` once, then checks `logs/small_text_encoder.log` ends "done" and the first few faces made with the 8-bit file against the old ones (an 8-bit copy can change them a little)
   - check the night's stats and notes: "the 8-bit text encoder file", "text encoder" about 4 GB (not FULL SIZE), "GPU lowest free" over 1 GB, "Ollama let go in Ns", and the mood pictures back to a few seconds each
-  - let the user 'do it another time' and keep what's been done so far
-- **Mars redone from a full score's MIDI (29 Nov): listen in the game**
-  - its WAV is made: let Godot import `sounds/mars.wav` (switch to its window)
-  - hear it in a night (the bill fight, a rival walking in, "Previously on…"'s stormy style): does the theme sit right over the drumming, is it too long at about 21s?
+  - try "Do it another time" on the summary page while they're made: the picture being made finishes, the faces so far are kept, and whoever's left gets theirs the next night
 
 ### Tooling
 

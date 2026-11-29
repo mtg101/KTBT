@@ -76,6 +76,9 @@ var _launched_problem := ""  # launch()'s start: "" when ComfyUI answered, other
 signal launched
 ## The edit workflow redraw() reads (tests point it somewhere else).
 var edit_workflow := EDIT_WORKFLOW
+## "Do it another time" (stop_soon): the picture being made is finished and handed back, and no
+## more are asked for (make() and redraw() return what they've done).
+var stopping := false
 ## With Hooks.fake_comfy: each workflow that would have been queued, in turn, for the tests.
 var sent: Array = []
 ## With Hooks.fake_comfy: what happened, in turn ("ask <seed>", "split"), for the tests: each
@@ -200,6 +203,16 @@ static func _whole(value: Variant) -> Variant:
 	elif value is float and is_equal_approx(value, roundf(value)) and absf(value) < 9.0e15:
 		return int(value)
 	return value
+
+
+## No more pictures after the one being made (the PD's "Do it another time" on the summary page):
+## make() and redraw() finish it, keep it, and hand back what they've done. Noted once.
+func stop_soon() -> void:
+	if stopping:
+		return
+	stopping = true
+	counts["stopped_early"] = true
+	DebugLog.say("Faces", "asked to stop: the picture being made is finished, no more asked for")
 
 
 ## Gets ComfyUI answering: already running (used, and left running), or started from its folder
@@ -480,17 +493,22 @@ func make(prompt: String, person: String, count: int, first_seed: int, split_nam
 	var made: Array = []
 	var prefix := "ktbt/faces/%s" % person
 	var ticket := {}
+	var asked := 0  # (pictures asked for: once stopping, no more, and the loop ends after the last)
 	if count > 0:
 		ticket = await _ask(_workflow, prompt, first_seed, 0, prefix)
+		asked = 1
 	for k in count:
+		if k >= asked:  # (stop_soon: this one never asked for)
+			break
 		var pic_seed := first_seed + k
 		var picture: Image = await _collect(ticket)
 		if not is_inside_tree():
 			return made
 		var why := last_error
 		var took := _took(ticket)
-		if k + 1 < count:
+		if k + 1 < count and not stopping:
 			ticket = await _ask(_workflow, prompt, pic_seed + 1, k + 1, prefix)  # (the next one made while this one's split)
+			asked += 1
 			if not is_inside_tree():
 				return made
 		if picture == null:
@@ -579,6 +597,8 @@ func redraw(calm: Image, person: String, glasses: bool, moods: Array, seeds: int
 	while k < jobs.size():
 		var mood: String = jobs[k][0]
 		var pic_seed: int = jobs[k][1]
+		if asked_for != k and stopping:  # (stop_soon: this one never asked for)
+			break
 		if asked_for != k:  # (a retry added after the last job: not asked for yet)
 			ticket = await _ask(_edit, jobs[k][2], pic_seed, k, "ktbt/faces/%s_%s" % [person, mood], reference)
 			asked_for = k
@@ -589,7 +609,7 @@ func redraw(calm: Image, person: String, glasses: bool, moods: Array, seeds: int
 			return _only_done(out)
 		var failed_why := last_error
 		var took := _took(ticket)
-		if k + 1 < jobs.size():
+		if k + 1 < jobs.size() and not stopping:
 			var next: Array = jobs[k + 1]
 			ticket = await _ask(_edit, next[2], next[1], k + 1, "ktbt/faces/%s_%s" % [person, next[0]], reference)  # (the next one made while this one's split)
 			asked_for = k + 1
@@ -632,7 +652,12 @@ func redraw(calm: Image, person: String, glasses: bool, moods: Array, seeds: int
 		if int(left[mood]) == 0:
 			out[mood] = _pick(person, mood, tried.get(mood, []), str(why.get(mood, "")))
 		k += 1
-	return out
+	if not stopping:
+		return out
+	for mood in tried:  # (stopped part-way through a mood: its best of those made, kept)
+		if (out.get(mood, {}) as Dictionary).is_empty():
+			out[mood] = _pick(person, mood, tried[mood], str(why.get(mood, "")))
+	return _only_done(out)  # (the moods never reached left out: still wanted)
 
 
 ## A mood's best seed of those tried, with every seed's score, or {"failed": why} if none came out.

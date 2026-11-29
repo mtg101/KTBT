@@ -474,6 +474,11 @@ var _shoot_caption: Label
 var _shoot_strip: HBoxContainer
 var _shoot_who := ""
 var _shoot_shown := 0
+## "Do it another time" (_put_off_faces): the button under the shoot while the faces after closing
+## are made, whether it's been pressed this gap, and how many pictures were done when it was.
+var _put_off_button: Button
+var _put_off := false
+var _put_off_at := 0
 var _recap_said := ""  # tonight's "Previously on…"
 var _setup_ai: Array = []  # the AI's answers while a night's being got ready (the bar opening: its menu, own dishes, recap), counted in that night's stats; [purpose, problem, reply] for a rejected reply
 var _getting_ready := true  # the bar's opening, or the next night's being got ready (not yet open)
@@ -5974,11 +5979,15 @@ func _cast_regulars(people: Array) -> Dictionary:
 	_tell_setup_casting()
 	var story := {"own": 0, "library": 0, "left": maxi(0, people.size() - REGULARS_A_GAP), "names": []}
 	for regular in people.slice(0, REGULARS_A_GAP):
-		if _closed() or _maker == null:
+		if _closed() or _maker == null or _put_off:
 			break
 		var got := await _shoot_regular(regular)
+		if got == "later":  # (put off part-way: they wait for the next gap, nothing marked)
+			break
 		story[got] = int(story[got]) + 1
 		story["names"].append(str(regular.get("name", "?")) + ("" if got == "own" else " (the library's)"))
+	if _put_off:
+		story["left"] = people.size() - story["names"].size()
 	_typing_label.text = ""
 	_casting_regulars = false
 	_tell_setup_casting()
@@ -5992,7 +6001,9 @@ const SHOOT_SMALL := Vector2(40, 50)
 
 
 ## Three casting photos of a regular, the cleanest split their face if it's clean enough
-## (PortraitRules.CLEAN_ENOUGH), else the library's for good (noted with why). "own" or "library".
+## (PortraitRules.CLEAN_ENOUGH), else the library's for good (noted with why). "own" or "library",
+## or "later" when the PD put the rest off part-way (_put_off) and none of those made would do: no
+## face set, so they're tried again next time.
 func _shoot_regular(regular: Dictionary) -> String:
 	var who := str(regular.get("name", "a regular"))
 	var look: Dictionary = regular.get("look", {})
@@ -6006,6 +6017,9 @@ func _shoot_regular(regular: Dictionary) -> String:
 		return "library"
 	var k := PortraitSplit.best(photos) if not photos.is_empty() else -1
 	var most: float = PortraitRules.CLEAN_ENOUGH if is_nan(Hooks.clean_enough) else Hooks.clean_enough
+	if _put_off and (k < 0 or float(photos[k]["score"]) > most):
+		DebugLog.say("Faces", "%s's casting photos put off to another time (%d of 3 made, none kept): tried again next time" % [who, photos.size()])
+		return "later"
 	var why := ""
 	if k < 0:
 		why = "every picture failed (%s)" % (_maker.last_error if _maker != null else "?")
@@ -6045,13 +6059,17 @@ func _faces_after_closing() -> void:
 		button.disabled = true
 	_backstage_plan = {"total": _planned_pictures(people), "done": 0, "since": 0}
 	_clear_shoot()
+	_show_put_off(true)
 	_typing_label.text = "The image model's being set up for the make-up artist..."
 	_tell_backstage()
 	DebugLog.say("Faces", "after closing: about %d pictures to make (%d regulars' casting photos, then the moods)" % [int(_backstage_plan["total"]), mini(people.size(), REGULARS_A_GAP)])
 	var let_go: bool = await _ai.let_go()
 	DebugLog.say("Faces", "after closing: Ollama let go of the model" if let_go else "after closing: Ollama didn't let go of the model (it may not have had it loaded)")
 	var story := {}
-	if not _closed():
+	if _put_off and not _closed():  # (put off before ComfyUI was started: not started at all)
+		story = {"why": "the PD put them off to another time", "waiting": people.size(), "moods_waiting": _faces_wanting_moods().size()}
+		DebugLog.say("Faces", "after closing, put off before ComfyUI started: everyone waits for the next gap")
+	elif not _closed():
 		_maker = PortraitMaker.new()
 		add_child(_maker)
 		_maker.picture_done.connect(_picture_backstage)
@@ -6060,14 +6078,14 @@ func _faces_after_closing() -> void:
 		_maker.counts.merge(_ai.last_let_go, true)  # (whether Ollama really let go of the GPU first: ai.gd let_go)
 		_backstage_plan["since"] = Time.get_ticks_msec()
 		_tell_backstage()
-		if problem == "" and not _closed():
+		if problem == "" and not _closed() and not _put_off:
 			if not people.is_empty():
 				story = await _cast_regulars(people)
 			var moody := _faces_wanting_moods()  # (tonight's new faces too, once they're made)
-			if not moody.is_empty() and not _closed() and _maker != null:
+			if not moody.is_empty() and not _closed() and _maker != null and not _put_off:
 				story["moods"] = await _make_moods(moody)
 		else:
-			story = {"why": problem if problem != "" else "the bar closed", "waiting": people.size(), "moods_waiting": _faces_wanting_moods().size()}
+			story = {"why": problem if problem != "" else ("the PD put them off to another time" if _put_off else "the bar closed"), "waiting": people.size(), "moods_waiting": _faces_wanting_moods().size()}
 			DebugLog.say("Faces", "after closing, the regulars keep the library's faces and their own faces their calm one, for now: %s" % story["why"])
 		if _maker != null:
 			await _maker.close()
@@ -6075,6 +6093,10 @@ func _faces_after_closing() -> void:
 				story.merge(_maker.counts, true)
 				_maker.queue_free()
 				_maker = null
+	_show_put_off(false)
+	if _put_off:
+		story["put_off"] = _put_off_at
+	_put_off = false  # (the next gap, or a new bar's casting, starts afresh)
 	if _shoot_shown > 0:
 		story["shown"] = _shoot_shown
 		_shoot_caption.text = "Tonight's shoot: %d %s, the last one big" % [_shoot_shown, "picture" if _shoot_shown == 1 else "pictures"]
@@ -6154,6 +6176,39 @@ func _clear_shoot() -> void:
 	_shoot_latest.tooltip_text = Text.tip("")
 	_shoot_caption.text = ""
 	_shoot.visible = false
+
+
+## The "Do it another time" button beside the shoot: shown (and ready) while the faces after
+## closing are made, gone after.
+func _show_put_off(on: bool) -> void:
+	if on:
+		_put_off = false
+		_put_off_at = 0
+	if _put_off_button == null or not is_instance_valid(_put_off_button):
+		return
+	_put_off_button.visible = on
+	_put_off_button.disabled = not on
+	_put_off_button.text = "Do it another time"
+
+
+## "Do it another time" pressed while the faces after closing are made: the picture being made
+## finished and kept (PortraitMaker.stop_soon), every face and mood done so far kept, then ComfyUI
+## stopped as usual. Whoever wasn't reached (or whose photos so far weren't clean enough) waits
+## for the next gap, nothing marked for good. Noted, and counted (faces_after "put_off": the
+## pictures done when it was pressed).
+func _put_off_faces() -> void:
+	if _put_off or _backstage_plan.is_empty():
+		return
+	_put_off = true
+	_put_off_at = int(_backstage_plan["done"])
+	if _maker != null:
+		_maker.stop_soon()
+	if _put_off_button != null and is_instance_valid(_put_off_button):
+		_put_off_button.disabled = true
+		_put_off_button.text = "Stopping after this picture..."
+	_typing_label.text = "The make-up artist's finishing this picture, the rest another time..."
+	_tell_backstage()
+	DebugLog.say("Faces", "Do it another time pressed after %d %s: the one being made finished and kept, the rest next time" % [_put_off_at, "picture" if _put_off_at == 1 else "pictures"])
 
 
 ## A picture's done (made or not): the backstage note moves on.
@@ -6250,7 +6305,7 @@ func _faces_wanting_moods() -> Array:
 func _make_moods(people: Array) -> Dictionary:
 	var story := {"people": 0, "kept": 0, "stood_in": 0, "left": maxi(0, people.size() - MOODS_A_GAP), "names": []}
 	for each in people.slice(0, MOODS_A_GAP):
-		if _closed() or _maker == null:
+		if _closed() or _maker == null or _put_off:
 			break
 		var got := await _make_moods_for(each["person"], str(each["tag"]), bool(each["owner"]))
 		story["people"] = int(story["people"]) + 1
@@ -6259,6 +6314,8 @@ func _make_moods(people: Array) -> Dictionary:
 		story["given_up"] = int(story.get("given_up", 0)) + int(got["given_up"])
 		story["names"].append("%s %d%s" % [str(each["person"].get("name", "?")), int(got["kept"]), (" (%d the calm face's)" % int(got["stood_in"])) if int(got["stood_in"]) > 0 else ""])
 	_typing_label.text = ""
+	if _put_off:
+		story["left"] = people.size() - int(story["people"])
 	if int(story["left"]) > 0:
 		DebugLog.say("Faces", "moods: %d more %s next time" % [int(story["left"]), "face" if int(story["left"]) == 1 else "faces"])
 	return story
@@ -6286,6 +6343,9 @@ func _make_moods_for(person: Dictionary, tag: String, is_owner: bool) -> Diction
 	var tries: Dictionary = (face.get("mood_tries", {}) as Dictionary).duplicate() if face.get("mood_tries", {}) is Dictionary else {}
 	for mood in wanted:
 		var pick: Dictionary = made.get(mood, {})
+		if pick.is_empty() and _put_off:  # (not reached before the PD put the rest off: still wanted, nothing counted)
+			DebugLog.say("Faces", "%s, %s: put off to another time" % [who, mood])
+			continue
 		var why := ""
 		if pick.is_empty():
 			why = "nothing could be tried (%s)" % (_maker.last_error if _maker != null else "?")
@@ -7696,6 +7756,15 @@ func _build_ui() -> void:
 	_shoot_strip.add_theme_constant_override("separation", 6)
 	_shoot_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shoot_col.add_child(_shoot_strip)
+	_put_off_button = Button.new()  # (the faces after closing stopped after this picture: _put_off_faces)
+	_put_off_button.name = "PutOffFacesButton"
+	_put_off_button.text = "Do it another time"
+	_put_off_button.custom_minimum_size = Vector2(200, 40)
+	_put_off_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_put_off_button.tooltip_text = Text.tip("Stop making faces for tonight: the picture being made is finished, and every face and mood done so far is kept. Whoever's not done yet gets theirs after another night.")
+	_put_off_button.visible = false
+	_put_off_button.pressed.connect(_put_off_faces)
+	summary_col.add_child(_put_off_button)  # (under the shoot, there before the first picture's out)
 	var summary_buttons := HBoxContainer.new()
 	summary_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	summary_buttons.add_theme_constant_override("separation", 20)

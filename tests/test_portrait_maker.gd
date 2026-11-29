@@ -296,6 +296,45 @@ func test_each_picture_is_asked_for_before_the_last_ones_split() -> void:
 	assert_array(maker.order).is_equal(["ask 41400", "split", "ask 41401", "split", "ask 41410", "split", "ask 41411", "split", "split"])
 
 
+func test_stopped_soon_the_picture_being_made_is_finished_and_kept_and_no_more_asked_for() -> void:
+	# The PD's "Do it another time": the first picture out, the second's already asked for (made
+	# while the first's split), so it's finished and kept; the third never asked for.
+	Hooks.fake_comfy = [Image.load_from_file(ProjectSettings.globalize_path(FIXTURE))]
+	var maker = auto_free(PortraitMaker.new())
+	add_child(maker)
+	assert_str(await maker.open()).is_empty()
+	DebugLog.everything_to_console = true
+	DebugLog.printed = []
+	maker.picture_made.connect(func(_pic: Image, _who: String, _mood: String): maker.stop_soon(), CONNECT_ONE_SHOT)
+	var made: Array = await maker.make("a portrait", "owner", 3, 500)
+	assert_array(made.map(func(m): return m["seed"])).is_equal([500, 501])
+	assert_array(maker.order).is_equal(["ask 500", "ask 501", "split", "split"])
+	assert_bool(maker.counts["stopped_early"]).is_true()
+	assert_str("\n".join(DebugLog.printed)).contains("Faces: asked to stop: the picture being made is finished, no more asked for")
+	# The moods the same: shock's two seeds finished (the second in flight), sad never asked for.
+	var fresh = auto_free(PortraitMaker.new())
+	add_child(fresh)
+	Hooks.fake_comfy = _mood_pictures("shock", 41400) + _mood_pictures("sad", 41410)
+	assert_str(await fresh.open()).is_empty()
+	fresh.picture_made.connect(func(_pic: Image, _who: String, _mood: String): fresh.stop_soon(), CONNECT_ONE_SHOT)
+	var moods: Dictionary = await fresh.redraw(_picture(CALM), "owner", false, ["shock", "sad"], 2, 41400)
+	assert_array(moods.keys()).contains_exactly(["shock"])
+	assert_array(moods["shock"]["scores"].keys()).contains_exactly([41400, 41401])
+	assert_array(fresh.order).is_equal(["ask 41400", "split", "ask 41401", "split", "split"])
+	# Stopped part-way through a mood (its second seed a retry, never asked for): its one picture kept.
+	var third = auto_free(PortraitMaker.new())
+	add_child(third)
+	Hooks.fake_comfy = [_picture(REACTIONS + "react_m_40s_side_part_sad_41410.png")]  # (0.422: over 0.3, a retry wanted)
+	assert_str(await third.open()).is_empty()
+	third.picture_made.connect(func(_pic: Image, _who: String, _mood: String): third.stop_soon(), CONNECT_ONE_SHOT)
+	var part: Dictionary = await third.redraw(_picture(CALM), "owner", false, ["sad"], 2, 41410, 0.3)
+	assert_int(int(part["sad"]["seed"])).is_equal(41410)
+	assert_int(part["sad"]["scores"].size()).is_equal(1)
+	maker.close()
+	fresh.close()
+	third.close()
+
+
 func test_comfyuis_own_time_is_read_from_its_history() -> void:
 	var entry := {"status": {"status_str": "success", "messages": [["execution_start", {"prompt_id": "a", "timestamp": 1000}],
 		["execution_cached", {"nodes": [], "timestamp": 1001}], ["execution_success", {"prompt_id": "a", "timestamp": 10500}]]}}

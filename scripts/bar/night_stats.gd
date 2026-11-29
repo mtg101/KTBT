@@ -1189,7 +1189,7 @@ func panel_text(seated: int, cooking: int) -> String:
 	if story.get("faces_recast", {}) is Dictionary and not story.get("faces_recast", {}).is_empty():  # (the PD, before tonight)
 		lines.append(recast_text(story["faces_recast"]))
 	if story.get("faces_after", {}) is Dictionary and not story.get("faces_after", {}).is_empty():  # (after closing: the regulars without one)
-		lines.append("Faces of their own after closing: " + after_closing_text(story["faces_after"]) + comfy_text(story["faces_after"]) + shoot_text(story["faces_after"]))
+		lines.append("Faces of their own after closing: " + after_closing_text(story["faces_after"]) + comfy_text(story["faces_after"]) + shoot_text(story["faces_after"]) + put_off_text(story["faces_after"]))
 	if story.has("cliffhanger"):
 		lines.append("Cliffhanger: %s · %s" % [story["cliffhanger"], "came true!" if bool(story.get("cliffhanger_answered", false)) else "not yet"])
 	lines.append("")
@@ -1361,6 +1361,15 @@ static func after_closing_text(after: Dictionary) -> String:
 static func shoot_text(after: Dictionary) -> String:
 	var shown := int(after.get("shown", 0))
 	return (" · %d shown on the summary page as %s came out" % [shown, "it" if shown == 1 else "they"]) if shown > 0 else ""
+
+
+## The PD's "Do it another time" (visit.gd _put_off_faces), "" if it wasn't pressed: " · put off by
+## the PD after 4 pictures (the rest next time)".
+static func put_off_text(after: Dictionary) -> String:
+	if not after.has("put_off"):
+		return ""
+	var done := int(after["put_off"])
+	return " · put off by the PD after %d %s (the rest next time)" % [done, "picture" if done == 1 else "pictures"]
 
 
 ## Faces of their own's TV moods made tonight: kept, the calm face's, who's still to do.

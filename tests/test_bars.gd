@@ -8,6 +8,7 @@ const AiSettings = preload("res://scripts/ai/ai_settings.gd")
 const CannedAi = preload("res://scripts/ai/canned_ai.gd")
 const SaveStore = preload("res://scripts/save/save_store.gd")
 const NightStats = preload("res://scripts/bar/night_stats.gd")
+const DebugLog = preload("res://scripts/debug_log.gd")
 const Menu = preload("res://scripts/rules/menu.gd")
 const Catalogue = preload("res://scripts/rules/catalogue.gd")
 const MenuChanges = preload("res://scripts/rules/menu_changes.gd")
@@ -353,6 +354,56 @@ func test_after_closing_regulars_without_a_face_get_one_or_keep_the_librarys() -
 	assert_str(scene._own_face(regulars[1])).is_empty()
 	assert_array(scene._regulars_without_faces()).is_empty()  # (not tried again)
 	assert_str(scene._stats.panel_text(0, 0)).contains("the regulars' own 0, the library's 1 (%s (the library's))" % regulars[1]["name"])
+
+
+func test_after_closing_do_it_another_time_keeps_whats_done_and_the_rest_wait() -> void:
+	Hooks.founding_regulars = true
+	Hooks.own_moods = false
+	var runner := await _open_visit()  # (offline: no photos as the bar's made)
+	var scene = runner.scene()
+	assert_bool(await _wait_until(func(): return scene._night_open)).is_true()
+	_faces_for_regulars(INF, scene)
+	scene._summary.visible = true  # (3am's page)
+	var button := runner.find_child("PutOffFacesButton", true, false) as Button
+	assert_bool(button.visible).is_false()
+	assert_str(button.tooltip_text).is_not_empty()
+	DebugLog.everything_to_console = true
+	DebugLog.printed = []
+	scene._faces_after_closing()
+	assert_bool(button.visible and not button.disabled).override_failure_message("no Do it another time while they're made").is_true()
+	assert_bool(await _wait_until(func(): return scene._maker != null, FACES_WAIT_MS)).is_true()
+	# Pressed once the first casting photo's done: the one being made finished, the first regular's
+	# face picked from those two, the second regular left for the next gap (no face, not the library's).
+	scene._maker.picture_done.connect(func(): button.pressed.emit(), CONNECT_ONE_SHOT)
+	assert_bool(await _wait_until(func(): return not scene._writing_up, FACES_WAIT_MS)).is_true()
+	var regulars: Array = Game.bar["regulars"]
+	assert_str(str(regulars[0]["face"]["key"])).is_not_empty()
+	assert_bool(regulars[1].has("face")).override_failure_message("the second regular was marked: %s" % str(regulars[1].get("face"))).is_false()
+	assert_array(scene._regulars_without_faces()).has_size(1)
+	assert_bool(button.visible).is_false()
+	assert_bool(scene._maker == null).override_failure_message("the image model's still held").is_true()
+	assert_str(scene._stats.panel_text(0, 0)).contains("the regulars' own 1, the library's 0, 1 still to do").contains(" · put off by the PD after 1 picture (the rest next time)")
+	assert_str("\n".join(DebugLog.printed)).contains("Faces: Do it another time pressed after 1 picture: the one being made finished and kept, the rest next time")
+	# Put off with none of those made clean enough: they wait too (not the library's for good).
+	Hooks.clean_enough = -INF
+	scene._faces_after_closing()
+	assert_bool(await _wait_until(func(): return scene._maker != null, FACES_WAIT_MS)).is_true()
+	scene._maker.picture_made.connect(func(_pic: Image, _who: String, _mood: String): scene._put_off_faces(), CONNECT_ONE_SHOT)
+	assert_bool(await _wait_until(func(): return not scene._writing_up, FACES_WAIT_MS)).is_true()
+	assert_bool(regulars[1].has("face")).is_false()
+	assert_str("\n".join(DebugLog.printed)).contains("casting photos put off to another time (2 of 3 made, none kept)")
+	# Put off straight away: nothing done, nothing marked.
+	scene._faces_after_closing()
+	scene._put_off_faces()
+	assert_bool(await _wait_until(func(): return not scene._writing_up, FACES_WAIT_MS)).is_true()
+	assert_bool(regulars[1].has("face")).is_false()
+	assert_str(scene._stats.panel_text(0, 0)).contains("put off by the PD after 0 pictures")
+	DebugLog.everything_to_console = false
+	# The next gap, left alone: the second regular gets theirs.
+	Hooks.clean_enough = INF
+	await scene._faces_after_closing()
+	assert_str(str(regulars[1]["face"]["key"])).is_not_empty()
+	assert_bool(scene._stats.story["faces_after"].has("put_off")).is_false()
 
 
 func test_after_closing_faces_of_their_own_get_their_tv_moods() -> void:
