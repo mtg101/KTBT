@@ -2038,6 +2038,19 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	assert_bool(music_on.button_pressed).is_true()
 	music_on.button_pressed = false
 	assert_bool(Music.load_enabled()).is_false()  # remembered for next time
+	var effects_on := runner.find_child("EffectsToggle") as CheckBox  # the show's sounds: their own tick box and slider
+	assert_bool(effects_on.button_pressed).is_true()
+	effects_on.button_pressed = false
+	assert_bool(Ambience.load_effects_enabled()).is_false()  # remembered for next time
+	var effects := runner.find_child("EffectsVolume") as HSlider
+	assert_float(effects.value).is_equal(0.8)
+	effects.value = 0.4
+	assert_float(Ambience.load_effects_volume()).is_equal_approx(0.4, 0.001)
+	var scene = runner.scene()  # tonight's cues counted in tonight's stats: an event's, and a button's click
+	scene._ambience.event("paid")
+	assert_int(int(scene._stats.sound["played"]["cash"])).is_equal(1)
+	await _click(runner, runner.find_child("OptionsButton") as Button)
+	assert_int(int(scene._stats.sound["played"].get("click", 0))).is_greater_equal(1)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Ambience.settings_path))
 
 

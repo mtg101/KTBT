@@ -3,23 +3,26 @@
 What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when something's built, it moves to [DEVLOG.md](DEVLOG.md) (and how it works, to CONCEPT.md), and a part-built item keeps only what's still to do. AI quirks are in [LLM-TUNING.md](LLM-TUNING.md).
 
 ## Next stages
-- **Sound has fallen behind: the catch-up.** In this order, working down [SOUND.md](SOUND.md)'s checklist (what's silent, what borrows a sting, and the sound each wants, by step); steps 1 and 2 first, and the rest is mostly content on top. Still made in code (recordings later, under Future ideas). Every step: tests, stats, every sound logged, docs; any Hangul on screen explained on hover.
-  1. **The cues, the mix and the effects slider:**
-     - **Cues as data:** one table naming a sound for each thing that happens (a card's entry says `"sound": "phone_ring"`), as cards and captions are, so a new sound is an entry and a made-in-code sound (taking over from SOUND.md's lists as the record); a test that every card and caption kind has one, so sound can't fall behind again.
-     - **Mixing:** music and ambience dipping under a sting or reaction (ducking), a pecking order when sounds pile up, and gaps between them as captions have, so more sounds doesn't mean noise.
-     - **An Effects slider and tick box** (the TV stings, reactions and cards), apart from Sound (the tent) and Music, in Options, remembered.
-     - **Logged and counted:** every cue played in the log (autoplay has no audio device, so the log is how it's checked), and the night stats counting plays per cue and things that happened with no sound.
-  2. **Cards and TV pops:** a sound for every PD card (a phone ringing, a text's buzz, thunder for wild weather, the power going down with a clunk, the noraebang song across the street) and Korean-TV sounds for the reaction pops.
-  3. **Background sounds updated:** for a busier night (more going on at the counter, the street, the weather cards).
-  4. **Music that can be interrupted:** the music under the night can stop for another tune and hand back after (a crossfade), as one system for songs as reactions and the PD's picks.
+
+### Small things
+
+- **Timestamps on Claude's replies in chat,** and more frequent progress updates.
+- **No stats button at the end of the night:** it's not needed; take it out.
+
+### Sound
+
+- **Sound has fallen behind: the catch-up.** In this order, working down [SOUND.md](SOUND.md)'s checklist (what's silent, what borrows a sting, and the sound each wants, by step), on top of the cue table and the mix (`scripts/sound/cues.gd`: a new sound is an entry there and one made in `Ambience.make`; a new card, caption, reaction or night event can't come in without one); step 1 first, and the rest is mostly content; then the PD's mixing desk (under The PD, below) is built on it. Still made in code (recordings later, under Future ideas). Every step: tests, stats, every sound logged, docs; any Hangul on screen explained on hover.
+  1. **Sounds that sound like what they are.** Tonight's are blips (a ding for a phone call, a whoosh for the power cut), and even the new click is a tick. Each wants to be recognisable with your eyes shut, as the cars going past already are. In this order:
+     - **a. A kit, and a way to listen.** (1) Making moves out of `ambience.gd` (664 lines, and set to treble) into `scripts/sound/synth.gd`: the building blocks real sounds are made of, so each new one is a short recipe: a plucked string (Karplus-Strong: the gayageum, pizzicato, a harp), bells and chimes (FM: phones, a till, a gong, a quiz's ding-dong), a voice's vowels (formants: a gasp, an "oh?", a crow's 까악, a tipsy singer), noise shaped and filtered (rain, a shutter, a tarp snapping, whispers), a buzzing motor (a phone vibrating on wood), a little sequencer (notes to a tune, for ringtones and jingles), and places to hear it from: through a phone's speaker, on a TV, across the street, in the tent. (2) **A sound test** (Options → Sound test, the start of the PD's soundboard at the mixing desk): every sound by group with a play button, what it's for and its Hangul explained on hover, so you can listen to them all in a minute. (3) **Every sound written out as a WAV** (`tools/export_sounds`, Godot headless, into `reports/sounds/`), so you can play them in Windows, and Claude, who can't hear the VM, checks each one's length, loudness, pitch and rhythm in Python against what it's meant to be (a phone's buzz at about 200Hz in 0.4s pulses, rain with no gaps, a jingle's notes in time). A round of you listening and saying what's off, after each of b to d. Everything stays made in code while we work out how the sounds work (decided 29 Nov); recordings come later (Future ideas), so each sound is found by its name alone, and a recording can take its place without anything else changing.
+     - **b. Opening the bar** (the first thing you hear): the loading screen as a scene in sound under its captions. A new bar: the tarp unrolled and snapping taut, the poles clanking, the plastic stools set out, the generator pulled into life and humming, the bulbs clicking on one by one (each a tink and a buzz), the gas ring's click-click-whoomp, the broth poured into the odeng pot and coming to the boil, the sign's neon buzzing on; the crew's captions too (a camera's shutter for each casting photo, meows for the cat auditions, typing for the subtitle team). Reopening: shorter (the tarp unzipped, the lights, the pot on). Then **the show's own theme** (an original jingle of about six seconds, brass and drums, the same every night so it's the show's) under the series opener and "Previously on…"'s title card; a two-second bumper of it in and out of the 3am screens.
+     - **c. The PD's cards,** each its own sound in the scene, besides its caption's sting (a `"sound"` on its entry in `rules/plants.gd`, played as it's played), and the card slapped down on the desk: **a phone** ringing (a made-up ringtone through a phone's speaker, the phone buzzing on the counter, until their line picks it up: then the clack of it answered); **a text** (a double buzz on the table and a made-up message chime; **a text from…** the same, a different chime); **send in a regular** (a dial, the ringback's long tones, answered); **make it rain** (a gust, the first heavy drops on the tarp, then the rain); **wild weather** (a thunder crack and its roll, the tarp snapping, the sign rattling); **the power** (a breaker's clunk and the hum, fridge and sizzle cut dead: real silence; then the bulbs' flicker buzzing back and the fridge shuddering on); **noraebang** (a song drifting across the street: a public-domain tune on a cheap karaoke backing, a tipsy voice singing it off-key in vowels, muffled by the distance, louder each time their door opens, the karaoke machine's score fanfare and a cheer at the end); **breaking news** (the bulletin's dum-de-dum: timpani and a brass stab, an original motif on a TV's speaker, a teletype ticking under it); the ex walking past (one heavy piano chord, a heartbeat, time slowing), the chaebol (a big car's deep horn, its engine pulling up, the door's thunk), Joseon (a gayageum's sweep and a gong), gossip (a gasp, whispers), the quiz (a ding-dong, a ticking clock), the hidden camera (sneaky pizzicato), the penalty (a gong, a forehead flick's ttak!), the blind date (a heartbeat's flutter, a harp), the mission (a spy riff), the round (bottles set down along the counter, caps popping), small world (a double ding), the cue card (a flick, a marker's squeak), the interview (the tent falling away, a camera's beep), the first snow (a soft chime, the street hushing), and the sponsor (a made-up jingle for each of the five sponsors). Nothing that's anyone's real ringtone, message sound, news theme or jingle.
+     - **d. The TV pops:** the captions' and reactions' stings (SOUND.md's "wants"), made with the same kit in K-TV's way: the dun-dun-DUN as an orchestra hit, the 띠용 spring, a heartbeat for 두근두근, a crow's 까악 for an awkward silence, a punch's thwack for a roast, a harp for warm, one cricket for the quiet, a boxing bell for a bill fight, a shutter for closing, a till's ka-ching, a handbell for last orders, fanfares (a regular's, a bigger founding one, the ladder's, a sad trombone down a rung), the ratings' drumroll at 3am.
+  2. **Background sounds updated:** rain that sounds like rain (the weather's loops remade with the kit: drizzle, a downpour drumming on the tarp and running off its edge, wind gusting, snow's hush), and a busier night (footsteps arriving and leaving, an umbrella shaken off, the tarp's flap, people going by talking; chopsticks, glasses, a ladle in the pot, pans; the cat's purr and chirp; closing up at 3am: stools stacked, the tarp coming down).
+  3. **Music that can be interrupted:** the music under the night can stop for another tune and hand back after (a crossfade), as one system for songs as reactions and the PD's picks.
      - **Songs as reactions:** an event cueing its own tune, not just a change of background: Happy Birthday, something sinister, the Can-can.
-  5. **Varying the music:** more public-domain tunes Korean TV uses, arranged in code: folk songs (Doraji taryeong, Milyang and Jindo Arirang, Ganggang-sullae, Saeya saeya) and the classical pieces variety shows love (Flight of the Bumblebee for a rush, a Chopin nocturne at 2am, Vivaldi, the Can-can). Only compositions in the public domain, arranged by us: never a show's own music or anyone's recording.
-  6. **The PD at the mixing desk:**
-     - **Picking the music (BGM 선곡):** the music under a moment chosen from the desk (sad piano under a confession, a comic tune under the cat's theft).
-     - **The soundboard (효과음):** a few buttons on the desk for K-TV's effects (a crow's 까악 for an awkward silence, a ding, a boing, a sad trombone), over the moment, the counter now and then noticing.
+  4. **Varying the music:** more public-domain tunes Korean TV uses, arranged in code: folk songs (Doraji taryeong, Milyang and Jindo Arirang, Ganggang-sullae, Saeya saeya) and the classical pieces variety shows love (Flight of the Bumblebee for a rush, a Chopin nocturne at 2am, Vivaldi, the Can-can). Only compositions in the public domain, arranged by us: never a show's own music or anyone's recording.
 
-===
-
+### The PD
 
 - **PD's screens (stepping in and the setup).** Both are just a list of stuff now; neither gets opened (the edit suite never, 26–28 Nov).
   - **A better layout for both:** laid out as an edit bay and a production meeting rather than a list, the choices grouped, what's picked at a glance.
@@ -28,9 +31,14 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
   - **Pins and the edit paying off on the night:** a pinned line a small bump on the ratings and a "clip"; at 3am a one-click choice of the editors' cut or yours, before the full suite the next day.
   - **The next-episode teaser (다음 회 예고):** at 3am, a teaser cut from tonight (the writers' or the PD's pick of moments, a line of the AI's over it), now and then a bait teaser (낚시 예고) that misleads on purpose; the next night's "Previously on…" pays it off or owns up to the troll.
 - **PD: the camera deciding what airs, and leads.** A big moment the camera's on gets the full caption, TV box and bump; off camera it still happens, "caught on the B-cam", a little smaller (doing nothing stays fine). Leads on the desk: things worth watching, from what the game already knows (a card in play, a regular's thread, a pair hitting it off, last night's cliffhanger due), as hints for the camera and the cards. **Viewer requests:** the live chat (on the phone stream) or the comments and board (higher up) ask for things during the night ("show the cat!!", "ask her about the ring"), as leads to follow or ignore, never goals; one followed gets the viewers' cheer in the 3am comments.
+- **The PD at the mixing desk** (after sound steps 1 to 4):
+  - **Picking the music (BGM 선곡):** the music under a moment chosen from the desk (sad piano under a confession, a comic tune under the cat's theft).
+  - **The soundboard (효과음):** a few buttons on the desk for K-TV's effects (a crow's 까악 for an awkward silence, a ding, a boing, a sad trombone), over the moment, the counter now and then noticing.
+
+### Tooling
+
 - **VM disk full keeps costing us time:**
   - How do I fix that? Setting in the desktop app? Get it to clean up? Give it more space? SOme fle or folder I can delete manually?
-
 
 ## Future ideas and improvements
 
@@ -69,7 +77,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Presentation
 
-- **Recordings instead of made-in-code sounds:** CC0 recordings and real arrangements of the public-domain tunes (Kenney's packs, Musopen), each cue using a recording when there is one and its made-in-code sound otherwise; every file in LICENSE-ASSETS.md.
+- **Recordings instead of made-in-code sounds** (once the made-in-code ones have settled how the sounds work, sound step 1's kit): CC0 recordings and real arrangements of the public-domain tunes (Kenney's packs, Musopen), each cue using a recording when there is one and its made-in-code sound otherwise; every file in LICENSE-ASSETS.md.
 - **Instant replay (리플레이):** a moment played again slowed and zoomed, "다시 보기" on screen, as variety shows do with a great reaction.
 - **Voices:** characters speak their lines, a setting choosing **off**, **babble**, **system voices** or **AI voices**; the game picks each voice from facts it owns (gender, age, mood).
   - **Babble (first):** Animal Crossing-style syllables per word, pitched and paced per character (deeper and slower for an old ajusshi, quicker when nervous), from a few CC0 sounds. No AI, runs anywhere.
@@ -101,8 +109,10 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
     - Or we have to explain it in docs with fallback modes?
     - Ollama plus model... COmfyUI plus model... I mena.. ti's all opensource?
 - **A first night for someone new:** a guided first episode, the producer explaining one control per beat (the desk, cards, pins, spins, the edit suite).
-- how does it install?
-  - scripts? compiled? 
+- **how do we make the release files?**
+  - I guess Godot has a way of packing things up?
+    - is it complied or still scripts on the gamers laptop?
+  - if this wasn't all opensource copyleft - how would I protect myself from someone downloading my car?
 - **A store page, as if for real:**
   - **The overview:** a one-line pitch ("Coffee Talk with soju: a Korean tent bar where every customer is invented by an AI, and every night is an episode"), short and long descriptions, features as bullets (AI customers with memories, regulars who come back, Korean TV captions, the owner's diary, Hangul names, offline mode), tags.
   - **Screenshots:** five or six moments at full resolution: a full house in the rain, a TV caption mid-pop, a reaction ("충격!"), the 3am diary, the "Previously on…" card, the title screen; perhaps a screenshot mode with the panels hidden.

@@ -35,7 +35,7 @@ var red_flashes := 0  # emergencies flashed (for tests)
 var reaction_last := -1.0  # real seconds when the last reaction showed
 var reaction_until := -1.0  # ...and until when it's up
 var transcript: Callable  # shows a line (BBCode) in the transcript
-var sting: Callable  # plays a caption's sound sting
+var sting: Callable  # plays a caption's sound sting: (sound, what it's for)
 
 
 func _init(tonight: Night, width: float, show_line: Callable, play_sting: Callable) -> void:
@@ -124,7 +124,7 @@ func pop(words: Dictionary, icon: String, colour: String, sound: String, emergen
 	if face != null:
 		_count_faces(faces, zoom, words)
 	_stick_clipart(faces, clip, hold, zoom)
-	sting.call(sound)
+	sting.call(sound, kind if kind != "" else "a reaction")
 	if emergency:
 		flash_red()
 

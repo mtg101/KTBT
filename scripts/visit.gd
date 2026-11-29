@@ -557,6 +557,7 @@ func _ready() -> void:
 	_ambience = Ambience.new()
 	_ambience.name = "Ambience"
 	add_child(_ambience)
+	get_tree().node_added.connect(_click_for)  # (every button on the screen clicks, on the Effects slider)
 	_music = Game.start_music()
 	_build_ui()
 	_build_loading()
@@ -1337,6 +1338,7 @@ func _start_night() -> void:
 	_night_visits = 0
 	_night_lines = []
 	_stats = NightStats.new()
+	_ambience.counts = _stats.sound  # (tonight's cues counted in tonight's stats)
 	_zoomed_tonight = false
 	var owner_hover := (_owner_node.get_node_or_null("Hover") as PortraitHover) if is_instance_valid(_owner_node) else null
 	if owner_hover != null and owner_hover.picked_how != "":  # (their face came as the bar opened, before tonight's stats: counted in them too)
@@ -1365,6 +1367,7 @@ func _start_night() -> void:
 	_show_camera()
 	_events = NightEvents.new()
 	_events.happened.connect(_stats.record_event)
+	_events.happened.connect(_ambience.event)  # (each event's sound in the tent: SoundCues.EVENTS)
 	_events.happened.connect(_caption_for_event)
 	_events.happened.connect(_watch_cliffhanger)
 	_events.happened.connect(_snap_for_posts)
@@ -1720,7 +1723,7 @@ func _show_season_page() -> void:
 	_stats_button.button_pressed = false
 	_diary_page.visible = false
 	_season_page.visible = true
-	_ambience.sting("sparkle")
+	_ambience.cue("sparkle", 1.0, 0.0, "the season's page")
 	var said := PackedStringArray()
 	for row in rows:
 		var quote: Dictionary = row["quote"]
@@ -2724,7 +2727,7 @@ func _play_recap(recap: Dictionary, opener: bool) -> void:
 	_cliffhanger = {} if opener or str(cliff.get("kind", "other")) == "other" else {"kind": cliff["kind"], "who": cliff.get("who", []), "teaser": str(recap.get("teaser", "")), "answered": false}
 	var screen := RecapScreen.new()
 	screen.time_scale = _scaled(1.0)
-	screen.sting = _ambience.sting
+	screen.sting = func(sound: String): _ambience.cue(sound, 1.0, 0.0, "Previously on…")
 	add_child(screen)
 	_recap_screen = screen
 	screen.step_in.connect(_step_in)
@@ -3658,7 +3661,6 @@ func _sits_down(guest: Guest, from_x: float, with: Guest) -> void:
 	if with != null:
 		_came_in_together(guest, group)
 	_refresh_tags()
-	_ambience.play("scrape", 1.0, 1.0)  # pulling up a stool
 	_update_info()
 	var friends_in: Array = _guests.filter(func(g): return g != guest and not regular.is_empty() and not _friend(guest, g).is_empty())
 	var sat := {"name": str(customer["name"]), "gender": str(customer.get("gender", "")), "job": str(customer.get("job", "")),
@@ -3846,8 +3848,6 @@ func _serve(guest: Guest, items: Array, first_order: bool) -> void:
 		_errand(guest, "pour" if now.any(func(id): return Menu.find(id).get("kind", "") == "drink") else "serve", _scaled(ERRAND_SECONDS))
 	if now.any(func(id): return Menu.find(id).get("kind", "") == "drink"):
 		_owner_gesture("pour", 1.0)  # (the bottle tipped over their glass)
-		_ambience.play("pour")
-		_ambience.play("clink", 1.0, 0.8)
 		var drink: String = str(Menu.find(now.filter(func(id): return Menu.find(id).get("kind", "") == "drink")[0]).get("name", ""))
 		var poured := {"name": str(guest.customer["name"]), "first": first_order, "drink": drink,
 			"drinks": guest.order.filter(func(id): return Menu.find(id).get("kind", "") == "drink").size()}
@@ -3857,7 +3857,7 @@ func _serve(guest: Guest, items: Array, first_order: bool) -> void:
 			_event("drinks_poured", poured, guest.node)
 		_tipsy(guest)
 	elif not now.is_empty():
-		_ambience.play("clink", 0.55)  # a bowl of odeng or rice set down
+		_ambience.cue("clink", 0.55, 0.0, "a bowl of odeng or rice set down")  # (no event of its own)
 	var was_backed := _kitchen.size() >= Captions.STOVE_BACKED
 	_kitchen_part.put_on(guest, later, _clock)
 	if not was_backed and _kitchen.size() >= Captions.STOVE_BACKED:
@@ -3900,7 +3900,6 @@ func _carry_dish() -> void:
 		_carrying = false
 		return
 	_add_dish(guest, id)
-	_ambience.play("clink", 0.55)  # a bowl set down
 	guest.served.append(id)
 	guest.version += 1
 	guest.food_news = true
@@ -3946,8 +3945,6 @@ func _settle_up(guest: Guest) -> void:
 	_narrate("%s pays %s and heads back out into the night." % [guest.customer["name"], Menu.format_won(bill)])
 	_goodbye_at_door(guest)
 	_errand_done("settle")
-	_ambience.play("cash")
-	_ambience.play("scrape", 0.9, 0.5)
 	_event("paid", {"name": str(guest.customer["name"]), "hangul": str(guest.customer.get("hangul", "")), "job": str(guest.customer.get("job", "")),
 		"gender": str(guest.customer.get("gender", "")),
 		"regular": standing, "ordered": ", ".join(PackedStringArray(guest.order.map(func(id): return str(Menu.find(id).get("name", id))))),
@@ -4553,8 +4550,6 @@ func _guest_named(customer_name: String) -> Guest:
 ## The cat moves on: somewhere new, chosen by its personality (spot: a test can choose). If
 ## it's with a customer, that customer's conversation hears about it, so the AI can react.
 func _move_cat(spot: String = "") -> void:
-	if randf() < 0.25:
-		_ambience.play("meow")
 	var people := _guests.filter(func(g): return not g.order.is_empty())
 	var eating := people.filter(func(g): return g.served.any(func(id): return Menu.find(id).get("kind", "") == "food"))
 	if spot == "":
@@ -4637,7 +4632,6 @@ func _cat_hears(line: String, transcript: Array) -> void:
 	if heard == "answer":
 		_narrate(CatRules.ANSWER_TEXT.replace("{cat}", cat_name))
 		transcript.append({"action": "%s meows back." % cat_name})
-		_ambience.play("meow")
 	else:
 		var text := str(CatRules.IGNORE_TEXTS.pick_random()).replace("{cat}", cat_name)
 		_narrate(text)
@@ -4663,7 +4657,6 @@ func _cat_steals(guest: Guest) -> void:
 	var text := "%s snatches an odeng skewer off %s's plate and bolts!" % [cat_name, robbed]
 	_narrate(text)
 	guest.transcript.append({"action": text})
-	_ambience.play("meow")
 	_event("cat_stole", {"cat": cat_name, "name": robbed, "dish": dish_name}, guest.node)
 	_move_cat("street")  # (off with it)
 	_owner_cat_moment = CatRules.THEFT_MOMENT_OWNER.replace("{cat}", cat_name).replace("{name}", robbed)
@@ -5007,6 +5000,12 @@ func _give_time_to_read(text: String, _bubble_seconds: float = 0.0) -> void:
 func _event(kind: String, facts: Dictionary = {}, about: Variant = null, spot: Vector2 = Vector2(-1, -1)) -> void:
 	if _events != null:
 		_events.emit_event(kind, _clock, facts, about, spot)
+
+
+## A button anywhere on the bar's screen (the desk, the menu, the pages) clicks when pressed.
+func _click_for(node: Node) -> void:
+	if node is BaseButton and is_ancestor_of(node):
+		(node as BaseButton).pressed.connect(func(): _ambience.cue("click", 1.0, 0.0, "button " + str(node.name)))
 
 
 ## The captions' listener: the caption an event gets (Captions.for_event), if any.
@@ -7195,6 +7194,29 @@ func _build_ui() -> void:
 	volume.value_changed.connect(_ambience.set_volume)
 	volume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sound_row.add_child(volume)
+	var effects_row := HBoxContainer.new()
+	effects_row.add_theme_constant_override("separation", 12)
+	sound.add_child(effects_row)
+	var effects_toggle := CheckBox.new()
+	effects_toggle.name = "EffectsToggle"
+	effects_toggle.text = "Effects"
+	effects_toggle.button_pressed = _ambience.effects_enabled  # on unless it was turned off last time
+	effects_toggle.tooltip_text = Text.tip("The show's sounds: the TV captions' and reactions' stings, the PD's cards and the desk's clicks.")
+	effects_toggle.toggled.connect(_ambience.set_effects_enabled)
+	effects_toggle.custom_minimum_size = Vector2(MENU_LABEL_WIDTH, 0)
+	effects_row.add_child(effects_toggle)
+	var effects := HSlider.new()
+	effects.name = "EffectsVolume"
+	effects.min_value = 0.0
+	effects.max_value = 1.0
+	effects.step = 0.05
+	effects.value = _ambience.effects_volume
+	effects.custom_minimum_size = Vector2(120, 0)
+	effects.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	effects.tooltip_text = Text.tip("How loud the show's sounds are (the tent and the music dip under them).")
+	effects.value_changed.connect(_ambience.set_effects_volume)
+	effects.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	effects_row.add_child(effects)
 	var music_row := HBoxContainer.new()
 	music_row.add_theme_constant_override("separation", 12)
 	sound.add_child(music_row)
@@ -7220,7 +7242,7 @@ func _build_ui() -> void:
 	music_row.add_child(music)
 
 	# Godot's default tick boxes are dark: on this background an empty one disappears.
-	for toggle in [_reading_toggle, _sound_toggle, _music_toggle, _bubbles_toggle, _captions_toggle]:
+	for toggle in [_reading_toggle, _sound_toggle, effects_toggle, _music_toggle, _bubbles_toggle, _captions_toggle]:
 		Ktv.light_ticks(toggle)
 
 	_try_again = Button.new()

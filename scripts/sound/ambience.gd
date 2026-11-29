@@ -8,6 +8,8 @@ extends Node
 ## on (set_scene, play); this only decides how it sounds.
 
 const Captions = preload("res://scripts/rules/captions.gd")
+const Cues = preload("res://scripts/sound/cues.gd")
+const DebugLog = preload("res://scripts/debug_log.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 
 ## Test hooks: false makes no sound at all (nothing is made or played); and where the
@@ -19,14 +21,16 @@ const RATE := 22050
 const LOOP_SECONDS := 6.0
 const CROSSFADE_SECONDS := 0.3
 const BUS := "Ambience"
+const EFFECTS_BUS := "Effects"  # the TV's stings, the reactions and the desk's clicks (the Effects slider)
 ## Each loop's loudness when fully up, and each one-off's (dB).
 const LOOPS := {"hum": -20.0, "drizzle": -16.0, "rain": -11.0, "wind": -17.0, "simmer": -32.0,
 	"sizzle": -21.0, "murmur": -23.0, "cicadas": -27.0}
 const SOUNDS := {"car": -17.0, "truck": -15.0, "scooter": -19.0, "subway": -19.0, "clink": -15.0,
 	"pour": -22.0, "scrape": -19.0, "cash": -17.0, "meow": -17.0}
-## The TV captions' stings (Captions.CAPTION_STINGS), louder than the scene, never muffled.
+## The Effects sounds (the TV captions' stings, Captions.CAPTION_STINGS; the reactions'; the
+## desk's click), louder than the scene, never muffled; how they're mixed is SoundCues.MIX.
 const STINGS := {"siren": -13.0, "whoosh": -14.0, "ding": -12.0, "sparkle": -14.0, "nyang": -11.0, "pop": -12.0,
-	"dun": -10.0, "sad": -13.0, "boing": -12.0, "thunder": -8.0}
+	"dun": -10.0, "sad": -13.0, "boing": -12.0, "thunder": -8.0, "click": -20.0}
 const FADE_PER_SECOND := 0.5  # how fast a loop moves to its new level
 const LAST_TRAIN := 24 * 60 + 60  # no subway rumbling under the street after 1am
 
@@ -34,6 +38,15 @@ static var _made: Dictionary = {}  # name -> AudioStreamWAV, made once per run
 
 var enabled := true  # the Sound toggle
 var volume := 0.8  # the Sound volume slider, 0 to 1
+var effects_enabled := true  # the Effects toggle
+var effects_volume := 0.8  # the Effects slider, 0 to 1
+## Where tonight's cues are counted (the night's stats' `sound`): {"played": {sound: n},
+## "muted", "delayed", "cut", "ducked", "dropped": {why: n}}. Set by the bar.
+var counts: Dictionary = {}
+var _playing: Array = []  # the Effects sounds still sounding: {"sound", "rank", "at", "until", "player"}
+var _last_at: Dictionary = {}  # each Effects sound's last start (real seconds)
+var _duck_until := -INF  # the tent and music are down until then (real seconds)...
+var _duck_depth := 0.0  # ...by this much (dB)
 var _built := false
 var _loops: Dictionary = {}  # layer -> AudioStreamPlayer
 var _level: Dictionary = {}  # layer -> how far up it is now (0 to 1)
@@ -46,11 +59,63 @@ var _next := {"car": 3.0, "scooter": 20.0, "subway": 40.0}  # real seconds until
 func _ready() -> void:
 	enabled = load_enabled()
 	volume = load_volume()
+	effects_enabled = bool(_setting("effects", "on", true))
+	effects_volume = clampf(float(_setting("effects", "volume", 0.8)), 0.0, 1.0)
 	if not make_sound:
 		return
 	AudioServer.set_bus_mute(_bus(), not enabled)
 	AudioServer.set_bus_volume_db(_bus(), linear_to_db(maxf(volume, 0.001)))
+	_apply_effects()
 	_build()
+
+
+func _exit_tree() -> void:
+	if make_sound:
+		AudioServer.set_bus_volume_db(Cues.under_bus(), 0.0)  # (never left ducked)
+
+
+## The Effects toggle: on or off, remembered for next time.
+func set_effects_enabled(on: bool) -> void:
+	effects_enabled = on
+	_apply_effects()
+	_remember("effects", "on", on)
+	DebugLog.say("Sound", "Effects %s" % ("on" if on else "off"))
+
+
+## The Effects slider (0 to 1), remembered for next time.
+func set_effects_volume(level: float) -> void:
+	effects_volume = clampf(level, 0.0, 1.0)
+	_apply_effects()
+	_remember("effects", "volume", effects_volume)
+
+
+static func load_effects_enabled() -> bool:
+	return bool(_setting("effects", "on", true))
+
+
+static func load_effects_volume() -> float:
+	return clampf(float(_setting("effects", "volume", 0.8)), 0.0, 1.0)
+
+
+static func _setting(section: String, key: String, otherwise: Variant) -> Variant:
+	var settings := ConfigFile.new()
+	if settings.load(settings_path) != OK:
+		return otherwise
+	return settings.get_value(section, key, otherwise)
+
+
+static func _remember(section: String, key: String, value: Variant) -> void:
+	var settings := ConfigFile.new()
+	settings.load(settings_path)  # keep anything else in there
+	settings.set_value(section, key, value)
+	settings.save(settings_path)
+
+
+func _apply_effects() -> void:
+	if not make_sound:
+		return
+	AudioServer.set_bus_mute(_effects_bus(), not effects_enabled or effects_volume <= 0.0)
+	AudioServer.set_bus_volume_db(_effects_bus(), linear_to_db(maxf(effects_volume, 0.001)))
 
 
 ## The Sound toggle: on or off, remembered for next time.
@@ -160,21 +225,97 @@ func play(sound: String, pitch: float = 1.0, delay: float = 0.0) -> void:
 	player.play()
 
 
-## A TV caption's sound sting: straight to the speakers (not muffled by snow or fog), at the
-## Sound volume, and silent with Sound off.
-func sting(sound: String) -> void:
-	if not _built or not enabled or not _made.has(sound) or not STINGS.has(sound):
+## A TV caption's (or reaction's, or the recap's) sting: a cue on the Effects slider.
+func sting(sound: String, why: String = "a sting") -> void:
+	cue(sound, 1.0, 0.0, why)
+
+
+## Something to be heard, through the cue table (SoundCues): a tent one-off (SOUNDS: under the
+## weather's muffling, on the Sound slider) or an Effects sound (STINGS: straight to the
+## speakers, on the Effects slider, in its pecking order, the tent and music dipping under it).
+## Every cue's logged and counted, heard or not (autoplay has no audio device, so the log is
+## how it's checked). why: what it's for, for the log.
+func cue(sound: String, pitch: float = 1.0, delay: float = 0.0, why: String = "") -> void:
+	var for_what := (" (%s)" % why) if why != "" else ""
+	if not STINGS.has(sound):
+		if not SOUNDS.has(sound):
+			DebugLog.say("Sound", "no such sound: %s%s" % [sound, for_what])
+			_count("dropped", "unknown")
+			return
+		_count_played(sound, enabled)
+		DebugLog.say("Sound", "tent: %s%s%s%s" % [sound, for_what, (" in %.1fs" % delay) if delay > 0.0 else "", "" if enabled else " · Sound off"])
+		play(sound, pitch, delay)
 		return
+	var now := Time.get_ticks_msec() / 1000.0
+	_playing = _playing.filter(func(p): return float(p["until"]) > now)
+	var said := Cues.admit(sound, now, _playing, _last_at)
+	if not bool(said["play"]):
+		DebugLog.say("Sound", "%s dropped%s: %s" % [sound, for_what, {"busy": "a bigger sound's playing", "repeat": "it only just played", "gap": "too many at once"}[str(said["why"])]])
+		_count("dropped", str(said["why"]))
+		return
+	for i in said["cut"]:
+		var cut: Dictionary = _playing[i]
+		if is_instance_valid(cut["player"]):
+			(cut["player"] as AudioStreamPlayer).stop()
+			(cut["player"] as AudioStreamPlayer).queue_free()
+		cut["until"] = now
+		counts["cut"] = int(counts.get("cut", 0)) + 1
+	var wait := float(said["delay"])
+	if wait > 0.0:
+		counts["delayed"] = int(counts.get("delayed", 0)) + 1
+	var heard := make_sound and _built and _made.has(sound) and effects_enabled and effects_volume > 0.0
+	var length := (_made[sound] as AudioStreamWAV).get_length() if _made.has(sound) else 1.0
+	var entry := {"sound": sound, "rank": int(Cues.MIX.get(sound, {}).get("rank", 1)), "at": now + wait, "until": now + wait + length, "player": null}
+	_playing.append(entry)
+	_last_at[sound] = now + wait
+	var duck := float(Cues.MIX.get(sound, {}).get("duck", 0.0))
+	if duck > 0.0:
+		_duck_depth = maxf(duck, _duck_depth if now < _duck_until + Cues.DUCK_RELEASE else 0.0)
+		_duck_until = maxf(_duck_until, now + wait + length)
+		counts["ducked"] = int(counts.get("ducked", 0)) + 1
+	_count_played(sound, heard)
+	DebugLog.say("Sound", "%s%s%s%s%s%s" % [sound, for_what, (" after %.2fs" % wait) if wait > 0.0 else "", (", cutting off %d" % said["cut"].size()) if not said["cut"].is_empty() else "",
+		(", the tent and music down %.0fdB" % duck) if duck > 0.0 else "", "" if heard else " · not heard (%s)" % ("Effects off" if not effects_enabled or effects_volume <= 0.0 else "no sound device")])
+	if not heard:
+		return
+	if wait > 0.0:
+		await get_tree().create_timer(wait).timeout
+		if not is_inside_tree() or float(entry["until"]) <= Time.get_ticks_msec() / 1000.0:
+			return  # (cut off before it started)
 	var player := AudioStreamPlayer.new()
 	player.stream = _made[sound]
-	player.bus = "Master"
-	player.volume_db = float(STINGS[sound]) + linear_to_db(maxf(volume, 0.001))
+	player.bus = EFFECTS_BUS
+	player.volume_db = float(STINGS[sound]) + (randf_range(-1.5, 0.5) if sound == "click" else 0.0)
+	player.pitch_scale = pitch
 	add_child(player)
 	player.finished.connect(player.queue_free)
+	entry["player"] = player
 	player.play()
 
 
+## A night event's sound in the tent (SoundCues.EVENTS), if it has one: hooked to the night's
+## events (bar/night_events.gd happened).
+func event(kind: String, _facts: Dictionary = {}, _about: Variant = null, _spot: Vector2 = Vector2.ZERO) -> void:
+	for each in Cues.EVENTS.get(kind, []):
+		if not each.has("chance") or randf() < float(each["chance"]):
+			cue(str(each["sound"]), float(each.get("pitch", 1.0)), float(each.get("delay", 0.0)), kind)
+
+
+func _count_played(sound: String, heard: bool) -> void:
+	_count("played", sound)
+	if not heard:
+		counts["muted"] = int(counts.get("muted", 0)) + 1
+
+
+func _count(what: String, sound: String) -> void:
+	if not counts.has(what):
+		counts[what] = {}
+	counts[what][sound] = int(counts[what].get(sound, 0)) + 1
+
+
 func _process(delta: float) -> void:
+	if make_sound:
+		AudioServer.set_bus_volume_db(Cues.under_bus(), Cues.duck_db(Time.get_ticks_msec() / 1000.0, _duck_until, _duck_depth))
 	if not _built:
 		return
 	for layer in LOOPS:
@@ -201,16 +342,29 @@ func _process(delta: float) -> void:
 ## The Ambience bus: everything plays through it, so the toggle mutes it, and its low-pass
 ## filter (off unless it's snowing or foggy) muffles it.
 static func _bus() -> int:
+	Cues.under_bus()
 	var index := AudioServer.get_bus_index(BUS)
 	if index == -1:
 		AudioServer.add_bus()
 		index = AudioServer.bus_count - 1
 		AudioServer.set_bus_name(index, BUS)
-		AudioServer.set_bus_send(index, "Master")
+		AudioServer.set_bus_send(index, AudioServer.get_bus_name(Cues.under_bus()))  # (so a sting can dip it)
 		var muffle := AudioEffectLowPassFilter.new()
 		muffle.cutoff_hz = 1100.0
 		AudioServer.add_bus_effect(index, muffle)
 		AudioServer.set_bus_effect_enabled(index, 0, false)
+	return index
+
+
+## The Effects bus: the stings and clicks play through it (its own slider and tick box), never
+## muffled or ducked.
+static func _effects_bus() -> int:
+	var index := AudioServer.get_bus_index(EFFECTS_BUS)
+	if index == -1:
+		AudioServer.add_bus()
+		index = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(index, EFFECTS_BUS)
+		AudioServer.set_bus_send(index, "Master")
 	return index
 
 
@@ -515,6 +669,14 @@ static func make(sound: String) -> AudioStreamWAV:
 				phase += TAU * f / RATE
 				spring[i] = (sin(phase) + 0.3 * sin(phase * 2.0)) * minf(1.0, t / 0.005) * exp(-t * 4.5)
 			return _finish(spring, false)
+		"click":  # the desk's buttons: a soft tick
+			var m := roundi(0.04 * RATE)
+			var tick := PackedFloat32Array()
+			tick.resize(m)
+			for i in m:
+				var t := float(i) / RATE
+				tick[i] = (sin(TAU * 1800.0 * t) * 0.7 + rng.randf_range(-0.3, 0.3)) * exp(-t * 160.0)
+			return _finish(tick, false)
 		"pop":  # a bubbly cartoon pop: a quick upward blip
 			var m := roundi(0.22 * RATE)
 			var blip := PackedFloat32Array()

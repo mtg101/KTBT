@@ -23,7 +23,7 @@ func after_test() -> void:
 func _captions() -> CaptionsOnScreen:
 	var layer: Control = auto_free(Control.new())
 	add_child(layer)
-	var captions := CaptionsOnScreen.new(Night.new(), 1872.0, func(line): _lines.append(line), func(sound): _stings.append(sound))
+	var captions := CaptionsOnScreen.new(Night.new(), 1872.0, func(line): _lines.append(line), func(sound, _why): _stings.append(sound))
 	captions.layer = layer
 	captions.red_frame = Panel.new()
 	layer.add_child(captions.red_frame)

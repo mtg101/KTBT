@@ -53,6 +53,13 @@ var portraits := {}
 ## faces, "mood" (the caption's own face), "calm" (the plain one, asked for), "stood_in" (the
 ## plain one, the mood's face missing), "cat" (the cat's one face); "none": a caption that wanted a face and had nobody's.
 var stings := {}
+## Tonight's sound cues (sound/ambience.gd cue, the cue table sound/cues.gd): "played" each
+## sound -> how many times it was cued (heard or not), "muted" (cued but not heard: Sound or
+## Effects off, or no audio device, as in autoplay), "ducked" (the tent and music dipped under
+## it), "cut" (a lower-ranked one cut off), "delayed" (waited for its gap), "dropped" why ->
+## how many ("busy": a bigger one playing, "repeat", "gap", "unknown"), "silent": events with
+## no sound of their own (by kind in event_counts).
+var sound := {}
 ## The edit's clipart stuck to people on stage (rules/clipart.gd, ui/clipart_sticker.gd): each
 ## clipart -> how many captions it went on; "missing": one picked whose art wasn't there.
 var clipart := {}
@@ -1066,6 +1073,7 @@ func panel_text(seated: int, cooking: int) -> String:
 		lines.append(portraits_text())
 	if not stings.is_empty():
 		lines.append(stings_text())
+	lines.append(sound_text())
 	if not clipart.is_empty():
 		lines.append(clipart_text())
 	if not keepsakes.is_empty():
@@ -1292,6 +1300,38 @@ func stings_text() -> String:
 		int(stings.get("mood", 0)), int(stings.get("calm", 0)), int(stings.get("stood_in", 0)), int(stings.get("cat", 0)), (" · NONE %d" % int(stings["none"])) if int(stings.get("none", 0)) > 0 else ""]
 
 
+## Tonight's sound: the cues by sound (the tent's and the Effects'), how many weren't heard, the
+## mixing (ducked, cut off, waited, dropped and why), and what happened with no sound yet.
+func sound_text() -> String:
+	var played: Dictionary = sound.get("played", {})
+	var total := 0
+	var tent := 0
+	for each in played:
+		total += int(played[each])
+		if not Ambience.STINGS.has(str(each)):
+			tent += int(played[each])
+	var by_sound := played.keys()
+	by_sound.sort_custom(func(a, b): return int(played[a]) > int(played[b]) or (int(played[a]) == int(played[b]) and str(a) < str(b)))
+	var dropped: Dictionary = sound.get("dropped", {})
+	var dropped_all := 0
+	for why in dropped:
+		dropped_all += int(dropped[why])
+	var silent: Array = []
+	for kind in event_counts:
+		if SoundCues.EVENTS.get(kind, []).is_empty():
+			silent.append(kind)
+	silent.sort_custom(func(a, b): return int(event_counts[a]) > int(event_counts[b]) or (int(event_counts[a]) == int(event_counts[b]) and str(a) < str(b)))
+	var silent_all := 0
+	for kind in silent:
+		silent_all += int(event_counts[kind])
+	return "Sound: cues %d (the tent %d · effects %d)%s%s · ducked %d · cut off %d · waited for a gap %d · dropped %d%s · events with no sound %d%s" % [total, tent, total - tent,
+		(": " + ", ".join(PackedStringArray(by_sound.map(func(each): return "%s %d" % [each, int(played[each])])))) if total > 0 else "",
+		(" · not heard %d" % int(sound["muted"])) if int(sound.get("muted", 0)) > 0 else "",
+		int(sound.get("ducked", 0)), int(sound.get("cut", 0)), int(sound.get("delayed", 0)), dropped_all,
+		(" (%s)" % ", ".join(PackedStringArray(dropped.keys().map(func(why): return "%s %d" % [{"busy": "a bigger one playing", "repeat": "the same again", "gap": "too many at once"}.get(why, why), int(dropped[why])])))) if dropped_all > 0 else "",
+		silent_all, (" (%s)" % ", ".join(PackedStringArray(silent.slice(0, 6).map(func(kind): return "%s %d" % [kind, int(event_counts[kind])])))) if silent_all > 0 else ""]
+
+
 ## 3am's keepsakes: the end card (or why not), the diary's polaroids, the faces kept.
 func keepsakes_text() -> String:
 	return "Keepsakes: end card %s · polaroids %d · faces kept with the entry %d" % [str(keepsakes["end_card"]) if keepsakes.has("end_card") else ("NO FACE" if keepsakes.has("end_card_faceless") else "none"),
@@ -1344,6 +1384,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"poses": poses,
 		"portraits": portraits.duplicate(),
 		"stings": stings.duplicate(),
+		"sound": sound.duplicate(true),
 		"clipart": clipart.duplicate(),
 		"keepsakes": keepsakes.duplicate(),
 		"socials": socials.duplicate(true),
