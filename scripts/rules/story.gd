@@ -401,25 +401,27 @@ static func series_opener(facts: Dictionary) -> Dictionary:
 ## Each: the title card, the colours (sky, rays, title, tags, ribbons), what drifts down, how
 ## beats come on ("slam", "slide", "typewriter" or "caption"), the last beat ("zoom" for the
 ## dramatic triple zoom, or as the rest), the stings, the teaser ("heartbeat", "glitch" or
-## "bounce") and an overlay ("" or "sepia").
+## "bounce"), an overlay ("" or "sepia"), and the music under it (a tune of Tunes.TUNES: the
+## night's music fades under it for the beats and the teaser, handing to the show's theme on
+## the title card; the series opener has only the theme).
 const RECAP_STYLES := {
 	"melodrama": {"title": "지난 이야기 · PREVIOUSLY ON…", "sky": ["0d0b24", "2a1a40"], "rays": ["ff7eb6", "b48cff"], "pill": "ff7eb6", "tag": "7ee8c8",
 		"teaser_colour": "ffd27f", "ribbons": ["ff7eb6", "ffd27f", "7ee8c8"], "drift": "petals", "beats": "slide", "last": "zoom",
-		"sting": "whoosh", "teaser": "heartbeat", "overlay": ""},
+		"sting": "whoosh", "teaser": "heartbeat", "overlay": "", "music": "canon"},
 	"makjang": {"title": "지난 이야기 · LAST TIME…", "sky": ["050208", "3a0a14"], "rays": ["ff2a3a", "2a0a10"], "pill": "ff2a3a", "tag": "ffffff",
 		"teaser_colour": "ff4f4f", "ribbons": ["ff2a3a", "1a1a1a", "ffffff"], "drift": "none", "beats": "slam", "last": "zoom",
-		"sting": "dun", "teaser": "glitch", "overlay": ""},
+		"sting": "dun", "teaser": "glitch", "overlay": "", "music": "danse_macabre"},
 	"variety": {"title": "지난 방송 · LAST TIME ON KTBT!", "sky": ["1a2a6a", "4a2a8a"], "rays": ["ffd23f", "4fd2ff"], "pill": "ffd23f", "tag": "ff7eb6",
 		"teaser_colour": "8cf05a", "ribbons": ["ffd23f", "4fd2ff", "ff7eb6"], "drift": "sparks", "beats": "caption", "last": "slam",
-		"sting": "pop", "teaser": "bounce", "overlay": ""},
+		"sting": "pop", "teaser": "bounce", "overlay": "", "music": "william_tell"},
 	"nostalgic": {"title": "그날 밤 · THAT NIGHT…", "sky": ["1a140c", "3a2a18"], "rays": ["ffc46b", "8a6a3a"], "pill": "e8c88a", "tag": "e8c88a",
 		"teaser_colour": "fff4e0", "ribbons": ["e8c88a", "8a5a33", "fff4e0"], "drift": "dust", "beats": "typewriter", "last": "typewriter",
-		"sting": "sad", "teaser": "heartbeat", "overlay": "sepia"},
+		"sting": "sad", "teaser": "heartbeat", "overlay": "sepia", "music": "nocturne"},
 	# Only after a night of heavy rain (never picked at random): a horror-drama storm, with
 	# rain streaking down, lightning and thunder.
 	"stormy": {"title": "폭풍의 밤 · THAT STORMY NIGHT…", "sky": ["020308", "121a2c"], "rays": ["8aa8ff", "0a1020"], "pill": "8aa8ff", "tag": "ffffff",
 		"teaser_colour": "c8d8ff", "ribbons": ["8aa8ff", "1a1a2a", "ffffff"], "drift": "rain", "beats": "slam", "last": "zoom",
-		"sting": "thunder", "teaser": "glitch", "overlay": "storm", "weather": true},
+		"sting": "thunder", "teaser": "glitch", "overlay": "storm", "weather": true, "music": "mars"},
 }
 
 

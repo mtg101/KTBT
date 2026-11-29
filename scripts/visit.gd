@@ -278,6 +278,7 @@ var _step_in_wanted := false  # ...and have (it opens as soon as it can)
 var _step_in_when := ""  # when they did: "loading", "recap" or "night" (for the stats)
 var _editing := false  # the edit suite's open
 var _recap_screen: Control  # "Previously on…", while it's playing
+const RECAP_MUSIC_WHY := "Previously on…"  # (what brought the recap's music in: Music.over_why begins with it)
 var _writers_recap := {}  # last night's recap as the writers cut it (the PD's cut is made from it)
 var _said: Array = []  # the lines said, as said: {"id", "speaker", "text", "at", "night"} (a line's 📌 pins it: see _said_line)
 var _minute_peak_heard := 0  # (the minute ratings' peak last chimed for: a new one chimes)
@@ -2781,7 +2782,29 @@ func _recap_sting(sound: String, opener: bool) -> void:
 		var heard: Array = _before_night.get("theme", [])
 		heard.append("%s (%s)" % [sound, "the series opener" if opener else "Previously on…'s title card"])
 		_before_night["theme"] = heard
+	if sound == "theme" and not opener:
+		_recap_music_out("the title card: the show's theme")
 	_ambience.cue(sound, 1.0, 0.0, "the series opener" if opener else "Previously on…")
+
+
+## The music under "Previously on…" (Story.RECAP_STYLES' "music": a tune over the night's
+## music, Music.over), in as it starts; for the stats ("canon (melodrama)") and the log.
+func _recap_music_in(style: String) -> void:
+	var tune := str(Story.RECAP_STYLES.get(style, {}).get("music", ""))
+	if tune == "" or _music == null:
+		DebugLog.say("Recap", "no music under the %s recap%s" % [style, "" if tune != "" else " (the style has none)"])
+		return
+	var started := _music.over(tune, "%s %s" % [RECAP_MUSIC_WHY, style], Music.RECAP_BOOST)
+	_before_night["recap_music"] = "%s (%s)%s" % [tune, style, "" if started else " (already playing)"]
+	DebugLog.say("Recap", "music under the %s recap: %s%s" % [style, tune, "" if started else ", already playing"])
+
+
+## Hands the night's music back from the recap's own (the title card's theme, or it ended
+## early: Skip, or the PD stepping in): only if it's still the recap's tune that's over it.
+func _recap_music_out(why: String) -> void:
+	if _music == null or not _music.over_why.begins_with(RECAP_MUSIC_WHY):
+		return
+	_music.back(why)
 
 
 func _play_recap(recap: Dictionary, opener: bool) -> void:
@@ -2798,6 +2821,8 @@ func _play_recap(recap: Dictionary, opener: bool) -> void:
 	var style := Story.pick_recap_style(facts["last"], str(Game.bar.get("last_recap_style", "")), randf())
 	Game.bar["last_recap_style"] = style
 	_before_night["recap_style"] = style
+	if not opener:  # (the series opener: the show's theme under it is its music)
+		_recap_music_in(style)
 	var extras := {"people": facts["hangul"], "moments": facts["last"].get("moments", []), "weather": str(facts["last"].get("weather", "")), "style": style,
 		"quotes": [] if opener else recap.get("quotes", facts["last"].get("pinned", [])),
 		"episode_title": "" if opener or recap.get("title", {}).is_empty() else "%s · %s" % [ShowSeasons.tag(ShowSeasons.of(Game.bar.get("diary", [{}])[-1])), Story.title_text(recap["title"])],
@@ -2820,6 +2845,7 @@ func _play_recap(recap: Dictionary, opener: bool) -> void:
 	screen.play(recap.get("beats", []), str(recap.get("teaser", "")), int(extras["place"]["episode"]), str(Game.bar.get("name", "")), opener, extras)
 	await screen.finished
 	_recap_screen = null
+	_recap_music_out("Previously on… ended")
 	# (the faces shown, the series opener's too: the owner's)
 	var shown := {"beats": screen.beat_faces.duplicate(), "card": screen.card_faces.duplicate(), "kept": (extras.get("faces", {}) as Dictionary).size()}
 	if opener:

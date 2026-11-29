@@ -24,6 +24,9 @@ const FADE_SECONDS := 0.8  # the night's music down and a tune over it up (and b
 ## How far up (dB) a tune the PD (or the crew) picks on the desk plays, over its own level: the
 ## night's music is meant to sit quietly under the tent, a pick to be heard (29 Nov: "very quiet").
 const PICK_BOOST := 8.0
+## How far up (dB) the music under "Previously on…" plays (Story.RECAP_STYLES' "music"): under
+## the stings, but heard over the quiet of the full screen.
+const RECAP_BOOST := 4.0
 
 ## Arirang in numbered notation: 1 2 3 5 6 are do re mi sol la, "l5" and "l6" the low sol
 ## and la; each note with its length in beats (3/4 time, four lines of four bars).

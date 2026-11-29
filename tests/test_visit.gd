@@ -2648,6 +2648,28 @@ func test_skip_ends_the_recap() -> void:
 	assert_bool(ended[0]).is_true()
 
 
+
+## The music under "Previously on…": the style's tune over the night's music, logged and in the
+## stats, handed back on the title card's theme; never taking back a tune that isn't its own.
+func test_the_recap_has_music_under_it() -> void:
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	scene._music.back("the test")
+	DebugLog.everything_to_console = true
+	DebugLog.printed = []
+	scene._recap_music_in("melodrama")
+	DebugLog.everything_to_console = false
+	assert_str(scene._music.over_tune).is_equal("canon")
+	assert_str(str(scene._before_night["recap_music"])).is_equal("canon (melodrama)")
+	assert_bool(DebugLog.printed.any(func(l): return str(l).contains("music under the melodrama recap: canon"))).is_true()
+	scene._recap_sting("theme", false)  # (the title card)
+	assert_str(scene._music.over_tune).is_equal("")
+	scene._music.over("nocturne", "the PD's pick")
+	scene._recap_music_out("Previously on… ended")
+	assert_str(scene._music.over_tune).is_equal("nocturne")  # (not the recap's: left playing)
+	scene._music.back("the test")
+
+
 func test_waits_belong_to_the_tent_and_stop_when_the_bar_closes() -> void:
 	var runner := await _open_bar()
 	var scene = runner.scene()

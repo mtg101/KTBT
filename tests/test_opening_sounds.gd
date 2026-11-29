@@ -99,6 +99,7 @@ func test_the_opening_and_theme_are_counted() -> void:
 		"theme": ["theme (Previously on…'s title card)"]})
 	assert_str(said).is_equal(" · in sound: a new bar, 12 sounds, crew captions 2 · theme: theme (Previously on…'s title card)")
 	assert_str(NightStats.opening_sound_text({"opening_sounds": {"scene": "reopening", "played": 3, "captions": 0, "stopped": true}})).contains("3 sounds (cut short)")
+	assert_str(NightStats.opening_sound_text({"recap_music": "canon (melodrama)"})).is_equal(" · music under the recap: canon (melodrama)")
 	var stats := NightStats.new()
 	stats.story = {"loading_seconds": 12.0, "opening_sounds": {"scene": "a new bar", "played": 12, "captions": 1, "stopped": false}}
 	assert_str(stats.panel_text(0, 0)).contains("Opening: loading 12s").contains("in sound: a new bar, 12 sounds, crew captions 1")

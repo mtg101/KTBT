@@ -4,16 +4,11 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-### Sound
-
-What's left of the catch-up (how each sound's made and checked: [SOUND.md](SOUND.md), "How sounds are made"):
-
-- **"Previously on…" with music under it** (SOUND.md, "The rest of the night").
-
-
 ### Issues
 - **end of night faces brings system to its knees**
   - while faces are created at end of the night just using chrome or scrolling vscode is reaaaaly slow and stuttery - don't even think about trying to watch netflix while you wait!
+    - ok last run it didn't nobble the machine so much, but still ate into system ram and was slow and all the rest
+    - but often the slowdowns happen if you let faces run
   - and it takes ages - feels like over 10mins as the estimate keeps creeping up - 5mins left on image 5/10...
   - oh and once again it's grabbed like 10gig of system ram...
   - is ollama really freeing up it's mem?
@@ -48,7 +43,7 @@ What's left of the catch-up (how each sound's made and checked: [SOUND.md](SOUND
 
 - **Older saves kept up to date** (in `scripts/save/save_upgrades.gd`): upgrade by the save's `version` (`save_store.gd`'s VERSION has been 1 since the start, and nothing reads it) rather than by what's missing. And fill in whatever a new feature needs: a bar from before the cat still has none (`visit.gd`: "bars saved before cats have none, for now").
 - **finish up PD controls**
-  - **PD's screens (stepping in and the setup).** Both are just a list of stuff now; neither gets opened (the edit suite never, 26–28 Nov).
+  - **PD's setup & stepping in screens** Both are just a list of stuff now
     - **A better layout for both:** laid out as an edit bay and a production meeting rather than a list, the choices grouped, what's picked at a glance.
     - **More of the show's setup:** choosing more than the rung: the niece or nephew, the season's length, the content setting, perhaps the owner's kind or the bar's look (good for sandbox play, and makes testing a feature easier).
     - **Booking a guest (섭외, 특별출연):** before the night (on the step-in screen, and a new bar's setup), the PD asks someone to come: a regular they'd like back, or a made-up celebrity cameo in disguise. Their turning up is a game fact; never a real person.
@@ -63,6 +58,7 @@ What's left of the catch-up (how each sound's made and checked: [SOUND.md](SOUND
 - **My fave tropes:** I'm creating a tropey Korean game... I know some tropes I want to hear!
   - repeating words: chijeu chijeu, gogi gogi, etc
   - ye jeon-ha / ma-ma (sarcasm in a tent bar :)
+  - **Drinking too much:** past three or four bottles, someone dozes face-down on the counter (the owner drapes something over them), someone heartbroken makes the 2am call to an ex (술김에?! on TV), and one of a pair piggybacks the other home. Drunkenness played for drama, so alongside 
   - myers briggs (and other astrology ;)
   - everyone is welcome - Midnight Diner style - doesn't matter who you are what you do, everyone is welcome
   - probably all similar updates so wait until I've got a list not just a few items before asking for it
@@ -76,28 +72,30 @@ What's left of the catch-up (how each sound's made and checked: [SOUND.md](SOUND
   - **The story:** who came in with whom in the diary and "Previously on…".
     - hmm doesn't this already happen?
   - **Speaking for the right person:** in a three- or four-way chat, small models are likelier to write someone else's line, or a whole exchange: the checks that strip "Name:" and cut off second lines should know every name in the chat.
-  - **Drinking too much:** past three or four bottles, someone dozes face-down on the counter (the owner drapes something over them), someone heartbroken makes the 2am call to an ex (술김에?! on TV), and one of a pair piggybacks the other home. Drunkenness played for drama, so alongside 
-- **Tuning the seasons/ladder:** 
-  - going down the ladder nearly never happens. We want it cozy, but we already have it so you can't 'die' in the game. So we should have shows having bad runs and being able to drop down. Can use simulated runs but real testing mean leaving the GPU spinning for hours...
-
-### Presentation
-
 - **Recordings instead of made-in-code sounds** 
   - (once the made-in-code ones have settled how the sounds work, sound step 1's kit): CC0 recordings and real arrangements of the public-domain tunes (Kenney's packs, Musopen), each cue using a recording when there is one and its made-in-code sound otherwise; every file in LICENSE-ASSETS.md.
 - **Instant replay (리플레이):** a moment played again slowed and zoomed, "다시 보기" on screen, as variety shows do with a great reaction.
   - and the classic triple-mwoya moments
+**popout windows** 
+  - be able to popout chat or who's here or other info windows into their own windows you can resize
+  - let's the PD set up their control desk how they like :)
 - **Voices:** characters speak their lines, a setting choosing **off**, **babble**, **system voices** or **AI voices**; the game picks each voice from facts it owns (gender, age, mood).
   - **Babble (first):** Animal Crossing-style syllables per word, pitched and paced per character (deeper and slower for an old ajusshi, quicker when nervous), from a few CC0 sounds. No AI, runs anywhere.
   - **System voices:** Godot's built-in text-to-speech with Windows' voices: robotic, but no setup; a quick test of whether speech adds anything, and a fallback.
   - **AI voices:** a local text-to-speech service beside Ollama, on the CPU so it doesn't fight the LLM: **Kokoro** (82M, Apache-2.0, good quality) or **Piper** (fast, GPL-3.0 engine, voices with their own licences). Check first how they say Korean names and words.
-**popout windows** 
-  - be able to popout chat or who's here or other info windows into their own windows you can resize
-  - let's the PD set up their control desk how they like :)
+- **Tuning the seasons/ladder:** 
+  - going down the ladder nearly never happens. We want it cozy, but we already have it so you can't 'die' in the game. So we should have shows having bad runs and being able to drop down. Can use simulated runs but real testing mean leaving the GPU spinning for hours...
 
 
 
 ### Pretending to release it
 
+- **A store page we never make public?**
+  - can we sign up for Steam or itch.io and make a game page, and preview it
+  - then never actually publish?
+  - or maybe do for free?
+  - do stores allow GPL- & CC-based games?
+  - work out our options to start with
 - **Local AI**
   - You need a GFX card to play this game - just you need it for AI not raytracing
   - Can we include the local AI models as part of the install?
@@ -114,8 +112,3 @@ What's left of the catch-up (how each sound's made and checked: [SOUND.md](SOUND
   - **A promo video:** a 30–60 second K-drama-teaser cut: the tarp going up, customers ducking in, captions popping, a big moment, the diary, the title card; Arirang (or another of our arrangements) under it, and the game's stings.
   - **The rest:** a cover and a banner (from the title and loading art), a GIF or two, system requirements (an NVIDIA GPU with about 10GB, or offline mode), what the AI does and doesn't do (it runs on your machine; nothing's sent anywhere), credits, licences, a press kit.
   - **Being open about the AI:** the page says plainly that a local AI model writes the characters and the game was built with AI help.
-- **A store page we never make public?**
-  - can we sign up for Steam or itch.io and make a game page, and preview it
-  - then never actually publish?
-  - or maybe do for free?
-  - do stores allow GPL- & CC-based games?

@@ -1518,7 +1518,9 @@ static func music_moods_text(moods: Dictionary) -> String:
 	return " · moods: " + ", ".join(PackedStringArray(names.map(func(mood): return "%s %d" % [mood, int(moods[mood])])))
 
 
-## The opening in sound (Ambience.open_up, visit.gd _end_loading) and the show's theme: " · in sound: a new bar, 12 sounds, crew captions 2 · theme: theme (Previously on…'s title card)".
+## The opening in sound (Ambience.open_up, visit.gd _end_loading), the show's theme and the
+## music under the recap: " · in sound: a new bar, 12 sounds, crew captions 2 · theme: theme
+## (Previously on…'s title card) · music under the recap: canon (melodrama)".
 static func opening_sound_text(the_story: Dictionary) -> String:
 	var said := ""
 	var heard: Dictionary = the_story.get("opening_sounds", {}) if the_story.get("opening_sounds", {}) is Dictionary else {}
@@ -1526,6 +1528,8 @@ static func opening_sound_text(the_story: Dictionary) -> String:
 		said += " · in sound: %s, %d sounds%s, crew captions %d" % [heard.get("scene", "?"), int(heard.get("played", 0)), " (cut short)" if bool(heard.get("stopped", false)) else "", int(heard.get("captions", 0))]
 	if the_story.get("theme", []) is Array and not (the_story.get("theme", []) as Array).is_empty():
 		said += " · theme: " + ", ".join(PackedStringArray(the_story["theme"]))
+	if str(the_story.get("recap_music", "")) != "":
+		said += " · music under the recap: %s" % the_story["recap_music"]
 	return said
 
 

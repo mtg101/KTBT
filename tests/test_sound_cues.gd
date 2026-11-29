@@ -7,6 +7,9 @@ const Captions = preload("res://scripts/rules/captions.gd")
 const Plants = preload("res://scripts/rules/plants.gd")
 const NightEvents = preload("res://scripts/bar/night_events.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
+const Story = preload("res://scripts/rules/story.gd")
+const Tunes = preload("res://scripts/sound/tunes.gd")
+const RecapScreen = preload("res://scripts/ui/recap_screen.gd")
 
 
 ## Every PD card, TV caption kind and reaction names a sting that's made and mixed; every
@@ -95,3 +98,13 @@ func test_every_cue_is_logged_and_counted() -> void:
 	assert_str(lines[2]).contains("dun (a reaction)").contains("down 9dB")
 	assert_str(lines[3]).contains("pop dropped (new_face): a bigger sound's playing")
 	assert_str(lines[4]).contains("click (button X)").contains("Effects off")
+
+
+## "Previously on…": every style has music under it, a tune of the desk's, and long enough to
+## last the longest recap (three beats and the teaser) up to its title card's theme.
+func test_every_recap_style_has_music_under_it() -> void:
+	var longest := 0.9 + 3 * (RecapScreen.BEAT_SECONDS + 0.3) + RecapScreen.TEASER_SECONDS
+	for style in Story.RECAP_STYLES:
+		var tune := str(Story.RECAP_STYLES[style].get("music", ""))
+		assert_bool(Tunes.TUNES.has(tune)).override_failure_message("%s has no tune (%s)" % [style, tune]).is_true()
+		assert_float(Tunes.seconds_of(tune)).override_failure_message("%s's %s is shorter than a recap" % [style, tune]).is_greater_equal(longest - 1.0)
