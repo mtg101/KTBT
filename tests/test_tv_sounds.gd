@@ -47,3 +47,21 @@ func test_a_reaction_outranks_a_caption() -> void:
 	assert_bool(bool(said["play"])).is_true()
 	assert_array(said["cut"]).is_equal([0])
 	assert_bool(bool(SoundCues.admit("tv_bell", 0.5, [{"sound": "tv_harp", "rank": 2, "at": 0.0, "until": 2.0}], {})["play"])).is_false()
+
+
+## The PD's soundboard (sound step 1): its four are made, mixed over the captions, on the
+## Effects slider and say so on their hover; 띠용 rises as it rings (the old boing fell), and
+## the sad trombone's four notes go down, a semitone each.
+func test_the_soundboards_sounds() -> void:
+	assert_array(SoundCues.SOUNDBOARD).is_equal(["tv_caw", "ding", "boing", "tv_trombone"])
+	for sound in SoundCues.SOUNDBOARD:
+		assert_bool(Ambience.STINGS.has(sound)).override_failure_message("%s has no level" % sound).is_true()
+		assert_int(int(SoundCues.MIX[sound]["rank"])).is_greater_equal(1)
+		assert_str(", ".join(SoundList.used_by(sound))).contains("soundboard")
+	var boing := TvSounds.make("boing")
+	assert_float(Synth.pitch_of(boing, 0.6)).is_greater(Synth.pitch_of(boing, 0.1))
+	var notes: Array = TvSounds.TROMBONE
+	for k in range(1, notes.size()):
+		assert_float(float(notes[k - 1]) / float(notes[k])).is_equal_approx(pow(2.0, 1.0 / 12.0), 0.01)
+	var horn := TvSounds.make("tv_trombone")
+	assert_float(Synth.pitch_of(horn, 1.5)).is_equal_approx(164.8, 164.8 * 0.05)

@@ -7,7 +7,8 @@ What a night sounds like, and what it doesn't yet: the checklist for PLAN.md's s
 ## What's heard now
 
 - **The tent** (Sound's slider and tick box): loops faded up and down to the scene (the city's hum, drizzle, rain, wind, the odeng pot simmering, sizzling, the murmur at the counter, cicadas; snow and fog muffle the lot), and one-offs (cars and trucks on the overpass, a delivery scooter, the subway until 1am, a glass's clink, a pour, a stool's scrape, the cash tin, a meow).
-- **The show's sounds** (Effects' slider and tick box, straight to the speakers): siren, whoosh, ding, sparkle, nyang, pop (the captions); dun, sad, boing (the reactions); thunder (the stormy "Previously on…"); a soft click for every button on the bar's screen.
+- **The show's sounds** (Effects' slider and tick box, straight to the speakers): siren, whoosh, ding, sparkle, nyang, pop (the captions); dun, sad, boing (the reactions; boing remade as 띠용, a doorstop spring twanged, rising and wobbling); thunder (the stormy "Previously on…"); a soft click for every button on the bar's screen.
+- **The PD's soundboard (효과음)** (`SoundCues.SOUNDBOARD`): the crow's caw, a ding, 띠용's spring (boing) and the sad trombone (`tv_trombone`: wah, wah, wah, waaah, G3 down a semitone at a time to a long, wobbling E3), each made and in the Sound test, its hover saying it's on the soundboard; the buttons on the desk are step 2.
 - **The Sound test** (Options → Sound test…): every sound by group with a play button, what it's for and what plays it on its hover, heard at its level whatever the sliders (the start of the PD's soundboard, desk); each played logged and counted. The kit's try-outs are there too (a gayageum's pluck, a ding-dong, a gong, an "oh?", a gasp, a crow's caw, whispers, a shutter, the tarp, a phone buzzing on the counter, a jingle dry, through a phone, on a TV, across the street and in the tent), not in a night yet. **Checked by numbers:** `tools/export_sounds.gd` writes every sound as a WAV into `reports/sounds/`, and `tools/check_sounds.py` measures each (length, peak, loudness; pitch, notes on the beat, pulses, a place's band, loops with no gaps or clicks). As of 29 Nov all pass but the cicadas, whose loop swells to near silence (exempted; step 2 remakes it).
 - **Opening the bar** (`opening_sounds.gd`, the Sound slider): the tent going up under the loading screen as a scene in sound (a new bar's tarp, poles, stools, generator, bulbs, gas ring, broth, boil and neon; a reopening's shorter one), stopping when the loading screen goes, and the crew's captions' sounds (a shutter, a meow, typing). **The show's theme** (Effects): an original fanfare, brass and drums, under the series opener and "Previously on…"'s title card, and its bumper in and out of the 3am screens; outside the pecking order (never cutting a sting off), the tent and music dipping under it.
 - **Music:** Arirang now and then, on the title screen and through the night (Music's slider and tick box). **A tune over it** (`Music.over`, the tunes in `sound/tunes.gd`): the night's music fades down (Arirang paused where it was, or its quiet spell held), the tune plays and the music fades back; one at a time, a new one cutting the last short. **Songs as reactions** (the cue table's SONGS): the Can-can for the cat's theft, In the Hall of the Mountain King for the hidden-camera prank, Happy Birthday for a round on a birthday. **Every tune has a mood** (Tunes.TUNES' "mood", for the PD's desk to group its picks by): birthday, chaos, sneaky, and four more for the desk, played by nothing in a night yet but heard in the Sound test: Pachelbel's Canon (heartfelt), Holst's Mars (showdown), Saeya saeya (sad), Flight of the Bumblebee (rush). Each logged ("Music: can_can over the night (the cat's theft), Arirang paused at 41.2s, back in 12.4s") and counted (the Sound line's "music: over the night").
@@ -104,7 +105,7 @@ Every kind has a sting (`Captions.CAPTIONS`' "sound"): the six shared ones where
 | `funny` | ✅ boing | — |
 | `sweet` | ✅ a heartbeat (두근두근) | — |
 | `warm` | ✅ a warm harp's sweep | — |
-| `awkward` | ✅ the crow's caw (on the PD's soundboard too, later) | — |
+| `awkward` | ✅ the crow's caw (on the PD's soundboard too) | — |
 | `roast` | ✅ a punch's thwack | — |
 
 **The edit** (five seconds to pick a big moment's spin): 🔇 popping up, counting down and picking. Wants a ticking clock and a click (1).
@@ -166,7 +167,7 @@ What each event in `bar/night_events.gd` sounds like in the tent itself (any cap
 | Pinning a line; a write-in typed, refused or played | 🔇 | a click, a stamp (desk) |
 | The minute ratings: a bump, the night's peak | 🔇 | a rising blip for a bump, a chime at the peak (1) |
 | The ratings at 3am | 🔇 | a drumroll and the reveal (1) |
-| The ladder: up a rung, or down | 🔇 | a fanfare; a sad trombone (1) |
+| The ladder: up a rung, or down | 🔇 | a fanfare; the sad trombone (made: `tv_trombone`) |
 | The season's finale and its page | ✅ the big fanfare, with drums (the founding regulars' too) | — |
 | The Dalbam posts at 3am | 🔇 | each post's notification blip, made up (1) |
 | The viewers' comments | 🔇 | a soft tick as they scroll in (1) |

@@ -34,6 +34,7 @@ const MIX := {
 	"tv_lonely": {"rank": 1, "duck": 5.0}, "tv_cheers": {"rank": 1, "duck": 4.0}, "tv_cap": {"rank": 1, "duck": 4.0},
 	"tv_slaps": {"rank": 1, "duck": 4.0}, "tv_titanic": {"rank": 1, "duck": 4.0}, "tv_tick": {"rank": 1, "duck": 4.0},
 	"tv_dugeun": {"rank": 2, "duck": 6.0}, "tv_harp": {"rank": 2, "duck": 6.0}, "tv_caw": {"rank": 2, "duck": 8.0}, "tv_thwack": {"rank": 2, "duck": 6.0},  # (the desk's, as the click)
+	"tv_trombone": {"rank": 2, "duck": 7.0},
 	"theme": {"rank": 0, "duck": 6.0}, "bumper": {"rank": 0, "duck": 6.0},  # (music: under the stings, never cutting one off)
 }
 
@@ -74,6 +75,11 @@ const EVENTS := {
 ## (Music.over, a tune in sound/tunes.gd), the music handing back when it's done. A PD's card
 ## by "card:<card>" (its plant_played event); "when": only if what it's about says so (the
 ## round's variant). "why" is for the log.
+## The PD's soundboard (효과음, hyogwaeum: sound effects): K-TV's effects the PD can fire over
+## the moment from the mixing desk (sound step 2 puts the buttons there): the crow's caw for an
+## awkward silence, a ding, 띠용's spring, the sad trombone.
+const SOUNDBOARD := ["tv_caw", "ding", "boing", "tv_trombone"]
+
 const SONGS := {
 	"cat_stole": {"tune": "can_can", "why": "the cat's theft"},
 	"card:hidden_camera": {"tune": "mountain_king", "why": "the hidden-camera prank"},

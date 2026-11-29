@@ -172,6 +172,9 @@ const MEANINGS := {
 	"할 말 없음": "hal mal eopseum: speechless",
 	# The edit's clipart on stage (rules/clipart.gd); 비상!, 뼈 때림 and ㅋㅋㅋ are above
 	"까악 까악": "kkaak kkaak: caw… caw… (a crow over an awkward silence)",
+	# The PD's soundboard (sound/cues.gd SOUNDBOARD, the Sound test's hovers)
+	"띠용": "ttiyong: boing! (a spring twanged: surprise, or a joke landing)",
+	"효과음": "hyogwaeum: sound effects",
 	"휘잉~": "hwiing~: whoosh (the wind blowing through an awkward moment)",
 	"멘붕": "menbung: a mental meltdown (slang, from 멘탈 붕괴, mental collapse)",
 	"영혼 가출": "yeonghon gachul: the soul's run away from home (wiped out)",

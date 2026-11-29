@@ -18,6 +18,8 @@ const OpeningSounds = preload("res://scripts/sound/opening_sounds.gd")
 ## (Their levels are in Ambience.STINGS and their mix in SoundCues.MIX: the captions' rank 1, the
 ## reactions' rank 2.)
 const REACTIONS := ["tv_dugeun", "tv_harp", "tv_caw", "tv_thwack"]
+## The sad trombone's four notes (Hz): G3, F#3, F3, and the long E3.
+const TROMBONE := [196.0, 185.0, 174.6, 164.8]
 
 ## What each should measure (tools/check_sounds.py, as KitSounds.EXPECT): all short, a sting.
 const EXPECT := {
@@ -49,6 +51,9 @@ const EXPECT := {
 	"tv_harp": {"seconds": [1.2, 2.6]},
 	"tv_caw": {"seconds": [2.4, 3.4], "notes": [0.0, 0.75]},
 	"tv_thwack": {"seconds": [0.2, 0.9]},
+	# The PD's soundboard (SoundCues.SOUNDBOARD): boing remade as 띠용, and the sad trombone.
+	"boing": {"seconds": [0.6, 1.2], "rising": true},
+	"tv_trombone": {"seconds": [2.4, 3.4], "pitch": [[0.2, 196.0]], "notes": [0.0, 0.45, 0.9, 1.35]},
 }
 
 
@@ -174,4 +179,37 @@ static func make(sound: String) -> PackedFloat32Array:
 			var smack := Synth.shaped(Synth.biquad(Synth.white(Synth.seconds(0.1), rng), "band", 1200.0, 0.8), [[0.0, 1.0], [0.1, 0.0]])
 			var body := Synth.shaped(Synth.sweep(160.0, 50.0, 0.3), [[0.0, 1.0], [0.3, 0.0]])
 			return Synth.clip(Synth.add(smack, body, 0.0, 1.0), 2.0)
+		"boing":  # 띠용 (ttiyong): a doorstop spring twanged, rising and wobbling as it rings
+			var m := Synth.seconds(0.9)
+			var spring := PackedFloat32Array()
+			spring.resize(m)
+			var phase := 0.0
+			for i in m:
+				var t := float(i) / Synth.RATE
+				var wobble := 1.0 + 0.22 * exp(-t * 3.0) * sin(TAU * 17.0 * t)
+				var f := (260.0 + 420.0 * (1.0 - exp(-t * 3.5))) * wobble  # (up, and still wobbling)
+				phase += TAU * f / Synth.RATE
+				var twang := sin(phase) + 0.45 * sin(phase * 2.0) + 0.2 * sin(phase * 2.76)  # (a spring's ring: a touch metallic)
+				spring[i] = twang * minf(1.0, t / 0.004) * exp(-t * 3.2)
+			return spring
+		"tv_trombone":  # the sad trombone: wah, wah, wah, waaah, a semitone down each, the last wobbling
+			var m := Synth.seconds(2.9)
+			var horn := PackedFloat32Array()
+			horn.resize(m)
+			for k in TROMBONE.size():
+				var start := Synth.seconds(k * 0.45)
+				var hold := 0.4 if k < 3 else 1.45
+				var phase := 0.0
+				for i in range(start, mini(m, start + Synth.seconds(hold + 0.05))):
+					var t := float(i - start) / Synth.RATE
+					var vibrato := 1.0 + (0.025 * sin(TAU * 6.0 * t) * minf(1.0, t / 0.3) if k == 3 else 0.0)
+					var f := float(TROMBONE[k]) * vibrato * (1.0 - (0.03 * maxf(0.0, t - 0.9) if k == 3 else 0.0))
+					phase += TAU * f / Synth.RATE
+					var mute := clampf(t / 0.08, 0.0, 1.0) * (0.55 + 0.45 * sin(PI * minf(1.0, t / hold)))  # (the plunger mute opening: "wah")
+					var tone := 0.0
+					for h in range(1, 9):
+						tone += sin(phase * h) / h * exp(-(h - 1) * (1.4 - mute))
+					var level := minf(1.0, t / 0.02) * clampf((hold + 0.05 - t) / 0.08, 0.0, 1.0)
+					horn[i] += tone * level * mute
+			return horn
 	return PackedFloat32Array([0.0, 0.0])

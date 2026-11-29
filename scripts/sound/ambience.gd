@@ -43,7 +43,8 @@ const STINGS := {"siren": -13.0, "whoosh": -14.0, "ding": -12.0, "sparkle": -14.
 	"tv_mic": -15.0, "tv_fanfare": -13.0, "tv_handbell": -14.0, "tv_fanfare_big": -12.0, "tv_munch": -13.0,
 	"tv_coins": -14.0, "tv_claps": -13.0, "tv_owl": -13.0, "tv_lonely": -13.0, "tv_cheers": -14.0,
 	"tv_cap": -13.0, "tv_slaps": -13.0, "tv_titanic": -13.0, "tv_tick": -14.0,
-	"tv_dugeun": -11.0, "tv_harp": -12.0, "tv_caw": -12.0, "tv_thwack": -11.0}  # (the desk's card slapped down: CardSounds)  # (the show's theme and its bumper: OpeningSounds)
+	"tv_dugeun": -11.0, "tv_harp": -12.0, "tv_caw": -12.0, "tv_thwack": -11.0,
+	"tv_trombone": -14.0}  # (the desk's card slapped down: CardSounds)  # (the show's theme and its bumper: OpeningSounds)
 const FADE_PER_SECOND := 0.5  # how fast a loop moves to its new level
 const LAST_TRAIN := 24 * 60 + 60  # no subway rumbling under the street after 1am
 
@@ -770,17 +771,6 @@ static func make(sound: String) -> AudioStreamWAV:
 					var f := float(note[1]) * (1.0 - 0.02 * minf(1.0, t))  # sagging a touch
 					aww[i] += (sin(TAU * f * t) + 0.3 * sin(TAU * f * 2.0 * t)) * minf(1.0, t / 0.04) * exp(-t * 2.2)
 			return Synth.finish(aww, false)
-		"boing":  # a cartoon spring, for a laugh
-			var m := roundi(0.6 * RATE)
-			var spring := PackedFloat32Array()
-			spring.resize(m)
-			var phase := 0.0
-			for i in m:
-				var t := float(i) / RATE
-				var f := 180.0 + 220.0 * exp(-t * 6.0) * (1.0 + 0.5 * sin(TAU * 14.0 * t))
-				phase += TAU * f / RATE
-				spring[i] = (sin(phase) + 0.3 * sin(phase * 2.0)) * minf(1.0, t / 0.005) * exp(-t * 4.5)
-			return Synth.finish(spring, false)
 		"click":  # the desk's buttons: a soft tick
 			var m := roundi(0.04 * RATE)
 			var tick := PackedFloat32Array()

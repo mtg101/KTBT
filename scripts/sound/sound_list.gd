@@ -27,7 +27,7 @@ const GROUPS := [
 		["tv_bustle", "tv_cricket", "tv_bell", "tv_curious", "tv_shutter_down", "tv_piano", "tv_heartbeat", "tv_tiptoe",
 		"tv_kaching", "tv_levelup", "tv_mic", "tv_fanfare", "tv_handbell", "tv_fanfare_big", "tv_munch", "tv_coins",
 		"tv_claps", "tv_owl", "tv_lonely", "tv_cheers", "tv_cap", "tv_slaps", "tv_titanic", "tv_tick",
-		"tv_dugeun", "tv_harp", "tv_caw", "tv_thwack"]],
+		"tv_dugeun", "tv_harp", "tv_caw", "tv_thwack", "tv_trombone"]],
 	["The desk", "The PD's buttons, and a card slapped down.", "Effects", ["click", "card_slap"]],
 	["The PD's cards", "Each card's own sound in the scene as it's played (its \"sound\" in rules/plants.gd), besides its caption's sting; the sponsor's card, that sponsor's jingle.", "Ambience",
 		["card_phone", "card_text", "card_text_from", "card_regular_in", "card_rain", "card_first_snow", "card_wild_weather", "card_power_goes",
@@ -69,7 +69,7 @@ const ABOUT := {
 	"siren": "A two-tone wail: an emergency.",
 	"thunder": "A crack and a long rumble rolling away.",
 	"sad": "A soft, falling aww.",
-	"boing": "A cartoon spring, for a laugh.",
+	"boing": "띠용 (ttiyong): a doorstop spring twanged, rising and wobbling, for a laugh.",
 	"ding": "A game-show ding-dong.",
 	"sparkle": "Twinkling notes running up.",
 	"whoosh": "A swoosh across the screen.",
@@ -148,6 +148,7 @@ const ABOUT := {
 	"tv_harp": "A warm harp's sweep.",
 	"tv_caw": "An awkward silence: the crow's caw (까악 까악, kkaak kkaak).",
 	"tv_thwack": "A roast: a punch's thwack.",
+	"tv_trombone": "The sad trombone: wah, wah, wah, waaah.",
 	"arirang": "Arirang, the folk song, on a plucked string over a drone (twice through, about two minutes).",
 	"happy_birthday": "Happy Birthday (1893, in the public domain) on a toy piano over an oom-pah-pah, over the night's music: a round for a birthday.",
 	"can_can": "The Can-can (Offenbach, 1858) on brass over a galloping bass, over the night's music: the cat's theft.",
@@ -258,6 +259,8 @@ static func used_by(sound: String) -> PackedStringArray:
 			songs.append(str(Cues.SONGS[key].get("why", key)))
 	if not songs.is_empty():
 		said.append("songs as reactions: " + ", ".join(songs))
+	if Cues.SOUNDBOARD.has(sound):
+		said.append("the PD's soundboard (효과음)")
 	return said
 
 
