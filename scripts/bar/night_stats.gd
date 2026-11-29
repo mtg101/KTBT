@@ -58,8 +58,9 @@ var stings := {}
 ## Effects off, or no audio device, as in autoplay), "ducked" (the tent and music dipped under
 ## it), "cut" (a lower-ranked one cut off), "delayed" (waited for its gap), "dropped" why ->
 ## how many ("busy": a bigger one playing, "repeat", "gap", "unknown"), "silent": events with
-## no sound of their own (by kind in event_counts).
-var sound := {}
+## no sound of their own (by kind in event_counts); "music": the tunes over the night's music
+## (sound/music.gd counts: "over" tune -> times, "not_heard", "cut_short", "unknown").
+var sound := {"music": {}}
 ## The edit's clipart stuck to people on stage (rules/clipart.gd, ui/clipart_sticker.gd): each
 ## clipart -> how many captions it went on; "missing": one picked whose art wasn't there.
 var clipart := {}
@@ -1344,12 +1345,31 @@ func sound_text() -> String:
 	var silent_all := 0
 	for kind in silent:
 		silent_all += int(event_counts[kind])
-	return "Sound: cues %d (the tent %d · effects %d)%s%s · ducked %d · cut off %d · waited for a gap %d · dropped %d%s · events with no sound %d%s" % [total, tent, total - tent,
+	var said := "Sound: cues %d (the tent %d · effects %d)%s%s · ducked %d · cut off %d · waited for a gap %d · dropped %d%s · events with no sound %d%s" % [total, tent, total - tent,
 		(": " + ", ".join(PackedStringArray(by_sound.map(func(each): return "%s %d" % [each, int(played[each])])))) if total > 0 else "",
 		(" · not heard %d" % int(sound["muted"])) if int(sound.get("muted", 0)) > 0 else "",
 		int(sound.get("ducked", 0)), int(sound.get("cut", 0)), int(sound.get("delayed", 0)), dropped_all,
 		(" (%s)" % ", ".join(PackedStringArray(dropped.keys().map(func(why): return "%s %d" % [{"busy": "a bigger one playing", "repeat": "the same again", "gap": "too many at once"}.get(why, why), int(dropped[why])])))) if dropped_all > 0 else "",
 		silent_all, (" (%s)" % ", ".join(PackedStringArray(silent.slice(0, 6).map(func(kind): return "%s %d" % [kind, int(event_counts[kind])])))) if silent_all > 0 else ""] + ((" · power cuts in silence %d" % int(sound["power_cut"])) if int(sound.get("power_cut", 0)) > 0 else "")
+	return said + music_text(sound.get("music", {}))
+
+
+## The tunes over the night's music tonight (songs as reactions), "" for none: " · music: over
+## the night 2 (can_can 1, happy_birthday 1) · cut short 1 · not heard 2".
+static func music_text(music: Dictionary) -> String:
+	var over: Dictionary = music.get("over", {})
+	var total := 0
+	for tune in over:
+		total += int(over[tune])
+	if total == 0 and int(music.get("unknown", 0)) == 0:
+		return ""
+	var tunes := over.keys()
+	tunes.sort_custom(func(a, b): return int(over[a]) > int(over[b]) or (int(over[a]) == int(over[b]) and str(a) < str(b)))
+	return " · music: over the night %d%s%s%s%s" % [total,
+		(" (%s)" % ", ".join(PackedStringArray(tunes.map(func(tune): return "%s %d" % [tune, int(over[tune])])))) if total > 0 else "",
+		(" · cut short %d" % int(music["cut_short"])) if int(music.get("cut_short", 0)) > 0 else "",
+		(" · not heard %d" % int(music["not_heard"])) if int(music.get("not_heard", 0)) > 0 else "",
+		(" · no such tune %d" % int(music["unknown"])) if int(music.get("unknown", 0)) > 0 else ""]
 
 
 ## The opening in sound (Ambience.open_up, visit.gd _end_loading) and the show's theme: " · in sound: a new bar, 12 sounds, crew captions 2 · theme: theme (Previously on…'s title card)".

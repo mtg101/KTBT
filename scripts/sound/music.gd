@@ -5,12 +5,22 @@ extends Node
 ## in code like the other sounds (a placeholder until a real arrangement). It starts with the
 ## title screen and carries on from scene to scene (Game keeps it), playing, then leaving a
 ## quiet spell, so it isn't wall-to-wall music.
+##
+## A tune can come in over it (over(): songs as reactions, SoundCues.SONGS; the PD's picks
+## later): the night's music fades down and waits, paused where it was (or its quiet spell
+## held), the tune plays, and the night's music fades back up where it left off. One tune
+## over it at a time: a new one cuts the last short. Each logged ("Music: ...") and counted
+## (counts: the bar's screen hands it tonight's stats').
+
+const Tunes = preload("res://scripts/sound/tunes.gd")
+const DebugLog = preload("res://scripts/debug_log.gd")
 
 const BUS := "Music"
 const RATE := 22050
 const TEMPO := 66.0  # beats a minute, three to a bar
 const DO := 392.0  # G4: "1" in the tune
 const GAP := Vector2(20.0, 60.0)  # real seconds of quiet between plays
+const FADE_SECONDS := 0.8  # the night's music down and a tune over it up (and back)
 
 ## Arirang in numbered notation: 1 2 3 5 6 are do re mi sol la, "l5" and "l6" the low sol
 ## and la; each note with its length in beats (3/4 time, four lines of four bars).
@@ -33,6 +43,16 @@ var volume := 0.5  # the Music slider, 0 to 1
 var enabled := true  # the Music tick box
 var _player: AudioStreamPlayer
 var _wait := 0.0  # straight away the first time, as soon as it's made
+## Tonight's tunes over the night (NightStats.sound["music"]): "over" tune -> how many times,
+## "not_heard" (Music off, or no sound device, as in autoplay), "cut_short" (another came in
+## over it), "unknown" (no such tune).
+var counts: Dictionary = {}
+var over_tune := ""  # the tune over the night's music now ("" for none)
+var over_why := ""
+var _over_left := 0.0  # real seconds until it hands back
+var _mix := 0.0  # 0: the night's music; 1: the tune over it
+var _over_player: AudioStreamPlayer
+static var _made_tunes: Dictionary = {}  # each tune over the night, made once
 
 
 func _ready() -> void:
@@ -45,6 +65,9 @@ func _ready() -> void:
 	_player = AudioStreamPlayer.new()
 	_player.bus = BUS
 	add_child(_player)
+	_over_player = AudioStreamPlayer.new()
+	_over_player.bus = BUS
+	add_child(_over_player)
 	if _tune == null and _task == -1:
 		_task = WorkerThreadPool.add_task(func(): _tune = make_tune())
 
@@ -95,7 +118,10 @@ func _process(delta: float) -> void:
 		var task := _task
 		_task = -1
 		WorkerThreadPool.wait_for_task_completion(task)
-	if _player == null or _tune == null or _player.playing:
+	_fade(delta)
+	if over_tune != "" or _mix > 0.0:
+		return  # (the quiet spell's held while a tune's over the night)
+	if _player == null or _tune == null or _player.playing or _player.stream_paused:
 		return
 	_wait -= delta
 	if _wait <= 0.0:
@@ -103,6 +129,98 @@ func _process(delta: float) -> void:
 		_player.pitch_scale = [1.0, 1.0, 0.944].pick_random()  # now and then a little lower and slower
 		_player.play()
 		_wait = randf_range(GAP.x, GAP.y)
+
+
+## A tune over the night's music (Tunes.TUNES), handing back when it's done; why: what
+## brought it in, for the log. False if there's no such tune, or it's already playing.
+func over(tune_name: String, why: String = "") -> bool:
+	var for_what := (" (%s)" % why) if why != "" else ""
+	if not Tunes.TUNES.has(tune_name):
+		DebugLog.say("Music", "no such tune: %s%s" % [tune_name, for_what])
+		counts["unknown"] = int(counts.get("unknown", 0)) + 1
+		return false
+	if tune_name == over_tune:
+		DebugLog.say("Music", "%s already playing%s" % [tune_name, for_what])
+		return false
+	var cutting := over_tune
+	if cutting != "":
+		counts["cut_short"] = int(counts.get("cut_short", 0)) + 1
+	var made := tune_called(tune_name)
+	var heard := Ambience.make_sound and _over_player != null and enabled and volume > 0.0
+	var under := "over a quiet spell"
+	if _player != null and (_player.playing or _player.stream_paused) and cutting == "":
+		under = "Arirang paused at %.1fs" % _player.get_playback_position()
+	elif cutting != "":
+		under = "cutting %s short" % cutting
+	var tally: Dictionary = counts.get("over", {})
+	tally[tune_name] = int(tally.get(tune_name, 0)) + 1
+	counts["over"] = tally
+	if not heard:
+		counts["not_heard"] = int(counts.get("not_heard", 0)) + 1
+	over_tune = tune_name
+	over_why = why
+	_over_left = maxf(made.get_length() - FADE_SECONDS * 0.5, 0.5)
+	DebugLog.say("Music", "%s over the night%s, %s, back in %.1fs%s" % [tune_name, for_what, under, _over_left,
+		"" if heard else " · not heard (%s)" % ("Music off" if not enabled or volume <= 0.0 else "no sound device")])
+	if heard:
+		_over_player.stream = made
+		_over_player.volume_db = float(Tunes.TUNES[tune_name]["level"]) + linear_to_db(maxf(_mix, 0.001))
+		_over_player.play()
+	return true
+
+
+## The night's music back now (before the tune's done); why for the log.
+func back(why: String = "") -> void:
+	if over_tune == "":
+		return
+	DebugLog.say("Music", "back to the night's music after %s%s" % [over_tune, (" (%s)" % why) if why != "" else ""])
+	over_tune = ""
+	over_why = ""
+	_over_left = 0.0
+
+
+## Where the mix is next frame: towards want (1: the tune over it; 0: the night's music) over
+## FADE_SECONDS.
+static func step_mix(mix: float, want: float, delta: float) -> float:
+	return move_toward(mix, want, delta / FADE_SECONDS)
+
+
+## The crossfade, each frame: the tune over the night counting down to handing back, and the
+## two players' levels (the night's music paused while it's all the way down).
+func _fade(delta: float) -> void:
+	if over_tune != "":
+		_over_left -= delta
+		if _over_left <= 0.0:
+			back("it's done")
+	_mix = step_mix(_mix, 1.0 if over_tune != "" else 0.0, delta)
+	if _player != null:
+		_player.volume_db = linear_to_db(maxf(1.0 - _mix, 0.001))
+		if _mix >= 1.0 and _player.playing:
+			_player.stream_paused = true
+		elif _mix < 1.0 and _player.stream_paused:
+			_player.stream_paused = false
+	if _over_player != null and _over_player.playing:
+		if _mix <= 0.0 and over_tune == "":
+			_over_player.stop()
+		elif over_tune != "":
+			_over_player.volume_db = float(Tunes.TUNES[over_tune]["level"]) + linear_to_db(maxf(_mix, 0.001))
+		else:
+			_over_player.volume_db = linear_to_db(maxf(_mix, 0.001)) - 6.0
+
+
+## A night event (bar/night_events.gd): one with a song of its own (SoundCues.SONGS) brings
+## its tune in over the night's music.
+func event(kind: String, facts: Dictionary = {}, _about: Variant = null, _spot: Vector2 = Vector2.ZERO) -> void:
+	var song := SoundCues.song_for(kind, facts)
+	if not song.is_empty():
+		over(str(song["tune"]), str(song.get("why", kind)))
+
+
+## A tune over the night, made once (the Sound test and tools/export_sounds.gd ask by name).
+static func tune_called(tune_name: String) -> AudioStreamWAV:
+	if not _made_tunes.has(tune_name):
+		_made_tunes[tune_name] = Tunes.make(tune_name)
+	return _made_tunes[tune_name]
 
 
 ## The tune, made once (waiting for the worker thread if it's still being made): the Sound

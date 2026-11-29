@@ -1344,6 +1344,7 @@ func _start_night() -> void:
 	_night_lines = []
 	_stats = NightStats.new()
 	_ambience.counts = _stats.sound  # (tonight's cues counted in tonight's stats)
+	_music.counts = _stats.sound["music"]  # (and tonight's tunes over the music)
 	_zoomed_tonight = false
 	var owner_hover := (_owner_node.get_node_or_null("Hover") as PortraitHover) if is_instance_valid(_owner_node) else null
 	if owner_hover != null and owner_hover.picked_how != "":  # (their face came as the bar opened, before tonight's stats: counted in them too)
@@ -1374,6 +1375,7 @@ func _start_night() -> void:
 	_events = NightEvents.new()
 	_events.happened.connect(_stats.record_event)
 	_events.happened.connect(_ambience.event)  # (each event's sound in the tent: SoundCues.EVENTS)
+	_events.happened.connect(_music.event)  # (songs as reactions: SoundCues.SONGS)
 	_events.happened.connect(_caption_for_event)
 	_events.happened.connect(_watch_cliffhanger)
 	_events.happened.connect(_snap_for_posts)

@@ -70,6 +70,25 @@ const EVENTS := {
 	"cat_ignored": [],  # (the cat ignoring them is the joke)
 }
 
+## Songs as reactions: a night event that brings its own tune in over the night's music
+## (Music.over, a tune in sound/tunes.gd), the music handing back when it's done. A PD's card
+## by "card:<card>" (its plant_played event); "when": only if what it's about says so (the
+## round's variant). "why" is for the log.
+const SONGS := {
+	"cat_stole": {"tune": "can_can", "why": "the cat's theft"},
+	"card:hidden_camera": {"tune": "mountain_king", "why": "the hidden-camera prank"},
+	"card:round_on": {"tune": "happy_birthday", "when": "birthday", "why": "a round for a birthday"},
+}
+
+
+## A night event's song (SONGS), {} for none.
+static func song_for(kind: String, facts: Dictionary = {}) -> Dictionary:
+	var key := ("card:" + str(facts.get("card", ""))) if kind == "plant_played" else kind
+	var song: Dictionary = SONGS.get(key, {})
+	if song.has("when") and not str(facts.get("what", "")).contains(str(song["when"])):
+		return {}
+	return song
+
 
 ## A caption kind's sting.
 static func for_caption(kind: String) -> String:

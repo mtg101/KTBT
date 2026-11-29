@@ -11,6 +11,7 @@ const KitSounds = preload("res://scripts/sound/kit_sounds.gd")
 const OpeningSounds = preload("res://scripts/sound/opening_sounds.gd")
 const CardSounds = preload("res://scripts/sound/card_sounds.gd")
 const TvSounds = preload("res://scripts/sound/tv_sounds.gd")
+const Tunes = preload("res://scripts/sound/tunes.gd")
 
 ## The groups, in the Sound test's order: [title, what they are, the bus they'd play on, names].
 const GROUPS := [
@@ -38,7 +39,8 @@ const GROUPS := [
 		"crew_shutter", "crew_typing"]],
 	["The show's theme", "The show's own fanfare, the same every night: under the series opener and \"Previously on…\"'s title card; its bumper in and out of the 3am screens.", "Effects",
 		["theme", "bumper"]],
-	["Music", "Under the night, now and then (the Music slider).", "Music", ["arirang"]],
+	["Music", "Under the night, now and then; and the tunes that come in over it, handing back after (the Music slider).", "Music",
+		["arirang", "happy_birthday", "can_can", "mountain_king"]],
 	["The kit (try-outs)", "One of each of the kit's building blocks (sound/synth.gd), the start of the sounds still to come: not in a night yet.", "Effects",
 		["kit_pluck", "kit_chime", "kit_gong", "kit_oh", "kit_gasp", "kit_caw", "kit_whisper", "kit_shutter", "kit_tarp",
 		"kit_buzz", "kit_jingle", "kit_jingle_phone", "kit_jingle_tv", "kit_jingle_street", "kit_jingle_tent"]],
@@ -147,6 +149,9 @@ const ABOUT := {
 	"tv_caw": "An awkward silence: the crow's caw (까악 까악, kkaak kkaak).",
 	"tv_thwack": "A roast: a punch's thwack.",
 	"arirang": "Arirang, the folk song, on a plucked string over a drone (twice through, about two minutes).",
+	"happy_birthday": "Happy Birthday (1893, in the public domain) on a toy piano over an oom-pah-pah, over the night's music: a round for a birthday.",
+	"can_can": "The Can-can (Offenbach, 1858) on brass over a galloping bass, over the night's music: the cat's theft.",
+	"mountain_king": "In the Hall of the Mountain King (Grieg, 1875) on sneaky pizzicato, over the night's music: the hidden-camera prank.",
 	"kit_pluck": "A plucked string (Karplus-Strong): a gayageum's falling run, ringing in the tent.",
 	"kit_chime": "Bells (FM): a quiz's ding-dong, two chimes falling a third.",
 	"kit_gong": "Bells (FM), clangy and low: a gong.",
@@ -186,6 +191,8 @@ static func group_of(sound: String) -> Array:
 static func make(sound: String) -> AudioStreamWAV:
 	if sound == "arirang":
 		return Music.tune()
+	if Tunes.TUNES.has(sound):
+		return Music.tune_called(sound)
 	return Ambience.make(sound)
 
 
@@ -193,6 +200,8 @@ static func make(sound: String) -> AudioStreamWAV:
 static func level(sound: String) -> float:
 	if sound == "arirang":
 		return MUSIC_LEVEL
+	if Tunes.TUNES.has(sound):
+		return float(Tunes.TUNES[sound]["level"])
 	for table in [Ambience.LOOPS, Ambience.SOUNDS, Ambience.STINGS, KitSounds.SOUNDS, OpeningSounds.SOUNDS, CardSounds.SOUNDS]:
 		if table.has(sound):
 			return float(table[sound])
@@ -233,6 +242,12 @@ static func used_by(sound: String) -> PackedStringArray:
 				events.append(event)
 	if not events.is_empty():
 		said.append("night events: " + ", ".join(events))
+	var songs := PackedStringArray()
+	for key in Cues.SONGS:
+		if str(Cues.SONGS[key]["tune"]) == sound:
+			songs.append(str(Cues.SONGS[key].get("why", key)))
+	if not songs.is_empty():
+		said.append("songs as reactions: " + ", ".join(songs))
 	return said
 
 
@@ -252,7 +267,7 @@ static func about(sound: String) -> String:
 ## own (KitSounds.EXPECT); every loop joins up with no gap; everything is heard and not
 ## clipped.
 static func expect(sound: String) -> Dictionary:
-	var wanted: Dictionary = KitSounds.EXPECT.get(sound, OpeningSounds.EXPECT.get(sound, CardSounds.EXPECT.get(sound, TvSounds.EXPECT.get(sound, {})))).duplicate(true)
+	var wanted: Dictionary = KitSounds.EXPECT.get(sound, OpeningSounds.EXPECT.get(sound, CardSounds.EXPECT.get(sound, TvSounds.EXPECT.get(sound, Tunes.EXPECT.get(sound, {}))))).duplicate(true)
 	if is_loop(sound):
 		wanted["loop"] = true
 		wanted["no_gaps"] = not ["murmur", "cicadas"].has(sound)  # (talk has its pauses; the cicadas' song swells and dies away)

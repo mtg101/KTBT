@@ -3,6 +3,7 @@ extends GdUnitTestSuite
 ## scripts/ui/sound_test.gd (Options → Sound test): nothing made goes unlisted, each says
 ## what it is and what plays it, and each sound played from the test is logged and counted.
 
+const Tunes = preload("res://scripts/sound/tunes.gd")
 const SoundList = preload("res://scripts/sound/sound_list.gd")
 const SoundTest = preload("res://scripts/ui/sound_test.gd")
 const KitSounds = preload("res://scripts/sound/kit_sounds.gd")
@@ -16,6 +17,7 @@ const DebugLog = preload("res://scripts/debug_log.gd")
 ## name alone; the hover says what plays it in a night (from the cue table).
 func test_every_sound_is_listed_once_and_made_by_name() -> void:
 	var made := ["arirang"]
+	made.append_array(Tunes.TUNES.keys())  # (the tunes over the night: sound/tunes.gd)
 	for table in [Ambience.LOOPS, Ambience.SOUNDS, Ambience.STINGS, KitSounds.SOUNDS, OpeningSounds.SOUNDS, CardSounds.SOUNDS]:
 		made.append_array(table.keys())
 	var listed := SoundList.all()
