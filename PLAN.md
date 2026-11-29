@@ -9,20 +9,17 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 **The focus: the PD's mixing desk** (29 Nov). Steps 1 to 3 are the shortest road to it; the rest of the sound catch-up waits until after.
 
 - **How sounds are made:** working from [SOUND.md](SOUND.md)'s checklist (what's silent or borrows a sting, and the sound each wants, by step). How: each sound a recipe of the kit (`sound/synth.gd`) in its own file (`opening_sounds.gd`, `card_sounds.gd`, `tv_sounds.gd`...), listed in `sound/sound_list.gd`, mixed in the cue table (`sound/cues.gd`: a new card, caption, reaction or night event can't come in without a sound), and checked by its numbers (`tools/export_sounds.gd`, then `tools/check_sounds.py`: Claude can't hear the VM). No listening rounds (29 Nov): you flag any that sound wrong while playing. Still made in code; recordings later (Future ideas). Every step: tests, stats, every sound logged, docs, any Hangul on screen explained on hover.
-  1. **Enough music to pick from** (the start of varying the music): there's Arirang under the night and three songs as reactions (Happy Birthday, the Can-can, the Mountain King: `sound/tunes.gd`, played with `Music.over`). Each tune gets a `mood` in TUNES (the desk groups its picks by it; the three already there tagged too: birthday, chaos, sneaky), and ten new moods, a public-domain tune for each, arranged in code (in batches, a few tunes a chat):
-     - **sad:** Saeya saeya (folk lament), for a confession
+  1. **Enough music to pick from:** six more moods, a public-domain tune for each, arranged in code in `sound/tunes.gd` with its `mood` (a few a chat):
      - **warm:** Doraji taryeong (folk), a cosy moment, a regular back
      - **late night:** Chopin's Nocturne Op. 9 No. 2, the 2am lull
-     - **rush:** Flight of the Bumblebee (Rimsky-Korsakov), the cat's theft, a kitchen panic
      - **bright:** Spring from Vivaldi's Four Seasons, a pair hitting it off
      - **tense:** Danse macabre (Saint-Saëns), a standoff, a secret about to come out
-     - **heartfelt:** Pachelbel's Canon in D, a reunion, a proposal, the tearful bit
-     - **showdown:** Mars from Holst's The Planets (1914–16; public domain in the UK and EU since 2005, published 1921), the bill fight, a rival walking in
      - **triumphant:** the William Tell overture's finale (Rossini), a win, the ratings' peak
      - **lullaby:** Brahms' Lullaby, someone dozing face-down on the counter
+     - Each new one listed in LICENSE-ASSETS.md. Keep an eye on how long each takes to make (logged, "Tunes: made …"): the Canon takes about 3s in the VM, on the main thread.
   2. **The soundboard's missing sounds:** the sad trombone (also wanted by the ladder, later), and boing remade as the 띠용 spring. The crow's 까악, the ding and the old boing are already there.
   3. **The PD at the mixing desk:**
-    - **Picking the music (BGM 선곡):** the music under a moment chosen from the desk (sad piano under a confession, a comic tune under the cat's theft).
+    - **Picking the music (BGM 선곡):** the music under a moment chosen from the desk (sad piano under a confession, a comic tune under the cat's theft), its picks grouped by mood (`Tunes.moods()`, `Tunes.by_mood()`). Make the desk's tunes ahead, on the worker thread as Arirang is (`Music._task`), not when first picked: made on the spot, a long one freezes the night for seconds.
     - **The soundboard (효과음):** a few buttons on the desk for K-TV's effects (a crow's 까악 for an awkward silence, a ding, a boing, a sad trombone), over the moment, the counter now and then noticing.
 
 **After the desk** (the rest of the catch-up, in this order):

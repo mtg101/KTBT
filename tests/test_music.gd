@@ -23,11 +23,11 @@ func test_every_song_is_a_tune_that_is_made() -> void:
 			assert_bool(Plants.CARDS.has(str(key).trim_prefix("card:"))).override_failure_message("%s isn't a PD card" % key).is_true()
 		else:
 			assert_bool(NightEvents.KINDS.has(key)).override_failure_message("%s isn't a night event" % key).is_true()
-	var lengths := {"happy_birthday": Tunes.beats(Tunes.BIRTHDAY) * 60.0 / Tunes.BIRTHDAY_TEMPO,
-		"can_can": Tunes.beats(Tunes.CANCAN) * 60.0 / Tunes.CANCAN_TEMPO,
-		"mountain_king": Tunes.beats(Tunes.MOUNTAIN) * 60.0 * (1.0 / Tunes.MOUNTAIN_TEMPO + 1.0 / Tunes.MOUNTAIN_AGAIN_TEMPO)}
-	assert_array(lengths.keys()).contains_exactly_in_any_order(Tunes.TUNES.keys())
+	var songs := SoundCues.SONGS.values().map(func(song): return str(song["tune"]))
+	var year := RegEx.create_from_string("1[6-9][0-9][0-9]")
 	for tune in Tunes.TUNES:
+		var lengths := {tune: Tunes.seconds_of(str(tune))}
+		assert_float(float(lengths[tune])).override_failure_message("%s has no length in Tunes.seconds_of" % tune).is_greater(5.0)
 		var made := Music.tune_called(str(tune))
 		assert_object(made).override_failure_message("%s isn't made" % tune).is_not_null()
 		var secs := made.get_length()
@@ -35,9 +35,55 @@ func test_every_song_is_a_tune_that_is_made() -> void:
 		var wanted: Array = Tunes.EXPECT[tune]["seconds"]
 		assert_float(secs).is_between(float(wanted[0]), float(wanted[1]))
 		assert_bool(SoundList.all().has(tune)).override_failure_message("%s isn't in the Sound test's list" % tune).is_true()
-		assert_str(SoundList.about(str(tune))).contains("songs as reactions")
-		assert_str(str(Tunes.TUNES[tune]["about"])).contains("18")  # (written in the 1800s)
+		if songs.has(tune):
+			assert_str(SoundList.about(str(tune))).contains("songs as reactions")
+		assert_str(SoundList.about(str(tune))).contains("Its mood: %s." % Tunes.TUNES[tune]["mood"])
+		assert_object(year.search(str(Tunes.TUNES[tune]["about"]))).override_failure_message("%s's about doesn't say when it was written" % tune).is_not_null()  # (and so that it's in the public domain)
+		assert_int(int(year.search(str(Tunes.TUNES[tune]["about"])).get_string())).override_failure_message("%s is too new to be in the public domain" % tune).is_less_equal(1929)
 	assert_object(Tunes.make("nope")).is_null()
+	assert_float(Tunes.seconds_of("nope")).is_equal(0.0)
+
+
+## Every tune has a mood; the moods listed once each, sorted, and every tune found by its own.
+## The desk's first batch of music: heartfelt, showdown, sad and rush.
+func test_every_tune_has_a_mood() -> void:
+	var moods := Tunes.moods()
+	for tune in Tunes.TUNES:
+		var mood := str(Tunes.TUNES[tune].get("mood", ""))
+		assert_str(mood).override_failure_message("%s has no mood" % tune).is_not_empty()
+		assert_bool(moods.has(mood)).is_true()
+		assert_bool(Tunes.by_mood(mood).has(tune)).is_true()
+	var sorted := moods.duplicate()
+	sorted.sort()
+	assert_array(moods).is_equal(sorted)
+	for mood in ["birthday", "chaos", "sneaky", "heartfelt", "showdown", "sad", "rush"]:
+		assert_bool(moods.has(mood)).override_failure_message("no %s tune" % mood).is_true()
+	assert_array(Tunes.by_mood("heartfelt")).is_equal(["canon"])
+	assert_array(Tunes.by_mood("nope")).is_empty()
+
+
+## Each new tune's notes are the tune's: the Canon's first violin starts on F#5 over a D bass
+## and its second violin plays the first's half notes a cycle behind; Mars is in fives on G;
+## Saeya saeya starts on G and ends on D, on its three notes (the third line a fifth up);
+## the Bumblebee falls from E6 and its theme buzzes round E.
+func test_the_new_tunes_are_their_tunes() -> void:
+	assert_str(str(Tunes.CANON_FIRST[0][0])).is_equal("F#5")
+	assert_str(str(Tunes.CANON_BASS[0])).is_equal("D3")
+	assert_int(Tunes.CANON_BASS.size()).is_equal(Tunes.CANON_CHORDS.size())
+	assert_float(Tunes.beats(Tunes.CANON_FIRST)).is_equal(Tunes.beats(Tunes.CANON_QUARTERS))  # (one cycle each)
+	var rhythm := 0.0
+	for each in Tunes.MARS_RHYTHM:
+		rhythm += float(each)
+	assert_float(rhythm).is_equal_approx(5.0, 0.001)
+	assert_float(Tunes.beats(Tunes.MARS_BRASS)).is_equal_approx(5.0 * Tunes.MARS_BARS + 3.0, 0.001)
+	assert_str(str(Tunes.SAEYA[0][0])).is_equal("G4")
+	assert_str(str(Tunes.SAEYA[Tunes.SAEYA.size() - 1][0])).is_equal("D4")
+	for each in Tunes.SAEYA:
+		assert_bool(["D4", "G4", "A4", "D5", "E5"].has(str(each[0]))).override_failure_message("%s isn't one of Saeya saeya's notes" % each[0]).is_true()
+	assert_float(fmod(Tunes.beats(Tunes.SAEYA), 3.0)).is_equal(0.0)  # (whole bars of three)
+	assert_str(str(Tunes.BEE_FALL[0])).is_equal("E6")
+	assert_str(str(Tunes.BEE_THEME[0])).is_equal("E5")
+	assert_int(Tunes.BEE_THEME.size()).is_equal(Tunes.BEE_THEME_UP.size())
 
 
 ## Songs as reactions: the cat's theft brings the Can-can, the hidden camera the Mountain
@@ -100,10 +146,12 @@ func test_a_tune_comes_in_over_the_night_and_hands_back() -> void:
 	assert_int(int(counts["over"]["happy_birthday"])).is_equal(1)
 	assert_int(int(counts["cut_short"])).is_equal(1)
 	assert_int(int(counts["unknown"])).is_equal(1)
+	assert_int(int(counts["moods"]["chaos"])).is_equal(2)
+	assert_int(int(counts["moods"]["birthday"])).is_equal(1)
 	assert_int(int(counts["not_heard"])).is_equal(3)
 	var log_text := "\n".join(PackedStringArray(lines))
 	assert_int(lines.size()).override_failure_message("the log: %s" % log_text).is_equal(7)
-	assert_str(lines[0]).contains("can_can over the night (the cat's theft), over a quiet spell, back in").contains("not heard (no sound device)")
+	assert_str(lines[0]).contains("can_can over the night (the cat's theft), over a quiet spell, back in").contains(", mood chaos").contains("not heard (no sound device)")
 	assert_str(lines[1]).contains("can_can already playing (again)")
 	assert_str(lines[2]).contains("no such tune: nope (a typo)")
 	assert_str(lines[3]).contains("happy_birthday over the night (a round for a birthday), cutting can_can short")
@@ -117,6 +165,8 @@ func test_a_tune_comes_in_over_the_night_and_hands_back() -> void:
 func test_the_night_stats_say_what_came_in_over_the_music() -> void:
 	assert_str(NightStats.music_text({})).is_equal("")
 	assert_str(NightStats.music_text({"over": {"can_can": 1, "happy_birthday": 2}, "cut_short": 1, "not_heard": 3})).is_equal(" · music: over the night 3 (happy_birthday 2, can_can 1) · cut short 1 · not heard 3")
+	assert_str(NightStats.music_text({"over": {"canon": 1, "mars": 1}, "moods": {"heartfelt": 1, "showdown": 1}})).is_equal(" · music: over the night 2 (canon 1, mars 1) · moods: heartfelt 1, showdown 1")
+	assert_str(NightStats.music_moods_text({})).is_equal("")
 	var stats := NightStats.new()
 	stats.sound["music"] = {"over": {"mountain_king": 1}}
 	assert_str(stats.sound_text()).ends_with(" · music: over the night 1 (mountain_king 1)")

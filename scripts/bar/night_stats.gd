@@ -59,7 +59,8 @@ var stings := {}
 ## it), "cut" (a lower-ranked one cut off), "delayed" (waited for its gap), "dropped" why ->
 ## how many ("busy": a bigger one playing, "repeat", "gap", "unknown"), "silent": events with
 ## no sound of their own (by kind in event_counts); "music": the tunes over the night's music
-## (sound/music.gd counts: "over" tune -> times, "not_heard", "cut_short", "unknown").
+## (sound/music.gd counts: "over" tune -> times, "moods" mood -> times, "not_heard",
+## "cut_short", "unknown").
 var sound := {"music": {}}
 ## The edit's clipart stuck to people on stage (rules/clipart.gd, ui/clipart_sticker.gd): each
 ## clipart -> how many captions it went on; "missing": one picked whose art wasn't there.
@@ -1369,7 +1370,16 @@ static func music_text(music: Dictionary) -> String:
 		(" (%s)" % ", ".join(PackedStringArray(tunes.map(func(tune): return "%s %d" % [tune, int(over[tune])])))) if total > 0 else "",
 		(" · cut short %d" % int(music["cut_short"])) if int(music.get("cut_short", 0)) > 0 else "",
 		(" · not heard %d" % int(music["not_heard"])) if int(music.get("not_heard", 0)) > 0 else "",
-		(" · no such tune %d" % int(music["unknown"])) if int(music.get("unknown", 0)) > 0 else ""]
+		(" · no such tune %d" % int(music["unknown"])) if int(music.get("unknown", 0)) > 0 else ""] + music_moods_text(music.get("moods", {}))
+
+
+## The tunes' moods tonight, the most first: " · moods: chaos 2, birthday 1" ("" for none).
+static func music_moods_text(moods: Dictionary) -> String:
+	if moods.is_empty():
+		return ""
+	var names := moods.keys()
+	names.sort_custom(func(a, b): return int(moods[a]) > int(moods[b]) or (int(moods[a]) == int(moods[b]) and str(a) < str(b)))
+	return " · moods: " + ", ".join(PackedStringArray(names.map(func(mood): return "%s %d" % [mood, int(moods[mood])])))
 
 
 ## The opening in sound (Ambience.open_up, visit.gd _end_loading) and the show's theme: " · in sound: a new bar, 12 sounds, crew captions 2 · theme: theme (Previously on…'s title card)".

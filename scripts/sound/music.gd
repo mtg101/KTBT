@@ -155,12 +155,16 @@ func over(tune_name: String, why: String = "") -> bool:
 	var tally: Dictionary = counts.get("over", {})
 	tally[tune_name] = int(tally.get(tune_name, 0)) + 1
 	counts["over"] = tally
+	var mood := str(Tunes.TUNES[tune_name]["mood"])
+	var by_mood: Dictionary = counts.get("moods", {})
+	by_mood[mood] = int(by_mood.get(mood, 0)) + 1
+	counts["moods"] = by_mood
 	if not heard:
 		counts["not_heard"] = int(counts.get("not_heard", 0)) + 1
 	over_tune = tune_name
 	over_why = why
 	_over_left = maxf(made.get_length() - FADE_SECONDS * 0.5, 0.5)
-	DebugLog.say("Music", "%s over the night%s, %s, back in %.1fs%s" % [tune_name, for_what, under, _over_left,
+	DebugLog.say("Music", "%s over the night%s, %s, back in %.1fs, mood %s%s" % [tune_name, for_what, under, _over_left, mood,
 		"" if heard else " · not heard (%s)" % ("Music off" if not enabled or volume <= 0.0 else "no sound device")])
 	if heard:
 		_over_player.stream = made
@@ -219,7 +223,10 @@ func event(kind: String, facts: Dictionary = {}, _about: Variant = null, _spot: 
 ## A tune over the night, made once (the Sound test and tools/export_sounds.gd ask by name).
 static func tune_called(tune_name: String) -> AudioStreamWAV:
 	if not _made_tunes.has(tune_name):
+		var started := Time.get_ticks_msec()
 		_made_tunes[tune_name] = Tunes.make(tune_name)
+		if _made_tunes[tune_name] != null:
+			DebugLog.say("Tunes", "made %s (%.1fs long) in %.2fs" % [tune_name, (_made_tunes[tune_name] as AudioStreamWAV).get_length(), (Time.get_ticks_msec() - started) / 1000.0])
 	return _made_tunes[tune_name]
 
 

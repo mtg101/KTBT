@@ -40,7 +40,7 @@ const GROUPS := [
 	["The show's theme", "The show's own fanfare, the same every night: under the series opener and \"Previously on…\"'s title card; its bumper in and out of the 3am screens.", "Effects",
 		["theme", "bumper"]],
 	["Music", "Under the night, now and then; and the tunes that come in over it, handing back after (the Music slider).", "Music",
-		["arirang", "happy_birthday", "can_can", "mountain_king"]],
+		["arirang", "happy_birthday", "can_can", "mountain_king", "canon", "mars", "saeya_saeya", "bumblebee"]],
 	["The kit (try-outs)", "One of each of the kit's building blocks (sound/synth.gd), the start of the sounds still to come: not in a night yet.", "Effects",
 		["kit_pluck", "kit_chime", "kit_gong", "kit_oh", "kit_gasp", "kit_caw", "kit_whisper", "kit_shutter", "kit_tarp",
 		"kit_buzz", "kit_jingle", "kit_jingle_phone", "kit_jingle_tv", "kit_jingle_street", "kit_jingle_tent"]],
@@ -152,6 +152,10 @@ const ABOUT := {
 	"happy_birthday": "Happy Birthday (1893, in the public domain) on a toy piano over an oom-pah-pah, over the night's music: a round for a birthday.",
 	"can_can": "The Can-can (Offenbach, 1858) on brass over a galloping bass, over the night's music: the cat's theft.",
 	"mountain_king": "In the Hall of the Mountain King (Grieg, 1875) on sneaky pizzicato, over the night's music: the hidden-camera prank.",
+	"canon": "Pachelbel's Canon in D (about 1680 to 1706) on strings, a second violin following the first as a round: for the PD's desk, coming next.",
+	"mars": "Mars, the Bringer of War (Holst's The Planets, 1914 to 1916), five-beat drumming under building brass: for the PD's desk, coming next.",
+	"saeya_saeya": "Saeya saeya, the Blue Bird folk song (1894), on a bamboo flute over a plucked zither: for the PD's desk, coming next.",
+	"bumblebee": "Flight of the Bumblebee (Rimsky-Korsakov, 1900), buzzing sixteenths on a fiddle: for the PD's desk, coming next.",
 	"kit_pluck": "A plucked string (Karplus-Strong): a gayageum's falling run, ringing in the tent.",
 	"kit_chime": "Bells (FM): a quiz's ding-dong, two chimes falling a third.",
 	"kit_gong": "Bells (FM), clangy and low: a gong.",
@@ -257,6 +261,8 @@ static func about(sound: String) -> String:
 	var users := used_by(sound)
 	if not users.is_empty():
 		lines.append("Heard for " + "; ".join(users) + ".")
+	if Tunes.TUNES.has(sound):
+		lines.append("Its mood: %s." % Tunes.TUNES[sound]["mood"])
 	var group := group_of(sound)
 	if not group.is_empty():
 		lines.append("%s (%s slider, %.0fdB%s)." % [group[0], group[2], level(sound), ", a loop" if is_loop(sound) else ""])

@@ -15,7 +15,12 @@ same licence**.
 
 The placeholder sounds and the Arirang arrangement are made in code (`scripts/sound/ambience.gd`,
 `scripts/sound/music.gd`) and are original to this project. Arirang itself is a traditional Korean
-folk song in the public domain.
+folk song in the public domain. The tunes that come in over the night's music
+(`scripts/sound/tunes.gd`) are arranged in code here too, each from a composition in the public
+domain: Happy Birthday (1893), the Can-can (Offenbach, 1858), In the Hall of the Mountain King
+(Grieg, 1875), Pachelbel's Canon (about 1680 to 1706), Mars from The Planets (Holst, 1914 to 1916;
+Holst died in 1934), Saeya saeya (a Korean folk song, 1894) and Flight of the Bumblebee
+(Rimsky-Korsakov, 1900). No recording or published arrangement is used.
 
 ## Fonts (`fonts/`)
 
