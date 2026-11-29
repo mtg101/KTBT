@@ -29,6 +29,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Future ideas and improvements
 
+
 ### Richer play
 
 - **Older saves kept up to date** (in `scripts/save/save_upgrades.gd`): upgrade by the save's `version` (`save_store.gd`'s VERSION has been 1 since the start, and nothing reads it) rather than by what's missing. And fill in whatever a new feature needs: a bar from before the cat still has none (`visit.gd`: "bars saved before cats have none, for now").

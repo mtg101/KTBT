@@ -11,6 +11,7 @@ const Glossary = preload("res://scripts/rules/glossary.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const Menu = preload("res://scripts/rules/menu.gd")
 const Captions = preload("res://scripts/rules/captions.gd")
+const PortraitMaker = preload("res://scripts/ai/portrait_maker.gd")
 const TonightSoFar = preload("res://scripts/rules/tonight_so_far.gd")
 
 ## Where the logs go: "" for the default (the project's logs/stats/ when playing from the
@@ -1388,7 +1389,13 @@ static func comfy_text(faces: Dictionary, rounds: String = "") -> String:
 	if start != "":
 		comfy = comfy.replace(" · ComfyUI started", " · ComfyUI started" + start)
 	if faces.has("switches") and comfy.begins_with(" · ComfyUI started"):  # (its memory switches: portrait_maker.gd MEMORY_SWITCHES)
-		comfy += " (memory switches %s)" % ("on" if str(faces["switches"]) == "on" else "REFUSED: started without them")
+		comfy += " (memory switches %s)" % ("on" if str(faces["switches"]) == "on" else ("some REFUSED: " + str(faces.get("refused", "?"))) if str(faces["switches"]) == "some" else "REFUSED: started without them")
+	if faces.has("te_mb"):  # (what ComfyUI's log says it loaded: portrait_maker.gd loaded_models; full size is the 8-bit switch ignored, 29 Nov)
+		comfy += " · text encoder %.1f GB%s" % [int(faces["te_mb"]) / 1024.0, " (FULL SIZE)" if int(faces["te_mb"]) > PortraitMaker.TEXT_ENCODER_MAX_MB else ""]
+	if bool(faces.get("dynamic", false)):
+		comfy += " · its DYNAMIC VRAM loader ON"
+	if faces.has("gpu_low_gb"):  # (the least free on the GPU while making: under GPU_LOW_GB spills into the PC's RAM)
+		comfy += " · GPU lowest free %.1f GB%s" % [float(faces["gpu_low_gb"]), " (SPILLING into the PC's RAM)" if float(faces["gpu_low_gb"]) < PortraitMaker.GPU_LOW_GB else ""]
 	if faces.has("ollama_gone"):  # (Ollama asked to let go of the GPU first: ai.gd let_go)
 		comfy += " · Ollama %s" % (("let go in %.1fs" % (int(faces.get("ollama_ms", 0)) / 1000.0)) if bool(faces["ollama_gone"]) else "STILL LOADED after %.0fs" % (int(faces.get("ollama_ms", 0)) / 1000.0))
 	if bool(faces.get("early", false)):  # (started while the bar was made: portrait_maker.gd launch)

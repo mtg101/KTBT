@@ -200,7 +200,7 @@ function StartComfy {
 		$logs = Join-Path $Root 'logs'
 		if (-not (Test-Path $logs)) { New-Item -ItemType Directory -Path $logs | Out-Null }
 		$python = Join-Path $folder 'python_embeded\python.exe'
-		$comfyArgs = @('-s', 'ComfyUI\main.py', '--windows-standalone-build', '--disable-auto-launch')
+		$comfyArgs = @('-s', 'ComfyUI\main.py', '--windows-standalone-build', '--disable-auto-launch', '--disable-dynamic-vram', '--fp8_e4m3fn-text-enc', '--disable-pinned-memory', '--reserve-vram', '1.5')  # (as portrait_maker.gd MEMORY_SWITCHES: so the faces fit on a 12 GB card)
 		Start-Process -FilePath $python -ArgumentList $comfyArgs -WorkingDirectory $folder -WindowStyle Hidden `
 			-RedirectStandardOutput (Join-Path $logs 'comfyui.log') -RedirectStandardError (Join-Path $logs 'comfyui_errors.log') | Out-Null
 		Note 'started ComfyUI'

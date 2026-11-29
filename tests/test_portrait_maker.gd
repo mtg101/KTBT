@@ -322,13 +322,16 @@ func test_a_picture_given_up_on_is_found_in_comfyuis_queue_and_the_gpu_noted() -
 	assert_str(NightStats.comfy_text({"made": 2, "failed": 1, "cancelled": 1})).contains("(1 given up on)")
 
 
-## ComfyUI's started with its memory switches (the text encoder at 8 bits, no RAM pinned: so a
-## 12 GB card holds it all, 29 Nov); a version that doesn't know them says so in its error log,
-## read here (it's started again without them); the night stats say which, and whether Ollama
-## really let go of the GPU first.
+## ComfyUI's started with its memory switches (its dynamic VRAM loader off so the text encoder's
+## kept at 8 bits, no RAM pinned, 1.5 GB kept back: so a 12 GB card holds it all, 29 Nov); a
+## version that doesn't know some says so in its error log, read here (it's started again without
+## just those); the night stats say which, and whether Ollama really let go of the GPU first.
 func test_comfyui_starts_with_its_memory_switches() -> void:
 	var line := PortraitMaker.start_line("C:/ComfyUI", "C:/KTBT/logs/", PortraitMaker.MEMORY_SWITCHES)
-	assert_str(line).contains("main.py --windows-standalone-build --disable-auto-launch --fp8_e4m3fn-text-enc --disable-pinned-memory > ")
+	assert_str(line).contains("main.py --windows-standalone-build --disable-auto-launch --disable-dynamic-vram --fp8_e4m3fn-text-enc --disable-pinned-memory --reserve-vram 1.5 > ")
+	assert_array(PortraitMaker.kept_switches(PortraitMaker.MEMORY_SWITCHES, "--disable-dynamic-vram")).is_equal(["--fp8_e4m3fn-text-enc", "--disable-pinned-memory", "--reserve-vram", "1.5"])
+	assert_array(PortraitMaker.kept_switches(PortraitMaker.MEMORY_SWITCHES, "--reserve-vram 1.5")).is_equal(["--disable-dynamic-vram", "--fp8_e4m3fn-text-enc", "--disable-pinned-memory"])
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "switches": "some", "refused": "--disable-dynamic-vram"})).contains("(memory switches some REFUSED: --disable-dynamic-vram)")
 	assert_str(line).contains("\"C:\\ComfyUI\\python_embeded\\python.exe\"").contains("C:\\KTBT\\logs\\comfyui_errors.log")
 	assert_str(PortraitMaker.start_line("C:/ComfyUI", "C:/KTBT/logs/", [])).contains("--disable-auto-launch > ")
 	assert_str(PortraitMaker.refused_switches("usage: main.py [-h]\nmain.py: error: unrecognized arguments: --disable-pinned-memory\n")).is_equal("--disable-pinned-memory")
@@ -337,3 +340,24 @@ func test_comfyui_starts_with_its_memory_switches() -> void:
 	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "switches": "refused"})).contains("(memory switches REFUSED: started without them)")
 	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "ollama_gone": true, "ollama_ms": 1500})).contains(" · Ollama let go in 1.5s")
 	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "ollama_gone": false, "ollama_ms": 10200})).contains(" · Ollama STILL LOADED after 10s")
+
+
+## After closing, the notes say what ComfyUI's log says it put on the GPU, and flag a text
+## encoder at full size or its dynamic loader on (29 Nov: 7.7 GB, the 8-bit switch ignored, the
+## PC crawling); the lowest free on the GPU while making is in the night stats, flagged under 1 GB.
+func test_comfyui_log_says_what_it_loaded() -> void:
+	var dynamic := "DynamicVRAM support detected and enabled\r\n[INFO] Model Flux2TEModel_ prepared for dynamic VRAM loading. 7671MB Staged. 0 patches attached.\n[INFO] Model Flux2 prepared for dynamic VRAM loading. 3882MB Staged.\n[INFO] Model AutoencoderKL prepared for dynamic VRAM loading. 160MB Staged.\n"
+	var loaded := PortraitMaker.loaded_models(dynamic)
+	assert_dict(loaded["models"]).is_equal({"Flux2TEModel_": 7671, "Flux2": 3882, "AutoencoderKL": 160})
+	assert_int(PortraitMaker.text_encoder_mb(loaded)).is_equal(7671)
+	assert_str(PortraitMaker.loaded_text(loaded)).contains("Flux2TEModel_ 7671 MB, Flux2 3882 MB").contains("dynamic VRAM loader ON").contains("TEXT ENCODER AT FULL SIZE")
+	var estimated := "Requested to load Flux2TEModel_\nloaded completely; 9531.67 MB usable, 3836.46 MB loaded, full load: True\nRequested to load Flux2\nloaded partially; 5000.00 MB usable, 3500.10 MB loaded, 382.00 MB offloaded\n"
+	loaded = PortraitMaker.loaded_models(estimated)
+	assert_dict(loaded["models"]).is_equal({"Flux2TEModel_": 3836, "Flux2": 3500})
+	assert_str(PortraitMaker.loaded_text(loaded)).not_contains("FULL SIZE").not_contains("dynamic").contains("some only partly on the GPU")
+	assert_str(PortraitMaker.loaded_text(PortraitMaker.loaded_models("nothing here"))).is_empty()
+	assert_float(PortraitMaker.gpu_free_gb({"devices": [{"vram_free": 1024 * 1024 * 1024 * 2}]})).is_equal_approx(2.0, 0.01)
+	assert_float(PortraitMaker.gpu_free_gb({})).is_equal(-1.0)
+	var stats := NightStats.comfy_text({"started": true, "stopped": true, "te_mb": 7671, "dynamic": true, "gpu_low_gb": 0.3})
+	assert_str(stats).contains(" · text encoder 7.5 GB (FULL SIZE)").contains(" · its DYNAMIC VRAM loader ON").contains(" · GPU lowest free 0.3 GB (SPILLING into the PC's RAM)")
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "te_mb": 3836, "gpu_low_gb": 2.4})).contains(" · text encoder 3.7 GB · GPU lowest free 2.4 GB").not_contains("FULL").not_contains("SPILLING")

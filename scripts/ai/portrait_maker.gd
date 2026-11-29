@@ -29,9 +29,17 @@ const START_SECONDS := 90  # ComfyUI takes 10 to 30 seconds to start
 ## ComfyUI's start-up switches so it fits beside everything else on a 12 GB card (29 Nov: the
 ## text encoder at full size, 7.7 GB, and the image model, 3.9 GB, filled it, so every mood's new
 ## prompt swapped them in and out: 7 to 71s a picture, three given up on; and it pinned 19.6 GB
-## of the PC's RAM): the text encoder kept at 8 bits (about 3.9 GB), and no RAM pinned. One its
-## version doesn't know stops it at once ("unrecognized arguments"): started again without them.
-const MEMORY_SWITCHES := ["--fp8_e4m3fn-text-enc", "--disable-pinned-memory"]
+## of the PC's RAM): the text encoder kept at 8 bits (about 3.9 GB), and no RAM pinned. Since
+## ComfyUI 0.45's "dynamic VRAM" loader (on by default) the 8-bit switch is ignored (29 Nov: the
+## text encoder staged at 7.7 GB again, 11.7 GB on a card with 10.8 free, 1-2 GB spilled into the
+## PC's RAM and the PC crawled), so that loader's turned off, and 1.5 GB is kept back for the game
+## and Windows. One its version doesn't know stops it at once ("unrecognized arguments"): started
+## again without just those (kept_switches).
+const MEMORY_SWITCHES := ["--disable-dynamic-vram", "--fp8_e4m3fn-text-enc", "--disable-pinned-memory", "--reserve-vram", "1.5"]
+## A text encoder loaded bigger than this (MB) is the full-size one: the 8-bit switch didn't take.
+const TEXT_ENCODER_MAX_MB := 5000
+## Less than this free on the GPU while making (GB) and Windows spills into the PC's RAM.
+const GPU_LOW_GB := 1.0
 const PICTURE_SECONDS := 180  # one picture at most (the first loads the model: about 5 seconds each after)
 const POLL_SECONDS := 0.25  # how often a picture's asked after (it was a second: half a second lost a picture)
 const WIDTH := PortraitSplit.W * PortraitSplit.SAMPLE  # 768 x 960, as the library's
@@ -44,6 +52,7 @@ signal picture_done
 ## running), "made", "failed" (pictures), "seconds" (open to close).
 var counts := {}
 var _pid := -1
+var _logs := ""  # (where ComfyUI's logs go, once it's started here)
 var _started := false
 var _opened_at := 0
 var _workflow := {}
@@ -200,7 +209,7 @@ func _start() -> String:
 			return _fail("closed while ComfyUI was starting")
 		if await _answers():
 			counts["start_ms"] = Time.get_ticks_msec() - since
-			counts["switches"] = "on" if not switches.is_empty() else "refused"
+			counts["switches"] = "refused" if switches.is_empty() else ("some" if counts.has("refused") else "on")
 			DebugLog.say("Faces", "ComfyUI answering after %.1f seconds (%s)" % [int(counts["start_ms"]) / 1000.0,
 				("its memory switches on: " + " ".join(PackedStringArray(switches))) if not switches.is_empty() else "without its memory switches"])
 			return ""
@@ -209,8 +218,10 @@ func _start() -> String:
 			var errors := FileAccess.get_file_as_string(logs + "comfyui_errors.log")
 			if switches.is_empty() or refused_switches(errors) == "":
 				return _fail("ComfyUI stopped while starting (see logs/comfyui_errors.log)")
-			DebugLog.say("Faces", "ComfyUI doesn't know its memory switches (%s): starting it again without them" % refused_switches(errors))
-			switches = []
+			var refused := refused_switches(errors)
+			switches = kept_switches(switches, refused)
+			counts["refused"] = refused
+			DebugLog.say("Faces", "ComfyUI doesn't know some of its memory switches (%s): starting it again with %s" % [refused, ("just " + " ".join(PackedStringArray(switches))) if not switches.is_empty() else "none"])
 			problem = _run_comfy(folder, logs, switches)
 			if problem != "":
 				return problem
@@ -231,6 +242,7 @@ func _run_comfy(folder: String, logs: String, switches: Array) -> String:
 	if _pid <= 0:
 		return _fail("couldn't start ComfyUI from %s" % folder)
 	_started = true
+	_logs = logs
 	counts["started"] = true
 	DebugLog.say("Faces", "started ComfyUI (from its folder, process %d)" % _pid)
 	return ""
@@ -252,6 +264,83 @@ static func refused_switches(errors: String) -> String:
 	return errors.substr(at + "unrecognized arguments:".length()).get_slice("\n", 0).strip_edges()
 
 
+## The switches less those ComfyUI refused ("--x --y", as refused_switches): a refused switch's
+## value goes with it ("--reserve-vram 1.5" refused is both words).
+static func kept_switches(switches: Array, refused: String) -> Array:
+	var gone := Array(refused.split(" ", false))
+	var kept := []
+	for i in switches.size():
+		var each := str(switches[i])
+		if gone.has(each) and not each.begins_with("--") and i > 0 and gone.has(str(switches[i - 1])):
+			continue  # (a refused switch's value)
+		if gone.has(each) and each.begins_with("--"):
+			continue
+		kept.append(each)
+	return kept
+
+
+## What ComfyUI's log says it put on the GPU, by model, in MB: {"Flux2TEModel_": 3836, ...}, the
+## biggest each time, from "Requested to load X" then "loaded completely; ... N MB loaded" (or
+## "loaded partially"), or the dynamic loader's "Model X prepared for dynamic VRAM loading. N MB
+## Staged"; and "dynamic": true when that loader was on. So the notes can tell when a model loaded
+## at full size (29 Nov: the 8-bit switch ignored) without anyone watching Task Manager.
+static func loaded_models(log_text: String) -> Dictionary:
+	var out := {}
+	var models := {}
+	var asked := ""
+	var mb := RegEx.create_from_string("([0-9.]+) ?MB (?:loaded|Staged)")
+	for raw in log_text.replace("\r", "\n").split("\n"):
+		var line := str(raw)
+		if line.contains("DynamicVRAM support detected and enabled"):
+			out["dynamic"] = true
+		var at := line.find("Requested to load ")
+		if at != -1:
+			asked = line.substr(at + "Requested to load ".length()).strip_edges()
+			continue
+		var model := asked
+		var dyn := line.find("prepared for dynamic VRAM loading")
+		if dyn != -1:
+			var model_at := line.find("Model ")
+			model = line.substr(model_at + 6, dyn - model_at - 7).strip_edges() if model_at != -1 and model_at < dyn else ""
+		elif not line.contains("loaded completely") and not line.contains("loaded partially"):
+			continue
+		var found := mb.search(line)
+		if model == "" or found == null:
+			continue
+		models[model] = maxi(int(models.get(model, 0)), roundi(float(found.get_string(1))))
+		if line.contains("loaded partially"):
+			out["partial"] = true
+	out["models"] = models
+	return out
+
+
+## The text encoder's size from loaded_models (MB), 0 if it wasn't in the log.
+static func text_encoder_mb(loaded: Dictionary) -> int:
+	var models: Dictionary = loaded.get("models", {})
+	for model in models:
+		if str(model).contains("TEModel") or str(model).to_lower().contains("clip"):
+			return int(models[model])
+	return 0
+
+
+## For the notes: "Flux2TEModel_ 3836 MB, Flux2 3882 MB, AutoencoderKL 160 MB", with what's wrong.
+static func loaded_text(loaded: Dictionary) -> String:
+	var models: Dictionary = loaded.get("models", {})
+	if models.is_empty():
+		return ""
+	var parts := PackedStringArray()
+	for model in models:
+		parts.append("%s %d MB" % [model, int(models[model])])
+	var text := ", ".join(parts)
+	if bool(loaded.get("dynamic", false)):
+		text += " (its dynamic VRAM loader ON: the 8-bit text encoder switch is ignored)"
+	if text_encoder_mb(loaded) > TEXT_ENCODER_MAX_MB:
+		text += " (TEXT ENCODER AT FULL SIZE)"
+	if bool(loaded.get("partial", false)):
+		text += " (some only partly on the GPU)"
+	return text
+
+
 ## Stops ComfyUI if it was started here (the GPU back for Ollama); one already running is left
 ## running, its models unloaded. Use with await (the unloading's a request).
 func close() -> void:
@@ -266,6 +355,22 @@ func close() -> void:
 	OS.execute("taskkill", ["/PID", str(_pid), "/T", "/F"])  # (the batch file and ComfyUI's Python under it)
 	counts["stopped"] = true
 	DebugLog.say("Faces", "stopped ComfyUI: the GPU's Ollama's again")
+	_note_loaded()
+
+
+## Notes what ComfyUI's log says it loaded (after it's stopped: its log's then closed), and keeps
+## the text encoder's size and whether the dynamic loader was on for the night stats.
+func _note_loaded() -> void:
+	if _logs == "" or not FileAccess.file_exists(_logs + "comfyui_errors.log"):
+		return
+	var loaded := loaded_models(FileAccess.get_file_as_string(_logs + "comfyui_errors.log"))
+	var text := loaded_text(loaded)
+	if text == "":
+		DebugLog.say("Faces", "ComfyUI's log doesn't say what it loaded")
+		return
+	counts["te_mb"] = text_encoder_mb(loaded)
+	counts["dynamic"] = bool(loaded.get("dynamic", false))
+	DebugLog.say("Faces", "ComfyUI loaded: " + text)
 
 
 ## Asks a ComfyUI that was already running to unload its models (/free), so Ollama gets the
@@ -336,6 +441,9 @@ func make(prompt: String, person: String, count: int, first_seed: int, split_nam
 			return made
 		counts["made"] = int(counts.get("made", 0)) + 1
 		picture_done.emit()
+		await _note_gpu(true)
+		if not is_inside_tree():
+			return made
 		var shares: Dictionary = split.get("shares", {})
 		DebugLog.say("Faces", "%s, seed %d: made in %.1fs, split in %.1fs%s, score %.3f (hair %d%%, skin %d%%, cloth %d%%, lines %d%%)" % [person, pic_seed, took,
 			int(split.get("ms", 0)) / 1000.0, " (the test's picture's split, kept)" if split.get("kept", false) else " (%d at once)" % int(split.get("pieces", 1)), float(split.get("score", 99.0)), roundi(float(shares.get("hair", 0)) * 100), roundi(float(shares.get("skin", 0)) * 100),
@@ -435,6 +543,9 @@ func redraw(calm: Image, person: String, glasses: bool, moods: Array, seeds: int
 				return _only_done(out)
 			counts["made"] = int(counts.get("made", 0)) + 1
 			picture_done.emit()
+			await _note_gpu(true)
+			if not is_inside_tree():
+				return _only_done(out)
 			var score := PortraitSplit.react_score(split["part"], calm_split["part"], mood)
 			var shown := PortraitSplit.colours(split["part"])
 			DebugLog.say("Faces", "%s, %s, seed %d: made in %.1fs, split in %.1fs%s, score %.3f (whites %d, tears %d, blush %d)" % [person, mood, pic_seed, took,
@@ -624,14 +735,31 @@ static func gpu_text(stats: Dictionary) -> String:
 	return "%.1f of %.1f GB free on the GPU" % [float(device["vram_free"]) / gb, float(device["vram_total"]) / gb]
 
 
-## Notes the GPU's free memory as the pictures start. Use with await.
-func _note_gpu() -> void:
+## The GPU's free memory in GB from /system_stats, -1.0 if it didn't say.
+static func gpu_free_gb(stats: Dictionary) -> float:
+	var devices = stats.get("devices", [])
+	if not devices is Array or devices.is_empty() or not devices[0] is Dictionary or not devices[0].has("vram_free"):
+		return -1.0
+	return float(devices[0]["vram_free"]) / (1024.0 * 1024.0 * 1024.0)
+
+
+## Notes the GPU's free memory as the pictures start (quiet: false), or after a picture (quiet:
+## true, noted only when it's the lowest yet and under GPU_LOW_GB); keeps the lowest in counts
+## "gpu_low_gb" for the night stats. Use with await.
+func _note_gpu(quiet: bool = false) -> void:
 	if not Hooks.fake_comfy.is_empty():
 		return
 	var reply := await _request(URL + "/system_stats", HTTPClient.METHOD_GET, "", 3.0)
 	var parsed = JSON.parse_string((reply[2] as PackedByteArray).get_string_from_utf8()) if reply[0] else null
-	var text := gpu_text(parsed if parsed is Dictionary else {})
-	if text != "":
+	var stats: Dictionary = parsed if parsed is Dictionary else {}
+	var free_gb := gpu_free_gb(stats)
+	var lowest := float(counts.get("gpu_low_gb", 999.0))
+	if free_gb >= 0.0 and free_gb < lowest:
+		counts["gpu_low_gb"] = snappedf(free_gb, 0.1)
+		if quiet and free_gb < GPU_LOW_GB:
+			DebugLog.say("Faces", "only %.1f GB free on the GPU after a picture: spilling into the PC's RAM" % free_gb)
+	var text := gpu_text(stats)
+	if text != "" and not quiet:
 		DebugLog.say("Faces", text)
 
 
