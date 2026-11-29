@@ -45,7 +45,7 @@ func test_every_song_is_a_tune_that_is_made() -> void:
 
 
 ## Every tune has a mood; the moods listed once each, sorted, and every tune found by its own.
-## The desk's first batch of music: heartfelt, showdown, sad and rush.
+## The desk's music so far: heartfelt, showdown, sad, rush, late night, lullaby and bright.
 func test_every_tune_has_a_mood() -> void:
 	var moods := Tunes.moods()
 	for tune in Tunes.TUNES:
@@ -56,7 +56,7 @@ func test_every_tune_has_a_mood() -> void:
 	var sorted := moods.duplicate()
 	sorted.sort()
 	assert_array(moods).is_equal(sorted)
-	for mood in ["birthday", "chaos", "sneaky", "heartfelt", "showdown", "sad", "rush"]:
+	for mood in ["birthday", "chaos", "sneaky", "heartfelt", "showdown", "sad", "rush", "late night", "lullaby", "bright"]:
 		assert_bool(moods.has(mood)).override_failure_message("no %s tune" % mood).is_true()
 	assert_array(Tunes.by_mood("heartfelt")).is_equal(["canon"])
 	assert_array(Tunes.by_mood("nope")).is_empty()
@@ -65,7 +65,11 @@ func test_every_tune_has_a_mood() -> void:
 ## Each new tune's notes are the tune's: the Canon's first violin starts on F#5 over a D bass
 ## and its second violin plays the first's half notes a cycle behind; Mars is in fives on G;
 ## Saeya saeya starts on G and ends on D, on its three notes (the third line a fifth up);
-## the Bumblebee falls from E6 and its theme buzzes round E.
+## the Bumblebee falls from E6 and its theme buzzes round E; the Nocturne's pickup is B-flat
+## into G-F-G-F-E-flat, in whole bars of twelve eighths, ending on E-flat; the Lullaby opens
+## E-E-G, leaps the octave from low C to C into its second half, and ends on the low C; Spring
+## opens E into G#-G#-G#-F#-E up to B, echoes its first phrase softly, in whole bars after the
+## pickup, its second phrase reaching C# and E, and ends on E.
 func test_the_new_tunes_are_their_tunes() -> void:
 	assert_str(str(Tunes.CANON_FIRST[0][0])).is_equal("F#5")
 	assert_str(str(Tunes.CANON_BASS[0])).is_equal("D3")
@@ -84,6 +88,25 @@ func test_the_new_tunes_are_their_tunes() -> void:
 	assert_str(str(Tunes.BEE_FALL[0])).is_equal("E6")
 	assert_str(str(Tunes.BEE_THEME[0])).is_equal("E5")
 	assert_int(Tunes.BEE_THEME.size()).is_equal(Tunes.BEE_THEME_UP.size())
+	assert_array(Tunes.NOCTURNE.slice(0, 6).map(func(each): return str(each[0]))).is_equal(["Bb4", "G5", "F5", "G5", "F5", "Eb5"])
+	assert_float(fmod(Tunes.beats(Tunes.NOCTURNE) - 1.0, 12.0)).is_equal(0.0)  # (the pickup, then whole bars)
+	assert_str(str(Tunes.NOCTURNE[Tunes.NOCTURNE.size() - 1][0])).is_equal("Eb5")
+	assert_float(Tunes.beats(Tunes.NOCTURNE_HALVES.map(func(_half): return ["-", 6.0]))).is_equal(Tunes.beats(Tunes.NOCTURNE) - 1.0)
+	assert_array(Tunes.LULLABY.slice(0, 3).map(func(each): return str(each[0]))).is_equal(["E4", "E4", "G4"])
+	var leap := Tunes.LULLABY.map(func(each): return str(each[0])).find("C4")
+	assert_str(str(Tunes.LULLABY[leap + 2][0])).override_failure_message("no octave leap from C4 to C5").is_equal("C5")
+	assert_str(str(Tunes.LULLABY[Tunes.LULLABY.size() - 1][0])).is_equal("C4")
+	assert_float(Tunes.beats(Tunes.LULLABY)).is_equal(1.0 + 3.0 * Tunes.LULLABY_BARS.size())  # (the pickup, then a chord a bar)
+	var spring := Tunes.spring_notes()
+	assert_array(spring.slice(0, 7).map(func(each): return str(each[0]))).is_equal(["E5", "G#5", "G#5", "G#5", "F#5", "E5", "B5"])
+	var echo := spring.filter(func(each): return each.size() > 2)
+	assert_int(echo.size()).is_equal(Tunes.SPRING_PHRASE.size())  # (the first phrase again, softly)
+	assert_float(float(echo[0][2])).is_less(1.0)
+	assert_float(fmod(Tunes.beats(spring) - 0.5, 4.0)).is_equal(0.0)  # (the pickup, then whole bars)
+	assert_float(Tunes.beats(Tunes.SPRING_BASS.map(func(_bar): return ["-", 4.0]))).is_equal(Tunes.beats(spring) - 0.5)
+	var second := Tunes.SPRING_SECOND.map(func(each): return str(each[0]))
+	assert_bool(second.has("C#6") and second.has("E6")).is_true()
+	assert_str(str(spring[spring.size() - 1][0])).is_equal("E5")
 
 
 ## Songs as reactions: the cat's theft brings the Can-can, the hidden camera the Mountain

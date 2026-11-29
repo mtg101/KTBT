@@ -3134,6 +3134,7 @@ func test_the_cat_on_a_lap_keeps_them_a_bit_feeds_from_a_plate_and_hears_its_nam
 	var heard_after: int = int(scene._stats.event_counts.get("cat_answered", 0)) + int(scene._stats.event_counts.get("cat_ignored", 0))
 	assert_int(heard_after).is_greater(heard_before)
 	assert_int(heard_after - heard_before).is_less(30)  # (mostly, nothing to see)
+	scene._cat_heard_at = scene._clock  # (as if it's just heard it: the loop's last call may not have; 29 Nov, a flaky 17 for 16)
 	scene._cat_hears("%s!" % cat_name, guest.transcript)  # (just now: not again yet)
 	assert_int(int(scene._stats.event_counts.get("cat_answered", 0)) + int(scene._stats.event_counts.get("cat_ignored", 0))).is_equal(heard_after)
 	assert_str(scene._stats.panel_text(0, 0)).contains("The cat: ").contains("kept someone on their lap 1 · fed from a plate 1")

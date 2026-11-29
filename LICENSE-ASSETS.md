@@ -19,8 +19,9 @@ folk song in the public domain. The tunes that come in over the night's music
 (`scripts/sound/tunes.gd`) are arranged in code here too, each from a composition in the public
 domain: Happy Birthday (1893), the Can-can (Offenbach, 1858), In the Hall of the Mountain King
 (Grieg, 1875), Pachelbel's Canon (about 1680 to 1706), Mars from The Planets (Holst, 1914 to 1916;
-Holst died in 1934), Saeya saeya (a Korean folk song, 1894) and Flight of the Bumblebee
-(Rimsky-Korsakov, 1900). No recording or published arrangement is used.
+Holst died in 1934), Saeya saeya (a Korean folk song, 1894), Flight of the Bumblebee
+(Rimsky-Korsakov, 1900), Chopin's Nocturne in E-flat, Op. 9 No. 2 (1830 to 1832), Brahms'
+Lullaby (1868) and Spring from Vivaldi's The Four Seasons (1725). No recording or published arrangement is used.
 
 ## Fonts (`fonts/`)
 

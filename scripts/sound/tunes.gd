@@ -27,6 +27,12 @@ const TUNES := {
 		"about": "Saeya saeya, the Blue Bird folk song from the Donghak uprising (1894), sung as a lullaby: three notes, the middle line a fifth higher, on a bamboo flute over a plucked zither: a confession, a sad goodbye."},
 	"bumblebee": {"title": "Flight of the Bumblebee", "mood": "rush", "level": -7.5,
 		"about": "Flight of the Bumblebee (Rimsky-Korsakov, 1900), buzzing chromatic sixteenths on a fiddle over plucked chords: the cat's theft, a kitchen panic, a rush."},
+	"nocturne": {"title": "Chopin's Nocturne in E-flat", "mood": "late night", "level": -5.5,
+		"about": "Chopin's Nocturne in E-flat, Op. 9 No. 2 (1830 to 1832), its singing melody on a soft piano over the left hand's rocking broken chords: the 2am lull, the bar emptying out."},
+	"lullaby": {"title": "Brahms' Lullaby", "mood": "lullaby", "level": -6.5,
+		"about": "Brahms' Lullaby (Wiegenlied, 1868), on a music box over a gently plucked harp, the octave leap into its second half: someone dozing face-down on the counter."},
+	"spring": {"title": "Spring, from Vivaldi's Four Seasons", "mood": "bright", "level": -4.5,  # (as loud as the others by its rms: -15.9dB made)
+		"about": "Spring, the first movement of Vivaldi's The Four Seasons (published 1725): its opening ritornello on violins over a plucked continuo, the first phrase played out and echoed softly, as the score has it: a pair hitting it off, a sunny mood."},
 }
 
 ## What each should measure as a WAV (tools/check_sounds.py, as KitSounds.EXPECT).
@@ -38,6 +44,9 @@ const EXPECT := {
 	"mars": {"seconds": [15.0, 18.0], "notes": [0.0, 0.119, 0.238, 0.357, 0.714, 1.071]},
 	"saeya_saeya": {"seconds": [31.0, 34.0]},
 	"bumblebee": {"seconds": [12.5, 15.5]},
+	"nocturne": {"seconds": [24.0, 27.5]},
+	"lullaby": {"seconds": [38.5, 41.5]},
+	"spring": {"seconds": [23.0, 26.0]},
 }
 
 ## Happy Birthday in C, 3/4: the pickup, then eight bars.
@@ -129,6 +138,75 @@ const BEE_RUN := ["E5", "F5", "F#5", "G5", "G#5", "A5", "B5"]
 ## Each part's chords under it, on every eighth: [bass, the off-beat's chord].
 const BEE_CHORDS := {"fall": ["E2", ["G#3", "D4"]], "theme": ["A2", ["C4", "E4"]], "up": ["D3", ["F4", "A4"]]}
 
+## Chopin's Nocturne in E-flat in 12/8, in eighths: the pickup, then its first phrase of four
+## bars (the third and fourth simplified a little), closing on E-flat rather than going on.
+const NOCTURNE_TEMPO := 120.0
+const NOCTURNE := [
+	["Bb4", 1.0],
+	["G5", 4.0], ["F5", 1.0], ["G5", 1.0], ["F5", 3.0], ["Eb5", 2.0], ["Bb4", 1.0],
+	["G5", 2.0], ["C5", 1.0], ["C6", 2.0], ["G5", 1.0], ["Bb5", 3.0], ["Ab5", 2.0], ["G5", 1.0],
+	["F5", 3.0], ["G5", 2.0], ["D5", 1.0], ["Eb5", 3.0], ["C5", 3.0],
+	["Bb4", 2.0], ["D5", 1.0], ["Eb5", 9.0],
+]
+## The left hand under each half bar (six eighths, two beats of three): [bass, chord]; each
+## beat the bass, then the chord twice. The last half bar's chord is held instead.
+const NOCTURNE_HALVES := [
+	["Eb2", ["G3", "Bb3", "Eb4"]], ["Eb2", ["G3", "Bb3", "Eb4"]],
+	["Eb2", ["G3", "Db4", "Eb4"]], ["Ab2", ["Ab3", "C4", "Eb4"]],
+	["Bb2", ["F3", "Ab3", "D4"]], ["Ab2", ["Ab3", "C4", "Eb4"]],
+	["Bb2", ["F3", "Ab3", "D4"]], ["Eb2", ["G3", "Bb3", "Eb4"]],
+]
+
+## Brahms' Lullaby in C, 3/4, in quarters: the pickup, the first half's eight bars, then the
+## second's (the octave leap up to C), ending on the low C.
+const LULLABY_TEMPO := 80.0
+const LULLABY := [
+	["E4", 0.5], ["E4", 0.5],
+	["G4", 1.5], ["E4", 0.5], ["E4", 1.0], ["G4", 2.0], ["E4", 0.5], ["E4", 0.5],
+	["G4", 1.0], ["E4", 0.5], ["G4", 0.5], ["C5", 1.0], ["B4", 1.5], ["A4", 0.5], ["A4", 1.0],
+	["G4", 2.0], ["D4", 0.5], ["E4", 0.5], ["F4", 1.0], ["D4", 1.0], ["D4", 0.5], ["E4", 0.5],
+	["F4", 2.0], ["D4", 0.5], ["F4", 0.5], ["B4", 0.5], ["A4", 0.5], ["G4", 1.0], ["B4", 1.0],
+	["C5", 2.0], ["C4", 0.5], ["C4", 0.5],
+	["C5", 2.0], ["A4", 0.5], ["F4", 0.5], ["G4", 2.0], ["E4", 0.5], ["C4", 0.5],
+	["F4", 1.0], ["G4", 1.0], ["A4", 1.0], ["G4", 2.0], ["C4", 0.5], ["C4", 0.5],
+	["C5", 2.0], ["A4", 0.5], ["F4", 0.5], ["G4", 2.0], ["E4", 0.5], ["C4", 0.5],
+	["F4", 1.0], ["E4", 1.0], ["D4", 1.0], ["C4", 3.0],
+]
+## Each bar's chord (after the pickup): [bass, the chord on beats two and three].
+const LULLABY_BARS := [
+	["C3", ["E3", "G3"]], ["C3", ["E3", "G3"]], ["C3", ["E3", "G3"]], ["G2", ["D3", "B3"]],
+	["G2", ["D3", "B3"]], ["G2", ["F3", "B3"]], ["G2", ["F3", "B3"]], ["G2", ["F3", "B3"]],
+	["C3", ["E3", "G3"]], ["F2", ["F3", "A3"]], ["C3", ["E3", "G3"]], ["F2", ["F3", "A3"]],
+	["C3", ["E3", "G3"]], ["F2", ["F3", "A3"]], ["C3", ["E3", "G3"]], ["G2", ["F3", "B3"]],
+	["C3", ["E3", "G3"]],
+]
+
+## Spring (Vivaldi) in E, 4/4, in quarters: the opening ritornello's first phrase (the pickup E,
+## then G#-G#-G#-F#-E up to B, twice, and down to F#), played out and then echoed softly (the
+## score's forte and piano), then its second phrase (up to C#, twice; down from E to the trill on
+## F# and the last E). From a letter-notes transcription; the rhythms are the ritornello's.
+const SPRING_TEMPO := 104.0
+const SPRING_PHRASE := [
+	["E5", 0.5],
+	["G#5", 0.5], ["G#5", 0.5], ["G#5", 0.5], ["F#5", 0.25], ["E5", 0.25], ["B5", 1.5], ["B5", 0.25], ["A5", 0.25],
+	["G#5", 0.5], ["G#5", 0.5], ["G#5", 0.5], ["F#5", 0.25], ["E5", 0.25], ["B5", 1.5], ["B5", 0.25], ["A5", 0.25],
+	["G#5", 0.5], ["A5", 0.25], ["B5", 0.25], ["A5", 0.5], ["G#5", 0.5], ["F#5", 1.0],
+]
+const SPRING_ECHO := 0.45  # (the echo's level: the score's piano)
+const SPRING_SECOND := [
+	["E5", 0.5], ["B5", 0.5], ["A5", 0.5], ["G#5", 0.5], ["A5", 0.5], ["B5", 0.5], ["C#6", 0.5], ["B5", 0.5],
+	["E5", 0.5], ["B5", 0.5], ["A5", 0.5], ["G#5", 0.5], ["A5", 0.5], ["B5", 0.5], ["C#6", 1.0],
+	["B5", 0.5], ["E6", 0.5], ["C#6", 0.5], ["B5", 0.5], ["A5", 1.0], ["G#5", 1.0],
+	["F#5", 0.25], ["E5", 0.25], ["F#5", 0.25], ["E5", 0.25], ["F#5", 0.25], ["E5", 0.25], ["F#5", 0.5], ["E5", 2.0],
+]
+## The continuo under each bar (after the first pickup), a quarter each, played as two plucked
+## eighths: the phrase's three bars, the echo's three, the second phrase's four.
+const SPRING_BASS := [
+	["E3", "E3", "E3", "E3"], ["E3", "E3", "E3", "E3"], ["E3", "E3", "B2", "B2"],
+	["E3", "E3", "E3", "E3"], ["E3", "E3", "E3", "E3"], ["E3", "E3", "B2", "B2"],
+	["E3", "E3", "A2", "E3"], ["E3", "E3", "A2", "A2"], ["E3", "A2", "A2", "E3"], ["B2", "B2", "B2", "E3"],
+]
+
 
 ## The tune, made ("" or an unknown name: none).
 static func make(tune: String) -> AudioStreamWAV:
@@ -150,6 +228,12 @@ static func make(tune: String) -> AudioStreamWAV:
 			out = _saeya(rng)
 		"bumblebee":
 			out = _bumblebee(rng)
+		"nocturne":
+			out = _nocturne()
+		"lullaby":
+			out = _lullaby(rng)
+		"spring":
+			out = _spring(rng)
 		_:
 			return null
 	return Synth.finish(Synth.faded(out, 0.005, 0.4), false)
@@ -196,6 +280,12 @@ static func seconds_of(tune: String) -> float:
 			return beats(SAEYA) * 60.0 / SAEYA_TEMPO
 		"bumblebee":
 			return beats(_bee_notes()) * 60.0 / BEE_TEMPO
+		"nocturne":
+			return beats(NOCTURNE) * 60.0 / NOCTURNE_TEMPO
+		"lullaby":
+			return beats(LULLABY) * 60.0 / LULLABY_TEMPO
+		"spring":
+			return beats(spring_notes()) * 60.0 / SPRING_TEMPO
 	return 0.0
 
 
@@ -344,6 +434,60 @@ static func _bumblebee(rng: RandomNumberGenerator) -> PackedFloat32Array:
 	return Synth.reverb(out, 0.3, 0.1)
 
 
+static func _nocturne() -> PackedFloat32Array:
+	var melody := Synth.sequence(NOCTURNE, NOCTURNE_TEMPO, func(hz, secs): return _piano(hz, secs, 2.4 if secs < 2.0 else 4.0))  # (the last E-flat rings on)
+	var left := [["-", 1.0]]  # (the pickup)
+	for half in NOCTURNE_HALVES.slice(0, NOCTURNE_HALVES.size() - 1):
+		for _beat in 2:
+			left.append([half[0], 1.0])
+			left.append([half[1], 1.0, 0.55])
+			left.append([half[1], 1.0, 0.5])
+	left.append([["Eb2", "Bb2", "G3", "Eb4"], 6.0])  # (the last half bar: the chord held under the melody's E-flat)
+	var under := Synth.low(Synth.sequence(left, NOCTURNE_TEMPO, func(hz, secs): return _piano(hz, secs, 1.0 if secs < 1.0 else 3.0)), 2200.0)  # (the last chord too)
+	var out := Synth.add(Synth.scale(melody, 0.6), under, 0.0, 0.4)
+	return Synth.reverb(out, 0.65, 0.22)
+
+
+static func _lullaby(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var box := Synth.sequence(LULLABY, LULLABY_TEMPO, func(hz, secs): return _music_box(hz, secs))
+	var under := [["-", 1.0]]  # (the pickup)
+	for bar in LULLABY_BARS.slice(0, LULLABY_BARS.size() - 1):
+		under.append([bar[0], 1.0])
+		under.append([bar[1], 1.0, 0.5])
+		under.append([bar[1], 1.0, 0.45])
+	under.append([LULLABY_BARS[LULLABY_BARS.size() - 1][0], 3.0])  # (the last bar: its C, ringing)
+	var harp := Synth.sequence(under, LULLABY_TEMPO, func(hz, secs): return Synth.pluck(hz, minf(secs + 0.8, 2.0), rng, 0.3, 0.997))
+	var out := Synth.add(Synth.scale(box, 0.55), harp, 0.0, 0.4)
+	return Synth.reverb(out, 0.7, 0.25)
+
+
+static func _spring(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var violins := Synth.low(Synth.sequence(spring_notes(), SPRING_TEMPO, func(hz, secs): return _violin(hz, secs)), 3200.0)  # (softened once, the whole line)
+	var under := [["-", 0.5]]  # (the pickup)
+	for bar in SPRING_BASS.size():
+		var level := SPRING_ECHO + 0.1 if bar >= 3 and bar < 6 else 1.0
+		for note in SPRING_BASS[bar]:
+			under.append([note, 0.5, level])
+			under.append([note, 0.5, level * 0.8])
+	under[under.size() - 1] = ["E3", 1.0]  # (the last E, a beat under the melody's)
+	var continuo := Synth.sequence(under, SPRING_TEMPO, func(hz, secs): return Synth.pluck(hz, minf(secs + 0.4, 1.5), rng, 0.65, 0.994))
+	var out := Synth.add(Synth.scale(violins, 0.55), continuo, 0.0, 0.45)
+	return Synth.reverb(out, 0.45, 0.15)
+
+
+## Spring's violins' notes: the first phrase, a rest, its echo (softly) with a rest to the bar's
+## end, then the second phrase.
+static func spring_notes() -> Array:
+	var notes := []
+	notes.append_array(SPRING_PHRASE)
+	notes.append(["-", 0.5])
+	for each in SPRING_PHRASE:
+		notes.append([each[0], each[1], SPRING_ECHO])
+	notes.append(["-", 1.0])
+	notes.append_array(SPRING_SECOND)
+	return notes
+
+
 ## The Bumblebee's parts, in order: [which chords, how many sixteenths].
 static func _bee_parts() -> Array:
 	return [["fall", BEE_FALL.size()], ["theme", 48], ["up", 16], ["theme", 16], ["fall", 8]]
@@ -443,6 +587,58 @@ static func _flute(hz: float, secs: float, rng: RandomNumberGenerator) -> Packed
 	var breath := Synth.noise_band(length, rng, 1500.0, 5000.0)
 	out = Synth.add(out, breath, 0.0, 0.06)
 	return Synth.shaped(out, [[0.0, 0.0], [0.09, 1.0], [length * 0.8, 0.85], [length, 0.0]])
+
+
+## A soft piano: a sine with a little of its second and third harmonics, struck and dying
+## away, ringing up to `ring` seconds past its beat's start. Made in one pass (the Nocturne's
+## hundreds of notes: five passes a note took twice as long as the Canon to make).
+static func _piano(hz: float, secs: float, ring: float) -> PackedFloat32Array:
+	var length := minf(secs + 0.6, ring)
+	var n := Synth.seconds(length)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var step := TAU * hz / Synth.RATE
+	for i in n:
+		var t := float(i) / Synth.RATE
+		var level := t / 0.006 if t < 0.006 else (1.0 - 0.4 * (t - 0.006) / 0.244 if t < 0.25 else 0.6 * (length - t) / (length - 0.25))
+		var phase := step * i
+		out[i] = (sin(phase) + 0.3 * sin(2.0 * phase) + 0.1 * sin(3.0 * phase)) * level
+	return out
+
+
+## A music box: a little bell an octave up (FM, as Synth.bell) over its plain tine, plinking
+## and ringing on; made in one pass, as the piano is.
+static func _music_box(hz: float, secs: float) -> PackedFloat32Array:
+	var ring := minf(secs + 1.0, 2.2)
+	var n := Synth.seconds(ring)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var step := TAU * hz * 2.0 / Synth.RATE
+	for i in n:
+		var t := float(i) / Synth.RATE
+		var phase := step * i
+		var bell := sin(phase + 0.9 * exp(-t * 4.5) * sin(3.5 * phase)) * exp(-t * 3.0)
+		out[i] = 0.5 * bell + 0.4 * sin(phase) * (1.0 - t / ring)
+	return Synth.faded(out, 0.002, 0.05)
+
+
+## Violins: two saws a hair apart with a light vibrato, bowed crisply (Baroque, short and
+## detached); made in one pass a note, as the piano is, and softened after, a whole line at once.
+static func _violin(hz: float, secs: float) -> PackedFloat32Array:
+	var length := maxf(secs * 0.85, 0.06)
+	var n := Synth.seconds(length)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var a := 0.0
+	var b := 0.0
+	for i in n:
+		var t := float(i) / Synth.RATE
+		var wobble := 1.0 + 0.004 * sin(TAU * 5.5 * t)
+		a = fmod(a + hz * 1.003 * wobble / Synth.RATE, 1.0)
+		b = fmod(b + hz * 0.997 * wobble / Synth.RATE, 1.0)
+		var level := minf(t / 0.015, 1.0) * (1.0 - 0.35 * t / length) * minf((length - t) / 0.02, 1.0)
+		out[i] = (a + b - 1.0) * level
+	return out
 
 
 ## A fiddle: a saw softened a little, short and bright, for the bee's sixteenths.
