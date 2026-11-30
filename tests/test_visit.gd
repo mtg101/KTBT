@@ -2145,6 +2145,12 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	var scene = runner.scene()  # tonight's cues counted in tonight's stats: an event's, and a button's click
 	var background := runner.find_child("BackgroundQuietToggle") as CheckBox  # quiet while the window's behind another: on to start with
 	assert_bool(background.button_pressed).is_true()
+	assert_bool(BackgroundQuiet.in_front_now("Windows", false)).is_false()  # launched behind another window: quiet from the start (PLAN.md 29 Nov)
+	assert_bool(BackgroundQuiet.in_front_now("Windows", true)).is_true()
+	assert_bool(BackgroundQuiet.in_front_now("headless", false)).is_true()  # (the tests and a batch)
+	Game._front_at_launch()
+	assert_bool(Game.in_front).is_true()
+	assert_bool(Game.quiet_now).is_false()
 	Game.in_front = true
 	Game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)  # (another window clicked)
 	assert_bool(Game.quiet_now).is_true()

@@ -417,13 +417,25 @@ func test_the_8_bit_text_encoder_is_used_when_its_there() -> void:
 				assert_str(str(base[id]["inputs"]["clip_name"])).is_equal(PortraitMaker.TEXT_ENCODER)
 		assert_array(names).is_equal([PortraitMaker.SMALL_TEXT_ENCODER])
 		assert_dict(PortraitMaker.with_text_encoder(base, "")).is_equal(base)
-	# The old loader's switch only with the full-size file.
+	# The old loader's switch with both files (29 Nov, night 23: the dynamic one with the 8-bit
+	# file, a picture 42s and the GPU down to 1.4 GB free).
 	assert_array(PortraitMaker.switches_for(PortraitMaker.TEXT_ENCODER)).is_equal(PortraitMaker.MEMORY_SWITCHES)
-	assert_array(PortraitMaker.switches_for(PortraitMaker.SMALL_TEXT_ENCODER)).is_equal(["--fp8_e4m3fn-text-enc", "--disable-pinned-memory", "--reserve-vram", "1.5"])
-	# Noted after closing and counted in the night stats.
+	assert_array(PortraitMaker.switches_for(PortraitMaker.SMALL_TEXT_ENCODER)).is_equal(PortraitMaker.MEMORY_SWITCHES)
+	assert_bool(PortraitMaker.switches_for(PortraitMaker.SMALL_TEXT_ENCODER).has("--disable-dynamic-vram")).is_true()
+	# Noted after closing and counted in the night stats: the dynamic loader on is flagged, 8-bit
+	# file or not.
 	var dynamic := PortraitMaker.loaded_models("DynamicVRAM support detected and enabled\n[INFO] Model Flux2TEModel_ prepared for dynamic VRAM loading. 4400MB Staged.\n")
-	assert_str(PortraitMaker.loaded_text(dynamic, true)).contains("dynamic VRAM loader on: fine").not_contains("ignored").not_contains("FULL SIZE")
-	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "te_file": "8-bit", "te_mb": 4400, "dynamic": true})).contains(" · the 8-bit text encoder file · text encoder 4.3 GB · its dynamic VRAM loader on").not_contains("DYNAMIC").not_contains("FULL")
+	assert_str(PortraitMaker.loaded_text(dynamic, true)).contains("DYNAMIC VRAM loader ON").not_contains("FULL SIZE")
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "te_file": "8-bit", "te_mb": 4400, "dynamic": true})).contains(" · the 8-bit text encoder file · text encoder 4.3 GB · its DYNAMIC VRAM loader ON").not_contains("FULL")
+	# ComfyUI counts the 8-bit one at 7.7 GB too (29 Nov, night 23): its dtype says it's 8-bit.
+	var eight := PortraitMaker.loaded_models("[INFO] CLIP/text encoder model load device: cuda:0, offload device: cpu, current: cpu, dtype: torch.float8_e4m3fn\r\n[INFO] Requested to load Flux2TEModel_\n[INFO] Model Flux2TEModel_ prepared for dynamic VRAM loading. 7671MB Staged. 0 patches attached.\n")
+	assert_str(str(eight["te_dtype"])).is_equal("float8_e4m3fn")
+	assert_bool(PortraitMaker.text_encoder_full(eight)).is_false()
+	assert_str(PortraitMaker.loaded_text(eight, true)).contains("Flux2TEModel_ 7671 MB (the text encoder at float8_e4m3fn)").not_contains("FULL SIZE")
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "te_mb": 7671, "te_dtype": "float8_e4m3fn"})).contains(" · text encoder 7.5 GB (at float8_e4m3fn)").not_contains("FULL")
+	var full := PortraitMaker.loaded_models("CLIP/text encoder model load device: cuda:0, offload device: cpu, current: cpu, dtype: torch.bfloat16\nRequested to load Flux2TEModel_\nloaded completely; 9531.67 MB usable, 7671.00 MB loaded, full load: True\n")
+	assert_bool(PortraitMaker.text_encoder_full(full)).is_true()
+	assert_str(PortraitMaker.loaded_text(full)).contains("(the text encoder at bfloat16) (TEXT ENCODER AT FULL SIZE)")
 	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "te_file": "full"})).contains(" · the FULL-SIZE text encoder file (no 8-bit copy: tools/make_small_text_encoder.bat)")
 
 

@@ -2,6 +2,11 @@
 
 A running record of what we've done on KTBT and why, newest first. What's coming next is in [PLAN.md](PLAN.md), and AI quirks are in [LLM-TUNING.md](LLM-TUNING.md).
 
+## 30 November 2026
+
+- **Faces: the dynamic VRAM loader off with the 8-bit text encoder too.** Night 23, the first with `make_small_text_encoder.bat`'s file (4.11 GB, made in 24s): ComfyUI did load it at 8 bits (its log: `dtype: torch.float8_e4m3fn`), but with its dynamic VRAM loader left on (as planned for the 8-bit file) the GPU went down to 1.4 GB free and the second picture spent 37s setting up, 42s in all, where the night before, that loader off, every picture was about 13s and the GPU never under 6.8 GB free. So `switches_for` gives ComfyUI every one of `MEMORY_SWITCHES` with either file (`FULL_SIZE_SWITCHES` gone), and the loader on is flagged with either. And the "TEXT ENCODER AT FULL SIZE" flag was wrong: ComfyUI counts the 8-bit one at 7.7 GB too, so `loaded_models` reads the text encoder's dtype from the log ("te_dtype", in the notes and the night stats as "at float8_e4m3fn"), and `text_encoder_full` only flags a big one that isn't 8-bit. Tests in test_portrait_maker; still 1022.
+- **Quiet in the background from launch.** From PLAN (the tune playing when the game was launched behind another window, till it was clicked in and out): only a focus-out muted it, and a window that starts behind never sends one. Now `Game._front_at_launch` asks the window (`BackgroundQuiet.in_front_now`: headless counts as in front) and mutes from the start if it's behind; logged ("At launch the window's in the background: quiet till it's clicked") and counted as any other time. Tests in test_visit; still 1022.
+
 ## 29 November 2026
 
 - **"Do it another time" tried on a night: works.** Night 22, from playing ("worked perfectly", no big slowdown): pressed after 5 pictures, the 6th finished and was kept, ComfyUI stopped (106s in all, GPU lowest free 6.8 GB, Ollama let go in 1.5s), and Lee Tae-hyun's roast put off to the next night. His other six moods went to the calm face for good, but by the rule, not the button: they scored about 1.1 on both night 20 and night 22 (others score 0.15–0.34). Ticked off in PLAN. No code change; still 1022 tests.

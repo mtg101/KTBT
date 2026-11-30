@@ -6,8 +6,9 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Issues
 - **end of night faces: try a night with the fixes (29 Nov)**, then what's left
-  - the user runs `tools/make_small_text_encoder.bat` once, then checks `logs/small_text_encoder.log` ends "done" and the first few faces made with the 8-bit file against the old ones (an 8-bit copy can change them a little)
-  - check the night's stats and notes: "the 8-bit text encoder file", "text encoder" about 4 GB (not FULL SIZE), "GPU lowest free" over 1 GB, "Ollama let go in Ns", and the mood pictures back to a few seconds each
+  - a night with the dynamic VRAM loader off and the 8-bit file (30 Nov): the notes say "(the text encoder at float8_e4m3fn)" and no DYNAMIC, "GPU lowest free" over 1 GB, and every picture about 11 to 13s (not 42)
+  - look at the first few faces made with the 8-bit file against the old ones (an 8-bit copy can change them a little)
+- **quiet from launch: try it (30 Nov):** launch the game behind another window; quiet from the start, the notes saying "At launch the window's in the background"
 
 ### Tooling
 

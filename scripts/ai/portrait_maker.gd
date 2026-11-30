@@ -42,10 +42,12 @@ const MEMORY_SWITCHES := ["--disable-dynamic-vram", "--fp8_e4m3fn-text-enc", "--
 ## crawling and never finished a picture). The helper picks it the same way.
 const TEXT_ENCODER := "qwen_3_4b.safetensors"
 const SMALL_TEXT_ENCODER := "qwen_3_4b_fp8.safetensors"
-## The switches only the full-size file needs: with the 8-bit copy the file's already small, so
-## ComfyUI's own (dynamic VRAM) loader is left on.
-const FULL_SIZE_SWITCHES := ["--disable-dynamic-vram"]
-## A text encoder loaded bigger than this (MB) is the full-size one: the 8-bit switch didn't take.
+## The dynamic VRAM loader stays off with the 8-bit copy too (29 Nov, night 23: left on with it,
+## the GPU down to 1.4 GB free and the second picture 37s setting up, 42s in all, where with it
+## off the night before every picture was about 13s and the GPU never under 6.8 GB free).
+## A text encoder loaded bigger than this (MB) is the full-size one, unless ComfyUI's log says it
+## loaded it at 8 bits (its "dtype: torch.float8_e4m3fn": ComfyUI counts the 8-bit one at 7.7 GB
+## too, 29 Nov).
 const TEXT_ENCODER_MAX_MB := 5000
 ## Less than this free on the GPU while making (GB) and Windows spills into the PC's RAM.
 const GPU_LOW_GB := 1.0
@@ -136,12 +138,10 @@ static func with_text_encoder(workflow: Dictionary, file: String) -> Dictionary:
 	return out
 
 
-## ComfyUI's start-up switches for this text encoder file: all of MEMORY_SWITCHES for the full-size
-## one, and without FULL_SIZE_SWITCHES for the 8-bit copy.
-static func switches_for(file: String) -> Array:
-	if file != SMALL_TEXT_ENCODER:
-		return MEMORY_SWITCHES.duplicate()
-	return MEMORY_SWITCHES.filter(func(each): return not FULL_SIZE_SWITCHES.has(each))
+## ComfyUI's start-up switches for this text encoder file: all of MEMORY_SWITCHES, for the 8-bit
+## copy as for the full-size one (the dynamic loader off for both: see TEXT_ENCODER_MAX_MB).
+static func switches_for(_file: String) -> Array:
+	return MEMORY_SWITCHES.duplicate()
 
 
 ## A folder as written in a file or a setting: its first line, without quotes or a trailing slash.
@@ -357,7 +357,8 @@ static func kept_switches(switches: Array, refused: String) -> Array:
 ## What ComfyUI's log says it put on the GPU, by model, in MB: {"Flux2TEModel_": 3836, ...}, the
 ## biggest each time, from "Requested to load X" then "loaded completely; ... N MB loaded" (or
 ## "loaded partially"), or the dynamic loader's "Model X prepared for dynamic VRAM loading. N MB
-## Staged"; and "dynamic": true when that loader was on. So the notes can tell when a model loaded
+## Staged"; "dynamic": true when that loader was on; and "te_dtype", the text encoder's dtype
+## ("float8_e4m3fn") from "CLIP/text encoder model load device: ..., dtype: torch.X". So the notes can tell when a model loaded
 ## at full size (29 Nov: the 8-bit switch ignored) without anyone watching Task Manager.
 static func loaded_models(log_text: String) -> Dictionary:
 	var out := {}
@@ -368,6 +369,8 @@ static func loaded_models(log_text: String) -> Dictionary:
 		var line := str(raw)
 		if line.contains("DynamicVRAM support detected and enabled"):
 			out["dynamic"] = true
+		if line.contains("text encoder model load device") and line.contains("dtype: torch."):
+			out["te_dtype"] = line.substr(line.find("dtype: torch.") + "dtype: torch.".length()).strip_edges().split(",")[0]
 		var at := line.find("Requested to load ")
 		if at != -1:
 			asked = line.substr(at + "Requested to load ".length()).strip_edges()
@@ -398,6 +401,12 @@ static func text_encoder_mb(loaded: Dictionary) -> int:
 	return 0
 
 
+## Whether the text encoder loaded at full size: bigger than TEXT_ENCODER_MAX_MB, and not loaded
+## at 8 bits by its dtype.
+static func text_encoder_full(loaded: Dictionary) -> bool:
+	return text_encoder_mb(loaded) > TEXT_ENCODER_MAX_MB and not str(loaded.get("te_dtype", "")).begins_with("float8")
+
+
 ## For the notes: "Flux2TEModel_ 3836 MB, Flux2 3882 MB, AutoencoderKL 160 MB", with what's wrong.
 static func loaded_text(loaded: Dictionary, small_file: bool = false) -> String:
 	var models: Dictionary = loaded.get("models", {})
@@ -407,9 +416,11 @@ static func loaded_text(loaded: Dictionary, small_file: bool = false) -> String:
 	for model in models:
 		parts.append("%s %d MB" % [model, int(models[model])])
 	var text := ", ".join(parts)
+	if loaded.has("te_dtype"):
+		text += " (the text encoder at %s)" % str(loaded["te_dtype"])
 	if bool(loaded.get("dynamic", false)):
-		text += " (its dynamic VRAM loader on: fine, the text encoder's file is the 8-bit copy)" if small_file else " (its dynamic VRAM loader ON: the 8-bit text encoder switch is ignored)"
-	if text_encoder_mb(loaded) > TEXT_ENCODER_MAX_MB:
+		text += " (its DYNAMIC VRAM loader ON: --disable-dynamic-vram didn't take)" if small_file else " (its dynamic VRAM loader ON: the 8-bit text encoder switch is ignored)"
+	if text_encoder_full(loaded):
 		text += " (TEXT ENCODER AT FULL SIZE)"
 	if bool(loaded.get("partial", false)):
 		text += " (some only partly on the GPU)"
@@ -445,6 +456,8 @@ func _note_loaded() -> void:
 		return
 	counts["te_mb"] = text_encoder_mb(loaded)
 	counts["dynamic"] = bool(loaded.get("dynamic", false))
+	if loaded.has("te_dtype"):
+		counts["te_dtype"] = str(loaded["te_dtype"])
 	DebugLog.say("Faces", "ComfyUI loaded: " + text)
 
 

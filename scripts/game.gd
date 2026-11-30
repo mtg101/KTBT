@@ -56,6 +56,7 @@ func _ready() -> void:
 		AudioServer.set_bus_mute(0, true)  # (nobody's listening)
 		DebugLog.say("Autoplay", "%d nights." % autoplay.nights)
 		autoplay.write_running()  # (so the phone helper can see it's going)
+	_front_at_launch()
 
 
 ## The crew run it (the menu: autoplay started in the game) for so many nights, on the open bar.
@@ -175,6 +176,14 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		in_front = true
 		quiet_check()
+
+
+## At launch: whether the window started behind another (BackgroundQuiet.in_front_now), quiet
+## from the start if so; logged, and counted as any other time.
+func _front_at_launch() -> void:
+	in_front = BackgroundQuiet.in_front_now(DisplayServer.get_name(), DisplayServer.window_is_focused())
+	DebugLog.say("Sound", "At launch the window's " + ("in front" if in_front else "in the background: quiet till it's clicked"))
+	quiet_check()
 
 
 ## The Sound menu's "Quiet in the background" tick box: remembered, and applied straight away.

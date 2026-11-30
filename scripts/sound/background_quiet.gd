@@ -27,6 +27,13 @@ static func save_enabled(on: bool) -> void:
 	settings.save(Ambience.settings_path)
 
 
+## Whether the window's in front at launch, as the window itself says: it can start behind another
+## (opened while something else is in front), and then no focus-out ever comes (PLAN.md 29 Nov:
+## the tune played till it was clicked in and out). Headless (the tests, a batch) counts as in front.
+static func in_front_now(display_name: String, focused: bool) -> bool:
+	return display_name == "headless" or focused
+
+
 ## Whether the game should be quiet now: the tick box on, the window behind another, and not a
 ## batch of autoplay (which mutes everything itself, and is left to).
 static func wanted(enabled: bool, in_front: bool, batch: bool) -> bool:

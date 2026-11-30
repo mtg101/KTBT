@@ -131,7 +131,7 @@ The bar runs itself; you play its PD. Talking to customers yourself comes later.
 | `scripts/sound/ambience.gd` | The tent's background sound: loops and one-off sounds made in code, following the scene |
 | `scripts/sound/cues.gd` | The cue table: which sound goes with what happens (each night event's here; captions', reactions' and cards' in their own tables), and the mix (the Effects slider, the pecking order, gaps, the tent and music ducking under a sting) |
 | `scripts/sound/music.gd` | The background music: Arirang, arranged in code, from the title screen on; a tune coming in over it and handing back (songs as reactions) |
-| `scripts/sound/background_quiet.gd` | Quiet in the background: the Sound menu's tick box (on to start with), every sound muted while the game's window is behind another, remembered |
+| `scripts/sound/background_quiet.gd` | Quiet in the background: the Sound menu's tick box (on to start with), every sound muted while the game's window is behind another (launched behind one too), remembered |
 | `scripts/sound/tunes.gd` | The tunes that come in over the night's music, arranged in code from public-domain compositions, each with a mood: Happy Birthday, the Can-can, In the Hall of the Mountain King, Pachelbel's Canon, Holst's Mars, Saeya saeya, Flight of the Bumblebee, Chopin's Nocturne in E-flat, Brahms' Lullaby, Vivaldi's Spring, Danse macabre, the William Tell finale, Doraji taryeong |
 | `scripts/sound/synth.gd` | The kit every sound is made from: noise, filters, a plucked string, bells, a voice, a buzzing motor, a sequencer, places to hear it from |
 | `scripts/sound/kit_sounds.gd` | A try-out of each of the kit's building blocks, with what it should measure |

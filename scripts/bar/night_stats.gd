@@ -1410,9 +1410,9 @@ static func comfy_text(faces: Dictionary, rounds: String = "") -> String:
 	if faces.has("te_file"):  # (which text encoder file it was given: portrait_maker.gd text_encoder_in, the 8-bit copy when it's there)
 		comfy += " · the 8-bit text encoder file" if str(faces["te_file"]) == "8-bit" else " · the FULL-SIZE text encoder file (no 8-bit copy: tools/make_small_text_encoder.bat)"
 	if faces.has("te_mb"):  # (what ComfyUI's log says it loaded: portrait_maker.gd loaded_models; full size is the 8-bit switch ignored, 29 Nov)
-		comfy += " · text encoder %.1f GB%s" % [int(faces["te_mb"]) / 1024.0, " (FULL SIZE)" if int(faces["te_mb"]) > PortraitMaker.TEXT_ENCODER_MAX_MB else ""]
-	if bool(faces.get("dynamic", false)):  # (fine with the 8-bit file: only the full-size one needs the old loader)
-		comfy += " · its dynamic VRAM loader on" if str(faces.get("te_file", "")) == "8-bit" else " · its DYNAMIC VRAM loader ON"
+		comfy += " · text encoder %.1f GB%s" % [int(faces["te_mb"]) / 1024.0, " (FULL SIZE)" if int(faces["te_mb"]) > PortraitMaker.TEXT_ENCODER_MAX_MB and not str(faces.get("te_dtype", "")).begins_with("float8") else (" (at %s)" % faces["te_dtype"]) if faces.has("te_dtype") else ""]
+	if bool(faces.get("dynamic", false)):  # (off for both files since 29 Nov, night 23: on, the GPU down to 1.4 GB free and a picture 42s)
+		comfy += " · its DYNAMIC VRAM loader ON"
 	if faces.has("gpu_low_gb"):  # (the least free on the GPU while making: under GPU_LOW_GB spills into the PC's RAM)
 		comfy += " · GPU lowest free %.1f GB%s" % [float(faces["gpu_low_gb"]), " (SPILLING into the PC's RAM)" if float(faces["gpu_low_gb"]) < PortraitMaker.GPU_LOW_GB else ""]
 	if faces.has("ollama_gone"):  # (Ollama asked to let go of the GPU first: ai.gd let_go)
