@@ -7,10 +7,13 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 ### Time for appraising some runs
 
 - **before anything else, let's check how our nights are looking:** 
-  - clear down all old bars
   - autoplays for Claude to review
-  - plus I play it myself for my human take
-  - the faces after closing over these nights: a full shoot of moods as smooth as night 24's few pictures (30 Nov: GPU lowest free 4.9 GB, 2 to 3s a picture after the first)
+  - check basically all of the game features we can see in the logs
+- **then, after Claude's looked at the run's logs: fill the gaps in the logs and stats** (30 Nov, found going through night 24's):
+  - errors in the nights: Godot's errors are only counted by an autoplay batch (`autoplay.gd` Errors, in its summary), not in the night's notes or stats, so which night and moment they came from is lost; a save that fails is only a `push_error` (`game.gd` save)
+  - how the game ran: nothing on frame rate, slow frames or the game's own RAM; per night, the average fps, frames over 100 ms and the worst, the peak RAM, in the stats, and a bad hitch noted when it happens
+  - the AI's failures in the notes: the stats count calls, rejections (with reasons) and give-ups, but the notes had 2 AI lines all night; each rejection, timeout and give-up noted with its time and kind
+  - a save that works noted too; and the faces after closing saying why fewer were made than planned (night 24: "about 10", 3 made, the moods skipped as Lee Se-hee kept the library's face) and whether keeping the library's face is for good or tried again
 
 
 ### Tooling
