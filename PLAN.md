@@ -16,6 +16,10 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
   - a save that works noted too; and the faces after closing saying why fewer were made than planned (night 24: "about 10", 3 made, the moods skipped as Lee Se-hee kept the library's face) and whether keeping the library's face is for good or tried again
 
 
+### Issues Noticed
+- the sound effect section of PD deck is only in koren
+  - hogwyeeum or something - but needs english too
+
 ### Tooling
 
 - **VM disk full keeps costing us time:** still happening 
