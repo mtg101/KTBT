@@ -4,23 +4,19 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-### Issues
-- **end of night faces: try a night with the fixes (29 Nov)**, then what's left
-  - a night with the dynamic VRAM loader off and the 8-bit file (30 Nov): the notes say "(the text encoder at float8_e4m3fn)" and no DYNAMIC, "GPU lowest free" over 1 GB, and every picture about 11 to 13s (not 42)
-  - look at the first few faces made with the 8-bit file against the old ones (an 8-bit copy can change them a little)
-- **quiet from launch: try it (30 Nov):** launch the game behind another window; quiet from the start, the notes saying "At launch the window's in the background"
-
-### Tooling
-
-- **VM disk full keeps costing us time:** still happening 
-  - (29 Nov: the session disk `/sessions` 100% full, 82 MB free of 9.8 GB). It's 57 old chats' session folders, which belong to another user in the VM, so Claude can't read or delete them from inside. The VM's main disk (`/tmp`) still had 2.9 GB free, which is why START-HERE's keep-it-in-`/tmp` rule keeps the tests running. The fix is on the PC, between chats: quit Claude, delete the VM's session-data disk file (`sessiondata.vhdx` on Windows, according to other users' GitHub reports, not an official page; some needed a PC restart too), then restart. Your project folders aren't touched. No setting or reset button for it found yet.
-
 ### Time for appraising some runs
 
 - **before anything else, let's check how our nights are looking:** 
   - clear down all old bars
   - autoplays for Claude to review
   - plus I play it myself for my human take
+  - the faces after closing over these nights: a full shoot of moods as smooth as night 24's few pictures (30 Nov: GPU lowest free 4.9 GB, 2 to 3s a picture after the first)
+
+
+### Tooling
+
+- **VM disk full keeps costing us time:** still happening 
+  - (29 Nov: the session disk `/sessions` 100% full, 82 MB free of 9.8 GB). It's 57 old chats' session folders, which belong to another user in the VM, so Claude can't read or delete them from inside. The VM's main disk (`/tmp`) still had 2.9 GB free, which is why START-HERE's keep-it-in-`/tmp` rule keeps the tests running. The fix is on the PC, between chats: quit Claude, delete the VM's session-data disk file (`sessiondata.vhdx` on Windows, according to other users' GitHub reports, not an official page; some needed a PC restart too), then restart. Your project folders aren't touched. No setting or reset button for it found yet.
 
 
 ## Future ideas and improvements
@@ -53,6 +49,9 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
   - **The niece or nephew, higher up:** they film the phone stream (in the prompts as who's behind the camera); when the show moves up they go with it, a junior PD at the channel, then the show's PD on TV, and the prompts should say so (on the channel and TV, it's "the channel's camera" and "the show's camera crew" for now).
   - **The channels' history, told:** the side panel's The show lists every channel the show's been on; the diary, "Previously on…" and the title screen could tell it too ("three seasons on 달빛TV"), and "Previously on…"'s card could show the channel (the loading screen does).
   - **The season on TV:** the new season's premiere opening with "Previously on…" over the whole last season (the AI's, from the season page's rows), and the seasons in the diary book (each season's page between its episodes).
+  - and rating go down too...
+    - it's cosy but you can't 'die' so, it's not all upward
+    - highter levels are harder: easy to go from phone to streamer, harder to get on tv, much easier to fail at tv than streaming
 - **Finishing basics of Customers coming in together:**
   - **Threes and fours:** three nurses off a night shift, a team after a hoesik; waiting for three stools or squeezing in; a three-way bill fight.
   - **Greeted and ordering together, sometimes:** the owner greets a pair with one welcome ("two of you tonight?"), and one orders for both ("two somaek and the pajeon to share", one line, both served), the game deciding when; the sharing moments (pouring for each other, ssam) made for them.
@@ -70,8 +69,6 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
   - **Babble (first):** Animal Crossing-style syllables per word, pitched and paced per character (deeper and slower for an old ajusshi, quicker when nervous), from a few CC0 sounds. No AI, runs anywhere.
   - **System voices:** Godot's built-in text-to-speech with Windows' voices: robotic, but no setup; a quick test of whether speech adds anything, and a fallback.
   - **AI voices:** a local text-to-speech service beside Ollama, on the CPU so it doesn't fight the LLM: **Kokoro** (82M, Apache-2.0, good quality) or **Piper** (fast, GPL-3.0 engine, voices with their own licences). Check first how they say Korean names and words.
-- **Tuning the seasons/ladder:** 
-  - going down the ladder nearly never happens. We want it cozy, but we already have it so you can't 'die' in the game. So we should have shows having bad runs and being able to drop down. Can use simulated runs but real testing mean leaving the GPU spinning for hours...
 
 
 
