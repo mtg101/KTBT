@@ -4,6 +4,7 @@ A running record of what we've done on KTBT and why, newest first. What's coming
 
 ## 1 December 2026
 
+- **A new script's `.uid` made with it.** Stage 3c's `test_opening_hours.gd.uid` only appeared when the user ran the tests; START-HERE's gotchas now say to run Godot's import after adding a script, so its `.uid` comes with the change. Docs only; still 1056 tests.
 - **No NVIDIA driver settings.** The user decided against changing NVIDIA's Sysmem Fallback Policy, and the game works without it (auto choosing the card, ComfyUI swapping the weights itself), so TOOLCHAIN no longer says to set it on this PC, and PLAN's Faces on other people's PCs no longer mentions it. Docs only; still 1056 tests.
 - **PLAN: the VM's full disk out of PLAN.** Claude Code builds and tests on the PC, so the chat's VM filling its session disk no longer holds the work up. What it is and the fix (deleting the VM's session-data disk file between chats) are now in START-HERE's Godot in the VM gotcha, for when the chat runs the tests. Docs only; still 1056 tests.
 - **Claude Code gives updates in threads too.** Stage 3c ran in a thread for 25 minutes with nothing but a spinner: CLAUDE.md said the user sees each command as it runs, which isn't so in a thread. Its Progress rule now says that in a thread (or anywhere the commands aren't shown) it posts a one-line update every couple of minutes, all the work, not just long runs. PLAN's question about the shortest night is answered (3 hours). Docs only; still 1056 tests.
