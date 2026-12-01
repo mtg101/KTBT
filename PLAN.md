@@ -8,19 +8,12 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 customers, 14,400 AI calls). Each stage has its baseline from that run, so the next batch can show whether it worked. One stage per chat.
 
-- **Stage 2: fill the gaps in the logs and stats** (30 Nov, from night 24's and the batch's):
-  - a batch that stops early says why and when in its summary (this one just says "46 of 64")
-  - errors in the nights: Godot's errors are only counted by an autoplay batch (`autoplay.gd` Errors, in its summary), not in the night's notes or stats, so which night and moment they came from is lost; a save that fails is only a `push_error` (`game.gd` save)
-  - how the game ran: nothing on frame rate, slow frames or the game's own RAM; per night, the average fps, frames over 100 ms and the worst, the peak RAM, in the stats, and a bad hitch noted when it happens
-  - a freeze that leaves a trace: on 30 Nov the game froze when ComfyUI crashed (night 47, 07:41:49) and nothing says why (no crash report, nothing in Windows' Event Viewer); a watchdog on its own thread that notes when the main thread hasn't moved for 10 seconds (and again if it comes back), with what it was last doing, so the next freeze says when and where
-  - the AI's failures in the notes: the stats count calls, rejections (with reasons) and give-ups, but the notes had 2 AI lines all night; each rejection, timeout and give-up noted with its time and kind
-  - a save that works noted too
 - **Stage 3: casting photos that don't contradict themselves:**
   - 26 of 30 prompts had the AI's "Who they are" giving clothes or hair against the fixed look ("navy suit and tie" beside "a plain bright red T-shirt with nothing over it")
   - 7 had someone in their sixties or seventies with "black hair with no grey in it"
   - the AI's part: personality and mood only, no clothes or hair; older people can have grey hair
   - casting photos that don't split into a face: on 1 Dec (Sarang Pocha, 6 nights) 4 of 8 regulars' three photos all scored over 0.30 (0.59 to 1.45) and they kept the library's face for good; see whether it's the contradicting prompts above, or the split (`rules/portrait_split.gd`)
-- **Stage 3b: the faces after closing 4 minutes faster on this PC** (1 Dec; after Stages 2 and 3, as the logging helps debug it and Stage 3 changes the faces' prompts, so measure with those in): the text encoder's on the CPU here (below 13.5 GB free on the GPU, `portrait_maker.gd` `BOTH_ON_CARD_GB`; 10.8 free on this card). Measured 1 Dec: a picture with a new prompt about 9s with it on the card, about 25s on the CPU (20s of it encoding); one with the same prompt 2.5s either way; the GPU's lowest free under 1 GB on the card, 6.8 GB on the CPU; an after-closing shoot of about 20 pictures about 3 minutes (estimated) against 6 to 8. Not known: whether on the card stalls or stutters by itself, as every on-card shoot that day also had the titles' race in it. In order:
+- **Stage 3b: the faces after closing 4 minutes faster on this PC** (1 Dec; after Stage 3, as it changes the faces' prompts, so measure with it in; the logging's in now to help debug it): the text encoder's on the CPU here (below 13.5 GB free on the GPU, `portrait_maker.gd` `BOTH_ON_CARD_GB`; 10.8 free on this card). Measured 1 Dec: a picture with a new prompt about 9s with it on the card, about 25s on the CPU (20s of it encoding); one with the same prompt 2.5s either way; the GPU's lowest free under 1 GB on the card, 6.8 GB on the CPU; an after-closing shoot of about 20 pictures about 3 minutes (estimated) against 6 to 8. Not known: whether on the card stalls or stutters by itself, as every on-card shoot that day also had the titles' race in it. In order:
   - a faster CPU encode first: the 8-bit copy is converted layer by layer on the CPU, so the full-size file may encode faster there; one quick test, nothing on the card, and it helps smaller cards too
   - a setting (auto, CPU, card; auto as now), so the card can be tried without a code change
   - try the card for 2 or 3 nights with it, watching for stalls and for stutter in Netflix and Chrome; if it's clean, the card when there's room
@@ -30,7 +23,7 @@ From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 
   - Korean phrases (138): romanised grammar (jigeum, hamnida, juseyo, eotteon) still caught by the made-up-Korean check (LLM-TUNING, "Made-up Korean"); try a few bad examples in the rule
   - food already served (80): say what's on the table right beside the order in the prompt
   - the recap's teaser not one short question (8), the diary naming people who weren't there (7), a title too long (6)
-- **Stage 5: an autoplay batch to check stages 1-4** (overnight), compared against the baselines above, before the balance stages
+- **Stage 5: an autoplay batch to check stages 1-4** (and the new logging: errors, the AI's failures, saves and freezes in the notes, HOW IT RAN in the stats) (overnight), compared against the baselines above, before the balance stages
 - **Stage 6: ratings that mean something:**
   - five of the bonuses fire almost every night (cards taken up, the peak minute, a full house, regulars back: 46 of 46; big moments 43), so 7-16% is mostly big moments and luck, and what the PD does barely moves it
   - every season was 대박, on the phone and on network TV alike: the bar for a hit rising with each channel, and the bonuses scaled by how well it went, not on or off

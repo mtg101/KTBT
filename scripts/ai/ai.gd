@@ -20,6 +20,8 @@ const DebugLog = preload("res://scripts/debug_log.gd")
 @export var max_attempts := 3
 ## In "auto" mode, how long to wait for Ollama to answer "are you there?" before going offline.
 const SERVER_CHECK_SECONDS := 3.0
+## A reason in the notes is cut to this many characters.
+const NOTE_MOST := 200
 const LET_GO_SECONDS := 10  # let_go: how long Ollama's given to unload the model before the faces go ahead anyway
 
 ## Test hook: behave as if Ollama can't be reached, instantly. Leave alone otherwise.
@@ -42,6 +44,7 @@ var _client: OllamaClient
 var _canned := CannedAi.new()
 var _auto_fallback := false
 var _checking_server := false
+var _calls := 0  # (each call to Ollama numbered, for what's being waited on: DebugLog.waiting)
 
 signal _server_checked
 ## Every frame, while this node's alive. Waits are on it rather than on the scene tree, so a wait
@@ -82,6 +85,8 @@ func ask_json(messages: Array, validator: Callable, options: Dictionary = {}, re
 	var started := Time.get_ticks_msec()
 	var problems: Array = []
 	var result: Dictionary = await _ask(messages, validator, options, request, problems)
+	if result.is_empty():  # (in the night's notes, with its time: the stats only count them)
+		DebugLog.say("AI", "gave up on %s after %.1fs and %d turned down: %s" % [_purpose(request), (Time.get_ticks_msec() - started) / 1000.0, problems.size(), last_error.left(NOTE_MOST)])
 	answered.emit(str(request.get("purpose", "")), (Time.get_ticks_msec() - started) / 1000.0, problems, not result.is_empty())
 	return result
 
@@ -97,12 +102,19 @@ func _ask(messages: Array, validator: Callable, options: Dictionary, request: Di
 	var stopped := 0  # replies Ollama gave up on part-way (see below)
 	for attempt in tries:
 		var reply: Array
+		_calls += 1
+		var waiting := "the AI (%s, call %d)" % [_purpose(request), _calls]
+		var asked_at := Time.get_ticks_msec()
+		DebugLog.waiting(waiting)  # (what a freeze note says it was waiting on: watchdog.gd)
 		if simulate_unreachable:
 			await _frame
 			reply = [false, "Can't reach Ollama (simulated for a test)."]
 		else:
 			_client.chat(convo, true, options)
 			reply = await _client.finished
+		DebugLog.done(waiting)
+		if not reply[0]:
+			DebugLog.say("AI", "no answer for %s (try %d) after %.1fs: %s" % [_purpose(request), attempt + 1, (Time.get_ticks_msec() - asked_at) / 1000.0, str(reply[1]).left(NOTE_MOST)])
 		if not reply[0] and OllamaClient.stopped_mid_reply(str(reply[1])) and stopped + 1 < tries:
 			# Ollama's there, but gave up on this reply (stuck repeating itself, say): a bad
 			# reply like any other, asked for again afresh (there's nothing to correct). Only
@@ -129,11 +141,17 @@ func _ask(messages: Array, validator: Callable, options: Dictionary, request: Di
 			return data
 		problems.append(problem)
 		rejected.emit(str(request.get("purpose", "")), problem, content)
+		DebugLog.say("AI", "turned down %s (try %d): %s" % [_purpose(request), attempt + 1, problem.left(NOTE_MOST)])
 		last_error = "the AI's reply was rejected %d times (last time because %s)" % [attempt + 1, problem]
 		convo = messages.duplicate()
 		convo.append({"role": "assistant", "content": content})
 		convo.append({"role": "user", "content": "That reply can't be used because %s. Try again, replying with only the JSON object." % problem})
 	return {}
+
+
+static func _purpose(request: Dictionary) -> String:
+	var purpose := str(request.get("purpose", ""))
+	return purpose if purpose != "" else "other"
 
 
 func _ask_canned(validator: Callable, request: Dictionary, problems: Array) -> Dictionary:
@@ -151,6 +169,7 @@ func _ask_canned(validator: Callable, request: Dictionary, problems: Array) -> D
 			return data
 		problems.append(problem)
 		rejected.emit(str(request.get("purpose", "")), problem, JSON.stringify(data))
+		DebugLog.say("AI", "turned down %s from the canned AI (try %d): %s" % [_purpose(request), attempt + 1, problem.left(NOTE_MOST)])
 		last_error = "the canned reply was rejected %d times (last time because %s)" % [attempt + 1, problem]
 	return {}
 

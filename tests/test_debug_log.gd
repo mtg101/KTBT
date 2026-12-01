@@ -47,3 +47,16 @@ func test_log_all_puts_everything_on_the_console() -> void:
 	assert_bool(DebugLog.everything_to_console).is_true()
 	DebugLog.say("Threads", "Ji-ho has something coming up: an exam")
 	assert_array(DebugLog.printed).contains(["Threads: Ji-ho has something coming up: an exam"])
+
+
+func test_it_knows_what_the_game_was_last_doing() -> void:
+	DebugLog.waiting_on = {}
+	DebugLog.say("Faces", "Ji-ho's three photos taken")
+	assert_str(DebugLog.last_note).ends_with("Faces: Ji-ho's three photos taken")
+	assert_str(DebugLog.doing_text()).starts_with("last note: ").contains("Faces: Ji-ho's three photos taken").not_contains("waiting on")
+	DebugLog.waiting("ComfyUI (/prompt, request 4)")  # (what a freeze note says it was waiting on: watchdog.gd)
+	DebugLog.waiting("the AI (order, call 12)")
+	assert_str(DebugLog.doing_text()).contains("; waiting on ").contains("ComfyUI (/prompt, request 4) (0s)").contains("the AI (order, call 12)")
+	DebugLog.done("ComfyUI (/prompt, request 4)")
+	DebugLog.done("the AI (order, call 12)")
+	assert_str(DebugLog.doing_text()).not_contains("waiting on")

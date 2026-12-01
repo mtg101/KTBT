@@ -34,6 +34,11 @@ var bar_id := ""  # the bar to carry on ("": a new one, autoplay's own)
 var begun := false  # the title screen's opened the bar
 var played: Array = []  # each night: {"night", "minutes", "customers", "offline", "rejected", "gave_up", "errors", "ratings" (-1: none), "season" ("": none)}
 var stop_reason := ""  # why it stopped early ("" if it didn't)
+var stopped_at := ""  # ...and when ("HH:MM:SS")
+## The night being played now, not done yet: {"night", "since" ("HH:MM:SS")}, or {} between
+## nights. In the summary, so a batch that froze or crashed partway through a night says which
+## night and since when (its notes, logs/debug/, say how far it got).
+var under_way := {}
 var by_hand := false  # stopped by the player (the menu's Stop), not by itself
 var from_command_line := false  # (or started in the game, from the menu)
 var pause_seconds := PAUSE_SECONDS
@@ -106,21 +111,30 @@ static func in_game(how_many: int, bar: String) -> Variant:
 func night_done(night: int, customers: int, offline: bool, rejected: int, gave_up: int, ratings: float = -1.0, season: String = "") -> void:
 	var now := Time.get_ticks_msec()
 	played.append({"night": night, "minutes": snappedf((now - _last_msec) / 60000.0, 0.1), "customers": customers, "offline": offline,
-		"rejected": rejected, "gave_up": gave_up, "errors": errors.count - _errors_before, "ratings": ratings, "season": season})
+		"rejected": rejected, "gave_up": gave_up, "errors": errors.count - _errors_before, "ratings": ratings, "season": season,
+		"done_at": Time.get_time_string_from_system()})
+	under_way = {}
 	_last_msec = now
 	_errors_before = errors.count
 
 
-## Stop at the end of this night (the first reason given is kept).
+## A night's begun (visit.gd, as it opens): the summary says it's under way, and since when.
+func night_started(night: int) -> void:
+	under_way = {"night": night, "since": Time.get_time_string_from_system()}
+
+
+## Stop at the end of this night (the first reason given is kept, and when).
 func stop(reason: String) -> void:
 	if stop_reason == "":
 		stop_reason = reason
+		stopped_at = Time.get_time_string_from_system()
 
 
 ## Stopped by the player (the reason kept, as stop's): after tonight, or there and then.
 func stop_by_hand(reason: String) -> void:
 	if stop_reason == "":
 		stop_reason = reason
+		stopped_at = Time.get_time_string_from_system()
 		by_hand = true
 
 
@@ -147,7 +161,12 @@ func progress_text() -> String:
 
 func summary_text(bar_name: String) -> String:
 	var lines := ["KTBT autoplay: %s" % bar_name, "Started %s, from %s. %d of %d nights played%s." % [_started, started_from(), played.size(), nights,
-		"" if not finished() else (", stopped early: " + stop_reason if stop_reason != "" else ", all done")], ""]
+		"" if stop_reason == "" and not finished() else (", stopped early: %s (at %s)" % [stop_reason, stopped_at] if stop_reason != "" else ", all done")]]
+	if not under_way.is_empty():
+		lines.append("Night %d under way since %s, not finished%s (its notes, logs/debug/, say how far it got)." % [int(under_way["night"]), str(under_way["since"]),
+			"" if stop_reason != "" else ": if the game's not running, it froze or crashed partway through"])
+	lines.append("Summary written %s." % Time.get_datetime_string_from_system(false, true))
+	lines.append("")
 	var minutes := 0.0
 	for night in played:
 		minutes += float(night["minutes"])
@@ -155,6 +174,8 @@ func summary_text(bar_name: String) -> String:
 			("ratings %.1f%%, " % float(night["ratings"])) if float(night.get("ratings", -1.0)) >= 0.0 else "", night["rejected"], night["gave_up"], ", OFFLINE" if night["offline"] else "", ", %d errors" % night["errors"] if int(night["errors"]) > 0 else ""])
 		if str(night.get("season", "")) != "":
 			lines[-1] += " (%s)" % night["season"]
+		if str(night.get("done_at", "")) != "":
+			lines[-1] += " · done %s" % night["done_at"]
 	lines.append("")
 	lines.append("Altogether %.0f min. Errors: %d%s" % [minutes, errors.count, ":" if not errors.kept.is_empty() else "."])
 	for kept in errors.kept:

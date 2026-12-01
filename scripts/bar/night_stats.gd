@@ -13,6 +13,8 @@ const Menu = preload("res://scripts/rules/menu.gd")
 const Captions = preload("res://scripts/rules/captions.gd")
 const PortraitMaker = preload("res://scripts/ai/portrait_maker.gd")
 const TonightSoFar = preload("res://scripts/rules/tonight_so_far.gd")
+const DebugLog = preload("res://scripts/debug_log.gd")
+const Watchdog = preload("res://scripts/watchdog.gd")
 
 ## Where the logs go: "" for the default (the project's logs/stats/ when playing from the
 ## editor, beside the transcripts, so a night's log can be read and checked; otherwise stats/
@@ -193,6 +195,17 @@ var first_orders := 0
 var extra_orders := 0  # orders after the first
 var dishes_cooked := 0
 var food_waits: Array = []  # game minutes from ordering a cooked dish to it reaching the table
+
+# How the game ran (record_frame; the errors, freezes and saves handed in by visit.gd)
+## A frame over this is slow (counted); over HITCH_SECONDS, a hitch (noted as it happens).
+const SLOW_FRAME_MS := 100.0
+const HITCH_SECONDS := 1.0
+## "frames", "seconds" (real time in them), "slow" (frames over SLOW_FRAME_MS), "worst_ms",
+## "hitches", "peak_ram_mb" (the game's own memory: Performance's static memory), "peak_vram_mb";
+## "errors" (error_notes.gd tonight(): {"count", "kept", "repeated"}), "freezes" and
+## "longest_freeze" (watchdog.gd), "saves" (Game.save_counts: "ok", "failed", "longest_ms").
+var ran := {"frames": 0, "seconds": 0.0, "slow": 0, "worst_ms": 0.0, "hitches": 0, "peak_ram_mb": 0.0, "peak_vram_mb": 0.0,
+	"errors": {}, "freezes": 0, "longest_freeze": 0.0, "saves": {}}
 
 # The AI
 var ai_calls := 0
@@ -827,6 +840,43 @@ func record_ai(seconds: float, problems: Array, ok: bool, purpose: String = "") 
 		gave_up_by[asked] = int(gave_up_by.get(asked, 0)) + 1
 
 
+## A frame's gone by (visit.gd, every frame): its length, and the memory in use. A hitch (a frame
+## over HITCH_SECONDS) is noted then and there, with what the game was doing. ram_mb, vram_mb:
+## what's in use now (tests give their own; -1: look).
+func record_frame(delta: float, ram_mb: float = -1.0, vram_mb: float = -1.0) -> void:
+	ran["frames"] = int(ran["frames"]) + 1
+	ran["seconds"] = float(ran["seconds"]) + delta
+	var ms := delta * 1000.0
+	if ms > SLOW_FRAME_MS:
+		ran["slow"] = int(ran["slow"]) + 1
+	ran["worst_ms"] = maxf(float(ran["worst_ms"]), ms)
+	if delta >= HITCH_SECONDS:
+		ran["hitches"] = int(ran["hitches"]) + 1
+		DebugLog.say("Hitch", "a frame took %.1fs (%s)" % [delta, DebugLog.doing_text()])
+	if int(ran["frames"]) % 30 == 1 or ram_mb >= 0.0:  # (memory looked at every half a second or so)
+		var ram := ram_mb if ram_mb >= 0.0 else Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+		var vram := vram_mb if vram_mb >= 0.0 else Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
+		ran["peak_ram_mb"] = maxf(float(ran["peak_ram_mb"]), snappedf(ram, 0.1))
+		ran["peak_vram_mb"] = maxf(float(ran["peak_vram_mb"]), snappedf(vram, 0.1))
+
+
+func average_fps() -> float:
+	return snappedf(int(ran["frames"]) / float(ran["seconds"]), 0.1) if float(ran["seconds"]) > 0.0 else 0.0
+
+
+## The HOW IT RAN section's lines.
+func ran_lines() -> PackedStringArray:
+	var lines := PackedStringArray()
+	lines.append("Frames %d · avg %.0f fps · over %d ms %d · worst %.0f ms · hitches (over %.0fs) %d" % [int(ran["frames"]), average_fps(), int(SLOW_FRAME_MS), int(ran["slow"]), float(ran["worst_ms"]), HITCH_SECONDS, int(ran["hitches"])])
+	lines.append("Memory at most %.0f MB · video memory %.0f MB" % [float(ran["peak_ram_mb"]), float(ran["peak_vram_mb"])])
+	lines.append("Freezes (still for %.0fs or more) %d%s" % [Watchdog.FROZEN_SECONDS, int(ran["freezes"]), (", longest %.0fs" % float(ran["longest_freeze"])) if int(ran["freezes"]) > 0 else ""])
+	var errors: Dictionary = ran.get("errors", {})
+	lines.append("Errors %d%s" % [int(errors.get("count", 0)), (": " + " · ".join(PackedStringArray(errors.get("kept", []).slice(0, 3)))) if not errors.get("kept", []).is_empty() else ""])
+	var saves: Dictionary = ran.get("saves", {})
+	lines.append("Saves %d%s · longest %d ms" % [int(saves.get("ok", 0)), (" · FAILED %d" % int(saves.get("failed", 0))) if int(saves.get("failed", 0)) > 0 else "", int(saves.get("longest_ms", 0))])
+	return lines
+
+
 ## A rejected reply, kept (the first few of each kind, cut short if long) for the logs.
 func record_rejected(purpose: String, problem: String, reply: String) -> void:
 	var kind := Text.problem_kind(problem)
@@ -969,7 +1019,7 @@ func signature_orders() -> Dictionary:
 ## The panel's tabs: each section's short name (the panel shows one section at a time).
 const TAB_NAMES := {"HIGHLIGHTS": "Highlights", "TONIGHT": "Tonight", "PEOPLE": "People", "TALK": "Talk",
 	"POCHA LIFE": "Pocha life", "THE PD": "PD", "REGULARS": "Regulars", "THE STORY": "Story", "RATINGS": "Ratings", "TV CAPTIONS": "TV",
-	"FOOD AND THE MENU": "Menu", "AI": "AI", "EVERYTHING THAT HAPPENED": "Everything"}
+	"FOOD AND THE MENU": "Menu", "AI": "AI", "HOW IT RAN": "Running", "EVERYTHING THAT HAPPENED": "Everything"}
 
 
 ## The panel's text cut into its sections, in order: [{"title", "tab", "text"}], for the tabs.
@@ -1235,6 +1285,9 @@ func panel_text(seated: int, cooking: int) -> String:
 	lines.append("Rejected replies %d%s" % [rejected, (": " + rejection_text()) if rejected > 0 else ""])
 	lines.append("Gave up %d%s · out-of-date lines redone %d" % [gave_up,
 		(" (" + ", ".join(PackedStringArray(gave_up_by.keys().map(func(k): return "%s %d" % [k, int(gave_up_by[k])]))) + ")") if not gave_up_by.is_empty() else "", stale_redone])
+	lines.append("")
+	lines.append("[b]HOW IT RAN[/b]")
+	lines.append_array(ran_lines())
 	lines.append("")
 	lines.append("[b]EVERYTHING THAT HAPPENED[/b]")
 	lines.append(counts_text(event_counts) if not event_counts.is_empty() else "(nothing yet)")
@@ -1709,6 +1762,7 @@ func summary(context: Dictionary) -> Dictionary:
 			"rejected": rejected, "rejections": rejections.duplicate(), "gave_up": gave_up, "gave_up_by": gave_up_by.duplicate(),
 			"rejection_reasons": rejection_reasons.duplicate(true), "rejected_replies": rejected_replies.duplicate(true), "stale_redone": stale_redone, "calls_by": calls_by.duplicate(),
 		},
+		"ran": ran.duplicate(true).merged({"average_fps": average_fps()}),
 		"time": {
 			"real_seconds": real_seconds,
 			"voice_busy_percent": percent(voice_busy_seconds, real_seconds),

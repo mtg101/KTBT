@@ -6,6 +6,7 @@ const Menu = preload("res://scripts/rules/menu.gd")
 const Talk = preload("res://scripts/rules/talk.gd")
 const Text = preload("res://scripts/rules/text.gd")
 const TonightSoFar = preload("res://scripts/rules/tonight_so_far.gd")
+const DebugLog = preload("res://scripts/debug_log.gd")
 
 const TEST_FOLDER := "user://test_stats/"
 
@@ -552,7 +553,7 @@ func test_the_highlights_list_tonights_special_moments_in_order() -> void:
 	var sections := stats.sections(0, 0)
 	assert_str(str(sections[0]["tab"])).is_equal("Highlights 8")  # (the panel's tabs: one section each)
 	assert_str(str(sections[0]["text"])).starts_with("9:12pm").not_contains("PEOPLE")
-	assert_array(sections.map(func(s): return s["tab"])).contains(["People", "Talk", "Pocha life", "Menu", "AI", "Everything"])
+	assert_array(sections.map(func(s): return s["tab"])).contains(["People", "Talk", "Pocha life", "Menu", "AI", "Running", "Everything"])
 
 
 func test_a_few_rejected_replies_are_kept_for_the_logs() -> void:
@@ -671,3 +672,37 @@ func test_the_top_bar_is_counted() -> void:
 	assert_str(stats.top_bar_text()).is_equal("Top bar: hovers opened: the night's 1 · the minute line's 2 · the ratings' 1 · The show opened from it 1 · weather ☂ (light drizzle)")
 	assert_str(stats.panel_text(0, 0)).contains("Top bar:")
 	assert_bool(stats.summary({})["pd"].has("top_bar")).is_true()
+
+
+func test_how_the_game_ran_fps_slow_frames_memory_errors_freezes_and_saves() -> void:
+	DebugLog._file = null  # (the notes wait for a night's file: read them there)
+	DebugLog._waiting = []
+	var stats := NightStats.new()
+	for i in 58:
+		stats.record_frame(1.0 / 60.0, 800.0, 2000.0)
+	stats.record_frame(0.25, 1200.4, 2500.0)  # (slow)
+	stats.record_frame(1.5, 900.0, 2100.0)  # (a hitch: noted then and there, with what it was doing)
+	assert_int(int(stats.ran["frames"])).is_equal(60)
+	assert_int(int(stats.ran["slow"])).is_equal(2)
+	assert_int(int(stats.ran["hitches"])).is_equal(1)
+	assert_float(float(stats.ran["worst_ms"])).is_equal_approx(1500.0, 0.01)
+	assert_float(float(stats.ran["peak_ram_mb"])).is_equal_approx(1200.4, 0.01)
+	assert_float(float(stats.ran["peak_vram_mb"])).is_equal(2500.0)
+	assert_float(stats.average_fps()).is_equal_approx(60 / (58 / 60.0 + 1.75), 0.1)
+	assert_str(str(DebugLog._waiting[-1])).contains("Hitch: a frame took 1.5s (last note: ")
+	stats.ran["errors"] = {"count": 2, "kept": ["Couldn't save the bar (game.gd:160, save)"], "repeated": {}}
+	stats.ran["freezes"] = 1
+	stats.ran["longest_freeze"] = 14.2
+	stats.ran["saves"] = {"ok": 21, "failed": 1, "longest_ms": 48}
+	var text := "\n".join(stats.ran_lines())
+	assert_str(text).contains("Frames 60 · avg 22 fps · over 100 ms 2 · worst 1500 ms · hitches (over 1s) 1")
+	assert_str(text).contains("Memory at most 1200 MB · video memory 2500 MB")
+	assert_str(text).contains("Freezes (still for 10s or more) 1, longest 14s")
+	assert_str(text).contains("Errors 2: Couldn't save the bar")
+	assert_str(text).contains("Saves 21 · FAILED 1 · longest 48 ms")
+	assert_str(stats.panel_text(0, 0)).contains("[b]HOW IT RAN[/b]")
+	var logged: Dictionary = stats.summary({})["ran"]
+	assert_int(int(logged["slow"])).is_equal(2)
+	assert_int(int(logged["errors"]["count"])).is_equal(2)
+	assert_float(float(logged["average_fps"])).is_equal_approx(stats.average_fps(), 0.01)
+	DebugLog._waiting = []

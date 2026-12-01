@@ -37,7 +37,7 @@ Night after night, the bar fills with characters who fit the hour: salarymen fle
 - **You're the PD:** the night runs itself, and you shape the episode without ever pausing it: follow someone with the camera (they get the airtime; the cat, or the owner, too), play plant cards from tonight's hand of six (a regular rung and asked down, a downpour, the power going, a word from the show's made-up sponsor…), type write-ins the AI answers (two a night: a cue card, an interview question, a text someone gets), put music under the moment and fire sound effects from the mixing desk (BGM 선곡 and the soundboard, 효과음), give a big moment's caption its spin in five seconds (the AI's own, the flip, or a roast), pin up to three lines a night for the episode (they're its quote, the diary's, and "Previously on…"), and, the next day, step in to cut the episode (its title, scenes and cliffhanger) before "Previously on…" airs. Every episode gets its TV ratings at 3am, and good ones bring a few more customers; every eight make a season, and its verdict moves the show up or down a ladder from a phone stream to a network.
 - **The mood of a night:** lighter before midnight (teasing between friends, the owner's nagging, food fights, embarrassing stories), more open after it, and teasing that stays warm (see [CONCEPT.md](CONCEPT.md), "Cheeky, not 'bants'").
 - **Offline mode:** runs without the AI too.
-- **For testing:** a debug stats panel, nightly stats logs and night transcripts, and 1028 automated tests (rules, prompts, asking the AI, offline mode, saves, stats, and whole visits, bars and nights played by clicking).
+- **For testing:** a debug stats panel, nightly stats logs and night transcripts, and 1038 automated tests (rules, prompts, asking the AI, offline mode, saves, stats, and whole visits, bars and nights played by clicking).
 
 The bar runs itself; you play its PD. Talking to customers yourself comes later.
 
@@ -101,9 +101,11 @@ The bar runs itself; you play its PD. Talking to customers yourself comes later.
 | `scenes/pipeline_test.tscn` | The pipeline test, kept as a quick AI check (open it and press F6) |
 | `logs/` | Night transcripts, written when playing from the editor (not committed) |
 | `scripts/game.gd` | The `Game` autoload: which bar is open, opening and closing bars, saving on close, and the music (which carries on between scenes) |
+| `scripts/error_notes.gd` | Godot's errors, always: each in the night's notes as it happens, counted for its stats (a `Logger` the `Game` autoload adds at launch) |
 | `scripts/pipeline_test.gd` | Pipeline test logic |
 | `scripts/test_hooks.gd` | Every test hook in one place (the game only reads them) |
 | `scripts/title.gd` | Title screen logic |
+| `scripts/watchdog.gd` | The freeze watchdog: a thread of its own noting when the game hasn't moved for 10 seconds (with what it was last doing) and when it's back |
 | `scripts/visit.gd` | The bar's night: new or saved bar, the clock and its loop, arrivals, what the owner does next, orders, asking the AI for each line, stays, bills, the night summary and autosave, putting the parts in `scripts/bar/` together |
 | `tests/` | GdUnit4 tests (with a shared base in `tests/support/`): rules, menu, prompts, offline mode, saves, stats, and click-through visits, bars and nights (see [TESTS.md](TESTS.md)) |
 | `.github/workflows/tests.yml` | Runs all the tests on GitHub on every push |

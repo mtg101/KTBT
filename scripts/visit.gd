@@ -1383,6 +1383,13 @@ func _start_night() -> void:
 	_clear_shoot()  # (last night's shoot gone from the summary page)
 	_stats.sound["background"] = {}
 	Game.quiet_counts = _stats.sound["background"]  # (and the window behind another, quiet: Game.quiet_check)
+	if Game.autoplay != null:  # (the batch's summary says tonight's under way, and since when)
+		Game.autoplay.night_started(_night_number)
+		Game.autoplay.save_summary(str(Game.bar.get("name", "")), str(Game.bar.get("id", "bar")))
+	_stats.ran["saves"] = {}
+	Game.save_counts = _stats.ran["saves"]  # (tonight's saves, counted: Game.save)
+	Game.error_notes.start_night()  # (tonight's errors and freezes, counted afresh: handed in by _save_stats)
+	Game.watchdog.start_night()
 	_stats.sound["files"] = SoundFiles.counts  # (the sounds read from their files, or made: since the game started)
 	_zoomed_tonight = false
 	var owner_hover := (_owner_node.get_node_or_null("Hover") as PortraitHover) if is_instance_valid(_owner_node) else null
@@ -1513,6 +1520,8 @@ func _start_night() -> void:
 ## orders; the night ends once the last customer has gone.
 func _process(delta: float) -> void:
 	_frame_done.emit()  # (first: whatever's waiting a frame carries on)
+	if _stats != null:
+		_stats.record_frame(delta)  # (how the game ran: fps, slow frames, memory)
 	_update_light()
 	if _lights_lines > 0:  # (the power card: dark until a few lines have been said in it)
 		_lights_dark += delta
@@ -3491,7 +3500,16 @@ func _update_stats_panel() -> void:
 		_stats_view = StatsPanel.new(_stats_text, _stats_tabs, ACCENT, MUTED, _stats_sections)
 		_stats_view.transcript = _transcript_view
 		_stats_view.on_diary = _open_diary
+	_hand_in_how_it_ran()
 	_stats_view.refresh(_stats, _guests.size(), _kitchen.size() + _ready_dishes.size(), _night_number, _here_text, _show_text())
+
+
+## How it ran: tonight's errors and freezes, from the Game autoload's (error_notes.gd, watchdog.gd).
+func _hand_in_how_it_ran() -> void:
+	_stats.ran["errors"] = Game.error_notes.tonight()
+	var freezes: Dictionary = Game.watchdog.tonight()
+	_stats.ran["freezes"] = int(freezes["freezes"])
+	_stats.ran["longest_freeze"] = float(freezes["longest"])
 
 
 ## Writes tonight's log (stats/ in the user data folder).
@@ -3504,6 +3522,7 @@ func _save_stats(finished: bool) -> void:
 		"offline": _ai.offline, "time_speeds": NightRules.TIME_SPEEDS, "reading_pauses": _reading_toggle.button_pressed,
 		"autoplay": Game.autoplay.progress_text() if Game.autoplay != null else "",
 	}
+	_hand_in_how_it_ran()
 	var path := _stats.save(context, str(Game.bar.get("id", "bar")), _night_number)
 	if path != "" and Hooks.print_paths:
 		DebugLog.say("Night stats saved", ProjectSettings.globalize_path(path))

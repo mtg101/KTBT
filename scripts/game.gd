@@ -12,6 +12,8 @@ const DebugLog = preload("res://scripts/debug_log.gd")
 const Autoplay = preload("res://scripts/autoplay.gd")
 const Ai = preload("res://scripts/ai/ai.gd")
 const BackgroundQuiet = preload("res://scripts/sound/background_quiet.gd")
+const ErrorNotes = preload("res://scripts/error_notes.gd")
+const Watchdog = preload("res://scripts/watchdog.gd")
 
 const TITLE_SCENE := "res://scenes/title.tscn"
 const VISIT_SCENE := "res://scenes/visit.tscn"
@@ -37,6 +39,14 @@ var autoplay: Autoplay = null
 var warmed := {}
 var _warming: Ai = null
 
+## Godot's errors, always: each in the night's notes, counted for its stats (error_notes.gd).
+var error_notes := ErrorNotes.new()
+## The freeze watchdog, on its own thread (watchdog.gd): beat() every frame.
+var watchdog := Watchdog.new()
+## Tonight's saves, for its stats (NightStats.ran["saves"]: the bar hands its own in each night):
+## "ok", "failed", "longest_ms".
+var save_counts := {}
+
 ## Quiet in the background (sound/background_quiet.gd): the Sound menu's tick box, whether the
 ## window's the one in front, whether it's muted for it now, and the count the bar hands
 ## tonight's stats ({"times": muted, "seconds": how long}: NightStats.sound["background"]).
@@ -49,6 +59,8 @@ var _quiet_since := 0
 
 func _ready() -> void:
 	DebugLog.from_args(OS.get_cmdline_user_args())  # (-- --log-all: every note on the console too)
+	OS.add_logger(error_notes)
+	watchdog.start()
 	quiet_in_background = BackgroundQuiet.load_enabled()
 	autoplay = Autoplay.from_args(OS.get_cmdline_user_args())
 	if autoplay != null:
@@ -134,12 +146,29 @@ func open_bar(id: String) -> bool:
 	return true
 
 
-## Save the open bar, if there is one.
+func _process(_delta: float) -> void:
+	watchdog.beat()
+
+
+func _exit_tree() -> void:
+	watchdog.stop()
+	OS.remove_logger(error_notes)
+
+
+## Save the open bar, if there is one: noted (and how long it took), and counted for tonight.
 func save() -> void:
 	if not bar.is_empty():
+		var started := Time.get_ticks_usec()
 		var result := SaveStore.save_bar(bar)
+		var ms := (Time.get_ticks_usec() - started) / 1000.0
+		save_counts["longest_ms"] = maxi(int(save_counts.get("longest_ms", 0)), roundi(ms))
 		if result != OK:
+			save_counts["failed"] = int(save_counts.get("failed", 0)) + 1
+			DebugLog.say("Save", "couldn't save %s: error %d (%s)" % [str(bar.get("id", "")), result, error_string(result)])
 			push_error("Couldn't save the bar (error %d)." % result)
+		else:
+			save_counts["ok"] = int(save_counts.get("ok", 0)) + 1
+			DebugLog.say("Save", "saved %s (%.0f ms)" % [str(bar.get("id", "")), ms])
 
 
 ## Save, close the bar and go back to the title screen.
@@ -169,7 +198,11 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save()
 		if autoplay != null:
+			autoplay.stop_by_hand("the window was closed")  # (its summary says so, and when)
+			if not bar.is_empty():
+				autoplay.save_summary(str(bar.get("name", "")), str(bar.get("id", "bar")))
 			Autoplay.clear_running()  # (the batch closed by hand: not running any more)
+			DebugLog.say("Autoplay", "the window was closed: the batch stops here")
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		in_front = false
 		quiet_check()

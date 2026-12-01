@@ -6,6 +6,7 @@ extends GdUnitTestSuite
 const Ai = preload("res://scripts/ai/ai.gd")
 const AiSettings = preload("res://scripts/ai/ai_settings.gd")
 const FakeOllama = preload("res://tests/support/fake_ollama.gd")
+const DebugLog = preload("res://scripts/debug_log.gd")
 
 const MESSAGES := [{"role": "system", "content": "You are a test."}, {"role": "user", "content": "Say 2."}]
 
@@ -17,10 +18,18 @@ func before_test() -> void:
 	AiSettings.override = {"backend": "ollama"}  # (no "are you there?" check, no fallback)
 	_answers = []
 	_rejected = []
+	DebugLog._file = null  # (the notes wait for a night's file: read them there)
+	DebugLog._waiting = []
 
 
 func after_test() -> void:
 	AiSettings.override = {}
+	DebugLog._waiting = []
+
+
+## The notes about the AI taken so far.
+func _ai_notes() -> Array:
+	return DebugLog._waiting.filter(func(line): return "  AI: " in str(line))
 
 
 ## An Ai talking to a fake Ollama with these replies.
@@ -89,6 +98,12 @@ func test_it_gives_up_after_max_attempts() -> void:
 	assert_str(made[0].last_error).contains("\"x\" must be 2")
 	assert_bool(_answers[0][3]).is_false()
 	assert_int(_answers[0][2].size()).is_equal(3)
+	# The night's notes say each turn-down and the give-up, as they happen (the stats only count them).
+	var notes := _ai_notes()
+	assert_int(notes.size()).is_equal(4)
+	assert_str(str(notes[0])).contains("AI: turned down other (try 1): \"x\" must be 2")
+	assert_str(str(notes[3])).contains("AI: gave up on other after").contains("and 3 turned down: the AI's reply was rejected 3 times")
+	assert_dict(DebugLog.waiting_on).is_empty()  # (nothing still marked as waited on)
 
 
 func test_a_request_can_ask_for_fewer_tries() -> void:
@@ -105,6 +120,9 @@ func test_no_answer_from_ollama_isnt_retried() -> void:
 	assert_int(made[1].asked.size()).is_equal(1)  # retrying straight away won't help
 	assert_str(made[0].last_error).is_equal("Can't reach Ollama")
 	assert_bool(made[0].offline).is_false()  # ("ollama" chosen: no falling back to canned)
+	var notes := _ai_notes()  # (no answer, then given up: both noted, with the reason)
+	assert_str(str(notes[0])).contains("AI: no answer for other (try 1) after").contains(": Can't reach Ollama")
+	assert_str(str(notes[1])).contains("AI: gave up on other")
 
 
 func test_auto_mode_falls_back_to_canned_for_the_rest_of_the_session() -> void:

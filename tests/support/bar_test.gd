@@ -35,6 +35,8 @@ func after_test() -> void:
 	Hooks.restore()
 	Game.bar = {}
 	Game.end_autoplay()  # (an autoplay test that failed part way: never left on)
+	var notes_script = preload("res://scripts/debug_log.gd")  # (not a const here: the suites have their own DebugLog)
+	notes_script.printed_most = 20  # (a test that kept more of the console's lines and failed part way)
 	Game.change_scenes = true
 	Game.requested_scene = ""
 

@@ -1272,6 +1272,9 @@ func _answers() -> bool:
 	return reply[0]
 
 
+var _requests := 0  # (each request numbered, for what's being waited on)
+
+
 ## [ok (HTTP 200), the HTTP code, the body]. body: text (JSON), or bytes sent as they are with
 ## content_type (the upload's form).
 func _request(url: String, method: HTTPClient.Method, body: Variant, seconds: float, content_type: String = "application/json") -> Array:
@@ -1283,7 +1286,11 @@ func _request(url: String, method: HTTPClient.Method, body: Variant, seconds: fl
 	if asked != OK:
 		http.queue_free()
 		return [false, 0, PackedByteArray()]
+	_requests += 1
+	var waiting := "ComfyUI (%s, request %d)" % [url.trim_prefix(URL), _requests]
+	DebugLog.waiting(waiting)  # (what a freeze note says it was waiting on: watchdog.gd)
 	var result: Array = await http.request_completed
+	DebugLog.done(waiting)
 	http.queue_free()
 	return [result[0] == HTTPRequest.RESULT_SUCCESS and result[1] == 200, result[1], result[3]]
 
