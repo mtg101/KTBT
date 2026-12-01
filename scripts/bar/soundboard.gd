@@ -16,6 +16,7 @@ const Tunes = preload("res://scripts/sound/tunes.gd")
 const Night = preload("res://scripts/bar/night.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 const HoverButton = preload("res://scripts/ui/hover_button.gd")
+const Ktv = preload("res://scripts/ui/ktv_style.gd")
 
 ## The block's heading's hover.
 const MEANS := "효과음 (hyogwaeum): sound effects. Fire one of K-TV's effects over what's happening now: the tent and the music dip under it. Now and then someone at the counter hears it, and plays along."
@@ -65,7 +66,7 @@ func setup(player: Ambience, tonight: Night = null) -> void:
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_theme_font_size_override("normal_font_size", 16)
 	heading.add_theme_font_size_override("bold_font_size", 16)
-	heading.text = Glossary.explain_hangul("[b]%s[/b]" % Text.hint(MEANS, "효과음"))
+	heading.text = Glossary.explain_hangul("[b]%s[/b]  [color=#%s]sound effects[/color]" % [Text.hint(MEANS, "효과음"), Ktv.MUTED.to_html(false)])  # (the English too, in the desk's muted ink)
 	add_child(heading)
 	buttons = GridContainer.new()
 	buttons.name = "PdSoundboardButtons"

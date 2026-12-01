@@ -89,6 +89,7 @@ func test_a_button_for_every_sound() -> void:
 	for label in ["효과음", "까악 까악", "띠용"]:
 		assert_bool(Hangul.MEANINGS.has(label)).override_failure_message("no meaning for %s" % label).is_true()
 	assert_str(board.heading.text).contains("효과음")
+	assert_str(board.heading.text.get_slice("[/hint]", 1)).contains("sound effects")  # (the English on screen, not just in the hover)
 
 
 ## A press is an Effects cue, logged and counted by who and sound; the same one again at once is
