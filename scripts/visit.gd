@@ -5979,14 +5979,14 @@ func _cast_regulars(people: Array) -> Dictionary:
 	_tell_setup_casting()
 	var story := {"own": 0, "library": 0, "left": maxi(0, people.size() - REGULARS_A_GAP), "names": []}
 	for regular in people.slice(0, REGULARS_A_GAP):
-		if _closed() or _maker == null or _put_off:
+		if _closed() or _maker == null or _put_off or _maker.ended != "":
 			break
 		var got := await _shoot_regular(regular)
 		if got == "later":  # (put off part-way: they wait for the next gap, nothing marked)
 			break
-		story[got] = int(story[got]) + 1
-		story["names"].append(str(regular.get("name", "?")) + ("" if got == "own" else " (the library's)"))
-	if _put_off:
+		story[got] = int(story.get(got, 0)) + 1
+		story["names"].append(str(regular.get("name", "?")) + {"own": "", "library": " (the library's)", "again": " (again next night)"}[got])
+	if _put_off or (_maker != null and _maker.ended != ""):
 		story["left"] = people.size() - story["names"].size()
 	_typing_label.text = ""
 	_casting_regulars = false
@@ -5994,6 +5994,9 @@ func _cast_regulars(people: Array) -> Dictionary:
 	return story
 
 
+## Nights a regular's casting photos are tried when none come out at all (ComfyUI stuck or gone,
+## not their face splitting badly) before they keep the library's for good (their "face_tries").
+const FACE_NIGHTS := 3
 const REGULARS_A_GAP := 3  # regulars' faces made in one gap (each about 20 seconds: three pictures and their splits)
 const SHOOT_EARLIER := 8  # the shoot's earlier pictures kept beside the newest
 const SHOOT_BIG := Vector2(96, 120)  # (the newest picture: the model's are 768 x 960)
@@ -6023,6 +6026,13 @@ func _shoot_regular(regular: Dictionary) -> String:
 	var why := ""
 	if k < 0:
 		why = "every picture failed (%s)" % (_maker.last_error if _maker != null else "?")
+		var tries := int(regular.get("face_tries", 0)) + 1
+		if tries < FACE_NIGHTS:  # (nothing came out: ComfyUI's fault, not their face's, so tried again)
+			regular["face_tries"] = tries
+			Game.save()
+			DebugLog.say("Faces", "%s keeps the library's face tonight, tried again next night (%d of %d nights): %s" % [who, tries, FACE_NIGHTS, why])
+			return "again"
+		why += ", %d nights running" % tries
 	elif float(photos[k]["score"]) > most:
 		why = "none split cleanly enough (the best scored %.3f, over %.2f)" % [float(photos[k]["score"]), most]
 	var face := _keep_face(_face_tag(regular), photos[k], "game") if why == "" else {}
@@ -6030,10 +6040,12 @@ func _shoot_regular(regular: Dictionary) -> String:
 		why = "couldn't keep it with the bar"
 	if why != "":
 		regular["face"] = {"key": "", "why": why, "night": _night_number}
+		regular.erase("face_tries")
 		Game.save()
-		DebugLog.say("Faces", "%s keeps the library's face: %s" % [who, why])
+		DebugLog.say("Faces", "%s keeps the library's face for good (the PD can recast them): %s" % [who, why])
 		return "library"
 	regular["face"] = face
+	regular.erase("face_tries")
 	Game.save()
 	DebugLog.say("Faces", "%s's face: seed %d (score %.3f), picked by the game" % [who, int(face["seed"]), float(face["score"])])
 	return "own"
@@ -6096,6 +6108,8 @@ func _faces_after_closing() -> void:
 	_show_put_off(false)
 	if _put_off:
 		story["put_off"] = _put_off_at
+	story["planned"] = int(_backstage_plan.get("total", 0))
+	_note_fewer(story)
 	_put_off = false  # (the next gap, or a new bar's casting, starts afresh)
 	if _shoot_shown > 0:
 		story["shown"] = _shoot_shown
@@ -6108,6 +6122,45 @@ func _faces_after_closing() -> void:
 	for button in _summary_buttons:
 		button.disabled = Game.autoplay != null
 	_update_recast_button()
+
+
+## After closing: when fewer pictures were made than planned, why (noted): the shoot ended or was
+## put off, regulars whose photos didn't come out (tried again next night, or the library's for
+## good), the moods planned for a new face that never came, or failures along the way.
+func _note_fewer(story: Dictionary) -> void:
+	var planned := int(story.get("planned", 0))
+	var made := int(story.get("made", 0))
+	if planned <= 0 or made >= planned:
+		return
+	DebugLog.say("Faces", "after closing: %d of about %d pictures made: %s" % [made, planned, fewer_why(story)])
+
+
+## Why fewer were made than planned, from the gap's story (_faces_after_closing): "the shoot ended
+## (ComfyUI stuck again after its restart) · 2 regulars' photos didn't come out, tried again next
+## night · the moods planned for their new faces not made, as no face came out".
+static func fewer_why(story: Dictionary) -> String:
+	var parts := PackedStringArray()
+	if story.has("why"):
+		parts.append("none tried: " + str(story["why"]))
+	if str(story.get("ended", "")) != "":
+		parts.append("the shoot ended (%s)" % str(story["ended"]))
+	if story.has("put_off"):
+		parts.append("the PD put the rest off")
+	var again := int(story.get("again", 0))
+	if again > 0:
+		parts.append("%d %s photos didn't come out, tried again next night" % [again, "regular's" if again == 1 else "regulars'"])
+	var library := int(story.get("library", 0))
+	if library > 0:
+		parts.append("%d kept the library's face for good" % library)
+	if (again > 0 or library > 0) and Hooks.own_moods:
+		parts.append("the moods planned for their new %s not made, as no face came out" % ("face" if again + library == 1 else "faces"))
+	if int(story.get("left", 0)) > 0:
+		parts.append("%d still to do another night" % int(story["left"]))
+	if parts.is_empty() and int(story.get("failed", 0)) > 0:
+		parts.append("%d failed along the way" % int(story["failed"]))
+	if parts.is_empty():
+		parts.append("fewer moods needed a second try than allowed for")
+	return " · ".join(parts)
 
 
 ## About how many pictures this gap will make: the regulars' casting photos (three each, up to
@@ -6305,7 +6358,7 @@ func _faces_wanting_moods() -> Array:
 func _make_moods(people: Array) -> Dictionary:
 	var story := {"people": 0, "kept": 0, "stood_in": 0, "left": maxi(0, people.size() - MOODS_A_GAP), "names": []}
 	for each in people.slice(0, MOODS_A_GAP):
-		if _closed() or _maker == null or _put_off:
+		if _closed() or _maker == null or _put_off or _maker.ended != "":
 			break
 		var got := await _make_moods_for(each["person"], str(each["tag"]), bool(each["owner"]))
 		story["people"] = int(story["people"]) + 1
@@ -6314,7 +6367,7 @@ func _make_moods(people: Array) -> Dictionary:
 		story["given_up"] = int(story.get("given_up", 0)) + int(got["given_up"])
 		story["names"].append("%s %d%s" % [str(each["person"].get("name", "?")), int(got["kept"]), (" (%d the calm face's)" % int(got["stood_in"])) if int(got["stood_in"]) > 0 else ""])
 	_typing_label.text = ""
-	if _put_off:
+	if _put_off or (_maker != null and _maker.ended != ""):
 		story["left"] = people.size() - int(story["people"])
 	if int(story["left"]) > 0:
 		DebugLog.say("Faces", "moods: %d more %s next time" % [int(story["left"]), "face" if int(story["left"]) == 1 else "faces"])
@@ -6345,6 +6398,9 @@ func _make_moods_for(person: Dictionary, tag: String, is_owner: bool) -> Diction
 		var pick: Dictionary = made.get(mood, {})
 		if pick.is_empty() and _put_off:  # (not reached before the PD put the rest off: still wanted, nothing counted)
 			DebugLog.say("Faces", "%s, %s: put off to another time" % [who, mood])
+			continue
+		if pick.is_empty() and _maker != null and _maker.ended != "":  # (not reached before the shoot ended: still wanted, nothing counted)
+			DebugLog.say("Faces", "%s, %s: not reached, the shoot ended: tried again next night" % [who, mood])
 			continue
 		var why := ""
 		if pick.is_empty():

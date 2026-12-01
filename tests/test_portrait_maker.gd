@@ -458,3 +458,106 @@ func test_comfyui_log_says_what_it_loaded() -> void:
 	var stats := NightStats.comfy_text({"started": true, "stopped": true, "te_mb": 7671, "dynamic": true, "gpu_low_gb": 0.3})
 	assert_str(stats).contains(" · text encoder 7.5 GB (FULL SIZE)").contains(" · its DYNAMIC VRAM loader ON").contains(" · GPU lowest free 0.3 GB (SPILLING into the PC's RAM)")
 	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "te_mb": 3836, "gpu_low_gb": 2.4})).contains(" · text encoder 3.7 GB · GPU lowest free 2.4 GB").not_contains("FULL").not_contains("SPILLING")
+
+
+## 30 Nov: ComfyUI stuck (the image model never loaded) or crashed, and the game waited 180s a
+## picture, every picture: 9-27 minutes a night for nothing. A picture stuck or gone has ComfyUI
+## restarted, once, before the next's asked for; again, and the shoot's ended: make() and redraw()
+## hand back what they've done, and nothing more is asked of it.
+func test_a_stuck_or_gone_comfyui_is_restarted_once_then_the_shoot_ends() -> void:
+	var face := Image.load_from_file(ProjectSettings.globalize_path(FIXTURE))
+	Hooks.fake_comfy = [face, "stuck", face, "gone", face]
+	var maker = auto_free(PortraitMaker.new())
+	add_child(maker)
+	assert_str(await maker.open()).is_empty()
+	var made: Array = await maker.make("a portrait", "owner", 5, 500)
+	assert_array(made.map(func(m): return m["seed"])).is_equal([500, 502])
+	assert_array(maker.order.filter(func(each): return each == "restart")).has_size(1)
+	assert_int(maker.order.find("restart")).is_less(maker.order.find("ask 502"))  # (restarted before the next was asked for)
+	assert_bool(maker.order.has("ask 504")).is_false()  # (nothing asked for once it ended)
+	assert_str(maker.ended).contains("gone").contains("again after its restart")
+	assert_int(int(maker.counts["restarts"])).is_equal(1)
+	assert_int(int(maker.counts["failed"])).is_equal(2)
+	assert_array(await maker.make("a portrait", "owner", 3, 600)).is_empty()  # (ended: nothing more)
+	assert_dict(await maker.redraw(face, "owner", false, ["sad"], 1, 700)).is_empty()
+	assert_str(maker.last_error).is_equal(maker.ended)
+	maker.close()
+	assert_str(PortraitMaker.time_text(maker.counts)).contains("restarted once").contains("the shoot ended early")
+	assert_str(NightStats.comfy_text(maker.counts)).contains(" · ComfyUI STUCK 1 time · ComfyUI GONE (crashed or not answering) 1 time · restarted once · the SHOOT ENDED EARLY")
+	# One that was already running isn't ours to restart: the first ends the shoot.
+	Hooks.fake_comfy = ["gone", face]
+	var theirs = auto_free(PortraitMaker.new())
+	add_child(theirs)
+	assert_str(await theirs.open()).is_empty()
+	theirs.counts["already"] = true
+	assert_array(await theirs.make("a portrait", "owner", 3, 500)).is_empty()
+	assert_str(theirs.ended).contains("not ours to restart")
+	assert_bool(theirs.order.has("restart")).is_false()
+	assert_bool(theirs.order.has("ask 501")).is_false()
+	theirs.counts.erase("already")  # (else close() asks a real ComfyUI to unload)
+	theirs.close()
+
+
+## redraw(): a mood stuck has ComfyUI restarted and the next mood carries on; again, and it stops
+## there, the moods done kept (the ones not reached left out: still wanted).
+func test_a_stuck_comfyui_mid_moods_is_restarted_once_and_the_moods_done_kept() -> void:
+	Hooks.fake_comfy = [_mood_pictures("shock", 41400)[0], "stuck", _mood_pictures("sweet", 41420)[0], "gone", _mood_pictures("sad", 41410)[0]]
+	var maker = auto_free(PortraitMaker.new())
+	add_child(maker)
+	assert_str(await maker.open()).is_empty()
+	var moods: Dictionary = await maker.redraw(_picture(CALM), "owner", false, ["shock", "sad", "sweet", "warm", "funny"], 1, 41400)
+	maker.close()
+	assert_array(moods.keys()).contains_exactly(["shock", "sad", "sweet", "warm"])  # (funny never reached)
+	assert_int(int(moods["shock"]["seed"])).is_equal(41400)
+	assert_str(str(moods["sad"].get("failed", ""))).contains("no picture after")
+	assert_int(int(moods["sweet"]["seed"])).is_equal(41420)
+	assert_str(str(moods["warm"].get("failed", ""))).contains("process is gone")
+	assert_array(maker.order.filter(func(each): return each == "restart")).has_size(1)
+	assert_str(maker.ended).is_not_empty()
+
+
+## What ComfyUI's log ended with when it's gone, the PC's memory as it starts (a crash loading the
+## weights is often memory running out: night 47), and each start's log kept (only night 47's
+## survived); and a "loaded" line goes with its own "Requested to load" only (30 Nov: the text
+## encoder's reload read as "AutoencoderKL 7672 MB").
+func test_comfyuis_crash_and_the_pcs_memory_are_noted_and_its_logs_kept() -> void:
+	var crash := "\u001b[32m[INFO]\u001b[0m Model storage policy: fast_disk=False\nWindows fatal exception: access violation\n\nThread 0x0001 (most recent call first):\n  File \"sd.py\", line 3 in load\n"
+	assert_str(PortraitMaker.last_words(crash)).is_equal("Windows fatal exception: access violation")
+	assert_str(PortraitMaker.last_words("\u001b[32m[INFO]\u001b[0m Starting server\r\n")).is_equal("[INFO] Starting server")
+	assert_str(PortraitMaker.last_words("")).is_empty()
+	var memory := PortraitMaker.memory_from("ram 22334455 51463168\r\ncommit 31666666 67000000\r\npagefile 16384 1229 3482\r\n", -1, -1)
+	assert_str(str(memory["text"])).is_equal("21.3 of 49.1 GB RAM free · 30.2 of 63.9 GB commit free (RAM and pagefile) · pagefile 16.0 GB (1.2 used, peak 3.4)")
+	assert_float(float(memory["pagefile_gb"])).is_equal_approx(16.0, 0.01)
+	assert_str(str(PortraitMaker.memory_from("ram 5242880 51463168\ncommit 4194304 67000000\n", -1, -1)["text"])).is_equal("5.0 of 49.1 GB RAM free (LOW) · 4.0 of 63.9 GB commit free (RAM and pagefile) (LOW) · no pagefile")
+	var gb := 1024 * 1024 * 1024
+	assert_str(str(PortraitMaker.memory_from("", 8 * gb, 16 * gb)["text"])).is_equal("8.0 of 16.0 GB RAM free")  # (Godot's own, without Windows' figures)
+	assert_dict(PortraitMaker.memory_from("junk", -1, -1)).is_empty()
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "ram_free_gb": 5.0, "commit_free_gb": 30.2, "pagefile_gb": 16.0})).contains(" · PC RAM 5.0 GB free (LOW), commit 30.2 GB free, pagefile 16.0 GB")
+	# The log's kept under when it was last written, local time.
+	var bias := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	var unix := Time.get_unix_time_from_datetime_string("2026-11-30T07:41:49") - bias
+	assert_str(PortraitMaker.archive_name("comfyui_errors.log", unix)).is_equal("comfyui_errors_2026-11-30_074149.log")
+	var logs := ProjectSettings.globalize_path("user://test_comfy_logs/")
+	DirAccess.make_dir_recursive_absolute(logs + "comfyui")
+	for k in PortraitMaker.KEEP_LOGS + 2:  # (older ones, past the number kept)
+		FileAccess.open(logs + "comfyui/comfyui_errors_2000-01-01_%06d.log" % k, FileAccess.WRITE).store_string("old")
+	var file := FileAccess.open(logs + "comfyui_errors.log", FileAccess.WRITE)
+	file.store_string(crash)
+	file.close()
+	FileAccess.open(logs + "comfyui.log", FileAccess.WRITE).close()  # (empty: not kept)
+	var maker = auto_free(PortraitMaker.new())
+	add_child(maker)
+	maker._keep_logs(logs)
+	var kept := Array(DirAccess.get_files_at(logs + "comfyui"))
+	assert_int(kept.size()).is_equal(PortraitMaker.KEEP_LOGS)
+	assert_bool(kept.has("comfyui_errors_2000-01-01_000000.log")).is_false()  # (the oldest gone)
+	assert_int(kept.filter(func(each): return not str(each).begins_with("comfyui_errors_2000")).size()).is_equal(1)
+	assert_bool(FileAccess.file_exists(logs + "comfyui_errors.log")).is_false()  # (moved, so the next start writes afresh)
+	for each in kept:
+		DirAccess.remove_absolute(logs + "comfyui/" + str(each))
+	DirAccess.remove_absolute(logs + "comfyui.log")
+	DirAccess.remove_absolute(logs + "comfyui")
+	DirAccess.remove_absolute(logs)
+	# A "loaded" line goes with the "Requested to load" just before it, once.
+	var reloaded := "Requested to load Flux2TEModel_\nloaded completely; 9000.0 MB usable, 7672.00 MB loaded, full load: True\nRequested to load AutoencoderKL\nloaded completely; 8000.0 MB usable, 160.00 MB loaded, full load: True\nloaded completely; 9000.0 MB usable, 7672.00 MB loaded, full load: True\n"
+	assert_dict(PortraitMaker.loaded_models(reloaded)["models"]).is_equal({"Flux2TEModel_": 7672, "AutoencoderKL": 160})

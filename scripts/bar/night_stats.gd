@@ -1337,7 +1337,8 @@ static func regulars_faces_text(regulars: Dictionary) -> String:
 	if regulars.has("why"):
 		return "the regulars keep the library's faces for now (%s, %d waiting)" % [regulars["why"], int(regulars.get("waiting", 0))]
 	var left := (", %d still to do" % int(regulars["left"])) if int(regulars.get("left", 0)) > 0 else ""
-	return "the regulars' own %d, the library's %d%s (%s)" % [int(regulars.get("own", 0)), int(regulars.get("library", 0)), left, ", ".join(PackedStringArray(regulars.get("names", [])))]
+	var again := (", %d again next night (no photos came out)" % int(regulars["again"])) if int(regulars.get("again", 0)) > 0 else ""  # (visit.gd FACE_NIGHTS)
+	return "the regulars' own %d, the library's %d%s%s (%s)" % [int(regulars.get("own", 0)), int(regulars.get("library", 0)), again, left, ", ".join(PackedStringArray(regulars.get("names", [])))]
 
 
 ## After closing (visit.gd _faces_after_closing): the regulars' new faces (if any were to do), and
@@ -1395,6 +1396,23 @@ static func comfy_text(faces: Dictionary, rounds: String = "") -> String:
 		made += " (%d a mood's second try)" % int(faces["retries"])
 	if made != "" and int(faces.get("cancelled", 0)) > 0:  # (given up on after PICTURE_SECONDS and taken off ComfyUI's queue: a slow GPU, 26 Nov)
 		made += " (%d given up on)" % int(faces["cancelled"])
+	if made != "" and faces.has("planned") and int(faces.get("made", 0)) < int(faces["planned"]):  # (visit.gd _note_fewer says why)
+		made += " of about %d planned" % int(faces["planned"])
+	var broke := ""  # (portrait_maker.gd: a picture stuck or ComfyUI gone, restarted once, then the shoot ended: 30 Nov)
+	if int(faces.get("stuck", 0)) > 0:
+		broke += " · ComfyUI STUCK %d %s" % [int(faces["stuck"]), "time" if int(faces["stuck"]) == 1 else "times"]
+	if int(faces.get("gone", 0)) > 0:
+		broke += " · ComfyUI GONE (crashed or not answering) %d %s" % [int(faces["gone"]), "time" if int(faces["gone"]) == 1 else "times"]
+	if int(faces.get("restarts", 0)) > 0:
+		broke += " · restarted once"
+	if str(faces.get("ended", "")) != "":
+		broke += " · the SHOOT ENDED EARLY"
+	if faces.has("ram_free_gb"):  # (the PC's memory as ComfyUI started: portrait_maker.gd _note_memory)
+		broke += " · PC RAM %.1f GB free%s" % [float(faces["ram_free_gb"]), " (LOW)" if float(faces["ram_free_gb"]) < PortraitMaker.MEMORY_LOW_GB else ""]
+	if faces.has("commit_free_gb"):
+		broke += ", commit %.1f GB free%s" % [float(faces["commit_free_gb"]), " (LOW)" if float(faces["commit_free_gb"]) < PortraitMaker.MEMORY_LOW_GB else ""]
+	if faces.has("pagefile_gb"):
+		broke += ", pagefile %.1f GB" % float(faces["pagefile_gb"])
 	var comfy := ""
 	if bool(faces.get("fake", false)):
 		comfy = " · the test's pictures"
@@ -1424,7 +1442,7 @@ static func comfy_text(faces: Dictionary, rounds: String = "") -> String:
 	if gpu != "" and faces.has("first_ms"):
 		gpu += " (first picture %.1fs: the model loading)" % (int(faces["first_ms"]) / 1000.0)
 	var split := (" · split in %.1fs" % (int(faces["split_ms"]) / 1000.0)) if int(faces.get("split_ms", 0)) > 0 else ""  # (portrait_maker.gd: the splits' time, on the CPU, alongside the next picture)
-	return made + rounds + comfy + took + gpu + split
+	return made + rounds + comfy + broke + took + gpu + split
 
 
 ## Faces on the captions tonight: beside them and zooms, and which faces.

@@ -356,6 +356,43 @@ func test_after_closing_regulars_without_a_face_get_one_or_keep_the_librarys() -
 	assert_str(scene._stats.panel_text(0, 0)).contains("the regulars' own 0, the library's 1 (%s (the library's))" % regulars[1]["name"])
 
 
+## 30 Nov: ComfyUI stuck, 180s a picture, three a regular, three regulars: 27 minutes for nothing,
+## and the regulars kept the library's faces for good. Now a picture stuck has ComfyUI restarted,
+## once; stuck again and the shoot's over for the gap. A regular none of whose photos came out is
+## tried again next night (FACE_NIGHTS at most), and the notes say why fewer were made than planned.
+func test_after_closing_a_stuck_comfyui_ends_the_shoot_and_the_regulars_wait() -> void:
+	Hooks.founding_regulars = true
+	Hooks.own_moods = false
+	var runner := await _open_visit()  # (offline: no photos as the bar's made)
+	var scene = runner.scene()
+	assert_bool(await _wait_until(func(): return scene._night_open)).is_true()
+	_faces_for_regulars(INF, scene)
+	Hooks.fake_comfy = ["stuck", "stuck"]
+	DebugLog.everything_to_console = true
+	DebugLog.printed = []
+	await scene._faces_after_closing()
+	var regulars: Array = Game.bar["regulars"]
+	assert_array(scene._regulars_without_faces()).has_size(2)  # (no face set: both tried again)
+	assert_int(int(regulars[0].get("face_tries", 0))).is_equal(1)
+	assert_bool(regulars[1].has("face_tries")).is_false()  # (never reached: not counted)
+	var gap: Dictionary = scene._stats.story["faces_after"]
+	assert_int(int(gap["restarts"])).is_equal(1)
+	assert_str(str(gap["ended"])).contains("again after its restart")
+	assert_str(scene._stats.panel_text(0, 0)).contains("the regulars' own 0, the library's 0, 1 again next night (no photos came out), 1 still to do").contains(" · 0 made, 2 failed of about 6 planned").contains(" · restarted once · the SHOOT ENDED EARLY")
+	var notes := "\n".join(PackedStringArray(DebugLog.printed))
+	assert_str(notes).contains("restarting it, once").contains("the shoot's ended").contains("tried again next night (1 of 3 nights)")
+	assert_str(notes).contains("after closing: 0 of about 6 pictures made: the shoot ended (").contains("1 regular's photos didn't come out, tried again next night · 1 still to do another night")
+	assert_bool(scene._maker == null).override_failure_message("the image model's still held").is_true()
+	# Nothing coming out FACE_NIGHTS nights running: the library's, for good.
+	regulars[0]["face_tries"] = scene.FACE_NIGHTS - 1
+	Hooks.fake_comfy = ["stuck", "stuck"]
+	await scene._faces_after_closing()
+	assert_str(str(regulars[0]["face"]["key"])).is_empty()
+	assert_str(str(regulars[0]["face"]["why"])).contains("every picture failed").contains("3 nights running")
+	assert_bool(regulars[0].has("face_tries")).is_false()
+	DebugLog.everything_to_console = false
+
+
 func test_after_closing_do_it_another_time_keeps_whats_done_and_the_rest_wait() -> void:
 	Hooks.founding_regulars = true
 	Hooks.own_moods = false

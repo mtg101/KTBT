@@ -11,6 +11,10 @@ extends Node
 ## queued with its Load Image set to it, each picture split into a close-up (react_split) and the
 ## best seed of each mood picked against the calm one's (react_score, best()).
 ## A ComfyUI that was already running is used and left running; one started here is stopped.
+## A picture that's stuck (none in PICTURE_SECONDS) or whose ComfyUI's gone (its process, or no
+## answer: noticed at once) has ComfyUI restarted, once; again, and the shoot's ended (ended), so
+## a broken ComfyUI costs one wait, not one a picture (30 Nov: 9 x 180s). The PC's memory is noted
+## as it starts, and each start's log kept in logs/comfyui/.
 ## Anything going wrong is said in last_error and the notes, and the caller keeps the library's
 ## face. Tests hand it pictures (Hooks.fake_comfy) instead of ComfyUI.
 
@@ -52,11 +56,37 @@ const TEXT_ENCODER_MAX_MB := 5000
 ## Less than this free on the GPU while making (GB) and Windows spills into the PC's RAM.
 const GPU_LOW_GB := 1.0
 const PICTURE_SECONDS := 180  # one picture at most (the first loads the model: about 5 seconds each after)
+## After a restart (_recover), the next picture's wait (seconds): a fresh ComfyUI's first picture,
+## the model loading, took 15 to 18s on 30 Nov (once 157s, the PC crawling).
+const RESTART_PICTURE_SECONDS := 90
+## Requests in a row ComfyUI doesn't answer at all (no HTTP reply) while a picture's waited for,
+## before it counts as gone (30 Nov, night 47: it crashed loading the text encoder, "Windows
+## fatal exception: access violation", and its process can hang on in Windows' crash handling).
+const ANSWER_MISSES := 3
+## Each start's ComfyUI logs kept in logs/comfyui/ (the newest this many), before the next start
+## overwrites them (30 Nov: only night 47's crash survived).
+const KEEP_LOGS := 40
+## Less than this free (GB) in the PC's RAM, or its commit (RAM and the pagefile), as ComfyUI
+## starts is noted as LOW: loading the weights is where a short PC crashes (night 47).
+const MEMORY_LOW_GB := 8.0
+## Windows' own figures (PowerShell): free and total RAM and commit (KB), and each pagefile's
+## size, use and peak (MB). Run on a thread (about a second), Windows only.
+const MEMORY_SCRIPT := "$o = Get-CimInstance Win32_OperatingSystem; 'ram {0} {1}' -f $o.FreePhysicalMemory, $o.TotalVisibleMemorySize; 'commit {0} {1}' -f $o.FreeVirtualMemory, $o.TotalVirtualMemorySize; foreach ($f in @(Get-CimInstance Win32_PageFileUsage)) { 'pagefile {0} {1} {2}' -f $f.AllocatedBaseSize, $f.CurrentUsage, $f.PeakUsage }"
 const POLL_SECONDS := 0.25  # how often a picture's asked after (it was a second: half a second lost a picture)
 const WIDTH := PortraitSplit.W * PortraitSplit.SAMPLE  # 768 x 960, as the library's
 const HEIGHT := PortraitSplit.H * PortraitSplit.SAMPLE
 
 var last_error := ""
+## Why the shoot was ended (_recover: ComfyUI stuck or gone again after its one restart, or once
+## when it wasn't started here): "" while it carries on. make() and redraw() hand back what they've
+## done, and do nothing more once it's set (the caller says so in the notes).
+var ended := ""
+var _broken := ""  # the last picture's failure: "stuck" (none in time), "gone" (its process gone, or no answer), else ""
+var _restarted := false
+var _next_wait := PICTURE_SECONDS  # the next picture's wait (RESTART_PICTURE_SECONDS just after a restart)
+var _folder := ""  # (ComfyUI's folder and switches, once started here: for a restart)
+var _switches: Array = []
+var _memory_thread: Thread = null
 ## After each picture asked for, made or not (make() and redraw()): for the PD's backstage note.
 signal picture_done
 ## Each picture that came out (make() and redraw()), as ComfyUI made it, before it's split: for
@@ -273,8 +303,19 @@ func _start() -> String:
 		return _fail("can't find ComfyUI: its folder goes in ai_settings.cfg's comfyui, or on one line in tools/comfyui_path.txt")
 	var logs := ProjectSettings.globalize_path("res://logs/" if OS.has_feature("editor") else "user://logs/")
 	DirAccess.make_dir_recursive_absolute(logs)
-	var switches: Array = switches_for(_text_encoder)
-	var problem := _run_comfy(folder, logs, switches)
+	_folder = folder
+	_switches = switches_for(_text_encoder)
+	return await _launch_and_wait(logs)
+
+
+## Starts ComfyUI from _folder with _switches (the PC's memory noted first), and waits for it to
+## answer: "" when it does, otherwise why not (it's stopped). A switch it doesn't know: started
+## again without it. For open() and a restart (_recover).
+func _launch_and_wait(logs: String) -> String:
+	await _note_memory()
+	if not is_inside_tree():
+		return _fail("closed while ComfyUI was starting")
+	var problem := _run_comfy(_folder, logs, _switches)
 	if problem != "":
 		return problem
 	var since := Time.get_ticks_msec()  # (by the clock: counting the waits missed each check's own time, up to 3s: night 1's "14 seconds" was 34)
@@ -284,29 +325,30 @@ func _start() -> String:
 			return _fail("closed while ComfyUI was starting")
 		if await _answers():
 			counts["start_ms"] = Time.get_ticks_msec() - since
-			counts["switches"] = "refused" if switches.is_empty() else ("some" if counts.has("refused") else "on")
+			counts["switches"] = "refused" if _switches.is_empty() else ("some" if counts.has("refused") else "on")
 			DebugLog.say("Faces", "ComfyUI answering after %.1f seconds (%s)" % [int(counts["start_ms"]) / 1000.0,
-				("its memory switches on: " + " ".join(PackedStringArray(switches))) if not switches.is_empty() else "without its memory switches"])
+				("its memory switches on: " + " ".join(PackedStringArray(_switches))) if not _switches.is_empty() else "without its memory switches"])
 			return ""
 		if not OS.is_process_running(_pid):
 			_started = false
 			var errors := FileAccess.get_file_as_string(logs + "comfyui_errors.log")
-			if switches.is_empty() or refused_switches(errors) == "":
-				return _fail("ComfyUI stopped while starting (see logs/comfyui_errors.log)")
+			if _switches.is_empty() or refused_switches(errors) == "":
+				return _fail("ComfyUI stopped while starting%s (see logs/comfyui_errors.log)" % _crash_line())
 			var refused := refused_switches(errors)
-			switches = kept_switches(switches, refused)
+			_switches = kept_switches(_switches, refused)
 			counts["refused"] = refused
-			DebugLog.say("Faces", "ComfyUI doesn't know some of its memory switches (%s): starting it again with %s" % [refused, ("just " + " ".join(PackedStringArray(switches))) if not switches.is_empty() else "none"])
-			problem = _run_comfy(folder, logs, switches)
+			DebugLog.say("Faces", "ComfyUI doesn't know some of its memory switches (%s): starting it again with %s" % [refused, ("just " + " ".join(PackedStringArray(_switches))) if not _switches.is_empty() else "none"])
+			problem = _run_comfy(_folder, logs, _switches)
 			if problem != "":
 				return problem
-	close()
+	_kill("stopped ComfyUI: it never answered")
 	return _fail("ComfyUI didn't answer within %d seconds (see logs/comfyui_errors.log)" % START_SECONDS)
 
 
 ## Starts ComfyUI from its folder with these switches (a batch file: cmd's quoting, and its
 ## output into the logs). "" once it's started (not answering yet), otherwise why not.
 func _run_comfy(folder: String, logs: String, switches: Array) -> String:
+	_keep_logs(logs)
 	var starter := ProjectSettings.globalize_path("user://start_comfyui.bat")
 	var file := FileAccess.open(starter, FileAccess.WRITE)
 	if file == null:
@@ -386,6 +428,8 @@ static func loaded_models(log_text: String) -> Dictionary:
 		if model == "" or found == null:
 			continue
 		models[model] = maxi(int(models.get(model, 0)), roundi(float(found.get_string(1))))
+		if dyn == -1:
+			asked = ""  # (one loaded line a request: another without its own isn't this model's, 30 Nov: "AutoencoderKL 7672 MB")
 		if line.contains("loaded partially"):
 			out["partial"] = true
 	out["models"] = models
@@ -437,11 +481,19 @@ func close() -> void:
 		if bool(counts.get("already", false)) and not bool(counts.get("freed", false)) and is_inside_tree():
 			await _free_gpu()  # (one already running is left running, but without the model on the GPU)
 		return
-	_started = false
-	OS.execute("taskkill", ["/PID", str(_pid), "/T", "/F"])  # (the batch file and ComfyUI's Python under it)
-	counts["stopped"] = true
-	DebugLog.say("Faces", "stopped ComfyUI: the GPU's Ollama's again")
+	_kill("stopped ComfyUI: the GPU's Ollama's again")
 	_note_loaded()
+
+
+## Stops a ComfyUI started here (the batch file and ComfyUI's Python under it), noted.
+func _kill(note: String) -> void:
+	if not _started:
+		return
+	_started = false
+	if OS.get_name() == "Windows":
+		OS.execute("taskkill", ["/PID", str(_pid), "/T", "/F"])
+	counts["stopped"] = true
+	DebugLog.say("Faces", note)
 
 
 ## Notes what ComfyUI's log says it loaded (after it's stopped: its log's then closed), and keeps
@@ -482,6 +534,10 @@ static func time_text(faces: Dictionary) -> String:
 	parts.append(pictures)
 	if int(faces.get("cancelled", 0)) > 0:
 		parts.append("%d given up on and taken off ComfyUI" % int(faces["cancelled"]))
+	if int(faces.get("restarts", 0)) > 0:
+		parts.append("restarted once")
+	if str(faces.get("ended", "")) != "":
+		parts.append("the shoot ended early")
 	if int(faces.get("split_ms", 0)) > 0:
 		parts.append("splits %.1fs, alongside the next picture" % (int(faces["split_ms"]) / 1000.0))
 	if faces.has("start_ms"):
@@ -494,6 +550,8 @@ static func time_text(faces: Dictionary) -> String:
 
 func _exit_tree() -> void:
 	close()  # (the game closing mid-casting never leaves ComfyUI running)
+	if _memory_thread != null:
+		_memory_thread.wait_to_finish()
 
 
 ## count pictures of prompt (seeds from first_seed up), each split into a portrait:
@@ -504,6 +562,9 @@ func _exit_tree() -> void:
 ## left waiting on the CPU.
 func make(prompt: String, person: String, count: int, first_seed: int, split_name: String = "") -> Array:
 	var made: Array = []
+	if ended != "":
+		last_error = ended
+		return made
 	var prefix := "ktbt/faces/%s" % person
 	var ticket := {}
 	var asked := 0  # (pictures asked for: once stopping, no more, and the loop ends after the last)
@@ -519,6 +580,16 @@ func make(prompt: String, person: String, count: int, first_seed: int, split_nam
 			return made
 		var why := last_error
 		var took := _took(ticket)
+		if picture == null and _broken != "":  # (stuck or gone: restarted once before the next's asked for, or the shoot ends)
+			counts["failed"] = int(counts.get("failed", 0)) + 1
+			DebugLog.say("Faces", "%s, seed %d: no picture (%s)" % [person, pic_seed, why])
+			picture_done.emit()
+			if not await _recover() or not is_inside_tree():
+				break
+			if k + 1 < count and not stopping:
+				ticket = await _ask(_workflow, prompt, pic_seed + 1, k + 1, prefix)
+				asked += 1
+			continue
 		if k + 1 < count and not stopping:
 			ticket = await _ask(_workflow, prompt, pic_seed + 1, k + 1, prefix)  # (the next one made while this one's split)
 			asked += 1
@@ -564,6 +635,9 @@ func make(prompt: String, person: String, count: int, first_seed: int, split_nam
 ## person: who (for the notes and the pictures' names: "owner", a regular's tag).
 func redraw(calm: Image, person: String, glasses: bool, moods: Array, seeds: int, first_seed: int, retry_over: float = -1.0) -> Dictionary:
 	var out := {}
+	if ended != "":
+		last_error = ended
+		return out
 	if calm == null or calm.is_empty():
 		_fail_redraw(person, "no calm picture to redraw")
 		return out
@@ -622,7 +696,8 @@ func redraw(calm: Image, person: String, glasses: bool, moods: Array, seeds: int
 			return _only_done(out)
 		var failed_why := last_error
 		var took := _took(ticket)
-		if k + 1 < jobs.size() and not stopping:
+		var broke := picture == null and _broken != ""  # (stuck or gone: _recover below, before the next's asked for)
+		if k + 1 < jobs.size() and not stopping and not broke:
 			var next: Array = jobs[k + 1]
 			ticket = await _ask(_edit, next[2], next[1], k + 1, "ktbt/faces/%s_%s" % [person, next[0]], reference)  # (the next one made while this one's split)
 			asked_for = k + 1
@@ -664,10 +739,14 @@ func redraw(calm: Image, person: String, glasses: bool, moods: Array, seeds: int
 				DebugLog.say("Faces", "%s, %s: %s, so seed %d too" % [person, mood, "scored %.3f, over %.2f" % [best_score, retry_over] if at >= 0 else "no picture", again])
 		if int(left[mood]) == 0:
 			out[mood] = _pick(person, mood, tried.get(mood, []), str(why.get(mood, "")))
+		if broke and not await _recover():
+			break
+		if not is_inside_tree():
+			return _only_done(out)
 		k += 1
-	if not stopping:
+	if not stopping and ended == "":
 		return out
-	for mood in tried:  # (stopped part-way through a mood: its best of those made, kept)
+	for mood in tried:  # (stopped or ended part-way through a mood: its best of those made, kept)
 		if (out.get(mood, {}) as Dictionary).is_empty():
 			out[mood] = _pick(person, mood, tried[mood], str(why.get(mood, "")))
 	return _only_done(out)  # (the moods never reached left out: still wanted)
@@ -744,7 +823,7 @@ func _ask(base: Dictionary, prompt: String, pic_seed: int, k: int, prefix: Strin
 	var queued := await _request(URL + "/prompt", HTTPClient.METHOD_POST, JSON.stringify({"prompt": workflow, "client_id": "ktbt-game"}), 15.0)
 	var answer = JSON.parse_string((queued[2] as PackedByteArray).get_string_from_utf8()) if queued[0] else null
 	if not answer is Dictionary or str(answer.get("prompt_id", "")) == "":
-		return {"error": "ComfyUI didn't take the picture (HTTP %d)" % int(queued[1])}
+		return {"error": "ComfyUI didn't take the picture (HTTP %d)" % int(queued[1]), "gone": int(queued[1]) == 0}
 	return {"id": str(answer["prompt_id"]), "asked": asked}
 
 
@@ -752,23 +831,49 @@ func _ask(base: Dictionary, prompt: String, pic_seed: int, k: int, prefix: Strin
 ## ComfyUI's own time making it (its history's start and finish) goes in the ticket ("ms") and
 ## the counts ("gpu_ms", and "first_ms" for the first since open(): the model loading).
 func _collect(ticket: Dictionary) -> Image:
+	_broken = ""
+	var wait := _next_wait
+	_next_wait = PICTURE_SECONDS
 	if ticket.has("error"):
 		last_error = str(ticket["error"])
+		if bool(ticket.get("gone", false)):
+			_broken = "gone"
 		return null
 	if ticket.has("fake"):
 		await get_tree().process_frame
 		var fake = Hooks.fake_comfy[int(ticket["fake"]) % Hooks.fake_comfy.size()]
 		if fake is Image:
 			return (fake as Image).duplicate() as Image
+		if str(fake) in ["stuck", "gone"]:  # (the test's ComfyUI stuck, or its process gone)
+			_broken = str(fake)
+			counts[str(fake)] = int(counts.get(str(fake), 0)) + 1
+			last_error = "no picture after %d seconds (the test's)" % wait if fake == "stuck" else "ComfyUI's process is gone (the test's)"
+			return null
 		last_error = "the test's picture wasn't one"
 		return null
 	var id := str(ticket.get("id", ""))
-	var deadline := int(ticket.get("asked", Time.get_ticks_msec())) + PICTURE_SECONDS * 1000
+	var deadline := int(ticket.get("asked", Time.get_ticks_msec())) + wait * 1000
+	var misses := 0  # (requests in a row with no answer at all)
 	while Time.get_ticks_msec() < deadline:
 		await get_tree().create_timer(POLL_SECONDS).timeout
 		if not is_inside_tree():
 			return null
+		if _started and not OS.is_process_running(_pid):  # (crashed: said at once, not after the wait, 30 Nov night 47)
+			_started = false
+			_broken = "gone"
+			counts["gone"] = int(counts.get("gone", 0)) + 1
+			last_error = "ComfyUI's process is gone%s" % _crash_line()
+			return null
 		var history := await _request(URL + "/history/" + id, HTTPClient.METHOD_GET, "", 5.0)
+		if not history[0] and int(history[1]) == 0:
+			misses += 1
+			if misses >= ANSWER_MISSES:
+				_broken = "gone"
+				counts["gone"] = int(counts.get("gone", 0)) + 1
+				last_error = "ComfyUI stopped answering (%d asks in a row)%s" % [misses, _crash_line()]
+				return null
+			continue
+		misses = 0
 		var entries = JSON.parse_string((history[2] as PackedByteArray).get_string_from_utf8()) if history[0] else null
 		if not entries is Dictionary or not entries.has(id):
 			continue
@@ -789,9 +894,180 @@ func _collect(ticket: Dictionary) -> Image:
 				return null
 		last_error = "ComfyUI finished without a picture"
 		return null
-	last_error = "no picture after %d seconds" % PICTURE_SECONDS
+	last_error = "no picture after %d seconds" % wait
+	_broken = "stuck"
+	counts["stuck"] = int(counts.get("stuck", 0)) + 1
 	await _cancel(id)
 	return null
+
+
+## After a picture that's stuck or gone (_broken): a ComfyUI started here is restarted, once a
+## shoot (stopped, its log kept, started again and waited for; the next picture's wait
+## RESTART_PICTURE_SECONDS); again, or one that was already running (not ours to restart), and
+## the shoot's ended (ended: why). true: carry on with the next picture; false: no more.
+## Use with await.
+func _recover() -> bool:
+	var what := _broken
+	_broken = ""
+	if what == "":
+		return true
+	if ended != "":
+		return false
+	var said := "stuck (%s)" % last_error if what == "stuck" else "gone (%s)" % last_error
+	if _restarted:
+		return _end("ComfyUI %s again after its restart" % said)
+	if bool(counts.get("already", false)):
+		return _end("ComfyUI %s, and it was already running, so not ours to restart" % said)
+	_restarted = true
+	counts["restarts"] = int(counts.get("restarts", 0)) + 1
+	DebugLog.say("Faces", "ComfyUI %s: restarting it, once" % said)
+	if not Hooks.fake_comfy.is_empty():
+		order.append("restart")
+		_next_wait = RESTART_PICTURE_SECONDS
+		return true
+	if _folder == "":
+		return _end("ComfyUI %s, and its folder isn't known to restart it" % said)
+	_kill("stopped ComfyUI to restart it")
+	var problem := await _launch_and_wait(_logs)
+	if not is_inside_tree():
+		return false
+	if problem != "":
+		return _end("ComfyUI didn't come back after its restart (%s)" % problem)
+	_next_wait = RESTART_PICTURE_SECONDS
+	await _note_gpu()
+	return true
+
+
+## The shoot's ended: why kept (ended, and the counts for the night stats) and noted. false.
+func _end(why: String) -> bool:
+	ended = why
+	counts["ended"] = why
+	DebugLog.say("Faces", "the shoot's ended, no more pictures this gap: %s" % why)
+	return false
+
+
+## For a note when ComfyUI's gone: what its log ended with (" (its log ends: Windows fatal
+## exception: access violation)"), or "".
+func _crash_line() -> String:
+	if _logs == "" or not FileAccess.file_exists(_logs + "comfyui_errors.log"):
+		return ""
+	var words := last_words(FileAccess.get_file_as_string(_logs + "comfyui_errors.log"))
+	return " (its log ends: %s)" % words if words != "" else ""
+
+
+## The line of ComfyUI's log that says what went wrong: the last with "fatal" or "Error" in it
+## (its own colour codes taken out), else its last line; "" for an empty log.
+static func last_words(log_text: String) -> String:
+	var colour := RegEx.create_from_string("\\x1b\\[[0-9;]*m")
+	var last := ""
+	var worst := ""
+	for raw in log_text.replace("\r", "\n").split("\n"):
+		var line := colour.sub(str(raw), "", true).strip_edges()
+		if line == "":
+			continue
+		last = line
+		if line.containsn("fatal") or line.contains("Error") or line.contains("Traceback"):
+			worst = line
+	return (worst if worst != "" else last).left(200)
+
+
+## Before each start: the last start's logs moved into logs/comfyui/, named by when they were
+## last written (comfyui_errors_2026-11-30_074149.log), and only the newest KEEP_LOGS kept.
+func _keep_logs(logs: String) -> void:
+	var kept := logs.path_join("comfyui")
+	for each in ["comfyui_errors.log", "comfyui.log"]:
+		var path: String = logs + str(each)
+		if not FileAccess.file_exists(path):
+			continue
+		var file := FileAccess.open(path, FileAccess.READ)
+		var bytes := file.get_length() if file != null else 0
+		if file != null:
+			file.close()
+		if bytes == 0:
+			continue
+		DirAccess.make_dir_recursive_absolute(kept)
+		var kept_name := archive_name(each, FileAccess.get_modified_time(path))
+		if DirAccess.rename_absolute(path, kept.path_join(kept_name)) == OK:
+			DebugLog.say("Faces", "ComfyUI's last log kept as logs/comfyui/%s" % kept_name)
+	var old := Array(DirAccess.get_files_at(kept)) if DirAccess.dir_exists_absolute(kept) else []
+	old.sort()
+	for k in maxi(0, old.size() - KEEP_LOGS):  # (the names sort oldest first)
+		DirAccess.remove_absolute(kept.path_join(str(old[k])))
+
+
+## A kept log's name: its own name and when it was last written, in local time
+## ("comfyui_errors.log" at 07:41:49 on 30 Nov: "comfyui_errors_2026-11-30_074149.log").
+static func archive_name(file: String, modified_unix: int) -> String:
+	var local := modified_unix + int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	var stamp := Time.get_datetime_string_from_unix_time(local).replace(":", "").replace("T", "_")
+	return "%s_%s.log" % [file.get_basename(), stamp]
+
+
+## Notes the PC's memory as ComfyUI starts (a crash loading its weights is often memory running
+## out: night 47): Windows' own figures (MEMORY_SCRIPT, on a thread), else Godot's; the least free
+## RAM and commit kept in the counts for the night stats. Use with await.
+func _note_memory() -> void:
+	var output: Array = []
+	if OS.get_name() == "Windows" and (_memory_thread == null or not _memory_thread.is_alive()):
+		if _memory_thread != null:
+			_memory_thread.wait_to_finish()
+		_memory_thread = Thread.new()
+		_memory_thread.start(func(): OS.execute("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", MEMORY_SCRIPT], output))
+		var since := Time.get_ticks_msec()
+		while _memory_thread.is_alive() and Time.get_ticks_msec() - since < 15000:
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
+		if not _memory_thread.is_alive():
+			_memory_thread.wait_to_finish()
+			_memory_thread = null
+	var info := OS.get_memory_info()
+	var memory := memory_from("\n".join(PackedStringArray(output.map(func(each): return str(each)))), int(info.get("available", -1)), int(info.get("physical", -1)))
+	if memory.is_empty():
+		DebugLog.say("Faces", "the PC's memory: couldn't tell")
+		return
+	for each in ["ram_free_gb", "commit_free_gb"]:
+		if memory.has(each):
+			counts[each] = minf(float(counts.get(each, INF)), float(memory[each]))
+	if memory.has("pagefile_gb"):
+		counts["pagefile_gb"] = float(memory["pagefile_gb"])
+	DebugLog.say("Faces", "the PC's memory as ComfyUI starts: " + str(memory["text"]))
+
+
+## The PC's memory from MEMORY_SCRIPT's output ("ram <free KB> <total KB>", "commit <free KB>
+## <total KB>", "pagefile <MB> <used MB> <peak MB>" a line each), or from Godot's available and
+## physical RAM (bytes, -1 if not known) without it: {"ram_free_gb", "ram_gb", "commit_free_gb",
+## "commit_gb", "pagefile_gb", "text"}, the figures it had; {} for none.
+## "21.3 of 47.9 GB RAM free · 30.2 of 63.9 GB commit free · pagefile 16.0 GB (1.2 used, peak 3.4)".
+static func memory_from(output: String, available: int, physical: int) -> Dictionary:
+	var out := {}
+	var pagefile := Vector3.ZERO
+	var pagefiles := 0
+	for raw in output.replace("\r", "\n").split("\n"):
+		var words := str(raw).strip_edges().split(" ", false)
+		if words.size() == 3 and words[0] in ["ram", "commit"] and words[1].is_valid_int() and words[2].is_valid_int():
+			out[words[0] + "_free_gb"] = int(words[1]) / 1048576.0
+			out[words[0] + "_gb"] = int(words[2]) / 1048576.0
+		elif words.size() == 4 and words[0] == "pagefile" and words[1].is_valid_int() and words[2].is_valid_int() and words[3].is_valid_int():
+			pagefile += Vector3(int(words[1]), int(words[2]), int(words[3])) / 1024.0
+			pagefiles += 1
+	if not out.has("ram_free_gb") and available >= 0 and physical > 0:
+		out["ram_free_gb"] = available / 1073741824.0
+		out["ram_gb"] = physical / 1073741824.0
+	var parts := PackedStringArray()
+	if out.has("ram_free_gb"):
+		parts.append("%.1f of %.1f GB RAM free%s" % [out["ram_free_gb"], out["ram_gb"], " (LOW)" if float(out["ram_free_gb"]) < MEMORY_LOW_GB else ""])
+	if out.has("commit_free_gb"):
+		parts.append("%.1f of %.1f GB commit free (RAM and pagefile)%s" % [out["commit_free_gb"], out["commit_gb"], " (LOW)" if float(out["commit_free_gb"]) < MEMORY_LOW_GB else ""])
+	if pagefiles > 0:
+		out["pagefile_gb"] = pagefile.x
+		parts.append("pagefile %.1f GB (%.1f used, peak %.1f)" % [pagefile.x, pagefile.y, pagefile.z])
+	elif out.has("commit_gb"):
+		parts.append("no pagefile")
+	if parts.is_empty():
+		return {}
+	out["text"] = " · ".join(parts)
+	return out
 
 
 ## Takes a picture we gave up on off ComfyUI (26 Nov: left queued, each next one waited behind

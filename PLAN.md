@@ -8,14 +8,9 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 customers, 14,400 AI calls). Each stage has its baseline from that run, so the next batch can show whether it worked. One stage per chat.
 
-- **Stage 1: the faces after closing never stall or end a batch** (the biggest cost: about 175 of the run's 432 minutes):
-  - 14 of 21 shoots made nothing: ComfyUI loaded the text encoder, the image model never loaded, and the game waited 180s a picture, 3 tries a person, on the same stuck ComfyUI (the 14-32 minute "nights")
-  - after the first picture that fails, check ComfyUI's process and queue; dead or stuck: restart it once, and if that fails too, end the shoot (one wait of about 3 minutes at most, not 9-27)
-  - after night 47 ComfyUI crashed loading the text encoder ("Windows fatal exception: access violation") and the batch stopped there with nothing in the notes: the game should notice ComfyUI's process is gone, note it, and carry on to the next night
-  - note the PC's free RAM and pagefile before starting ComfyUI (a crash loading weights is often memory running out); keep each start's `comfyui_errors.log` (it's overwritten, so only night 47's crash survived)
-  - "about 10 pictures to make" but only one regular's 3 tried: the moods were skipped every time a shoot failed; say in the notes why fewer were made than planned, and whether keeping the library's face is for good or tried again next night
-  - worth trying as the fix for the stall itself: one model on the card at a time (the text encoder unloaded once the prompts are encoded, then the image model), as planned for smaller cards in Pretending to release it (Faces on other people's PCs); if it fixes this PC too, it moves here from there
-  - the "ComfyUI loaded" sizes look misread (AutoencoderKL 7672 MB on some nights, 160 MB on others)
+- **Stage 1, what's left: the stall itself** (a broken ComfyUI now costs one wait, about 5 minutes at most, and the night carries on: see DEVLOG, 1 Dec):
+  - why the game's own notes stopped the same second ComfyUI crashed on night 47 (07:41:49), when a picture's wait would have noted it 3 minutes later: Godot's log for that run (`%APPDATA%\Godot\app_userdata\KTBT\logs\`) should say whether the game crashed or froze
+  - worth trying as the fix for the stall: one model on the card at a time (the text encoder unloaded once the prompts are encoded, then the image model), as planned for smaller cards in Pretending to release it (Faces on other people's PCs); if the next batch still shows ComfyUI STUCK in the night stats, try it, and if it fixes this PC too, it moves here from there
 - **Stage 2: fill the gaps in the logs and stats** (30 Nov, from night 24's and the batch's):
   - a batch that stops early says why and when in its summary (this one just says "46 of 64")
   - errors in the nights: Godot's errors are only counted by an autoplay batch (`autoplay.gd` Errors, in its summary), not in the night's notes or stats, so which night and moment they came from is lost; a save that fails is only a `push_error` (`game.gd` save)
