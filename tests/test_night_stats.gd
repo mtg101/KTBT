@@ -121,7 +121,7 @@ func test_the_esc_menu_and_quitting_are_counted() -> void:
 
 func test_the_ratings_have_their_own_section() -> void:
 	var stats := NightStats.new()
-	assert_str(stats.panel_text(0, 0)).contains("[b]RATINGS[/b]\nTonight: at 3am\nTonight as busy as usual")
+	assert_str(stats.panel_text(0, 0)).contains("[b]RATINGS[/b]\nTonight: at closing\nTonight as busy as usual")
 	assert_bool(stats.sections(0, 0).any(func(s): return s["tab"] == "Ratings")).is_true()  # (its own tab)
 	# So far tonight: the score as it stands, part by part, and the last nights'.
 	stats.ratings_so_far = {"rating": 4.9, "band": "a good episode", "parts": [["2 big moments", 2.2], ["1 regular back", 0.3], ["the cat's theft", 0.0]]}
@@ -156,7 +156,7 @@ func test_the_shows_season_is_in_the_story() -> void:
 	stats.story["show"] = {"place": "Season 1, episode 3 of 8", "finale": false, "so_far": "average 6.1%, best 7.0% (2 aired)"}
 	assert_str(stats.panel_text(0, 0)).contains("Season: Season 1, episode 3 of 8 · the season before tonight: average 6.1%, best 7.0% (2 aired)")
 	stats.story["show"] = {"place": "Season 1, episode 8 of 8, the finale", "finale": true, "so_far": ""}
-	assert_str(stats.panel_text(0, 0)).contains("Season: Season 1, episode 8 of 8, the finale · the verdict at 3am")
+	assert_str(stats.panel_text(0, 0)).contains("Season: Season 1, episode 8 of 8, the finale · the verdict at closing")
 	stats.story["show"]["verdict"] = "Season 1: average 6.2% = 6.2: stay (재계약!)"
 	stats.story["show"]["looked_back"] = 8
 	assert_str(stats.panel_text(0, 0)).contains("the finale · Season 1: average 6.2% = 6.2: stay (재계약!), looked back on (8 episodes)")
@@ -652,7 +652,7 @@ func test_a_card_brought_up_an_hour_on_and_the_remembering_counted() -> void:
 
 func test_the_minute_ratings_are_in_the_stats() -> void:
 	var stats := NightStats.new()
-	assert_str(stats.panel_text(0, 0)).contains("Minute ratings: (rated at 3am)")
+	assert_str(stats.panel_text(0, 0)).contains("Minute ratings: (rated at closing)")
 	stats.minute_ratings = {"peak": {"at": 1422, "level": 4.0, "base": 2.8, "why": "Ji-ho's big moment"}, "peak_words": "the peak minute, 11:42pm: Ji-ho's big moment",
 		"points": 0.6, "bumps": {"moment": 2, "card": 3}, "on_camera": 1, "highest": 6.2}
 	assert_str(stats.panel_text(0, 0)).contains("Minute ratings: peak minute, 11:42pm: Ji-ho's big moment (+0.6 to the score) · bumps 5: card 3 · moment 2 · on camera 1 · the line's highest 6.2")

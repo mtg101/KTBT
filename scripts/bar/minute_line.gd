@@ -7,9 +7,11 @@ const MinuteRatings = preload("res://scripts/rules/minute_ratings.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 
 var bumps: Array = []  # MinuteRatings.bump, in order
-var samples: Array = []  # MinuteRatings.sample, one a game minute from opening (to 3am)
+var samples: Array = []  # MinuteRatings.sample, one a game minute from opening (to closing)
 var once := {}  # what only bumps once a night ("card:phone:Ji-ho", "full_house")
 var base := 0.0  # the level: tonight's score so far, as last told
+var open := float(NightRules.OPEN_MINUTES)  # tonight's hours (game minutes): the line runs from opening...
+var close := float(NightRules.CLOSE_MINUTES)  # ...to closing
 
 
 ## Something aired: its bump (MinuteRatings.bump's), unless it's one that only counts once
@@ -26,13 +28,13 @@ func add(kind: String, at: float, words: String, on_camera: bool = false, size: 
 	return one
 
 
-## The clock's moved on: a sample for each whole minute since the last (until 3am). Returns
+## The clock's moved on: a sample for each whole minute since the last (until closing). Returns
 ## whether any were taken (the graph needs drawing again).
 func tick(now: float, level_now: float) -> bool:
 	base = level_now
-	var next := float(NightRules.OPEN_MINUTES) if samples.is_empty() else float(samples[-1]["at"]) + 1.0
+	var next := open if samples.is_empty() else float(samples[-1]["at"]) + 1.0
 	var took := false
-	while next <= minf(floorf(now), float(NightRules.CLOSE_MINUTES)):
+	while next <= minf(floorf(now), close):
 		samples.append(MinuteRatings.sample(base, bumps, next))
 		next += 1.0
 		took = true

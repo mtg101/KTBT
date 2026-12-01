@@ -4,12 +4,26 @@ extends RefCounted
 ## (Part of the game's rules: pure functions and the tables they use, with any dice rolls
 ## passed in, so they can be tested on their own. See ARCHITECTURE.md.)
 
-## The tent opens at 6pm and closes at 3am. Times are minutes since midnight at the start of
-## the night, so 3am is 27 * 60. Nobody new arrives after LAST_ARRIVAL.
+## The tent's usual hours: it opens at 6pm and closes at 3am (a new bar's, and an old save's).
+## Times are minutes since midnight at the start of the night, so 3am is 27 * 60. Each night
+## has its own hours ({"open", "close"}: see hours_problem), set by autoplay (--hours), by the
+## bar ("hours", saved with it) or by the PD for tonight (the edit suite); everything that hangs
+## off closing (the last arrival, the last card, last orders) moves with it.
 const OPEN_MINUTES := 18 * 60
 
 
 const CLOSE_MINUTES := 27 * 60
+
+
+## Tonight's hours can open from 5pm to 9pm and close from midnight to 5am, and a night's at
+## least SHORTEST_NIGHT long (3 hours, so autoplay's 9pm to midnight is the shortest: see PLAN).
+const EARLIEST_OPEN := 17 * 60
+const LATEST_OPEN := 21 * 60
+const EARLIEST_CLOSE := 24 * 60
+const LATEST_CLOSE := 29 * 60
+const SHORTEST_NIGHT := 3 * 60
+## Nobody new arrives in the last half hour.
+const LAST_ARRIVAL_BEFORE := 30
 
 
 ## Closing up early (visit.gd _close_early): whoever's at the counter has at most this many game
@@ -19,7 +33,7 @@ const CLOSE_MINUTES := 27 * 60
 const CLOSING_UP_MINUTES := 15.0
 
 
-const LAST_ARRIVAL_MINUTES := 26 * 60 + 30  # 2:30am
+const LAST_ARRIVAL_MINUTES := CLOSE_MINUTES - LAST_ARRIVAL_BEFORE  # 2:30am, on the usual hours
 
 
 const DAYS := ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -30,7 +44,11 @@ const DAYS := ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday
 ## usually fills up), then the stragglers. About twenty a night: enough that strangers are
 ## often sitting side by side, while leaving time to talk (a real tent might get thirty; a
 ## setting could change it).
+## The arrivals stay on the clock: a night that opens later skips the quiet evening, and one
+## that closes earlier loses the stragglers. Hours outside the table (5pm, 3am to 5am) get a
+## trickle (TRICKLE).
 const ARRIVALS_PER_HOUR := {18: 1.4, 19: 1.6, 20: 1.8, 21: 3.4, 22: 4.8, 23: 3.4, 24: 2.2, 25: 1.2, 26: 0.8}
+const TRICKLE := 0.6
 
 
 ## 1080 -> "6:00pm", 1445 -> "12:05am"
@@ -45,7 +63,66 @@ static func clock_text(minutes: int) -> String:
 
 ## How many customers usually arrive per hour at this time of night.
 static func arrivals_per_hour(minutes: int) -> float:
-	return ARRIVALS_PER_HOUR.get(clampi(floori(minutes / 60.0), 18, 26), 1.0)
+	return float(ARRIVALS_PER_HOUR.get(floori(minutes / 60.0), TRICKLE))
+
+
+## The usual hours, 6pm to 3am.
+static func usual_hours() -> Dictionary:
+	return {"open": OPEN_MINUTES, "close": CLOSE_MINUTES}
+
+
+## A bar's usual hours (saved with it), or 6pm to 3am for a bar without any.
+static func bar_hours(bar: Dictionary) -> Dictionary:
+	var saved: Variant = bar.get("hours", {})
+	if saved is Dictionary and saved.has("open") and saved.has("close") and hours_problem(int(saved["open"]), int(saved["close"])) == "":
+		return {"open": int(saved["open"]), "close": int(saved["close"])}
+	return usual_hours()
+
+
+## What's wrong with these hours, or "" if they'll do (see EARLIEST_OPEN and the rest).
+static func hours_problem(open: int, close: int) -> String:
+	if open < EARLIEST_OPEN or open > LATEST_OPEN:
+		return "the bar opens between %s and %s, not at %s" % [hour_text(EARLIEST_OPEN), hour_text(LATEST_OPEN), hour_text(open)]
+	if close < EARLIEST_CLOSE or close > LATEST_CLOSE:
+		return "the bar closes between %s and %s, not at %s" % [hour_text(EARLIEST_CLOSE), hour_text(LATEST_CLOSE), hour_text(close)]
+	if close - open < SHORTEST_NIGHT:
+		return "a night's at least %d hours, not %s to %s" % [roundi(SHORTEST_NIGHT / 60.0), hour_text(open), hour_text(close)]
+	return ""
+
+
+## Hours as autoplay's --hours writes them, "21-24" (open-close, whole hours on the clock: 24 is
+## midnight, 0 to 5 the small hours, as 24 to 29): {"open", "close"} in minutes, or {"problem"}.
+static func parse_hours(text: String) -> Dictionary:
+	var parts := text.strip_edges().split("-")
+	if parts.size() != 2 or not parts[0].strip_edges().is_valid_int() or not parts[1].strip_edges().is_valid_int():
+		return {"problem": "--hours is open-close in whole hours on the clock, like 21-24 (9pm to midnight), not \"%s\"" % text}
+	var open := int(parts[0]) * 60
+	var close := int(parts[1]) * 60
+	if close <= 5 * 60:
+		close += 24 * 60  # (0 to 5: the small hours)
+	var problem := hours_problem(open, close)
+	if problem != "":
+		return {"problem": "--hours=%s: %s" % [text, problem]}
+	return {"open": open, "close": close}
+
+
+## When nobody new arrives after, for a night that closes then.
+static func last_arrival(close: int) -> int:
+	return close - LAST_ARRIVAL_BEFORE
+
+
+## A time in a few words: "9pm", "12:30am", "midnight".
+static func hour_text(minutes: int) -> String:
+	var m := posmod(minutes, 24 * 60)
+	if m == 0:
+		return "midnight"
+	var text := clock_text(minutes)
+	return text.replace(":00", "")
+
+
+## Hours in words: "6pm to 3am", "9pm to midnight".
+static func hours_text(hours: Dictionary) -> String:
+	return "%s to %s" % [hour_text(int(hours.get("open", OPEN_MINUTES))), hour_text(int(hours.get("close", CLOSE_MINUTES)))]
 
 
 ## Game minutes until the next customer, from a random roll between 0 and 1: on average
@@ -188,12 +265,14 @@ static func speed_why(people: int) -> String:
 ## if none here), "speed", "people" (how many are in, for why the speed's what it is).
 static func moment_card(facts: Dictionary) -> Dictionary:
 	var clock := int(facts.get("clock", OPEN_MINUTES))
-	var left := CLOSE_MINUTES - clock
+	var close := int(facts.get("close", CLOSE_MINUTES))
+	var left := close - clock
 	var seated := int(facts.get("seated", 0))
 	var waiting := int(facts.get("waiting", 0))
 	var weather := str(facts.get("weather", ""))
 	var rows := [
-		["Closing", ("%dh %02dm to 3am" % [floori(left / 60.0), left % 60]) if left > 0 else "past 3am: the last customers finishing up"],
+		["Closing", ("%dh %02dm to %s" % [floori(left / 60.0), left % 60, hour_text(close)]) if left > 0 else "past %s: the last customers finishing up" % hour_text(close)],
+		["Hours", "%s tonight%s" % [hours_text({"open": int(facts.get("open", OPEN_MINUTES)), "close": close}), str(facts.get("hours_why", ""))]],
 		["Weather", "%s %s" % [weather_icon(weather), weather]],
 		["Counter", "%s  %d of %d stools%s" % ["■".repeat(mini(seated, SEATS)) + "□".repeat(maxi(SEATS - seated, 0)), seated, SEATS, (" · %d waiting" % waiting) if waiting > 0 else ""]],
 	]

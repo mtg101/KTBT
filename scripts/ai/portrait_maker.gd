@@ -68,12 +68,17 @@ const TEXT_ENCODER_MAX_MB := 5000
 ## Less than this free on the GPU while making (GB) and Windows spills into the PC's RAM.
 const GPU_LOW_GB := 1.0
 ## Free on the GPU (GB) as the pictures start for the text encoder to go on the card beside the
-## image model: the text encoder as ComfyUI loads the 8-bit copy (7.7 GB), the image model (3.9),
-## the VAE and room to make a picture (about 0.4), and the 1.5 kept back (MEMORY_SWITCHES). With
-## less, the text encoder runs on the CPU (its loader's "device"), so only the image model's on
-## the card (1 Dec: on the 12 GB card, 10.8 free, the after-closing shoot stuck twice with the
-## text encoder loaded and the image model never, and Netflix and Chrome stuttered while it ran).
-const BOTH_ON_CARD_GB := 13.5
+## image model: what the card's trial used (Stage 3b, 1 Dec, the 12 GB card: 10.8 GB free once
+## Ollama had let go, 1.2 at the lowest while the faces were made, so 9.6; ComfyUI swaps weights
+## between the card and RAM to fit, with the 1.5 it keeps back: MEMORY_SWITCHES), and GPU_LOW_GB
+## more, so Windows never spills. With less, the text encoder runs on the CPU (its loader's
+## "device"), so only the image model's on the card. (It was 13.5, the 8-bit text encoder as
+## ComfyUI counts it, 7.7 GB, and the image model, 3.9, both whole on the card, after Stage 1's
+## batch, when a shoot on this card stuck twice with the text encoder loaded and the image model
+## never; since then ComfyUI starts with MEMORY_SWITCHES and the cache, and on the trial both
+## shoots ran through, under 3 minutes, no stalls or stutter.)
+const CARD_NEEDS_GB := 9.6
+const BOTH_ON_CARD_GB := CARD_NEEDS_GB + GPU_LOW_GB
 const PICTURE_SECONDS := 180  # one picture at most (the first loads the model: about 5 seconds each after)
 ## After a restart (_recover), the next picture's wait (seconds): a fresh ComfyUI's first picture,
 ## the model loading, took 15 to 18s on 30 Nov (once 157s, the PC crawling).

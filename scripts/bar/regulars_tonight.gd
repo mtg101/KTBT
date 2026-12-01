@@ -36,18 +36,18 @@ static func find(bar: Dictionary, id: String) -> Dictionary:
 ## Who's coming in tonight, from their pull and habits: each regular at most once, around their
 ## usual hour, soonest first ({"time", "id"}). A founding regular always comes in the first
 ## night the bar has them, to meet them. A cliffhanger about someone coming in: TV makes sure it
-## pays off, often enough (dice: the scenery's, for that).
-static func plan(bar: Dictionary, night: int, day_index: int, cliffhanger: Dictionary, dice: RandomNumberGenerator) -> Array:
+## pays off, often enough (dice: the scenery's, for that). hours: tonight's (Regulars.arrival_time).
+static func plan(bar: Dictionary, night: int, day_index: int, cliffhanger: Dictionary, dice: RandomNumberGenerator, hours: Dictionary = {}) -> Array:
 	var due: Array = []
 	for regular in all(bar):
 		var first := bool(regular.get("founding", false)) and not bool(regular.get("introduced", false))
 		if first or randf() < Regulars.visit_chance(float(regular["pull"]), day_index, regular.get("favourite_days", []), Regulars.keen(regular, night)):
-			due.append({"time": Regulars.arrival_time(int(regular.get("usual_hour", 21 * 60)), randf()), "id": regular["id"]})
+			due.append({"time": Regulars.arrival_time(int(regular.get("usual_hour", 21 * 60)), randf(), hours), "id": regular["id"]})
 	if not cliffhanger.is_empty() and ["comes_back", "meet_again"].has(cliffhanger["kind"]):
 		for regular in all(bar):
 			var coming := due.any(func(d): return d["id"] == regular["id"])
 			if not coming and cliffhanger["who"].has(str(regular["name"])) and dice.randf() < Story.CLIFFHANGER_NUDGE:
-				due.append({"time": Regulars.arrival_time(int(regular.get("usual_hour", 21 * 60)), dice.randf()), "id": regular["id"]})
+				due.append({"time": Regulars.arrival_time(int(regular.get("usual_hour", 21 * 60)), dice.randf(), hours), "id": regular["id"]})
 	together(bar, due, dice)
 	due.sort_custom(func(a, b): return float(a["time"]) < float(b["time"]))
 	return due

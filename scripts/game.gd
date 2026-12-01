@@ -68,6 +68,10 @@ func _ready() -> void:
 		AudioServer.set_bus_mute(0, true)  # (nobody's listening)
 		DebugLog.say("Autoplay", "%d nights." % autoplay.nights)
 		autoplay.write_running()  # (so the phone helper can see it's going)
+	elif Autoplay.hours_problem(OS.get_cmdline_user_args()) != "":  # (a batch asked for with bad --hours: not started, and nothing left open)
+		DebugLog.say("Autoplay", "Quitting: %s" % Autoplay.hours_problem(OS.get_cmdline_user_args()))
+		get_tree().quit.call_deferred(1)
+		return
 	_front_at_launch()
 
 

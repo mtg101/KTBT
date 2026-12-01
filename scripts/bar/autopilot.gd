@@ -9,10 +9,11 @@ extends RefCounted
 const Plants = preload("res://scripts/rules/plants.gd")
 const Tunes = preload("res://scripts/sound/tunes.gd")
 
-const FIRST_CARD := 19 * 60  # 7pm: no card before (the tent needs people in)
-const LAST_CARD := 25 * 60  # 1am: every card's been tried by then
+## On the usual hours (6pm to 3am): tonight's move with tonight's hours (set_hours).
+const FIRST_CARD := 19 * 60  # 7pm, an hour after opening: no card before (the tent needs people in)
+const LAST_CARD := 25 * 60  # 1am, two hours before closing: every card's been tried by then
 const RETRY_MINUTES := 20.0  # a card that can't be played yet (nobody with time left, already raining): again this much later
-const GIVE_UP_AT := 27 * 60  # and not after 3am
+const GIVE_UP_AT := 27 * 60  # and not after closing
 const CAMERA_EVERY := 40.0  # game minutes between thoughts about the camera
 const CAMERA_CHANCE := 0.6  # ... that it does something (follows someone, or stops)
 const STOP_CHANCE := 0.3  # ... that it's to stop, if it's following someone
@@ -46,6 +47,9 @@ const WRITE_INS := {
 		"make the person next to you laugh"],
 }
 
+var first_card := FIRST_CARD  # tonight's (set_hours)
+var last_card := LAST_CARD
+var give_up_at := GIVE_UP_AT
 var dice := RandomNumberGenerator.new()
 var schedule: Array = []  # tonight's cards and when to play them: [{"card", "at"}], soonest first
 var music_dice := RandomNumberGenerator.new()  # the BGM picks' own (so they never shift the cards' or the camera's)
@@ -65,16 +69,28 @@ func _init(seed_text: String = "") -> void:
 	sfx_dice.seed = hash("autopilot sfx " + seed_text)
 
 
+## Tonight's hours ({"open", "close"}: NightRules): the cards, the BGM and the soundboard from
+## an hour after opening, every card tried by two hours before closing, nothing after closing.
+## Before plan.
+func set_hours(hours: Dictionary) -> void:
+	var open := int(hours.get("open", 18 * 60))
+	give_up_at = int(hours.get("close", GIVE_UP_AT))
+	first_card = open + (FIRST_CARD - 18 * 60)
+	last_card = maxi(first_card, give_up_at - (GIVE_UP_AT - LAST_CARD))
+	music_next = float(first_card)
+	sfx_next = float(first_card)
+
+
 ## The night's opening: when to play each card in the hand, spread over the evening (or, when
 ## the crew take over part-way through a night, over what's left of it: never in the past).
 func plan(hand: Array, now_minutes: float) -> void:
 	schedule = []
-	var earliest := maxi(FIRST_CARD, ceili(now_minutes) + 5)
-	var latest := maxi(LAST_CARD, mini(earliest + 60, GIVE_UP_AT - 1))
+	var earliest := maxi(first_card, ceili(now_minutes) + 5)
+	var latest := maxi(last_card, mini(earliest + 60, give_up_at - 1))
 	for card in hand:
 		schedule.append({"card": str(card), "at": float(dice.randi_range(earliest, latest))})
 	schedule.sort_custom(func(a, b): return float(a["at"]) < float(b["at"]))
-	camera_next = maxf(now_minutes, FIRST_CARD - 30) + dice.randf_range(0.0, CAMERA_EVERY)
+	camera_next = maxf(now_minutes, first_card - 30) + dice.randf_range(0.0, CAMERA_EVERY)
 
 
 ## The card that's due now: {"card", "text"} (the words, for a write-in), or {}.
@@ -93,9 +109,9 @@ func words_for(card: String) -> String:
 	return str(words[dice.randi_range(0, words.size() - 1)])
 
 
-## A card dealt after the opening (see PdDesk.tick): played a little later (never after 3am).
+## A card dealt after the opening (see PdDesk.tick): played a little later (never after closing).
 func dealt(card: String, now_minutes: float) -> void:
-	var at := minf(now_minutes + dice.randi_range(DEALT_SOONEST, DEALT_LATEST), GIVE_UP_AT - 1)
+	var at := minf(now_minutes + dice.randi_range(DEALT_SOONEST, DEALT_LATEST), give_up_at - 1)
 	schedule.append({"card": card, "at": at})
 	schedule.sort_custom(func(a, b): return float(a["at"]) < float(b["at"]))
 
@@ -110,7 +126,7 @@ func card_tried(card: String, played: bool, minutes: float) -> void:
 	for item in schedule.duplicate():
 		if str(item["card"]) != card:
 			continue
-		if played or minutes + RETRY_MINUTES > GIVE_UP_AT:
+		if played or minutes + RETRY_MINUTES > give_up_at:
 			schedule.erase(item)
 		else:
 			item["at"] = minutes + RETRY_MINUTES
@@ -138,7 +154,7 @@ func camera_due(minutes: float, people: int, following: bool) -> Dictionary:
 ## Now and then (every MUSIC_EVERY game minutes, at MUSIC_CHANCE): a tune to put under what's
 ## happening (the desk's BGM 선곡, bar/bgm_desk.gd), "" for none; never while one's playing.
 func music_due(minutes: float, playing: bool) -> String:
-	if minutes < music_next or minutes >= GIVE_UP_AT:
+	if minutes < music_next or minutes >= give_up_at:
 		return ""
 	music_next = minutes + MUSIC_EVERY
 	if playing or music_dice.randf() >= MUSIC_CHANCE:
@@ -152,7 +168,7 @@ func music_due(minutes: float, playing: bool) -> String:
 ## Now and then (every SFX_EVERY game minutes, at SFX_CHANCE): one of the soundboard's effects
 ## to fire over what's happening (bar/soundboard.gd, SoundCues.SOUNDBOARD), "" for none.
 func sfx_due(minutes: float) -> String:
-	if minutes < sfx_next or minutes >= GIVE_UP_AT:
+	if minutes < sfx_next or minutes >= give_up_at:
 		return ""
 	sfx_next = minutes + SFX_EVERY
 	if sfx_dice.randf() >= SFX_CHANCE:

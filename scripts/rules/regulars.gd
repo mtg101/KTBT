@@ -80,10 +80,14 @@ static func visit_chance(pull: float, day: int, favourite_days: Array, is_keen: 
 	return minf(MOST_LIKELY, pull * (FAVOURITE_NIGHT if favourite else OTHER_NIGHT) * (KEEN if is_keen else 1.0))
 
 
-## When they turn up, around their usual hour (game minutes), from a roll of 0 to 1.
-static func arrival_time(usual_hour: int, roll: float) -> float:
+## When they turn up, around their usual hour (game minutes), from a roll of 0 to 1, within
+## tonight's hours ({"open", "close"}: NightRules; the usual hours if none): a regular whose
+## hour's outside them comes in just after opening, or just before the last arrival.
+static func arrival_time(usual_hour: int, roll: float, hours: Dictionary = {}) -> float:
 	var when := float(usual_hour) + (clampf(roll, 0.0, 1.0) * 2.0 - 1.0) * USUAL_HOUR_SPREAD
-	return clampf(when, float(NightRules.OPEN_MINUTES + 5), float(NightRules.LAST_ARRIVAL_MINUTES - 5))
+	var open := int(hours.get("open", NightRules.OPEN_MINUTES))
+	var last := NightRules.last_arrival(int(hours.get("close", NightRules.CLOSE_MINUTES)))
+	return clampf(when, float(open + 5), float(last - 5))
 
 
 ## The game's own verdict on a visit, from what happened: the fallback when the AI's verdict

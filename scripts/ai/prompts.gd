@@ -1002,13 +1002,14 @@ Reply with ONLY a JSON object: {"comments": [{"viewer": "the viewer above, as it
 ## visit.gd _diary_facts). In their own voice, about what mattered to them, and nothing else.
 static func diary_messages(owner: Dictionary, facts: Dictionary) -> Array:
 	var closed := str(facts.get("closed_early", ""))
+	var closing := str(facts.get("closing", "3am"))  # (tonight's closing time)
 	# Closing early: the reason's the owner's own (it's their tent), so the AI gives it.
 	var said := str(facts.get("closed_said", ""))
 	var early := ""
 	if closed != "" and said != "":
-		early = "\n\nThey closed up early tonight, at %s, long before the usual 3am, and told the counter why: \"%s\" Say why in the diary too, in a sentence, in their own words (the same reason)." % [closed, said]
+		early = "\n\nThey closed up early tonight, at %s, before tonight's closing time of %s, and told the counter why: \"%s\" Say why in the diary too, in a sentence, in their own words (the same reason)." % [closed, closing, said]
 	elif closed != "":
-		early = "\n\nThey closed up early tonight, at %s, long before the usual 3am. Say why, in a sentence, in their own words: a reason of their own that fits who they are and tonight (tired bones, a call from family, a bad feeling, the weather, a night that had nothing left in it). It's about them, not anyone else." % closed
+		early = "\n\nThey closed up early tonight, at %s, before tonight's closing time of %s. Say why, in a sentence, in their own words: a reason of their own that fits who they are and tonight (tired bones, a call from family, a bad feeling, the weather, a night that had nothing left in it). It's about them, not anyone else." % [closed, closing]
 	var request := """%s
 
 (When customers call the owner %s, Imo or Ajumma, they mean the owner: in the diary that's "me", not someone else.)
@@ -1020,7 +1021,7 @@ Write their diary entry for tonight, in their own voice (first person, the way t
 
 Only what's above: no other names, no numbers but the ones above, nothing invented about what anyone did or said.
 
-Reply with ONLY a JSON object: {"entry": "the diary entry"}""" % [describe_owner(owner), owner.get("title", "Ajumma"), closed if closed != "" else "3am", owner["name"], _episode_words(facts), diary_facts_text(facts), owner.get("speech_style", ""), early]
+Reply with ONLY a JSON object: {"entry": "the diary entry"}""" % [describe_owner(owner), owner.get("title", "Ajumma"), closed if closed != "" else closing, owner["name"], _episode_words(facts), diary_facts_text(facts), owner.get("speech_style", ""), early]
 	return [
 		{"role": "system", "content": STYLE_GUIDE},
 		{"role": "user", "content": request},
@@ -1030,19 +1031,19 @@ Reply with ONLY a JSON object: {"entry": "the diary entry"}""" % [describe_owner
 ## Closing up early: the owner decides to call it a night (the player pressed Close the bar)
 ## and tells whoever's at the counter why, in a line of their own, with a TV caption for it.
 ## context: time (clock text), weather (as it is tonight), seated (the names at the counter),
-## customers (how many came in so far).
+## customers (how many came in so far), closing (tonight's closing time, in words: "3am").
 static func closing_messages(owner: Dictionary, context: Dictionary) -> Array:
 	var seated: Array = context.get("seated", [])
 	var who := "nobody's at the counter, so they say it to the empty stools" if seated.is_empty() else "they tell everyone at the counter (%s)" % ", ".join(PackedStringArray(seated))
 	var request := """%s
 
-It's %s, %s, and %d customers have been in so far tonight. The owner's decided to close up early: nobody new tonight, and whoever's here finishes what they've got, then that's the night (kindly: nobody's being thrown out, but no more orders either). Long before the usual 3am, so there's a reason, their own, that fits who they are and tonight (tired bones, a call from family, a bad feeling, the weather, an early start, a night that's had all it's going to have). It's about them, not anyone here.
+It's %s, %s, and %d customers have been in so far tonight. The owner's decided to close up early: nobody new tonight, and whoever's here finishes what they've got, then that's the night (kindly: nobody's being thrown out, but no more orders either). Before tonight's closing time of %s, so there's a reason, their own, that fits who they are and tonight (tired bones, a call from family, a bad feeling, the weather, an early start, a night that's had all it's going to have). It's about them, not anyone here.
 
 They say so out loud, in one or two short sentences, the way they talk (%s): %s.
 
 Then a TV caption for it, the way a Korean variety show captions a moment: two to five words in capitals, about the reason (like "THE KNEES HAVE SPOKEN" or "DEFEATED BY THE RAIN"), no names but the owner's.
 
-Reply with ONLY a JSON object: {"line": "what they say", "caption": "THE CAPTION"}""" % [describe_owner(owner), context.get("time", ""), context.get("weather", ""), int(context.get("customers", 0)), owner.get("speech_style", ""), who]
+Reply with ONLY a JSON object: {"line": "what they say", "caption": "THE CAPTION"}""" % [describe_owner(owner), context.get("time", ""), context.get("weather", ""), int(context.get("customers", 0)), context.get("closing", "3am"), owner.get("speech_style", ""), who]
 	return [
 		{"role": "system", "content": STYLE_GUIDE},
 		{"role": "user", "content": request},

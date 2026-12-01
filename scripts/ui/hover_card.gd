@@ -72,7 +72,7 @@ static func build(data: Dictionary) -> Control:
 		var line: Control = load("res://scripts/ui/minute_graph.gd").new()  # (loaded, not preloaded: the graph's own hover is a card)
 		line.name = "HoverCardGraph"
 		line.custom_minimum_size = GRAPH_SIZE
-		line.call("show_line", graph.get("samples", []), graph.get("peak", {}))
+		line.call("show_line", graph.get("samples", []), graph.get("peak", {}), graph.get("hours", {}))
 		box.add_child(line)
 	var rows: Array = data.get("rows", [])
 	if not rows.is_empty():

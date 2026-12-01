@@ -536,6 +536,7 @@ static func diary_facts(events: Array, context: Dictionary) -> Dictionary:
 		"line": context.get("line", {}).duplicate(), "ordered": ordered,
 		"pinned": context.get("pinned", []).duplicate(true),  # the lines the PD kept for the episode ({"speaker", "text", "at"}), oldest first
 		"happenings": happenings,  # other things that happened (for the PD's "Previously on…" scenes) "specials": context.get("specials", []).duplicate(),
+		"closing": str(context.get("closing", "3am")),  # tonight's closing time, in words (NightRules.hour_text)
 		"closed_early": str(context.get("closed_early", "")),  # the time, if the owner closed up early
 		"closed_said": str(context.get("closed_said", "")),  # and what they told the counter, why
 		"cliffhanger": context.get("cliffhanger", {}).duplicate(),  # last time's teaser, and whether it came true
@@ -871,7 +872,7 @@ static func scene_options(facts: Dictionary, posts: Array = [], viewers: Diction
 	var untimed := scenes.filter(func(s): return int(s["at"]) < 0)
 	for comment in viewers.get("comments", []):
 		if comment is Dictionary:
-			untimed.append(comment_scene(viewers, comment))
+			untimed.append(comment_scene(viewers, comment, str(facts.get("closing", "3am"))))
 	for name in facts.get("missing", []):
 		untimed.append({"kind": "happened", "at": -1, "text": "%s, a regular, didn't come in." % name, "who": [str(name)]})
 	return timed + untimed
@@ -962,12 +963,13 @@ static func post_scene(post: Dictionary) -> Dictionary:
 			post.get("text", ""), (" " + tags) if tags != "" else ""], "post": post.duplicate(true)}
 
 
-## A viewer's comment (Viewers.pick's) as a scene, at 3am: "night_owl in the 실시간 채팅 live
-## chat (♥ 12): «…»". board: where it was (the entry's "viewers"), kept without its comments.
-static func comment_scene(board: Dictionary, comment: Dictionary) -> Dictionary:
+## A viewer's comment (Viewers.pick's) as a scene, at closing: "night_owl in the 실시간 채팅 live
+## chat (♥ 12): «…»". board: where it was (the entry's "viewers"), kept without its comments;
+## when: that night's closing time, in words (the facts' "closing").
+static func comment_scene(board: Dictionary, comment: Dictionary, when: String = "3am") -> Dictionary:
 	var data := Viewers.place_of(str(board.get("rung", "")))
 	var where := {"rung": str(board.get("rung", "")), "place": str(board.get("place", "")), "crowd": str(board.get("crowd", "")), "figure": str(board.get("figure", ""))}
-	return {"kind": "comment", "at": -1, "when": "3am", "who": [str(comment["who"])] if str(comment.get("who", "")) != "" else [],
+	return {"kind": "comment", "at": -1, "when": when, "who": [str(comment["who"])] if str(comment.get("who", "")) != "" else [],
 		"text": "%s in the %s %s (%s): «%s»" % [comment.get("viewer", ""), data["hangul"], data["english"], Viewers.likes_text(board, comment), comment.get("text", "")],
 		"comment": comment.duplicate(true), "board": where}
 

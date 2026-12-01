@@ -2,7 +2,10 @@ extends RefCounted
 ## Autoplay: a batch of nights that play themselves, with the real AI, while nobody's watching,
 ## so a test run can be ten nights rather than one (tools/autoplay.bat). Started from the
 ## command line: `-- --autoplay=10` (how many nights), and `--autoplay-bar=<id>` to carry on a
-## bar rather than start a new one (to test regulars over many nights); or in the game, from the
+## bar rather than start a new one (to test regulars over many nights), and `--hours=21-24` for
+## every night's opening hours (open-close on the clock, 24 = midnight: NightRules.parse_hours; a
+## night to check the faces after closing in a third of the time; a bad one is said in the log
+## and the batch isn't started); or in the game, from the
 ## menu: "Let the crew run it", for so many nights, on the bar that's open (visit.gd, the crew:
 ## the PD's desk and the next night are the crew's, the controls that would upset the run
 ## locked, and a Stop that either finishes tonight or hands the night over there and then).
@@ -15,6 +18,8 @@ extends RefCounted
 ## the edit time out by themselves, as always. The PD's parts aren't played yet (see PLAN.md).
 
 const NightStats = preload("res://scripts/bar/night_stats.gd")
+const NightRules = preload("res://scripts/rules/night_rules.gd")
+const DebugLog = preload("res://scripts/debug_log.gd")
 
 ## How long the summary page stays up before the next night opens (to see it, if you look in).
 const PAUSE_SECONDS := 8.0
@@ -31,6 +36,7 @@ static var folder := ""
 
 var nights := 0  # how many to play
 var bar_id := ""  # the bar to carry on ("": a new one, autoplay's own)
+var hours := {}  # every night's opening hours ({"open", "close"}: --hours), {}: the bar's own
 var begun := false  # the title screen's opened the bar
 var played: Array = []  # each night: {"night", "minutes", "customers", "offline", "rejected", "gave_up", "errors", "ratings" (-1: none), "season" ("": none)}
 var stop_reason := ""  # why it stopped early ("" if it didn't)
@@ -84,18 +90,37 @@ func _init(how_many: int = 0, carry_on: String = "") -> void:
 
 
 ## The batch the command line asks for, or null for an ordinary game.
+## What's wrong with the command line's --hours, or "" (none, or they'll do).
+static func hours_problem(args: PackedStringArray) -> String:
+	for arg in args:
+		if arg.begins_with("--hours="):
+			return str(NightRules.parse_hours(arg.trim_prefix("--hours=")).get("problem", ""))
+	return ""
+
+
+## A bad --hours: said in the log, and no batch (the game quits: see Game._ready).
 static func from_args(args: PackedStringArray) -> Variant:
 	var how_many := 0
 	var carry_on := ""
+	var hours_text := ""
 	for arg in args:
 		if arg.begins_with("--autoplay="):
 			how_many = maxi(int(arg.trim_prefix("--autoplay=")), 0)
 		elif arg.begins_with("--autoplay-bar="):
 			carry_on = arg.trim_prefix("--autoplay-bar=")
+		elif arg.begins_with("--hours="):
+			hours_text = arg.trim_prefix("--hours=")
 	if how_many <= 0:
 		return null
+	var run_hours := {}
+	if hours_text != "":
+		run_hours = NightRules.parse_hours(hours_text)
+		if run_hours.has("problem"):
+			DebugLog.say("Autoplay", "Not started: %s." % str(run_hours["problem"]))
+			return null
 	var batch = new(how_many, carry_on)
 	batch.from_command_line = true
+	batch.hours = run_hours
 	return batch
 
 
@@ -162,6 +187,8 @@ func progress_text() -> String:
 func summary_text(bar_name: String) -> String:
 	var lines := ["KTBT autoplay: %s" % bar_name, "Started %s, from %s. %d of %d nights played%s." % [_started, started_from(), played.size(), nights,
 		"" if stop_reason == "" and not finished() else (", stopped early: %s (at %s)" % [stop_reason, stopped_at] if stop_reason != "" else ", all done")]]
+	if not hours.is_empty():
+		lines.append("Every night's hours: %s (--hours)." % NightRules.hours_text(hours))
 	if not under_way.is_empty():
 		lines.append("Night %d under way since %s, not finished%s (its notes, logs/debug/, say how far it got)." % [int(under_way["night"]), str(under_way["since"]),
 			"" if stop_reason != "" else ": if the game's not running, it froze or crashed partway through"])

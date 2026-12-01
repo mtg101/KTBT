@@ -11,6 +11,7 @@ extends RefCounted
 ## HISTORY_LIMIT entries; later stages (regulars) will build on it.
 
 const ShowSeasons = preload("res://scripts/rules/show_seasons.gd")
+const NightRules = preload("res://scripts/rules/night_rules.gd")
 
 const VERSION := 1
 const HISTORY_LIMIT := 100
@@ -34,6 +35,7 @@ static func new_bar(bar_name: String, meaning: String, owner_data: Dictionary) -
 		"visits": 0,
 		"nights": 0,
 		"first_day": 4,  # 0 = Monday; the visit scene picks a random one for a new bar
+		"hours": NightRules.usual_hours(),  # the bar's usual opening hours (6pm to 3am): each night's, unless autoplay or the PD set tonight's
 		"history": [],
 		"night_log": [],
 		"cat": {},  # name, coat and personality (the visit scene gives every bar one)

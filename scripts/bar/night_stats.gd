@@ -540,6 +540,18 @@ func record_closed_up(seconds: float) -> void:
 
 
 ## The closing-up line for the panel: "" if the bar wasn't closed early.
+## Tonight's hours (story["hours"], visit.gd _record_hours: "open", "close", "by" ("bar", "run",
+## "pd"), "usual" (the bar's usual hours?), "bar_usual"): "Hours: 9pm to midnight (the crew's
+## run's; the bar's usual 6pm to 3am)", or "" before the night's opened.
+func hours_text() -> String:
+	var hours: Dictionary = story.get("hours", {})
+	if hours.is_empty():
+		return ""
+	var whose := str({"run": "the crew's run's", "pd": "the PD's"}.get(str(hours.get("by", "")), "the bar's usual"))
+	var usual := "" if bool(hours.get("usual", true)) or str(hours.get("by", "")) == "bar" else "; the bar's usual %s" % str(hours.get("bar_usual", ""))
+	return "Hours: %s to %s (%s%s)" % [str(hours["open"]), str(hours["close"]), whose, usual]
+
+
 func closing_up_text() -> String:
 	if closing_up.is_empty():
 		return ""
@@ -681,7 +693,7 @@ func record_so_far_prompt() -> void:
 ## moment (+0.6 to the score) · bumps 5: moment 2, card 3 · on camera 1 · the line's highest 6.2".
 func minute_ratings_text() -> String:
 	if minute_ratings.is_empty():
-		return "Minute ratings: (rated at 3am)"
+		return "Minute ratings: (rated at closing)"
 	var kinds: Dictionary = minute_ratings.get("bumps", {})
 	var total := 0
 	for kind in kinds:
@@ -1049,12 +1061,12 @@ func ratings_lines() -> PackedStringArray:
 		if story.has("ratings_shown"):  # (in its rung's units: rules/ladder.gd)
 			lines.append("Shown as: %s" % story["ratings_shown"])
 	elif not ratings_so_far.is_empty():
-		lines.append("So far: %.1f%% (%s), before luck: the final rating's at 3am" % [float(ratings_so_far["rating"]), ratings_so_far.get("band", "")])
+		lines.append("So far: %.1f%% (%s), before luck: the final rating's at closing" % [float(ratings_so_far["rating"]), ratings_so_far.get("band", "")])
 		for part in ratings_so_far.get("parts", []):
 			if not is_zero_approx(float(part[1])):
 				lines.append("  %s%.1f %s" % ["+" if float(part[1]) >= 0.0 else "", float(part[1]), part[0]])
 	else:
-		lines.append("Tonight: at 3am")
+		lines.append("Tonight: at closing")
 	if not ratings_before.is_empty():
 		var best := 0.0
 		for each in ratings_before:
@@ -1074,6 +1086,8 @@ func panel_text(seated: int, cooking: int) -> String:
 	if story.has("date"):
 		lines.append("[b]TONIGHT[/b]")
 		lines.append("%s, %s · %s" % [story["date"], story.get("season", ""), story.get("weather", "")])
+		if hours_text() != "":
+			lines.append(hours_text())
 		lines.append("")
 	lines.append("[b]PEOPLE[/b]")
 	lines.append("Arrived %d · served %d · walked past %d" % [arrived, served, walked_past])
@@ -1224,7 +1238,7 @@ func panel_text(seated: int, cooking: int) -> String:
 	if story.get("show", {}) is Dictionary and not story.get("show", {}).is_empty():  # the show's seasons (rules/show_seasons.gd)
 		var on_air: Dictionary = story["show"]
 		lines.append("Season: %s%s%s%s%s" % [on_air.get("place", "?"), (" · on " + str(on_air["rung"])) if on_air.has("rung") else "", (" · " + str(on_air["moved"])) if on_air.has("moved") else "", (" · the season before tonight: %s" % on_air["so_far"]) if str(on_air.get("so_far", "")) != "" else "",
-			(" · %s%s" % [on_air["verdict"], (", looked back on (%d episodes)" % int(on_air["looked_back"])) if on_air.has("looked_back") else ""]) if on_air.has("verdict") else (" · the verdict at 3am" if bool(on_air.get("finale", false)) else "")])
+			(" · %s%s" % [on_air["verdict"], (", looked back on (%d episodes)" % int(on_air["looked_back"])) if on_air.has("looked_back") else ""]) if on_air.has("verdict") else (" · the verdict at closing" if bool(on_air.get("finale", false)) else "")])
 	if story.get("show", {}) is Dictionary and story.get("show", {}).has("on_air"):  # (where it goes out, and who films it: rules/channels.gd)
 		var crew := str(story["show"].get("crew", "?"))
 		if crew.begins_with("The "):  # (mid-sentence: "filmed by the channel's camera")
@@ -1722,7 +1736,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"socials": socials.duplicate(true),
 		"gestures": gestures.duplicate(),
 		"highlights": highlights(),
-		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", "")},
+		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", ""), "hours": story.get("hours", {}).duplicate()},
 		"pocha_life": {"rituals": rituals.duplicate(), "table_games": table_games(), "double_takes": [int(hints_given.get("stunned", 0)), int(hints_taken.get("stunned", 0))],
 			"hwaiting_chorus": int(event_counts.get("cheered_on", 0)), "first_snow": int(event_counts.get("first_snow", 0)) > 0},
 		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "top_bar": top_bar.duplicate(true), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "sound_test": sound_test.duplicate(true)},

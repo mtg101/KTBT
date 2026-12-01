@@ -76,6 +76,7 @@ const MEANINGS := {
 	"눈 오는 밤": "nun oneun bam: a snowy night",
 	"비 오는 밤": "bi oneun bam: a rainy night",
 	"편집실": "pyeonjipsil: the edit suite",
+	"영업시간": "yeongeop sigan: opening hours",
 	"등판": "deungpan: stepping up to the plate (a pitcher coming on: someone stepping in)",
 	"편집 중": "pyeonjip jung: being edited",
 	"재편집!": "jaepyeonjip!: a re-edit, a re-cut",

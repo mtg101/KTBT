@@ -456,6 +456,9 @@ var _night_day := ""
 var _night_date := {}  # Seasons.date: the day, month, its text ("14 November") and the season
 var _night_weather := ""
 var _clock := float(NightRules.OPEN_MINUTES)  # game minutes since midnight at the start of the night
+var _hours := NightRules.usual_hours()  # tonight's opening hours ({"open", "close"}: _choose_hours)
+var _hours_by := "bar"  # ...whose: "bar" (its usual), "run" (autoplay's --hours) or "pd" (the edit suite)
+var _pd_hours := {}  # the PD's hours for tonight, from the edit suite before the night opens ({}: none)
 var _next_arrival := 0.0
 var _night_visits := 0
 var _night_lines: Array = []  # what customers said tonight, for the summary
@@ -1098,6 +1101,9 @@ func _on_leave_pressed() -> void:
 		return
 	if _closing_early:
 		return
+	if _night_open and _clock >= _close_at():  # (past tonight's closing time: it's closing anyway, not early)
+		DebugLog.say("Night", "Close the bar pressed at %s, past tonight's closing (%s): the last customers are finishing up anyway" % [NightRules.clock_text(int(_clock)), NightRules.hour_text(int(_hours["close"]))])
+		return
 	if _night_open:
 		_close_early()
 		return
@@ -1230,7 +1236,8 @@ func _say_closing() -> void:
 	var owner_name := str(_owner["name"])
 	_typing_label.text = "%s is thinking..." % _owner_display()
 	var reply: Dictionary = await _ai.ask_json(
-		Prompts.closing_messages(_owner, {"time": NightRules.clock_text(int(_clock)), "weather": _night_weather, "seated": seated, "customers": _night_visits}),
+		Prompts.closing_messages(_owner, {"time": NightRules.clock_text(int(_clock)), "weather": _night_weather, "seated": seated, "customers": _night_visits,
+			"closing": NightRules.hour_text(int(_hours["close"]))}),
 		Story.validate_closing.bind(owner_name, str(_owner["title"]), [owner_name] + seated, _tent_cat.fact()), {"temperature": 0.9},
 		{"purpose": "closing", "title": _owner["title"], "weather": _weather_kind})
 	_typing_label.text = ""
@@ -1350,6 +1357,52 @@ func _long_date() -> String:
 
 
 ## The tent opens at 6pm: a new night number, its day and its weather.
+## Tonight's opening hours, as the night opens: autoplay's (--hours) while the crew run a batch
+## that has them; otherwise the PD's (the edit suite's, before the night opened); otherwise the
+## bar's usual hours (NightRules.bar_hours: 6pm to 3am for a bar without any).
+func _choose_hours() -> void:
+	var usual := NightRules.bar_hours(Game.bar)
+	var run_hours: Dictionary = {}
+	if Game.autoplay != null:
+		run_hours = Game.autoplay.hours
+	if not run_hours.is_empty():
+		_hours = run_hours.duplicate()
+		_hours_by = "run"
+	elif not _pd_hours.is_empty() and Game.autoplay == null:
+		_hours = _pd_hours.duplicate()
+		_hours_by = "pd"
+	else:
+		_hours = usual
+		_hours_by = "bar"
+	_pd_hours = {}
+
+
+## When tonight closes (game minutes).
+func _close_at() -> float:
+	return float(_hours["close"])
+
+
+## Whose tonight's hours are, for the hover and the stats: " (the bar's usual)", " (the crew's run;
+## the bar's usual 6pm to 3am)".
+func _hours_why() -> String:
+	var usual := NightRules.bar_hours(Game.bar)
+	match _hours_by:
+		"run":
+			return " (the crew's run; the bar's usual %s)" % NightRules.hours_text(usual)
+		"pd":
+			return " (the PD's; the bar's usual %s)" % NightRules.hours_text(usual)
+	return " (the bar's usual)"
+
+
+## Tonight's hours in the stats and the notes: when, whose, and whether they're the bar's usual.
+func _record_hours() -> void:
+	var usual := NightRules.bar_hours(Game.bar)
+	var same := int(usual["open"]) == int(_hours["open"]) and int(usual["close"]) == int(_hours["close"])
+	_stats.story["hours"] = {"open": NightRules.hour_text(int(_hours["open"])), "close": NightRules.hour_text(int(_hours["close"])), "by": _hours_by,
+		"usual": same, "bar_usual": NightRules.hours_text(usual)}
+	DebugLog.say("Night", "tonight's hours: %s%s" % [NightRules.hours_text(_hours), _hours_why()])
+
+
 func _start_night() -> void:
 	_night_number = int(Game.bar.get("nights", 0)) + 1
 	_night_day = NightRules.night_day(int(Game.bar.get("first_day", 4)), _night_number)
@@ -1374,7 +1427,8 @@ func _start_night() -> void:
 	Game.bar["last_specials"] = _specials.duplicate()  # (not the same again tomorrow; saved with the night)
 	_put_up_menu()  # (with tonight's specials, and anything sold out)
 	_narrate_board()
-	_clock = float(NightRules.OPEN_MINUTES)
+	_choose_hours()
+	_clock = float(_hours["open"])
 	_night_visits = 0
 	_night_lines = []
 	_stats = NightStats.new()
@@ -1405,11 +1459,12 @@ func _start_night() -> void:
 	_camera.crew = Channels.camera_crew(Game.bar.get("show", {}))  # (who's filming: the niece or nephew, on the phone stream)
 	_camera.cat = _tent_cat
 	_pd.camera = _camera
-	var hand := _pd.deal("%s night %d" % [Game.bar.get("id", ""), _night_number], _plant_tonight(), Game.bar.get("last_hand", []))
+	var hand := _pd.deal("%s night %d" % [Game.bar.get("id", ""), _night_number], _plant_tonight(), Game.bar.get("last_hand", []), _hours)
 	Game.bar["last_hand"] = hand.duplicate()  # (not the same cards tomorrow; saved with the night)
 	_stats.hand["opening"] = hand.duplicate()
-	DebugLog.say("Plants", "tonight's opening hand: %s (more as the night goes, the first at about %s)" % [", ".join(PackedStringArray(hand)), NightRules.clock_text(Plants.FIRST_DEAL)])
+	DebugLog.say("Plants", "tonight's opening hand: %s (more as the night goes, the first at about %s)" % [", ".join(PackedStringArray(hand)), NightRules.clock_text(int(_pd.next_deal))])
 	if _autopilot != null:
+		_autopilot.set_hours(_hours)
 		_autopilot.plan(hand, _clock)
 		for card in hand:
 			_autopilot_writes_ahead(str(card))
@@ -1451,6 +1506,7 @@ func _start_night() -> void:
 		_event("menu_changed", _menu_change)
 	_stats.story["date"] = str(_night_date.get("text", ""))
 	_stats.story["weather"] = _night_weather
+	_record_hours()
 	_stats.story["season"] = _date_words().get_slice(", ", 1)
 	_busier = Ratings.busier(Ratings.from_log(Game.bar.get("night_log", [])))
 	_night_ratings = {}
@@ -1461,6 +1517,8 @@ func _start_night() -> void:
 	_events.happened.connect(func(_kind, _facts, _about, _spot): _update_ratings())
 	_update_ratings()
 	_minutes = MinuteLine.new()
+	_minutes.open = float(_hours["open"])
+	_minutes.close = float(_hours["close"])
 	_events.happened.connect(_minute_bump)
 	_tick_minutes()
 	if not is_equal_approx(_busier, 1.0):
@@ -1510,8 +1568,8 @@ func _start_night() -> void:
 		_stats.story["show"]["moved"] = moved
 		DebugLog.say("Season", "A new season: " + moved)
 	if bool(_show_place["finale"]):
-		_narrate("Tonight's the finale of season %d: at 3am, %s decides what happens to the show." % [int(_show_place["season"]), "the audience" if Ladder.is_floor(_rung()) else str(Ladder.rung(_rung())["the"])])
-	_narrate("%s %s, %s. %s. The tarp goes up and the first pots go on." % [_night_day, _night_date.get("text", ""), NightRules.clock_text(NightRules.OPEN_MINUTES), Text.sentence_case(_night_weather)])
+		_narrate("Tonight's the finale of season %d: at %s, %s decides what happens to the show." % [int(_show_place["season"]), NightRules.hour_text(int(_hours["close"])), "the audience" if Ladder.is_floor(_rung()) else str(Ladder.rung(_rung())["the"])])
+	_narrate("%s %s, %s. %s. The tarp goes up and the first pots go on." % [_night_day, _night_date.get("text", ""), NightRules.clock_text(int(_hours["open"])), Text.sentence_case(_night_weather)])
 	if _night_weather == Seasons.FIRST_SNOW:
 		_event("first_snow")
 
@@ -1567,7 +1625,7 @@ func _process(delta: float) -> void:
 		_tick_minutes()
 		_deal_tick()
 		_regulars_arrive()
-		while _clock >= _next_arrival and _next_arrival < NightRules.LAST_ARRIVAL_MINUTES:
+		while _clock >= _next_arrival and _next_arrival < NightRules.last_arrival(int(_hours["close"])):
 			if _skip_arrivals > 0:
 				_skip_arrivals -= 1
 			elif Hooks.groups and randf() < Groups.PAIR_CHANCE:
@@ -1580,7 +1638,7 @@ func _process(delta: float) -> void:
 	if not _dawn_shown and _clock >= Captions.DAWN_AT and not _guests.is_empty():
 		_dawn_shown = true
 		_event("dawn")
-	if _clock >= NightRules.CLOSE_MINUTES and not _last_orders:
+	if _clock >= _close_at() and not _last_orders:
 		_call_last_orders()
 	if not _carrying and not _ready_dishes.is_empty():
 		_carry_dish()
@@ -1588,7 +1646,7 @@ func _process(delta: float) -> void:
 		return
 	if _leave_requested:
 		_leave()
-	elif (_clock >= NightRules.CLOSE_MINUTES or (_closing_early and not _closing_to_say)) and _guests.is_empty() and not _greeting:
+	elif (_clock >= _close_at() or (_closing_early and not _closing_to_say)) and _guests.is_empty() and not _greeting:
 		_end_night()
 	else:
 		_next_task()
@@ -1671,7 +1729,7 @@ func _call_last_orders() -> void:
 	_event("last_orders", {}, _owner_node)
 	for guest in _guests:
 		guest.stay_left = 0.0
-		guest.transcript.append({"action": "It's 3am: %s calls last orders and starts stacking the spare stools." % _owner["name"]})
+		guest.transcript.append({"action": "It's %s, closing time: %s calls last orders and starts stacking the spare stools." % [NightRules.hour_text(int(_hours["close"])), _owner["name"]]})
 	_update_info()
 
 
@@ -1942,7 +2000,7 @@ func _show_text() -> String:
 		for part in _ratings_result.get("parts", []):
 			lines.append("  %s%.1f  %s" % ["+" if float(part[1]) >= 0.0 else "", float(part[1]), part[0]])
 		if str(_ratings_result.get("when", "")) == " so far":
-			lines.append("[color=#%s]So far, before luck (what else is on): the final numbers are at 3am.[/color]" % MUTED.to_html(false))
+			lines.append("[color=#%s]So far, before luck (what else is on): the final numbers are at closing.[/color]" % MUTED.to_html(false))
 	var episodes: Array = Game.bar.get("diary", []).filter(func(e): return e.get("ratings", {}).has("rating")).slice(-5)
 	if not episodes.is_empty():
 		lines.append("")
@@ -1987,15 +2045,15 @@ func _tick_minutes() -> void:
 func _show_minutes() -> void:
 	if _minutes_graph == null:
 		return
-	var now_level := _minutes.now_level(minf(_clock, float(NightRules.CLOSE_MINUTES)))
+	var now_level := _minutes.now_level(minf(_clock, _close_at()))
 	var top := _minutes.peak()
 	var total := int(Game.bar.get("show", {}).get("subscribers", 0)) if Ladder.counts_subscribers(_rung()) else -1  # (the channel's, before tonight: as the top bar's)
 	_minutes_graph.visible = true
-	var card := MinuteRatings.card(now_level, top, _rung(), _minutes.base, total)  # (its hover: the line again, big, and its figures)
+	var card := MinuteRatings.card(now_level, top, _rung(), _minutes.base, total, NightRules.hours_text(_hours))  # (its hover: the line again, big, and its figures)
 	_minutes_graph.tooltip_text = Text.tip(Text.card_text(card))
-	card["graph"] = {"samples": _minutes.samples, "peak": top}
+	card["graph"] = {"samples": _minutes.samples, "peak": top, "hours": _hours}
 	_minutes_graph.card = card
-	_minutes_graph.show_line(_minutes.samples, top)
+	_minutes_graph.show_line(_minutes.samples, top, _hours)
 
 
 ## Whether the camera's on whoever this is (a customer, the owner by name or as the desk names
@@ -2009,7 +2067,7 @@ func _on_camera_named(who: String) -> bool:
 
 ## Something's aired (a night event): its bump on the line, if it's one that gets one.
 func _minute_bump(kind: String, facts: Dictionary, _about: Variant, _spot: Vector2) -> void:
-	if _clock > float(NightRules.CLOSE_MINUTES) or not _night_ratings.is_empty():
+	if _clock > _close_at() or not _night_ratings.is_empty():
 		return
 	var one := {}
 	match kind:
@@ -2037,7 +2095,7 @@ func _minute_bump(kind: String, facts: Dictionary, _about: Variant, _spot: Vecto
 
 ## A PD's card taken up by someone's line: its bump, once for each card and person.
 func _minute_card(who: String, card: String) -> void:
-	if _clock > float(NightRules.CLOSE_MINUTES) or not _night_ratings.is_empty():
+	if _clock > _close_at() or not _night_ratings.is_empty():
 		return
 	var title := str(Plants.CARDS.get(card, {}).get("title", card))
 	_minute_bumped(_minutes.add("card", _clock, "%s, on %s" % [title.left(1).to_lower() + title.substr(1), _minute_name(who)], _on_camera_named(who), 0, "card:%s:%s" % [card, who]))
@@ -2445,6 +2503,7 @@ func _diary_facts() -> Dictionary:
 		"regulars": _regulars().map(func(r): return {"name": str(r["name"]), "founding": bool(r.get("founding", false)), "gender": str(r.get("gender", ""))}),
 		"cat": str(_cat.get("name", "")), "line": _night_quote(), "specials": _specials.duplicate(),
 		"pinned": [] if _pd == null else _pd.pins.map(func(p): return {"speaker": str(p["speaker"]), "text": str(p["text"]), "at": int(p.get("at", -1))}),
+		"closing": NightRules.hour_text(int(_hours["close"])),
 		"closed_early": NightRules.clock_text(int(_closed_early_at)) if _closing_early else "",
 		"closed_said": _closing_said if _closing_early else "",
 		"menu_change": _menu_change.duplicate(),
@@ -2681,8 +2740,9 @@ func _cut_episode() -> Dictionary:
 	var suite := EditSuite.new()
 	add_child(suite)
 	var offered := Story.scene_options(entry.get("facts", {}), entry.get("socials", []), entry.get("viewers", {}))  # (with last night's posts and comments)
+	var can_set_hours := not _night_open and Game.autoplay == null  # (tonight's hours: only before it opens, and not while the crew run it)
 	suite.open(ShowSeasons.words(ShowSeasons.of(entry)), entry.get("titles", []), str(_writers_recap.get("teaser", "")), Story.cliffhanger_options(entry.get("facts", {})),
-		offered, entry.get("faces", {}))
+		offered, entry.get("faces", {}), NightRules.bar_hours(Game.bar) if can_set_hours else {})
 	var scene_faces := [suite.scenes_with_faces, offered.size()]  # (scenes with faces, of all: for the stats)
 	DebugLog.say("Keepsakes", "the edit suite: %d of %d scenes with faces (%d faces kept with the entry)" % [suite.scenes_with_faces, offered.size(), (entry.get("faces", {}) as Dictionary).size()])
 	DebugLog.say("Socials", "the edit suite offers %s as scenes" % (Story.online_counts(offered) if Story.online_counts(offered) != "" else "no posts or comments"))
@@ -2711,9 +2771,12 @@ func _cut_episode() -> Dictionary:
 	var airing := Story.apply_cut(base, cut)
 	entry["title"] = airing.get("title", {}).duplicate()
 	entry["cut_by"] = {"title": str(cut.get("title_by", "writers")), "cliffhanger": str(cut.get("cliffhanger_by", "writers")), "scenes": str(cut.get("scenes_by", "writers"))}
+	if cut.has("hours") and not _night_open:  # (tonight's hours, the PD's: the night opens on them)
+		_pd_hours = cut["hours"].duplicate()
+		DebugLog.say("Night", "the PD sets tonight's hours in the edit suite: %s" % NightRules.hours_text(_pd_hours))
 	Game.save()
 	var noted := {"stepped_in": _step_in_when, "title_by": str(cut.get("title_by", "writers")), "cliffhanger_by": str(cut.get("cliffhanger_by", "writers")),
-		"scenes_by": str(cut.get("scenes_by", "writers")), "rewrite": rewrite,
+		"scenes_by": str(cut.get("scenes_by", "writers")), "rewrite": rewrite, "hours": NightRules.hours_text(cut["hours"]) if cut.has("hours") else "",
 		"own_teaser": bool(cut.get("own_teaser", false)), "left_to_writers": not cut.has("title_by"), "title": Story.title_text(airing.get("title", {})),
 		"scene_faces": scene_faces}
 	if _night_open:
@@ -3135,7 +3198,8 @@ func _update_clock_label() -> void:
 	if card_for != _moment_card_for:  # (only when something on it has changed: this runs every frame)
 		_moment_card_for = card_for
 		_moment_label.set_card(NightRules.moment_card({"night": _night_number, "episode": ShowSeasons.label(_show_place), "day": _night_day, "date": _long_date(),
-			"weather": _night_weather, "clock": int(_clock), "seated": _guests.size(), "waiting": _waiting.size(), "cat": cat_about, "speed": _time_speed, "people": _people_in()}))
+			"weather": _night_weather, "clock": int(_clock), "seated": _guests.size(), "waiting": _waiting.size(), "cat": cat_about, "speed": _time_speed, "people": _people_in(),
+			"open": int(_hours["open"]), "close": int(_hours["close"]), "hours_why": _hours_why()}))
 	if line != _moment_label.text:
 		_moment_label.text = line
 	var icon := NightRules.weather_icon(_night_weather)
@@ -3962,7 +4026,7 @@ func _new_customer(arrived: String, ahead: bool = false, with: Dictionary = {}) 
 ## settling up and a put-off reaction), the tent's open for new people, and there's nobody
 ## ready yet (or the one ready is too old to use).
 func _should_prepare() -> bool:
-	if not Hooks.prepare_customers or not _night_open or _last_orders or _closing_early or _clock >= NightRules.CLOSE_MINUTES:
+	if not Hooks.prepare_customers or not _night_open or _last_orders or _closing_early or _clock >= _close_at():
 		return false
 	if not _prepared.is_empty() and _clock - float(_prepared["at"]) > PREPARED_FRESH_MINUTES:
 		_prepared = {}
@@ -8393,7 +8457,7 @@ func _menu_pick(kind: String) -> String:
 ## Who's coming in tonight (see RegularsTonight.plan).
 func _plan_regulars_tonight() -> void:
 	_regulars_due.clear()
-	_regulars_due.append_array(RegularsTonight.plan(Game.bar, _night_number, _day_index(), _cliffhanger, _scenery_dice))
+	_regulars_due.append_array(RegularsTonight.plan(Game.bar, _night_number, _day_index(), _cliffhanger, _scenery_dice, _hours))
 	for due in _regulars_due:
 		if due.has("with"):
 			_stats.closeness["together"] = int(_stats.closeness.get("together", 0)) + 1

@@ -20,12 +20,25 @@ const WRITES := 1
 const HAND := EVENTS + WRITES + 1
 const ALWAYS := "ppl"
 
-## Then a card now and then (game minutes): the first at 7:30pm, one about every hour and a
-## quarter, none after 1:30am; not while this many are still waiting to be played (they never
-## expire: only the night's end takes them). About a third of them write-ins.
+## Then a card now and then (game minutes): the first an hour and a half after opening (7:30pm
+## on the usual hours), one about every hour and a quarter, none in the last hour and a half
+## (after 1:30am); not while this many are still waiting to be played (they never expire: only
+## the night's end takes them). About a third of them write-ins.
 const FIRST_DEAL := 19 * 60 + 30
 const DEAL_EVERY := 75.0
 const LAST_DEAL := 25 * 60 + 30
+const FIRST_DEAL_AFTER := FIRST_DEAL - 18 * 60  # after opening
+const LAST_DEAL_BEFORE := 27 * 60 - LAST_DEAL  # before closing
+
+
+## The first card dealt after the opening hand, for a night that opens then.
+static func first_deal(open: int) -> int:
+	return open + FIRST_DEAL_AFTER
+
+
+## The last time a card's dealt, for a night that closes then.
+static func last_deal(close: int) -> int:
+	return close - LAST_DEAL_BEFORE
 const HAND_MAX := 6
 const WRITE_SHARE := 0.34
 

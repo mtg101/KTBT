@@ -8,7 +8,9 @@ extends Control
 ## Each scene has the faces of who it's about beside it (a moment's or a post's in its mood), from
 ## the faces last night's diary entry kept (none for nights from before they were). The customers'
 ## posts (📱, when what they're about happened) and the viewers' comments (💬, at 3am) are scenes
-## too: "Previously on…" cuts to them, card and all.
+## too: "Previously on…" cuts to them, card and all. Before the night's opened, tonight's hours
+## (영업시간) too: when the bar opens and closes tonight (NightRules' limits), the bar's usual
+## picked; once it's open, Close the bar is the way to end it early.
 
 const Story = preload("res://scripts/rules/story.gd")
 const Text = preload("res://scripts/rules/text.gd")
@@ -19,7 +21,8 @@ const Keepsakes = preload("res://scripts/rules/keepsakes.gd")
 const Polaroid = preload("res://scripts/ui/polaroid.gd")
 
 ## The cut: {"title", "title_by", "cliffhanger" (if the PD chose one), "cliffhanger_by",
-## "own_teaser"}; {} leaves it all to the writers.
+## "own_teaser", "hours" (tonight's, {"open", "close"}, if the PD changed them)}; {} leaves it
+## all to the writers (and tonight's hours the bar's usual).
 signal finished(cut: Dictionary)
 
 const RED := Color("ff4f6d")  # the camera's red: the PD's
@@ -35,6 +38,9 @@ var _ticked: Array = []  # ...the ticked ones, oldest tick first (a fourth drops
 var _first_ticks: Array = []  # ...as it opened (the pins): unchanged, nothing's rewritten
 var own_title: LineEdit
 var own_teaser: LineEdit
+var opens: OptionButton  # tonight's hours (null: the night's already open)
+var closes: OptionButton
+var _usual_hours := {}  # ...as they opened (the bar's usual)
 var problem: Label
 var _done := false
 ## Each kind of scene's mark before it.
@@ -53,8 +59,9 @@ func _init() -> void:
 
 ## Opens it on last night's episode: which it was ("season 1, episode 4": ShowSeasons.words), the drafted titles (the writers' first), the
 ## writers' teaser, the cliffhangers the night can answer, the scenes it could be made of, and
-## the faces its diary entry kept (name -> {"key", "look"}).
-func open(episode: String, titles: Array, writers_teaser: String, options: Array, scenes: Array = [], faces: Dictionary = {}) -> void:
+## the faces its diary entry kept (name -> {"key", "look"}); hours: the bar's usual, for tonight's
+## hours ({}: the night's open already, so there are none to set).
+func open(episode: String, titles: Array, writers_teaser: String, options: Array, scenes: Array = [], faces: Dictionary = {}, hours: Dictionary = {}) -> void:
 	Ambience.screen("screen_tape", "the edit suite opening")  # (the tape deck, the reels going)
 	_titles = titles.duplicate(true)
 	_options = options.duplicate(true)
@@ -128,6 +135,8 @@ func open(episode: String, titles: Array, writers_teaser: String, options: Array
 		box.add_child(_pick("«%s»" % option["teaser"], _cliff_picks))
 	own_teaser = _own("Your own teaser", Story.TEASER_MOST, _cliff_picks, box)
 	box.add_child(_note("The game's cliffhangers bring their people in, now and then, as TV does. Your own plays as the teaser, but can't bring anyone in: the game can't tell what it asks."))
+	if not hours.is_empty():
+		_add_hours(box, hours)
 	problem = Ktv.label("", 20, RED)
 	problem.name = "EditProblem"
 	box.add_child(problem)
@@ -140,6 +149,51 @@ func open(episode: String, titles: Array, writers_teaser: String, options: Array
 	buttons.add_child(_button("WritersHaveIt", "Leave it to the writers  (Esc)", leave_it))
 	(_title_picks[0] as CheckBox).button_pressed = true
 	(_cliff_picks[0] as CheckBox).button_pressed = true
+
+
+## Tonight's hours (영업시간): when it opens (5pm to 9pm) and closes (midnight to 5am), on the hour,
+## the bar's usual picked. Checked as it's cut (NightRules.hours_problem).
+func _add_hours(box: VBoxContainer, hours: Dictionary) -> void:
+	_usual_hours = hours.duplicate()
+	var heading := _heading("TONIGHT'S HOURS · 영업시간")
+	heading.name = "HoursHeading"
+	heading.mouse_filter = Control.MOUSE_FILTER_STOP
+	heading.tooltip_text = Text.tip(Glossary.hangul_tip("영업시간"))
+	box.add_child(heading)
+	var row := HBoxContainer.new()
+	row.name = "HoursRow"
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	row.add_child(Ktv.label("Opens", 21, Ktv.CREAM))
+	opens = _hour_choice("HoursOpen", NightRules.EARLIEST_OPEN, NightRules.LATEST_OPEN, int(hours["open"]))
+	row.add_child(opens)
+	row.add_child(Ktv.label("  Closes", 21, Ktv.CREAM))
+	closes = _hour_choice("HoursClose", NightRules.EARLIEST_CLOSE, NightRules.LATEST_CLOSE, int(hours["close"]))
+	row.add_child(closes)
+	box.add_child(_note("The bar's usual hours are picked: %s. Tonight only, and at least %d hours. Customers come by the clock, so a later start skips the quiet evening, and an earlier close loses the stragglers." % [NightRules.hours_text(hours), roundi(NightRules.SHORTEST_NIGHT / 60.0)]))
+
+
+## A choice of hours from first to last (game minutes), on the hour, with this one picked.
+func _hour_choice(choice_name: String, first: int, last: int, picked: int) -> OptionButton:
+	var choice := OptionButton.new()
+	choice.name = choice_name
+	choice.focus_mode = Control.FOCUS_NONE
+	choice.add_theme_font_size_override("font_size", 21)
+	for at in range(first, last + 1, 60):
+		choice.add_item(NightRules.hour_text(at), at)
+		if at == picked:
+			choice.select(choice.item_count - 1)
+	choice.item_selected.connect(func(_k): Ambience.screen("screen_tape", "the edit suite: tonight's hours"))
+	return choice
+
+
+## Picks tonight's hours (game minutes), as the PD would.
+func pick_hours(open_at: int, close_at: int) -> void:
+	for pair in [[opens, open_at], [closes, close_at]]:
+		var choice: OptionButton = pair[0]
+		var k := choice.get_item_index(int(pair[1]))
+		if k >= 0:
+			choice.select(k)
 
 
 ## The faces of who a scene's about (up to FACES_MOST), small, before it: a moment's in its
@@ -305,6 +359,14 @@ func cut() -> void:
 	elif c > 0:
 		chosen["cliffhanger"] = _options[c - 1]
 		chosen["cliffhanger_by"] = "pd"
+	if opens != null:
+		var tonight := {"open": opens.get_selected_id(), "close": closes.get_selected_id()}
+		var wrong := NightRules.hours_problem(int(tonight["open"]), int(tonight["close"]))
+		if wrong != "":
+			problem.text = "Tonight's hours: " + wrong
+			return
+		if int(tonight["open"]) != int(_usual_hours["open"]) or int(tonight["close"]) != int(_usual_hours["close"]):
+			chosen["hours"] = tonight
 	_finish(chosen)
 
 

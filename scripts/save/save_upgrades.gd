@@ -16,12 +16,14 @@ const CatRules = preload("res://scripts/rules/cat_rules.gd")
 const Bonds = preload("res://scripts/rules/bonds.gd")
 const ShowSeasons = preload("res://scripts/rules/show_seasons.gd")
 const Ladder = preload("res://scripts/rules/ladder.gd")
+const NightRules = preload("res://scripts/rules/night_rules.gd")
 
 
 ## What the game fills in itself, without the AI. Returns what it filled in ([]: nothing):
 ## "owner_look", "owner_life", "cat_nickname", "bonds", "takings" (dropped), "show" (a bar from before
 ## seasons: its first season starts with its next night, on network TV, where its show always was),
-## "rung" (a bar from before the ladder, or on a rung there was for a day: on network TV). (The game's dice, in the order they always were:
+## "rung" (a bar from before the ladder, or on a rung there was for a day: on network TV),
+## "hours" (a bar from before its own opening hours, 1 Dec: 6pm to 3am, as every night was). (The game's dice, in the order they always were:
 ## the look first; the cat's nickname needs none.)
 static func upgrade(bar: Dictionary) -> Array:
 	var changed: Array = []
@@ -50,6 +52,9 @@ static func upgrade(bar: Dictionary) -> Array:
 	elif not bar["show"].has("rung") or Ladder.RETIRED.has(str(bar["show"]["rung"])):  # a bar from before the ladder (20 Nov), or on a rung retired the same day: network TV
 		bar["show"]["rung"] = Ladder.OLDER
 		changed.append("rung")
+	if not bar.has("hours"):  # a bar from before its own hours (1 Dec): 6pm to 3am, as every night was
+		bar["hours"] = NightRules.usual_hours()
+		changed.append("hours")
 	return changed
 
 

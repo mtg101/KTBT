@@ -109,6 +109,20 @@ function ImportAssets {
 	return "Imported, with these messages:`n" + ($problems -join "`n")
 }
 
+# What's wrong with an hours of "open-close" (whole hours on the clock, 24 = midnight, 0 to 5
+# the small hours), or '': the game's own limits (NightRules.hours_problem), so a bad one never
+# starts a batch that would only quit.
+function HoursProblem($text) {
+	if ($text -notmatch '^(\d{1,2})-(\d{1,2})$') { return 'hours is open-close in whole hours on the clock, like 21-24 (9pm to midnight).' }
+	$opens = [int]$Matches[1]
+	$closes = [int]$Matches[2]
+	if ($closes -le 5) { $closes += 24 }
+	if ($opens -lt 17 -or $opens -gt 21) { return 'The bar opens from 17 (5pm) to 21 (9pm).' }
+	if ($closes -lt 24 -or $closes -gt 29) { return 'The bar closes from 24 (midnight) to 5 (5am).' }
+	if ($closes - $opens -lt 3) { return 'A night is at least 3 hours.' }
+	return ''
+}
+
 function StartBatch($arguments) {
 	$nights = 10
 	if ($null -ne $arguments -and $null -ne $arguments.nights) { $nights = [int]$arguments.nights }
@@ -116,6 +130,12 @@ function StartBatch($arguments) {
 	$bar = ''
 	if ($null -ne $arguments -and $null -ne $arguments.bar_id) { $bar = [string]$arguments.bar_id }
 	if ($bar -ne '' -and $bar -notmatch '^[A-Za-z0-9-]{1,80}$') { return ToolText 'bar_id can only have letters, digits and hyphens.' $true }
+	$hours = ''
+	if ($null -ne $arguments -and $null -ne $arguments.hours) { $hours = [string]$arguments.hours }
+	if ($hours -ne '') {
+		$hoursWrong = HoursProblem $hours
+		if ($hoursWrong -ne '') { return ToolText $hoursWrong $true }
+	}
 	if ($null -ne (RunningBatch)) { return ToolText 'A batch is already running: check on it, or stop it first.' $true }
 	$godot = GodotPath
 	if ($null -eq $godot) { return ToolText "Can't find Godot: put the full path of its .exe on one line in tools\godot_path.txt." $true }
@@ -127,10 +147,12 @@ function StartBatch($arguments) {
 	$null = ImportAssets  # (any art changed since the editor last looked: the nights use it)
 	$godotArgs = @('--path', "`"$Root`"", '--audio-driver', 'Dummy', '--', "--autoplay=$nights")  # (no sound: Windows' audio driver only adds errors)
 	if ($bar -ne '') { $godotArgs += "--autoplay-bar=$bar" }
+	if ($hours -ne '') { $godotArgs += "--hours=$hours" }
 	Start-Process -FilePath $godot -ArgumentList $godotArgs -WorkingDirectory $Root | Out-Null
 	Note "started $nights nights"
 	$which = 'in a bar of its own'
 	if ($bar -ne '') { $which = "carrying on bar $bar" }
+	if ($hours -ne '') { $which += ", open $hours each night" }
 	if ($freed) { $which += ' (ComfyUI stopped first, to free the GPU)' }
 	return ToolText ("Started: $nights nights, $which. A night takes about 4 minutes (longer with Reading pauses on); the summary in logs\autoplay is written after every night." + $forgot)
 }
@@ -451,7 +473,8 @@ $Tools = @(
 	[ordered]@{ name = 'start_autoplay'; description = 'Start a batch of KTBT nights that play themselves with the real AI (Ollama) on this PC. A night takes about 4 minutes (longer with Reading pauses on).'
 		inputSchema = [ordered]@{ type = 'object'; properties = [ordered]@{
 			nights = [ordered]@{ type = 'integer'; minimum = 1; maximum = $MostNights; description = 'How many nights (default 10).' }
-			bar_id = [ordered]@{ type = 'string'; description = "Optional: a saved bar's id, to carry it on rather than start a new one." } } } },
+			bar_id = [ordered]@{ type = 'string'; description = "Optional: a saved bar's id, to carry it on rather than start a new one." }
+			hours = [ordered]@{ type = 'string'; description = "Optional: every night's opening hours, open-close on the clock (24 = midnight), like 21-24 for 9pm to midnight: a third of the night, the rush and the faces after closing. Opens 17 to 21, closes 24 to 5, at least 3 hours. Default: the bar's own (6pm to 3am)." } } } },
 	[ordered]@{ name = 'autoplay_status'; description = "Whether a batch is running, whether Ollama's answering, and the newest batch summary."
 		inputSchema = [ordered]@{ type = 'object'; properties = [ordered]@{} } },
 	[ordered]@{ name = 'stop_autoplay'; description = 'Stop the running batch.'

@@ -142,10 +142,11 @@ const CARD_NOTE := "It climbs as the night happens and never falls because you d
 
 ## The minute line's hover card (ui/hover_card.gd; the tent adds the big graph): what it is,
 ## now, the peak and why. As heading and hover: base and total as figure's.
-static func card(now: float, top: Dictionary, rung: String, base: float = -1.0, total: int = -1) -> Dictionary:
+## hours: tonight's, in words ("6pm to 3am": NightRules.hours_text).
+static func card(now: float, top: Dictionary, rung: String, base: float = -1.0, total: int = -1, hours: String = "6pm to 3am") -> Dictionary:
 	var rows := [["Now", figure(now, rung, base, total)]]
 	if not top.is_empty():
 		rows.append(["Peak", "%s at %s%s" % [figure(float(top["level"]), rung, float(top["base"]), total), NightRules.clock_text(int(top["at"])), (" · " + str(top["why"])) if str(top["why"]) != "" else ""]])
 	else:
 		rows.append(["Peak", "none yet"])
-	return {"title": "%s · %s" % [word(rung), ENGLISH.get(word(rung), "minute by minute")], "subtitle": "Tonight, 6pm to 3am", "stripe": "mint", "rows": rows, "note": CARD_NOTE}
+	return {"title": "%s · %s" % [word(rung), ENGLISH.get(word(rung), "minute by minute")], "subtitle": "Tonight, %s" % hours, "stripe": "mint", "rows": rows, "note": CARD_NOTE}

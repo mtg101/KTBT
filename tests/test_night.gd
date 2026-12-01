@@ -572,3 +572,61 @@ func test_the_side_panel_has_the_show_and_the_diary_and_the_esc_menu_the_options
 	assert_object(runner.find_child("DiaryBook", true, false)).is_not_null()
 	# The transcript's text at the side panel's size (it scrolled by too fast).
 	assert_int((runner.find_child("Transcript") as RichTextLabel).get_theme_font_size("normal_font_size")).is_equal(15)
+
+
+# --- A night's own opening hours (Stage 3c) -------------------------------------------------
+
+func test_a_night_on_its_own_hours_opens_and_closes_then_not_early() -> void:
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	assert_dict(scene._hours).is_equal({"open": 18 * 60, "close": 27 * 60})  # (a new bar: 6pm to 3am, its usual)
+	assert_str(str(scene._stats.story["hours"]["by"])).is_equal("bar")
+	assert_dict(Game.bar["hours"]).is_equal({"open": 18 * 60, "close": 27 * 60})  # (saved with the bar)
+	assert_bool(await _wait_for_summary(runner)).is_true()
+	Game.bar["hours"] = {"open": 21 * 60, "close": 24 * 60}  # (the bar's usual, now 9pm to midnight)
+	await _click(runner, runner.find_child("NextNightButton"))
+	assert_bool(await _wait_until(func(): return scene._night_number == 2)).override_failure_message("night two never started").is_true()
+	assert_dict(scene._hours).is_equal({"open": 21 * 60, "close": 24 * 60})
+	assert_str(_transcript(runner)).contains("9:00pm. ")  # (the tarp goes up at 9)
+	assert_bool(scene._stats.story["hours"]["usual"]).is_true()
+	assert_str(scene._stats.hours_text()).is_equal("Hours: 9pm to midnight (the bar's usual)")
+	assert_bool(await _wait_for_summary(runner)).override_failure_message("night two never ended").is_true()
+	assert_int(int(scene._clock)).is_greater_equal(24 * 60).is_less(27 * 60)  # (closed at midnight, the last ones finishing after)
+	var entry: Dictionary = Game.bar["diary"][-1]
+	assert_str(str(entry["facts"]["closed_early"])).is_empty()  # (its own time: not early)
+	assert_str(str(entry["facts"]["closing"])).is_equal("midnight")
+	assert_str(str(entry["stamp"])).is_not_equal("early")
+
+
+func test_close_the_bar_past_tonights_closing_is_not_closing_early() -> void:
+	Hooks.run_clock = false
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	Hooks.stay_minutes_override = 600  # (they stay until the test says)
+	scene._arrive(scene._clock)
+	assert_bool(await _wait_until(func(): return not scene._guests.is_empty())).is_true()
+	scene._clock = scene._close_at() + 5.0  # (past closing: last orders, the last one finishing up)
+	assert_bool(await _wait_until(func(): return scene._last_orders)).is_true()
+	(runner.find_child("LeaveButton") as Button).pressed.emit()
+	assert_bool(scene._closing_early).is_false()
+	assert_dict(scene._stats.closing_up).is_empty()
+
+
+func test_autoplays_hours_are_every_nights() -> void:
+	Hooks.run_clock = false
+	Autoplay.folder = TEST_AUTOPLAY
+	var batch := Autoplay.new(1)
+	batch.hours = {"open": 21 * 60, "close": 24 * 60}
+	batch.pause_seconds = 0.0
+	Game.autoplay = batch
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	assert_dict(scene._hours).is_equal({"open": 21 * 60, "close": 24 * 60})
+	assert_str(str(scene._stats.story["hours"]["by"])).is_equal("run")
+	assert_bool(scene._stats.story["hours"]["usual"]).is_false()  # (the bar's own are 6pm to 3am)
+	assert_int(int(scene._clock)).is_equal(21 * 60)
+	assert_int(scene._autopilot.give_up_at).is_equal(24 * 60)  # (the crew's cards, by tonight's closing)
+	Game.autoplay = null
+	Autoplay.folder = ""
+	for file_name in DirAccess.get_files_at(TEST_AUTOPLAY):
+		DirAccess.remove_absolute(TEST_AUTOPLAY + file_name)

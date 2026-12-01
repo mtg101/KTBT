@@ -50,6 +50,7 @@ var camera: PdCamera  # who the show's following (a new one each night)
 var hand: Array = []  # tonight's plant cards (Plants.CARDS ids): four as the night opens, more as it goes (see tick)
 var pack: Array = []  # ... what's left to deal tonight, in order (Plants.pack)
 var next_deal := float(Plants.FIRST_DEAL)  # game minutes: when the next card's dealt
+var last_deal := float(Plants.LAST_DEAL)  # ...and none after this (tonight's closing, less Plants.LAST_DEAL_BEFORE)
 var next_look := 0.0  # ... and when it next looks for a card from what's happening (Plants.situations)
 var dealt_at := {}  # card -> when it was dealt (game minutes; the opening hand's aren't here)
 var why := {}  # card -> why it was dealt, for a card from what's happening ("Kim Ji-ho's drinking alone…")
@@ -382,14 +383,16 @@ func build_rec(stage: Control) -> void:
 
 ## A new night's hand, from the cards' own dice (seed: the bar and the night), not last night's
 ## cards again; each card's variant picked as it's dealt. Anything left up from last night goes.
-func deal(seed_text: String, tonight: Dictionary, last: Array) -> Array:
+## hours: tonight's ({"open", "close"}: NightRules), for when the rest are dealt.
+func deal(seed_text: String, tonight: Dictionary, last: Array, hours: Dictionary = {}) -> Array:
 	if not edit.is_empty():
 		air_edit(0)
 	close_writing()
 	dice.seed = hash(seed_text)
 	hand = Plants.deal(dice, tonight, last)
 	pack = Plants.pack(dice, tonight, last, hand)
-	next_deal = float(Plants.FIRST_DEAL)
+	next_deal = float(Plants.first_deal(int(hours.get("open", 18 * 60))))
+	last_deal = float(Plants.last_deal(int(hours.get("close", 27 * 60))))
 	next_look = 0.0
 	dealt_at = {}
 	why = {}
@@ -415,7 +418,7 @@ func waiting() -> Array:
 func tick(minutes: float, scene: Dictionary) -> Array:
 	clock = minutes
 	var out: Array = []
-	if minutes >= next_deal and minutes <= float(Plants.LAST_DEAL):
+	if minutes >= next_deal and minutes <= last_deal:
 		next_deal = minutes + Plants.DEAL_EVERY
 		if waiting().size() >= Plants.HAND_MAX:
 			out.append({"card": "", "why": "", "skipped": "full"})
@@ -424,7 +427,7 @@ func tick(minutes: float, scene: Dictionary) -> Array:
 			out.append({"card": card, "why": "", "skipped": "" if card != "" else "empty"})
 			if card != "":
 				_add(card, "")
-	if minutes >= next_look and minutes <= float(Plants.LAST_DEAL):
+	if minutes >= next_look and minutes <= last_deal:
 		next_look = minutes + Plants.SITUATION_CHECK
 		if why.size() < Plants.SITUATIONS_MAX:
 			for found in Plants.situations(scene):
@@ -603,7 +606,7 @@ func refresh() -> void:
 		t += "[color=#%s]%s[/color]" % [muted, Text.hint(camera_help, "camera: not on anyone, click someone")]
 	if recut != "":
 		t += sep + "[url=edit][color=#%s][b]%s[/b][/color][/url]" % [red, _esc(Text.shorten(recut, RECUT_MOST))]
-	var coming := (" · next %s" % NightRules.clock_text(int(next_deal))) if next_deal <= float(Plants.LAST_DEAL) else ""
+	var coming := (" · next %s" % NightRules.clock_text(int(next_deal))) if next_deal <= last_deal else ""
 	t += sep + "[color=#%s][b]%s[/b][/color] [color=#%s]%d to play%s[/color]" % [Ktv.ORANGE.to_html(false),
 		Text.hint("Plant cards: play one, and see what comes of it. More are dealt as the night goes on.", "PLANTS"), muted, waiting().size(), coming]
 	text.text = Glossary.explain_hangul(t)
