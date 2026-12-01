@@ -40,6 +40,18 @@ const START_SECONDS := 90  # ComfyUI takes 10 to 30 seconds to start
 ## and Windows. One its version doesn't know stops it at once ("unrecognized arguments"): started
 ## again without just those (kept_switches).
 const MEMORY_SWITCHES := ["--disable-dynamic-vram", "--fp8_e4m3fn-text-enc", "--disable-pinned-memory", "--reserve-vram", "1.5"]
+## ComfyUI keeps the last 150 nodes' results (Stage 3b; the bench, tools/bench_text_encoder.py, 1
+## Dec): a prompt encoded once is reused when it comes again (a mood's prompt, the second face's:
+## 3.7s, not 22s). Its default cache and --cache-classic keep only the last prompt's. It counts
+## nodes, not prompts (comfy_execution/caching.py LRUCache), and a mood picture adds about 9 (the
+## encode, the seed and everything after them), so the bench's 50 kept about 4 pictures back and a
+## face's mood was gone before the next face's same mood, 7 pictures on (1 Dec, Job B's first
+## night): 150 keeps about 15.
+const CACHE_SWITCHES := ["--cache-lru", "150"]
+## The CPU threads ComfyUI's PyTorch is given (OMP_NUM_THREADS and MKL_NUM_THREADS, as it starts):
+## 4 encode as fast as 8 (22.3s, 21.6 to 23.1; memory's the limit, not the maths) at half the
+## CPU, leaving the rest to the game and Ollama (the bench, 1 Dec).
+const CPU_THREADS := 4
 ## The faces' text encoder (ComfyUI's models/text_encoders), as the workflows name it: the 8-bit
 ## copy tools/make_small_text_encoder.bat makes from the full-size one (about 4.4 GB, not 8) when
 ## it's there, else the full one (29 Nov: even with the old loader the full one left the PC
@@ -79,6 +91,10 @@ const MEMORY_LOW_GB := 8.0
 ## Windows' own figures (PowerShell): free and total RAM and commit (KB), and each pagefile's
 ## size, use and peak (MB). Run on a thread (about a second), Windows only.
 const MEMORY_SCRIPT := "$o = Get-CimInstance Win32_OperatingSystem; 'ram {0} {1}' -f $o.FreePhysicalMemory, $o.TotalVisibleMemorySize; 'commit {0} {1}' -f $o.FreeVirtualMemory, $o.TotalVirtualMemorySize; foreach ($f in @(Get-CimInstance Win32_PageFileUsage)) { 'pagefile {0} {1} {2}' -f $f.AllocatedBaseSize, $f.CurrentUsage, $f.PeakUsage }"
+## ComfyUI's Python's RAM (its working set, bytes), a line each ("comfy <bytes>"): found by its
+## command line (ComfyUI's main.py), so one already running counts too. Run on a thread after
+## each picture (about a second), Windows only: whether the cache (CACHE_SWITCHES) makes it climb.
+const COMFY_RAM_SCRIPT := "foreach ($p in @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -like '*ComfyUI*main.py*' })) { 'comfy {0}' -f $p.WorkingSetSize }"
 const POLL_SECONDS := 0.25  # how often a picture's asked after (it was a second: half a second lost a picture)
 const WIDTH := PortraitSplit.W * PortraitSplit.SAMPLE  # 768 x 960, as the library's
 const HEIGHT := PortraitSplit.H * PortraitSplit.SAMPLE
@@ -94,6 +110,8 @@ var _next_wait := PICTURE_SECONDS  # the next picture's wait (RESTART_PICTURE_SE
 var _folder := ""  # (ComfyUI's folder and switches, once started here: for a restart)
 var _switches: Array = []
 var _memory_thread: Thread = null
+var _ram_thread: Thread = null  # (ComfyUI's RAM looked at after a picture: _look_at_ram)
+var _ram_output: Array = []
 ## After each picture asked for, made or not (make() and redraw()): for the PD's backstage note.
 signal picture_done
 ## Each picture that came out (make() and redraw()), as ComfyUI made it, before it's split: for
@@ -113,6 +131,10 @@ var _te_device := ""  # (where the text encoder runs, each picture's workflow gi
 ## The GPU's free memory (GB) as the pictures start, -1.0 until ComfyUI says (tests set it, with
 ## fake_comfy): where the text encoder runs is picked from it.
 var start_free_gb := -1.0
+## ai_settings.cfg's text_encoder ("auto", "cpu", "card"), read as ComfyUI starts ("" until then;
+## tests set it), and the card's total memory (GB) auto reads (-1.0 until it does; tests set it).
+var te_setting := ""
+var card_total_gb := -1.0
 var _launch := ""  # launch(): "" (not used), "starting", "done"
 var _launched_problem := ""  # launch()'s start: "" when ComfyUI answered, otherwise why not
 ## When launch()'s start is done (answering or not).
@@ -198,12 +220,56 @@ static func with_text_encoder_device(workflow: Dictionary, device: String) -> Di
 	return out
 
 
-## Picks where the text encoder runs from the GPU's free memory, notes it and counts it.
+## Where the text encoder runs ({"device": "default" (the card) or "cpu", "why"}) for the
+## setting (ai_settings.cfg's text_encoder: "auto", "cpu" or "card"), the card's total memory
+## (GB, nvidia-smi's before ComfyUI starts) and its free memory as the pictures start (GB, after
+## Ollama's let go); -1.0 for either, not known. "cpu" and "card" are as set (the card with too
+## little free said so, for the card's trial: Stage 3b). "auto": the CPU on a card too small to
+## hold both (BOTH_ON_CARD_GB); on a big enough card (or one whose size isn't known) the free
+## memory decides, as text_encoder_device, so it can only move it to the CPU.
+static func device_for(setting: String, total_gb: float, free_gb: float) -> Dictionary:
+	var free := ("%.1f GB free on the GPU" % free_gb) if free_gb >= 0.0 else "the GPU's free memory not known"
+	if setting == "cpu":
+		return {"device": "cpu", "why": "set to CPU"}
+	if setting == "card":
+		var short := (", though only %.1f GB free on the GPU, both need %.1f" % [free_gb, BOTH_ON_CARD_GB]) if free_gb >= 0.0 and free_gb < BOTH_ON_CARD_GB else ""
+		return {"device": "default", "why": "set to card" + short}
+	var card := ("a %.1f GB card, " % total_gb) if total_gb >= 0.0 else ""
+	if total_gb >= 0.0 and total_gb < BOTH_ON_CARD_GB:
+		return {"device": "cpu", "why": "auto: %sboth need %.1f" % [card, BOTH_ON_CARD_GB]}
+	return {"device": text_encoder_device(free_gb), "why": "auto: %s%s, both need %.1f" % [card, free, BOTH_ON_CARD_GB]}
+
+
+## The card's total memory in GB from nvidia-smi's "--query-gpu=memory.total
+## --format=csv,noheader,nounits" (MiB, a line a card: the first's), -1.0 if it didn't say.
+static func card_total_from(output: String) -> float:
+	for raw in output.replace("\r", "\n").split("\n", false):
+		var line := str(raw).strip_edges()
+		if line.is_valid_float():
+			return float(line) / 1024.0
+		if line != "":
+			return -1.0
+	return -1.0
+
+
+## The card's total memory (card_total_gb), from nvidia-smi before ComfyUI starts (a moment, and
+## known while Ollama has the card): only for auto, and once.
+func _read_card_total() -> void:
+	if te_setting != "auto" or card_total_gb >= 0.0 or not Hooks.fake_comfy.is_empty():
+		return
+	var output: Array = []
+	if OS.execute("nvidia-smi", ["--query-gpu=memory.total", "--format=csv,noheader,nounits"], output) == 0:
+		card_total_gb = card_total_from("\n".join(PackedStringArray(output.map(func(each): return str(each)))))
+	DebugLog.say("Faces", ("the card has %.1f GB (nvidia-smi)" % card_total_gb) if card_total_gb >= 0.0 else "the card's size not known (no answer from nvidia-smi): the free memory decides")
+
+
+## Picks where the text encoder runs (device_for), notes it and counts it.
 func _choose_device() -> void:
-	_te_device = text_encoder_device(start_free_gb)
+	var chosen := device_for(te_setting, card_total_gb, start_free_gb)
+	_te_device = str(chosen["device"])
 	counts["te_device"] = "cpu" if _te_device == "cpu" else "gpu"
-	var why := ("%.1f GB free on the GPU, both need %.1f" % [start_free_gb, BOTH_ON_CARD_GB]) if start_free_gb >= 0.0 else "the GPU's free memory not known"
-	DebugLog.say("Faces", "text encoder on the %s (%s)" % ["CPU, only the image model on the card" if _te_device == "cpu" else "card, beside the image model", why])
+	counts["te_setting"] = te_setting
+	DebugLog.say("Faces", "text encoder on the %s (%s)" % ["CPU, only the image model on the card" if _te_device == "cpu" else "card, beside the image model", chosen["why"]])
 
 
 ## ComfyUI's own error for a picture from its history entry ("" if none): the failing node and its
@@ -220,9 +286,10 @@ static func history_error(entry: Dictionary) -> String:
 
 
 ## ComfyUI's start-up switches for this text encoder file: all of MEMORY_SWITCHES, for the 8-bit
-## copy as for the full-size one (the dynamic loader off for both: see TEXT_ENCODER_MAX_MB).
+## copy as for the full-size one (the dynamic loader off for both: see TEXT_ENCODER_MAX_MB), and
+## the cache (CACHE_SWITCHES). The same on the CPU or the card.
 static func switches_for(_file: String) -> Array:
-	return MEMORY_SWITCHES.duplicate()
+	return MEMORY_SWITCHES + CACHE_SWITCHES
 
 
 ## A folder as written in a file or a setting: its first line, without quotes or a trailing slash.
@@ -335,6 +402,9 @@ func launch() -> void:
 
 ## open()'s work: the workflow read, then ComfyUI found running or started and waited for.
 func _start() -> String:
+	if te_setting == "":
+		te_setting = str(AiSettings.load_settings().get("text_encoder", "auto"))
+	_read_card_total()
 	if not Hooks.fake_comfy.is_empty():
 		counts["fake"] = true
 		return ""
@@ -414,14 +484,16 @@ func _run_comfy(folder: String, logs: String, switches: Array) -> String:
 	_started = true
 	_logs = logs
 	counts["started"] = true
-	DebugLog.say("Faces", "started ComfyUI (from its folder, process %d)" % _pid)
+	counts["threads"] = CPU_THREADS
+	DebugLog.say("Faces", "started ComfyUI (from its folder, process %d, %d CPU threads)" % [_pid, CPU_THREADS])
 	return ""
 
 
-## The batch file that starts ComfyUI: its folder, its own Python, the switches, the logs.
+## The batch file that starts ComfyUI: its folder, its CPU threads (CPU_THREADS), its own Python,
+## the switches, the logs.
 static func start_line(folder: String, logs: String, switches: Array) -> String:
-	return "@echo off\r\ncd /d \"%s\"\r\n\"%s\" -s ComfyUI\\main.py --windows-standalone-build --disable-auto-launch%s > \"%s\" 2> \"%s\"\r\n" % [
-		folder, folder.path_join("python_embeded/python.exe").replace("/", "\\"), "".join(PackedStringArray(switches.map(func(each): return " " + str(each)))),
+	return "@echo off\r\nset OMP_NUM_THREADS=%d\r\nset MKL_NUM_THREADS=%d\r\ncd /d \"%s\"\r\n\"%s\" -s ComfyUI\\main.py --windows-standalone-build --disable-auto-launch%s > \"%s\" 2> \"%s\"\r\n" % [
+		CPU_THREADS, CPU_THREADS, folder, folder.path_join("python_embeded/python.exe").replace("/", "\\"), "".join(PackedStringArray(switches.map(func(each): return " " + str(each)))),
 		(logs + "comfyui.log").replace("/", "\\"), (logs + "comfyui_errors.log").replace("/", "\\")]
 
 
@@ -530,6 +602,9 @@ func close() -> void:
 	if not counts.has("seconds") and _opened_at > 0:
 		counts["seconds"] = roundi((Time.get_ticks_msec() - _opened_at) / 1000.0)
 		DebugLog.say("Faces", "ComfyUI's time: " + time_text(counts))
+		_look_at_ram(true)
+		if counts.has("comfy_ram_peak_gb"):
+			DebugLog.say("Faces", "ComfyUI's RAM through the shoot: " + ram_text(counts))
 	if not _started:
 		if bool(counts.get("already", false)) and not bool(counts.get("freed", false)) and is_inside_tree():
 			await _free_gpu()  # (one already running is left running, but without the model on the GPU)
@@ -605,6 +680,8 @@ func _exit_tree() -> void:
 	close()  # (the game closing mid-casting never leaves ComfyUI running)
 	if _memory_thread != null:
 		_memory_thread.wait_to_finish()
+	if _ram_thread != null:
+		_ram_thread.wait_to_finish()
 
 
 ## count pictures of prompt (seeds from first_seed up), each split into a portrait:
@@ -633,6 +710,7 @@ func make(prompt: String, person: String, count: int, first_seed: int, split_nam
 			return made
 		var why := last_error
 		var took := _took(ticket)
+		var encoded := encode_text(ticket)  # (before the next's asked for: ticket's then the next one's)
 		if picture == null and _broken != "":  # (stuck or gone: restarted once before the next's asked for, or the shoot ends)
 			counts["failed"] = int(counts.get("failed", 0)) + 1
 			DebugLog.say("Faces", "%s, seed %d: no picture (%s)" % [person, pic_seed, why])
@@ -660,10 +738,11 @@ func make(prompt: String, person: String, count: int, first_seed: int, split_nam
 		picture_made.emit(picture, person, "")
 		picture_done.emit()
 		await _note_gpu(true)
+		_look_at_ram()
 		if not is_inside_tree():
 			return made
 		var shares: Dictionary = split.get("shares", {})
-		DebugLog.say("Faces", "%s, seed %d: made in %.1fs, split in %.1fs%s, score %.3f (hair %d%%, skin %d%%, cloth %d%%, lines %d%%)" % [person, pic_seed, took,
+		DebugLog.say("Faces", "%s, seed %d: made in %.1fs%s, split in %.1fs%s, score %.3f (hair %d%%, skin %d%%, cloth %d%%, lines %d%%)" % [person, pic_seed, took, encoded,
 			int(split.get("ms", 0)) / 1000.0, " (the test's picture's split, kept)" if split.get("kept", false) else " (%d at once)" % int(split.get("pieces", 1)), float(split.get("score", 99.0)), roundi(float(shares.get("hair", 0)) * 100), roundi(float(shares.get("skin", 0)) * 100),
 			roundi(float(shares.get("cloth", 0)) * 100), roundi(float(shares.get("lines", 0)) * 100)])
 		made.append({"seed": pic_seed, "picture": picture, "split": split, "score": float(split.get("score", 99.0))})
@@ -749,6 +828,7 @@ func redraw(calm: Image, person: String, glasses: bool, moods: Array, seeds: int
 			return _only_done(out)
 		var failed_why := last_error
 		var took := _took(ticket)
+		var encoded := encode_text(ticket)
 		var broke := picture == null and _broken != ""  # (stuck or gone: _recover below, before the next's asked for)
 		if k + 1 < jobs.size() and not stopping and not broke:
 			var next: Array = jobs[k + 1]
@@ -769,11 +849,12 @@ func redraw(calm: Image, person: String, glasses: bool, moods: Array, seeds: int
 			picture_made.emit(picture, person, mood)
 			picture_done.emit()
 			await _note_gpu(true)
+			_look_at_ram()
 			if not is_inside_tree():
 				return _only_done(out)
 			var score := PortraitSplit.react_score(split["part"], calm_split["part"], mood)
 			var shown := PortraitSplit.colours(split["part"])
-			DebugLog.say("Faces", "%s, %s, seed %d: made in %.1fs, split in %.1fs%s, score %.3f (whites %d, tears %d, blush %d)" % [person, mood, pic_seed, took,
+			DebugLog.say("Faces", "%s, %s, seed %d: made in %.1fs%s, split in %.1fs%s, score %.3f (whites %d, tears %d, blush %d)" % [person, mood, pic_seed, took, encoded,
 				int(split.get("ms", 0)) / 1000.0, " (the test's picture's split, kept)" if split.get("kept", false) else " (%d at once)" % int(split.get("pieces", 1)), score,
 				int(shown["white"]), int(shown["tear"]), int(shown["blush"])])
 			if not tried.has(mood):
@@ -874,11 +955,12 @@ func _ask(base: Dictionary, prompt: String, pic_seed: int, k: int, prefix: Strin
 	if workflow.is_empty():
 		return {"error": "the workflow has no prompt box" + (" or Load Image" if reference != "" else "")}
 	workflow = with_text_encoder_device(workflow, _te_device)
+	var node := prompt_node(workflow)
 	var queued := await _request(URL + "/prompt", HTTPClient.METHOD_POST, JSON.stringify({"prompt": workflow, "client_id": "ktbt-game"}), 15.0)
 	var answer = JSON.parse_string((queued[2] as PackedByteArray).get_string_from_utf8()) if queued[0] else null
 	if not answer is Dictionary or str(answer.get("prompt_id", "")) == "":
 		return {"error": "ComfyUI didn't take the picture (HTTP %d)" % int(queued[1]), "gone": int(queued[1]) == 0}
-	return {"id": str(answer["prompt_id"]), "asked": asked}
+	return {"id": str(answer["prompt_id"]), "asked": asked, "prompt_node": node}
 
 
 ## Waits for a picture _ask asked for and fetches it: the picture, or null (why in last_error).
@@ -937,6 +1019,10 @@ func _collect(ticket: Dictionary) -> Image:
 			counts["gpu_ms"] = int(counts.get("gpu_ms", 0)) + ms
 			if not counts.has("first_ms"):
 				counts["first_ms"] = ms
+		var reused := prompt_reused(entries[id], str(ticket.get("prompt_node", "")))
+		if reused >= 0:
+			ticket["reused"] = reused == 1
+			counts["reused" if reused == 1 else "encoded"] = int(counts.get("reused" if reused == 1 else "encoded", 0)) + 1
 		for node in entries[id].get("outputs", {}).values():
 			for image in node.get("images", []):
 				var query := "filename=%s&subfolder=%s&type=%s" % [str(image.get("filename", "")).uri_encode(), str(image.get("subfolder", "")).uri_encode(), str(image.get("type", "output"))]
@@ -1125,6 +1211,61 @@ static func memory_from(output: String, available: int, physical: int) -> Dictio
 	return out
 
 
+## ComfyUI's RAM in GB from COMFY_RAM_SCRIPT's output (its processes' added up), -1.0 if none.
+static func comfy_ram_from(output: String) -> float:
+	var total := 0
+	var found := false
+	for raw in output.replace("
+", "
+").split("
+"):
+		var words := str(raw).strip_edges().split(" ", false)
+		if words.size() == 2 and words[0] == "comfy" and words[1].is_valid_int():
+			total += int(words[1])
+			found = true
+	return total / 1073741824.0 if found else -1.0
+
+
+## ComfyUI's RAM through a shoot, for the notes and the night stats: "13.1 GB at the first look,
+## 13.4 at the last, peak 13.6 (12 looks)"; "" without a look.
+static func ram_text(faces: Dictionary) -> String:
+	if not faces.has("comfy_ram_peak_gb"):
+		return ""
+	return "%.1f GB at the first look, %.1f at the last, peak %.1f (%d %s)" % [float(faces["comfy_ram_first_gb"]), float(faces["comfy_ram_last_gb"]),
+		float(faces["comfy_ram_peak_gb"]), int(faces.get("comfy_ram_looks", 1)), "look" if int(faces.get("comfy_ram_looks", 1)) == 1 else "looks"]
+
+
+## Kept in counts: ComfyUI's RAM (GB) at a look, the first, the last and the peak.
+func _count_ram(gb: float) -> void:
+	if gb < 0.0:
+		return
+	if not counts.has("comfy_ram_first_gb"):
+		counts["comfy_ram_first_gb"] = snappedf(gb, 0.1)
+		DebugLog.say("Faces", "ComfyUI's RAM after its first picture: %.1f GB" % gb)
+	counts["comfy_ram_last_gb"] = snappedf(gb, 0.1)
+	counts["comfy_ram_peak_gb"] = maxf(float(counts.get("comfy_ram_peak_gb", 0.0)), snappedf(gb, 0.1))
+	counts["comfy_ram_looks"] = int(counts.get("comfy_ram_looks", 0)) + 1
+
+
+## Looks at ComfyUI's RAM without holding the shoot up: the last look's answer counted if it's in,
+## and a new look started on a thread (none while one's still going). last: only the answer, at
+## close (its process is about to go). Windows only, not with the test's pictures.
+func _look_at_ram(last: bool = false) -> void:
+	if OS.get_name() != "Windows" or not Hooks.fake_comfy.is_empty():
+		return
+	if _ram_thread != null and not _ram_thread.is_alive():
+		_ram_thread.wait_to_finish()
+		_ram_thread = null
+		_count_ram(comfy_ram_from("
+".join(PackedStringArray(_ram_output.map(func(each): return str(each))))))
+	if last or _ram_thread != null:
+		return
+	var output: Array = []
+	_ram_output = output
+	_ram_thread = Thread.new()
+	_ram_thread.start(func(): OS.execute("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", COMFY_RAM_SCRIPT], output))
+
+
 ## Takes a picture we gave up on off ComfyUI (26 Nov: left queued, each next one waited behind
 ## the abandoned ones, and the faces after closing took 20 minutes): deleted if it's still
 ## waiting, interrupted if it's being made. Use with await.
@@ -1198,6 +1339,14 @@ func _note_gpu(quiet: bool = false) -> void:
 		DebugLog.say("Faces", text)
 
 
+## A picture's prompt, for its note: " (prompt reused)" or " (prompt encoded)", "" if ComfyUI
+## didn't say (prompt_reused, kept in the ticket by _collect).
+static func encode_text(ticket: Dictionary) -> String:
+	if not ticket.has("reused"):
+		return ""
+	return " (prompt reused)" if bool(ticket["reused"]) else " (prompt encoded)"
+
+
 ## How long a picture took to make, in seconds: ComfyUI's own time if it said, else from asking
 ## to fetching (which, now the next's asked for before a split, can include our split's wait).
 static func _took(ticket: Dictionary) -> float:
@@ -1225,6 +1374,35 @@ static func comfy_ms(entry: Dictionary) -> int:
 	if start < 0 or finish < start:
 		return -1
 	return roundi(finish - start)
+
+
+## The id of a workflow's prompt box (its first CLIPTextEncode not titled Negative, as
+## workflow_for fills it), "" if it has none.
+static func prompt_node(workflow: Dictionary) -> String:
+	for id in workflow:
+		var node = workflow[id]
+		if not node is Dictionary or not (node as Dictionary).get("inputs") is Dictionary:
+			continue
+		var meta = node.get("_meta", {})
+		var title := str(meta.get("title", "")) if meta is Dictionary else ""
+		if str(node.get("class_type", "")).begins_with("CLIPTextEncode") and (node["inputs"] as Dictionary).has("text") and not "Negative" in title:
+			return str(id)
+	return ""
+
+
+## Whether a picture's prompt was encoded anew or reused from ComfyUI's cache (CACHE_SWITCHES),
+## from its /history entry: its status messages list the nodes ComfyUI didn't run again
+## ("execution_cached", {"nodes": [...]}). 1: reused, 0: encoded, -1: it doesn't say (no node, or
+## no status).
+static func prompt_reused(entry: Dictionary, node: String) -> int:
+	var status = entry.get("status", {})
+	if node == "" or not status is Dictionary or (status.get("messages", []) as Array).is_empty():
+		return -1
+	for message in status.get("messages", []):
+		if message is Array and message.size() >= 2 and str(message[0]) == "execution_cached" and message[1] is Dictionary:
+			if (message[1].get("nodes", []) as Array).map(func(each): return str(each)).has(node):
+				return 1
+	return 0
 
 
 ## The split on a worker thread, the game carrying on meanwhile. The test's pictures

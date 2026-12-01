@@ -1485,7 +1485,11 @@ static func comfy_text(faces: Dictionary, rounds: String = "") -> String:
 	if faces.has("te_mb"):  # (what ComfyUI's log says it loaded: portrait_maker.gd loaded_models; full size is the 8-bit switch ignored, 29 Nov)
 		comfy += " · text encoder %.1f GB%s" % [int(faces["te_mb"]) / 1024.0, " (FULL SIZE)" if int(faces["te_mb"]) > PortraitMaker.TEXT_ENCODER_MAX_MB and not str(faces.get("te_dtype", "")).begins_with("float8") else (" (at %s)" % faces["te_dtype"]) if faces.has("te_dtype") else ""]
 	if faces.has("te_device") and not bool(faces.get("fake", false)):  # (where it ran: portrait_maker.gd text_encoder_device, the CPU when it won't fit beside the image model, 1 Dec; not for the test's pictures)
-		comfy += " · text encoder on the CPU" if str(faces["te_device"]) == "cpu" else " · text encoder on the card"
+		comfy += (" · text encoder on the CPU" if str(faces["te_device"]) == "cpu" else " · text encoder on the card") + {"auto": " (auto)", "cpu": " (set to CPU)", "card": " (set to card)"}.get(str(faces.get("te_setting", "")), "")
+	if faces.has("encoded") or faces.has("reused"):  # (each picture's prompt, from its history: reused from ComfyUI's cache, --cache-lru, Stage 3b)
+		comfy += " · %d %s encoded, %d reused" % [int(faces.get("encoded", 0)), "prompt" if int(faces.get("encoded", 0)) == 1 else "prompts", int(faces.get("reused", 0))]
+	if faces.has("comfy_ram_peak_gb"):  # (ComfyUI's own RAM after each picture: whether the cache makes it climb)
+		comfy += " · ComfyUI's RAM " + PortraitMaker.ram_text(faces)
 	if bool(faces.get("dynamic", false)):  # (off for both files since 29 Nov, night 23: on, the GPU down to 1.4 GB free and a picture 42s)
 		comfy += " · its DYNAMIC VRAM loader ON"
 	if faces.has("gpu_low_gb"):  # (the least free on the GPU while making: under GPU_LOW_GB spills into the PC's RAM)

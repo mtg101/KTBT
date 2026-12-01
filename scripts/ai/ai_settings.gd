@@ -12,6 +12,7 @@ extends RefCounted
 ##   model="llama3.1:8b"                ; any model Ollama has pulled
 ##   faces="owner_and_regulars"         ; faces of their own: "off", "owner", "owner_and_regulars"
 ##   comfyui=""                         ; ComfyUI's folder (the portable one), "" for tools/comfyui_path.txt's
+##   text_encoder="auto"                ; where the faces' text encoder runs: "auto", "cpu" or "card"
 ##
 ## backend: "ollama" always uses the local LLM; "canned" never does (offline mode: instant,
 ## pre-written characters, for machines without a suitable GPU); "auto" uses Ollama and
@@ -20,6 +21,10 @@ extends RefCounted
 ## faces: whether the owner (and the regulars) get a face made for them by the image model in
 ## ComfyUI on this PC (ai/portrait_maker.gd), in the gaps when the GPU's free (making the bar,
 ## after closing); "off", offline, or without ComfyUI, everyone keeps a face from the library.
+##
+## text_encoder: where the faces' text encoder runs (ai/portrait_maker.gd device_for): "auto" puts
+## it on the card when the card's big enough to hold it beside the image model and has the room
+## free once Ollama's let go, else on the CPU; "cpu" and "card" are always there.
 
 const PATH := "user://ai_settings.cfg"
 const BACKENDS := ["auto", "ollama", "canned"]
@@ -29,8 +34,10 @@ const DEFAULTS := {
 	"model": "llama3.1:8b",
 	"faces": "owner_and_regulars",
 	"comfyui": "",
+	"text_encoder": "auto",
 }
 const FACES := ["off", "owner", "owner_and_regulars"]
+const TEXT_ENCODER_PLACES := ["auto", "cpu", "card"]
 
 ## Tests set this (e.g. {"backend": "canned"}) to override the file without touching it.
 static var override := {}
@@ -55,4 +62,7 @@ static func load_settings() -> Dictionary:
 	if not (settings["faces"] in FACES):
 		push_warning("Unknown faces setting \"%s\" in %s; using \"owner_and_regulars\"." % [settings["faces"], PATH])
 		settings["faces"] = "owner_and_regulars"
+	if not (settings["text_encoder"] in TEXT_ENCODER_PLACES):
+		push_warning("Unknown text_encoder setting \"%s\" in %s; using \"auto\"." % [settings["text_encoder"], PATH])
+		settings["text_encoder"] = "auto"
 	return settings

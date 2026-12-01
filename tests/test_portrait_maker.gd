@@ -419,8 +419,8 @@ func test_the_8_bit_text_encoder_is_used_when_its_there() -> void:
 		assert_dict(PortraitMaker.with_text_encoder(base, "")).is_equal(base)
 	# The old loader's switch with both files (29 Nov, night 23: the dynamic one with the 8-bit
 	# file, a picture 42s and the GPU down to 1.4 GB free).
-	assert_array(PortraitMaker.switches_for(PortraitMaker.TEXT_ENCODER)).is_equal(PortraitMaker.MEMORY_SWITCHES)
-	assert_array(PortraitMaker.switches_for(PortraitMaker.SMALL_TEXT_ENCODER)).is_equal(PortraitMaker.MEMORY_SWITCHES)
+	assert_array(PortraitMaker.switches_for(PortraitMaker.TEXT_ENCODER)).is_equal(PortraitMaker.MEMORY_SWITCHES + PortraitMaker.CACHE_SWITCHES)
+	assert_array(PortraitMaker.switches_for(PortraitMaker.SMALL_TEXT_ENCODER)).is_equal(PortraitMaker.MEMORY_SWITCHES + PortraitMaker.CACHE_SWITCHES)
 	assert_bool(PortraitMaker.switches_for(PortraitMaker.SMALL_TEXT_ENCODER).has("--disable-dynamic-vram")).is_true()
 	# Noted after closing and counted in the night stats: the dynamic loader on is flagged, 8-bit
 	# file or not.
@@ -584,6 +584,7 @@ func test_the_text_encoder_runs_on_the_cpu_when_the_card_cant_hold_both() -> voi
 		var maker = auto_free(PortraitMaker.new())
 		add_child(maker)
 		maker.start_free_gb = card_free
+		maker.te_setting = "auto"
 		DebugLog.everything_to_console = true
 		DebugLog.printed = []
 		assert_str(await maker.open()).is_empty()
@@ -591,7 +592,7 @@ func test_the_text_encoder_runs_on_the_cpu_when_the_card_cant_hold_both() -> voi
 		var cpu: bool = card_free < PortraitMaker.BOTH_ON_CARD_GB
 		assert_str(str(_inputs(maker.sent[0], "CLIPLoader")["device"])).is_equal("cpu" if cpu else "default")
 		assert_str(str(maker.counts["te_device"])).is_equal("cpu" if cpu else "gpu")
-		var noted := "Faces: text encoder on the CPU, only the image model on the card (10.8 GB free on the GPU, both need 13.5)" if cpu else "Faces: text encoder on the card, beside the image model (22.5 GB free on the GPU, both need 13.5)"
+		var noted := "Faces: text encoder on the CPU, only the image model on the card (auto: 10.8 GB free on the GPU, both need 13.5)" if cpu else "Faces: text encoder on the card, beside the image model (auto: 22.5 GB free on the GPU, both need 13.5)"
 		assert_str("\n".join(DebugLog.printed)).contains(noted)
 		maker.close()
 	# The night stats say where.
@@ -602,3 +603,97 @@ func test_the_text_encoder_runs_on_the_cpu_when_the_card_cant_hold_both() -> voi
 	assert_str(PortraitMaker.history_error(entry)).is_equal("CLIPTextEncode: expected scalar type Float")
 	assert_str(PortraitMaker.history_error({"status": {"messages": [["execution_success", {}]]}})).is_empty()
 	assert_str(PortraitMaker.history_error({})).is_empty()
+
+
+## ComfyUI's cache keeps an encoded prompt for reuse (--cache-lru, big enough for a face's 7
+## moods: a mood's prompt the second time 3.7s, not 22s; the bench, 1 Dec), on the CPU or the card; its PyTorch's given 4 CPU
+## threads as it starts (as fast as 8 at half the CPU); a switch it doesn't know is dropped with
+## its value, as the memory switches are.
+func test_comfyui_keeps_encoded_prompts_and_starts_with_4_threads() -> void:
+	var switches := PortraitMaker.switches_for(PortraitMaker.SMALL_TEXT_ENCODER)
+	assert_bool(switches.has("--cache-lru")).is_true()
+	assert_int(int(switches[switches.find("--cache-lru") + 1])).is_greater_equal(10 + 9 * 8)  # (it counts nodes: 7 moods' pictures between a face's mood and the next face's, about 9 nodes each)
+	assert_array(PortraitMaker.kept_switches(switches, "--cache-lru 150")).is_equal(PortraitMaker.MEMORY_SWITCHES)
+	var line := PortraitMaker.start_line("C:/ComfyUI", "C:/KTBT/logs/", switches)
+	assert_str(line).contains("--reserve-vram 1.5 --cache-lru 150 > ")
+	assert_int(PortraitMaker.CPU_THREADS).is_equal(4)
+	assert_str(line).starts_with("@echo off\r\nset OMP_NUM_THREADS=4\r\nset MKL_NUM_THREADS=4\r\ncd /d ")
+	assert_int(line.find("MKL_NUM_THREADS")).is_less(line.find("main.py"))
+
+
+## Where the text encoder runs is a setting (ai_settings.cfg's text_encoder): "cpu" and "card" as
+## set (the card with too little free said so: the card's trial, Stage 3b), "auto" from the
+## card's total memory before ComfyUI starts (nvidia-smi), then its free memory once Ollama's let
+## go, which can only move it to the CPU; an unknown setting is auto. Noted and counted.
+func test_the_text_encoders_place_is_a_setting_and_auto_reads_the_card() -> void:
+	assert_dict(PortraitMaker.device_for("cpu", 24.0, 22.5)).is_equal({"device": "cpu", "why": "set to CPU"})
+	assert_dict(PortraitMaker.device_for("card", 24.0, 22.5)).is_equal({"device": "default", "why": "set to card"})
+	assert_dict(PortraitMaker.device_for("card", 12.0, 10.8)).is_equal({"device": "default", "why": "set to card, though only 10.8 GB free on the GPU, both need 13.5"})
+	assert_dict(PortraitMaker.device_for("auto", 12.0, 22.5)).is_equal({"device": "cpu", "why": "auto: a 12.0 GB card, both need 13.5"})
+	assert_dict(PortraitMaker.device_for("auto", 24.0, 22.5)).is_equal({"device": "default", "why": "auto: a 24.0 GB card, 22.5 GB free on the GPU, both need 13.5"})
+	assert_dict(PortraitMaker.device_for("auto", 24.0, 10.8)).is_equal({"device": "cpu", "why": "auto: a 24.0 GB card, 10.8 GB free on the GPU, both need 13.5"})
+	assert_str(str(PortraitMaker.device_for("auto", 24.0, -1.0)["device"])).is_equal("cpu")  # (free not known: the safe side)
+	assert_str(str(PortraitMaker.device_for("auto", -1.0, 22.5)["device"])).is_equal("default")  # (the card's size not known: the free decides)
+	# nvidia-smi's answer, MiB a card.
+	assert_float(PortraitMaker.card_total_from("12288\r\n")).is_equal_approx(12.0, 0.001)
+	assert_float(PortraitMaker.card_total_from("24564\n8192\n")).is_equal_approx(23.988, 0.01)
+	assert_float(PortraitMaker.card_total_from("NVIDIA-SMI has failed")).is_equal(-1.0)
+	assert_float(PortraitMaker.card_total_from("")).is_equal(-1.0)
+	# The setting, read as ComfyUI starts; an unknown one is auto.
+	AiSettings.override = {"text_encoder": "card"}
+	assert_str(str(AiSettings.load_settings()["text_encoder"])).is_equal("card")
+	AiSettings.override = {"text_encoder": "gpu"}
+	assert_str(str(AiSettings.load_settings()["text_encoder"])).is_equal("auto")
+	for setting in ["cpu", "card", "auto"]:
+		AiSettings.override = {"text_encoder": setting}
+		Hooks.fake_comfy = [_picture(REACTIONS + "react_m_40s_side_part_shock_41400.png")]
+		var maker = auto_free(PortraitMaker.new())
+		add_child(maker)
+		maker.start_free_gb = 22.5
+		maker.card_total_gb = 12.0
+		DebugLog.everything_to_console = true
+		DebugLog.printed = []
+		assert_str(await maker.open()).is_empty()
+		assert_str(maker.te_setting).is_equal(setting)
+		await maker.redraw(_picture(CALM), "owner", false, ["shock"], 1, 41400)
+		var on_card: bool = setting == "card"
+		assert_str(str(_inputs(maker.sent[0], "CLIPLoader")["device"])).is_equal("default" if on_card else "cpu")
+		assert_str(str(maker.counts["te_setting"])).is_equal(setting)
+		assert_str("\n".join(DebugLog.printed)).contains({"cpu": "(set to CPU)", "card": "(set to card)", "auto": "(auto: a 12.0 GB card, both need 13.5)"}[setting])
+		maker.close()
+	# The night stats say where, and why.
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "te_device": "cpu", "te_setting": "auto"})).contains(" · text encoder on the CPU (auto)")
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "te_device": "cpu", "te_setting": "cpu"})).contains(" · text encoder on the CPU (set to CPU)")
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "te_device": "gpu", "te_setting": "card"})).contains(" · text encoder on the card (set to card)")
+
+
+## Each picture's prompt encoded anew or reused from ComfyUI's cache, read from its /history
+## entry (the nodes it didn't run again, "execution_cached"), noted with the picture and counted
+## in the night stats; ComfyUI's RAM looked at after each picture (whether the cache makes it climb).
+func test_reused_prompts_are_read_from_the_history_and_counted() -> void:
+	var base := _workflow()
+	assert_str(PortraitMaker.prompt_node(base)).is_equal("77:92")
+	var edit: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PortraitMaker.EDIT_WORKFLOW))
+	assert_str(PortraitMaker.prompt_node(edit)).is_equal("75:74")
+	assert_str(PortraitMaker.prompt_node({})).is_empty()
+	var reused := {"status": {"messages": [["execution_start", {"timestamp": 1000}], ["execution_cached", {"nodes": ["77:88", "77:92", "77:87"], "timestamp": 1001}], ["execution_success", {"timestamp": 5000}]]}}
+	var encoded := {"status": {"messages": [["execution_start", {"timestamp": 1000}], ["execution_cached", {"nodes": ["77:88", "77:87"], "timestamp": 1001}], ["execution_success", {"timestamp": 25000}]]}}
+	assert_int(PortraitMaker.prompt_reused(reused, "77:92")).is_equal(1)
+	assert_int(PortraitMaker.prompt_reused(encoded, "77:92")).is_equal(0)
+	assert_int(PortraitMaker.prompt_reused({"status": {"messages": [["execution_start", {}], ["execution_success", {}]]}}, "77:92")).is_equal(0)  # (nothing cached: the first picture)
+	assert_int(PortraitMaker.prompt_reused({}, "77:92")).is_equal(-1)
+	assert_int(PortraitMaker.prompt_reused(reused, "")).is_equal(-1)
+	assert_str(PortraitMaker.encode_text({"reused": true})).is_equal(" (prompt reused)")
+	assert_str(PortraitMaker.encode_text({"reused": false})).is_equal(" (prompt encoded)")
+	assert_str(PortraitMaker.encode_text({})).is_empty()
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "encoded": 12, "reused": 18})).contains(" · 12 prompts encoded, 18 reused")
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "encoded": 1, "reused": 0})).contains(" · 1 prompt encoded, 0 reused")
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true})).not_contains("encoded")
+	# ComfyUI's RAM, its processes' added up.
+	assert_float(PortraitMaker.comfy_ram_from("comfy 14066376704\r\ncomfy 1073741824\r\n")).is_equal_approx(14.1, 0.01)
+	assert_float(PortraitMaker.comfy_ram_from("")).is_equal(-1.0)
+	var faces := {"comfy_ram_first_gb": 13.1, "comfy_ram_last_gb": 13.4, "comfy_ram_peak_gb": 13.6, "comfy_ram_looks": 12}
+	assert_str(PortraitMaker.ram_text(faces)).is_equal("13.1 GB at the first look, 13.4 at the last, peak 13.6 (12 looks)")
+	assert_str(PortraitMaker.ram_text({})).is_empty()
+	faces.merge({"started": true, "stopped": true})
+	assert_str(NightStats.comfy_text(faces)).contains(" · ComfyUI's RAM 13.1 GB at the first look, 13.4 at the last, peak 13.6 (12 looks)")

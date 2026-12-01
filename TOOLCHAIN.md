@@ -174,6 +174,8 @@ model="llama3.1:8b"
 
 **`model`:** which Ollama model to use, e.g. `llama3.1:8b`, or `llama3.2:3b` on a machine without a suitable GPU. It must already be pulled (`ollama list` shows what you have).
 
+**`faces`, `comfyui`, `text_encoder`:** faces of their own from the image model (section 6b): `faces` is `owner_and_regulars` (default), `owner` or `off`; `comfyui` is ComfyUI's folder (`""` for `tools\comfyui_path.txt`'s); `text_encoder` is where the faces' text encoder runs: `auto` (default: on the card only when the card's big enough to hold it beside the image model, 13.5 GB by `nvidia-smi`, and has that free once Ollama's let go; otherwise the CPU), `cpu`, or `card` (always, even with too little free: noted). The game's ComfyUI keeps encoded prompts for reuse (`--cache-lru 150`: it counts nodes, and a face's 7 moods need about 80) and runs on 4 CPU threads either way. The night stats' Faces line says where it ran and why: "(auto)", "(set to CPU)" or "(set to card)".
+
 **Notes:**
 - Keep the quotes around values (`backend="canned"`). A misspelt backend shows a warning in Godot's Output panel and falls back to `auto`.
 - Changes take effect next time you press F5.
