@@ -42,8 +42,16 @@ From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 
 
 How we work on KTBT between the chat (planning, art, checking) and Claude Code (building), which share nothing but this repo.
 
-- **The time from a hook in Claude Code, not typed:** a hook (or the status line) puts the UK time on each reply or each step, so the stamps can't drift the way typed ones did in the chat. Then CLAUDE.md's "`[HH:MM]` from `date`" rule and the Code project's instruction about it go. Try it as a small job in Code: it can set the hook up and test it itself.
-- **GitHub for Claude Code:** so it can see the tests' result on GitHub for each push (`.github/workflows/tests.yml`) and read a failure there itself, rather than the user copying it across. For now it reads only: CLAUDE.md says never commit, push or change anything on GitHub. Later, once the user's used to how Code works, maybe more: opening issues, or pull requests for the user to approve, in place of committing from VS Code. That's a change to CLAUDE.md's rule when it comes.
+- **The time from a hook in Claude Code, not typed:**
+  - a hook (or the status line) puts the UK time on each reply or each step, so the stamps can't drift the way typed ones did in the chat
+  - then CLAUDE.md's "`[HH:MM]` from `date`" rule and the Code project's instruction about it go
+  - a small job for Code: it can set the hook up and test it itself
+- **More GitHub for Claude Code, once the user's used to how it works:** it reads GitHub through `gh` (the tests' runs, a failure's log), and CLAUDE.md says it never changes anything there. Each of these would loosen that rule a little, one at a time:
+  - **issues:** Code (or the chat, through the files) writes up a bug from a batch or a playtest as a GitHub issue, with the log lines, and works from one later. To decide: issues or PLAN.md as the one list of what's left (two lists drift)
+  - **pull requests:** Code puts each change on a branch as a pull request; GitHub runs the tests on it before anything's merged, and the user reads the diff and merges on GitHub, in place of committing from VS Code
+  - **a habit for now, no new access:** after each push, ask Code to check that push's run on GitHub and fix what failed (it reads the log; the user still commits the fix)
+  - **cloud threads from the repo:** Code working on GitHub's copy in the cloud while the PC's off: docs, rules and the tests (offline and headless, as GitHub's own run does), but never the Windows Godot, ComfyUI or Ollama
+  - **releases:** the release files built and kept on GitHub (ties in with Pretending to release it: how do we make the release files?)
 
 
 ## Future ideas and improvements
