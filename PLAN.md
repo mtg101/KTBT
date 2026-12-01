@@ -4,21 +4,48 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-### Time for appraising some runs
+### Fixing what the 30 Nov run showed, stage by stage
 
-- **before anything else, let's check how our nights are looking:** 
-  - autoplays for Claude to review
-  - check basically all of the game features we can see in the logs
-- **then, after Claude's looked at the run's logs: fill the gaps in the logs and stats** (30 Nov, found going through night 24's):
+From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 customers, 14,400 AI calls). Each stage has its baseline from that run, so the next batch can show whether it worked. One stage per chat.
+
+- **Stage 1: the faces after closing never stall or end a batch** (the biggest cost: about 175 of the run's 432 minutes):
+  - 14 of 21 shoots made nothing: ComfyUI loaded the text encoder, the image model never loaded, and the game waited 180s a picture, 3 tries a person, on the same stuck ComfyUI (the 14-32 minute "nights")
+  - after the first picture that fails, check ComfyUI's process and queue; dead or stuck: restart it once, and if that fails too, end the shoot (one wait of about 3 minutes at most, not 9-27)
+  - after night 47 ComfyUI crashed loading the text encoder ("Windows fatal exception: access violation") and the batch stopped there with nothing in the notes: the game should notice ComfyUI's process is gone, note it, and carry on to the next night
+  - note the PC's free RAM and pagefile before starting ComfyUI (a crash loading weights is often memory running out); keep each start's `comfyui_errors.log` (it's overwritten, so only night 47's crash survived)
+  - "about 10 pictures to make" but only one regular's 3 tried: the moods were skipped every time a shoot failed; say in the notes why fewer were made than planned, and whether keeping the library's face is for good or tried again next night
+  - worth trying as the fix for the stall itself: one model on the card at a time (the text encoder unloaded once the prompts are encoded, then the image model), as planned for smaller cards in Pretending to release it (Faces on other people's PCs); if it fixes this PC too, it moves here from there
+  - the "ComfyUI loaded" sizes look misread (AutoencoderKL 7672 MB on some nights, 160 MB on others)
+- **Stage 2: fill the gaps in the logs and stats** (30 Nov, from night 24's and the batch's):
+  - a batch that stops early says why and when in its summary (this one just says "46 of 64")
   - errors in the nights: Godot's errors are only counted by an autoplay batch (`autoplay.gd` Errors, in its summary), not in the night's notes or stats, so which night and moment they came from is lost; a save that fails is only a `push_error` (`game.gd` save)
   - how the game ran: nothing on frame rate, slow frames or the game's own RAM; per night, the average fps, frames over 100 ms and the worst, the peak RAM, in the stats, and a bad hitch noted when it happens
   - the AI's failures in the notes: the stats count calls, rejections (with reasons) and give-ups, but the notes had 2 AI lines all night; each rejection, timeout and give-up noted with its time and kind
-  - a save that works noted too; and the faces after closing saying why fewer were made than planned (night 24: "about 10", 3 made, the moods skipped as Lee Se-hee kept the library's face) and whether keeping the library's face is for good or tried again
+  - a save that works noted too
+- **Stage 3: casting photos that don't contradict themselves:**
+  - 26 of 30 prompts had the AI's "Who they are" giving clothes or hair against the fixed look ("navy suit and tie" beside "a plain bright red T-shirt with nothing over it")
+  - 7 had someone in their sixties or seventies with "black hair with no grey in it"
+  - the AI's part: personality and mood only, no clothes or hair; older people can have grey hair
+- **Stage 4: fewer AI lines thrown away** (baseline: 6.7% rejected, 963 of 14,439; 39 given up on). The checks are working (a rejection costs a retry, about a second), so this is about the prompts; read LLM-TUNING.md's entries first, as some of these already have a prompt rule the model ignores:
+  - said too often (214): mostly "you look like you've…" (41), "a long day" (24), "try to eat" (20); the prompt already warns once a phrase is in three lines (LLM-TUNING, "Saying the same thing all night"), so warn sooner, or list the model's known stock openers from the start of the night
+  - food that wasn't ordered (148): mostly Soju (31) and Ramyeon (27); some are natural ("we should get soju"), so let a wish through and turn it into an extra order
+  - Korean phrases (138): romanised grammar (jigeum, hamnida, juseyo, eotteon) still caught by the made-up-Korean check (LLM-TUNING, "Made-up Korean"); try a few bad examples in the rule
+  - food already served (80): say what's on the table right beside the order in the prompt
+  - the recap's teaser not one short question (8), the diary naming people who weren't there (7), a title too long (6)
+- **Stage 5: an autoplay batch to check stages 1-4** (overnight), compared against the baselines above, before the balance stages
+- **Stage 6: ratings that mean something:**
+  - five of the bonuses fire almost every night (cards taken up, the peak minute, a full house, regulars back: 46 of 46; big moments 43), so 7-16% is mostly big moments and luck, and what the PD does barely moves it
+  - every season was 대박, on the phone and on network TV alike: the bar for a hit rising with each channel, and the bonuses scaled by how well it went, not on or off
+  - ratings go down too: it's cosy and you can't 'die', but it's not all upward; higher levels are harder (easy to go from phone to streamer, harder to get on TV, much easier to fail on TV than streaming)
+  - this stage tunes what's there; the PD's choices counting for more comes later, with Pins and the edit paying off on the night and the camera deciding what airs (Future ideas: finish up PD controls)
+- **Stage 7: the owner's the bottleneck:**
+  - a customer waits 6.8 minutes on average to be greeted (longest 32) and 11 for a first drink (longest 35); the owner's waiting on lines 41% of the night, and 16 of 20 greetings are quick ones
+  - to look at: pouring and greeting not waiting on a line, a helper (a part-timer?) when it's busy, or bringing forward "Greeted and ordering together, sometimes" (Future ideas: Customers coming in together), one welcome for a pair
+- **Stage 8: smaller things:**
+  - the autoplay crew never opens the menu board (0 in 46 nights), so it's never tried in a batch
+  - the rain card in midwinter freezing fog gave "a sudden downpour": below freezing, sleet (the weather changing on its own through the night stays in Future ideas: Weather that changes)
+  - the PD's soundboard heading is only 효과음 on screen (the English is just in its hover, `bar/soundboard.gd`): "sound effects" beside it
 
-
-### Issues Noticed
-- the sound effect section of PD deck is only in koren
-  - hogwyeeum or something - but needs english too
 
 ### Tooling
 
@@ -56,9 +83,6 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
   - **The niece or nephew, higher up:** they film the phone stream (in the prompts as who's behind the camera); when the show moves up they go with it, a junior PD at the channel, then the show's PD on TV, and the prompts should say so (on the channel and TV, it's "the channel's camera" and "the show's camera crew" for now).
   - **The channels' history, told:** the side panel's The show lists every channel the show's been on; the diary, "Previously on…" and the title screen could tell it too ("three seasons on 달빛TV"), and "Previously on…"'s card could show the channel (the loading screen does).
   - **The season on TV:** the new season's premiere opening with "Previously on…" over the whole last season (the AI's, from the season page's rows), and the seasons in the diary book (each season's page between its episodes).
-  - and rating go down too...
-    - it's cosy but you can't 'die' so, it's not all upward
-    - highter levels are harder: easy to go from phone to streamer, harder to get on tv, much easier to fail at tv than streaming
 - **Finishing basics of Customers coming in together:**
   - **Threes and fours:** three nurses off a night shift, a team after a hoesik; waiting for three stools or squeezing in; a three-way bill fight.
   - **Greeted and ordering together, sometimes:** the owner greets a pair with one welcome ("two of you tonight?"), and one orders for both ("two somaek and the pajeon to share", one line, both served), the game deciding when; the sharing moments (pouring for each other, ssam) made for them.

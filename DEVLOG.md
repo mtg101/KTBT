@@ -2,6 +2,10 @@
 
 A running record of what we've done on KTBT and why, newest first. What's coming next is in [PLAN.md](PLAN.md), and AI quirks are in [LLM-TUNING.md](LLM-TUNING.md).
 
+## 1 December 2026
+
+- **PLAN: the 30 Nov autoplay batch reviewed, and a plan in stages from it.** Claude went through the Haneul Pocha batch's notes and stats (46 of 64 nights): the faces after closing stalled on 14 of 21 shoots (about 175 of 432 minutes) and a ComfyUI crash after night 47 stopped the batch; casting-photo prompts contradicting themselves; the AI's rejections by kind; ratings bonuses that fire every night; the owner too busy to greet. PLAN's Next stages now go through them in 8 stages, each with its baseline from this run. Then the whole PLAN checked against them so nothing's said twice: the ratings going down and being harder higher up (from Seasons) folded into Stage 6, the soundboard's English (from Issues Noticed, now gone) into Stage 8, the faces' fewer-than-planned note into Stage 1 (with one model on the card at a time as a fix to try), and Stages 6 and 7 pointing at the later ideas they lead to. Still 1022 tests (no code changed).
+
 ## 30 November 2026
 
 - **PLAN: the gaps in the logs and stats noted, for after the run.** Going through night 24's stats and notes for every part of the game: no errors in the nights (only an autoplay batch counts them), nothing on how the game ran (fps, slow frames, RAM), the AI's failures not in the notes, saves not noted, and the faces not saying why fewer were made. In PLAN, after Claude's looked at the big run's logs.
