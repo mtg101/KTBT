@@ -30,7 +30,11 @@ From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 
 - **Stage 8: smaller things:**
   - the autoplay crew never opens the menu board (0 in 46 nights), so it's never tried in a batch
   - the rain card in midwinter freezing fog gave "a sudden downpour": below freezing, sleet (the weather changing on its own through the night stays in Future ideas: Weather that changes)
-  - the PD's soundboard heading is only 효과음 on screen (the English is just in its hover, `bar/soundboard.gd`): "sound effects" beside it
+  - **the PD's soundboard heading in English too** (planned in the chat, 1 Dec; for Claude Code to build): the heading is only 효과음 on screen, the English just in its hover.
+    - **Change:** `bar/soundboard.gd`, where `heading.text` is set: `[b]효과음[/b]  sound effects`, the English in the desk's muted ink (`pd_desk.gd`'s `muted`), same size. The hover (`MEANS`) stays on the Korean. Not the BGM 선곡 heading: that's its own item if wanted.
+    - **Test:** in `test_soundboard.gd`, where it checks the heading has 효과음, also check it has "sound effects", outside the hover. No new test function, so no count changes.
+    - **Stats and logs:** nothing new to count (a heading); the night stats' desk line must still say "Desk: fits" (the desk's width is measured each night), so check a scene test night's stats or the desk-fit test.
+    - **Done when:** the quick tests and then the full run pass, a DEVLOG line, and this item gone from PLAN.
 
 
 ### Tooling
