@@ -14,4 +14,5 @@ START-HERE was written for the Claude chat, which works through a Linux VM besid
 - **Timestamps:** start each reply with `[HH:MM]` UK time copied from `date +%H:%M`, run just before writing it (never worked out or carried forward). Once a hook or the status line shows the time, this rule goes.
 - **Never commit or push, and nothing on GitHub that changes anything** (no branches, pull requests, issues or comments), even with GitHub access: the user commits from VS Code. Reading GitHub (the tests' runs, issues) is fine.
 - **Commits:** before suggesting a commit message, check the docs are up to date (DEVLOG, PLAN, TESTS, README, ARCHITECTURE); no session links, usernames or machine names in anything committed.
+- **When a job stops for the user's choices:** write each question into PLAN with your recommendation and a one-line reason, and put the same in your message. Questions with no recommendation leave the user to work it out.
 - **The chat works on this repo too,** never at the same time as you: what one learns, the other only knows if it's in these docs. A new standing rule goes here or in START-HERE, not just in the conversation.
