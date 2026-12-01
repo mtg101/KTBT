@@ -1,0 +1,16 @@
+# KTBT: Claude Code
+
+Claude Code loads this file at the start of every session. The map, the gotchas and how to work are in START-HERE.md, pulled in here:
+
+@START-HERE.md
+
+## What's different in Claude Code
+
+START-HERE was written for the Claude chat, which works through a Linux VM beside the PC. Here you're on the PC itself, so:
+
+- **Skip the chat's machinery:** the scratch copy in `/tmp`, the Linux Godot, `device_bash`, `device_commit_files`, `SendUserMessage` and the time tool are the chat's. Edit the project's files directly.
+- **Tests:** `python tools/run_tests.py` in the project (it finds the Windows Godot in `tools/godot_path.txt`); `--quick` while working, the full run before saying anything's done. Results in `reports/`; Godot's log in `%APPDATA%\Godot\app_userdata\KTBT\logs\godot.log`. Nothing with a window.
+- **Progress:** the user sees each command as it runs, so one plain-English line before each step is enough.
+- **Timestamps:** start each reply with `[HH:MM]` UK time copied from `date +%H:%M`, run just before writing it (never worked out or carried forward). Once a hook or the status line shows the time, this rule goes.
+- **Commits:** before suggesting a commit message, check the docs are up to date (DEVLOG, PLAN, TESTS, README, ARCHITECTURE); no session links, usernames or machine names in anything committed.
+- **The chat works on this repo too,** never at the same time as you: what one learns, the other only knows if it's in these docs. A new standing rule goes here or in START-HERE, not just in the conversation.

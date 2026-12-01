@@ -1,6 +1,6 @@
 # KTBT: Start here
 
-The short version, for a new chat (Claude) picking the project up. Read this and PLAN.md's **Next stages**; open anything else only for the part you're touching. It's kept short on purpose: add a gotcha when one bites, and nothing else.
+The short version, for a new chat (Claude) picking the project up. Read this and PLAN.md's **Next stages**; open anything else only for the part you're touching. Claude Code gets this through CLAUDE.md, which says what's different there. It's kept short on purpose: add a gotcha when one bites, and nothing else.
 
 ## What it is
 

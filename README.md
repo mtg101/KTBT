@@ -18,7 +18,7 @@ Night after night, the bar fills with characters who fit the hour: salarymen fle
 
 **Earlier (19 to 20 Nov):** seasons of eight episodes with the channel's verdict; the platform ladder, from a phone stream to an online channel to network TV; **Let the crew run it** (autoplay from the menu); the transcript's toolbar; the cat on a lap. The whole story is in [DEVLOG.md](DEVLOG.md).
 
-**How we work:** every change ships with tests, stats and docs (the definition of done is in [ARCHITECTURE.md](ARCHITECTURE.md)). A new chat with Claude starts from [START-HERE.md](START-HERE.md): the map, the gotchas and how to work, in two pages.
+**How we work:** every change ships with tests, stats and docs (the definition of done is in [ARCHITECTURE.md](ARCHITECTURE.md)). A new chat with Claude starts from [START-HERE.md](START-HERE.md): the map, the gotchas and how to work, in two pages. Claude Code loads it through [CLAUDE.md](CLAUDE.md), which adds what's different there.
 
 **Next up:** the sound catch-up's done (its last piece: music under "Previously on…", a tune for each style); next, the end of the night's faces hogging the PC and the stuttery start, then a round of autoplays and playing to appraise the nights, then older saves kept up to date and the PD's screens: see [PLAN.md](PLAN.md).
 
