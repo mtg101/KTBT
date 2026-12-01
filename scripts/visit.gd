@@ -518,6 +518,8 @@ var _crew: CrewControls  # "Let the crew run it" (autoplay in the game): the top
 var _summary_leave: Button  # the summary page's "Close the bar" (hidden while the crew are running it)
 var _crew_between_nights := false  # the crew's pause on the summary page, before they open the next night
 var _writing_up := false  # the owner's writing tonight up (the summary page's buttons wait)
+var _titles_drafting := false  # the AI's drafting episode titles (_draft_titles: at 3am, in the background)
+var _titles_wait := {}  # how long the faces waited for those titles before Ollama let go ("titles_ms"), for the night stats
 var _night_written := false  # tonight's over and written up (the diary, the stats): the crew can take over from the summary page
 var _ratings_label: HoverCard  # 시청률: tonight's so far, the final at 3am, or last time's (see _update_ratings)
 var _title_label: Label
@@ -2771,6 +2773,7 @@ func _ensure_titles() -> void:
 ## Three titles for an episode (its diary entry): the AI's, checked, or the game's own. Their
 ## Korean is told to the glossary, so it explains itself on screen. Kept with the entry.
 func _draft_titles(entry: Dictionary) -> void:
+	_titles_drafting = true
 	var facts: Dictionary = entry.get("facts", {})
 	var titles: Array = []
 	var dropped: Array = []  # Korean the AI wrote that isn't Korean the game knows (Story.korean_title_problem)
@@ -2790,7 +2793,25 @@ func _draft_titles(entry: Dictionary) -> void:
 			Glossary.remember(str(title["hangul"]), "%s: %s" % [title["hangul"], title["english"]])
 	entry["titles"] = titles
 	entry["title"] = titles[0]
+	_titles_drafting = false
 	Game.save()
+
+
+## Asks Ollama to let the GPU go for the faces, once any episode titles the AI's still drafting
+## (3am's, in the background) are done: drafted after, they load its model back beside ComfyUI's
+## (1 Dec: after closing on 30 Nov and 1 Dec, the shoots stuck had the titles drafted in their
+## first seconds, and the finales', drafted first, didn't; ComfyUI crawled, 92s a step, not half a
+## second, and Netflix stuttered). The wait's noted and kept for the night stats (_titles_wait).
+func _let_ai_go() -> bool:
+	_titles_wait = {}
+	if _titles_drafting:
+		var since := Time.get_ticks_msec()
+		DebugLog.say("Faces", "waiting for the AI's episode titles before Ollama lets go of the GPU")
+		while _titles_drafting and not _closed() and is_inside_tree():
+			await get_tree().process_frame
+		_titles_wait = {"titles_ms": Time.get_ticks_msec() - since}
+		DebugLog.say("Faces", "the titles done after %.1fs" % (int(_titles_wait["titles_ms"]) / 1000.0))
+	return await _ai.let_go()
 
 
 ## Plays a recap full screen and waits for it to finish (or be skipped).
@@ -5809,7 +5830,7 @@ func _cast_owner_face() -> void:
 	_casting = true
 	_tell_setup_casting()
 	_typing_label.text = "The casting photographer's setting up..."
-	var let_go: bool = await _ai.let_go()
+	var let_go: bool = await _let_ai_go()
 	DebugLog.say("Faces", "Ollama let go of the model" if let_go else "Ollama didn't let go of the model (it may not have had it loaded)")
 	if _closed():
 		_casting = false
@@ -5819,6 +5840,7 @@ func _cast_owner_face() -> void:
 		add_child(_maker)
 	var problem: String = await _maker.open()
 	_maker.counts.merge(_ai.last_let_go, true)  # (whether Ollama really let go of the GPU first: ai.gd let_go)
+	_maker.counts.merge(_titles_wait, true)
 	_comfy_open = problem == ""
 	if _comfy_open and not _closed():
 		await _shoot_owner()
@@ -6075,7 +6097,7 @@ func _faces_after_closing() -> void:
 	_typing_label.text = "The image model's being set up for the make-up artist..."
 	_tell_backstage()
 	DebugLog.say("Faces", "after closing: about %d pictures to make (%d regulars' casting photos, then the moods)" % [int(_backstage_plan["total"]), mini(people.size(), REGULARS_A_GAP)])
-	var let_go: bool = await _ai.let_go()
+	var let_go: bool = await _let_ai_go()
 	DebugLog.say("Faces", "after closing: Ollama let go of the model" if let_go else "after closing: Ollama didn't let go of the model (it may not have had it loaded)")
 	var story := {}
 	if _put_off and not _closed():  # (put off before ComfyUI was started: not started at all)
@@ -6088,6 +6110,7 @@ func _faces_after_closing() -> void:
 		_maker.picture_made.connect(_show_shoot)
 		var problem: String = await _maker.open()
 		_maker.counts.merge(_ai.last_let_go, true)  # (whether Ollama really let go of the GPU first: ai.gd let_go)
+		_maker.counts.merge(_titles_wait, true)
 		_backstage_plan["since"] = Time.get_ticks_msec()
 		_tell_backstage()
 		if problem == "" and not _closed() and not _put_off:
@@ -6514,7 +6537,7 @@ func _recast_regular(id: String) -> void:
 	DebugLog.say("Faces", "the PD recasts %s's face" % who)
 	var problem := ""
 	if _maker == null:
-		var let_go: bool = await _ai.let_go()
+		var let_go: bool = await _let_ai_go()
 		DebugLog.say("Faces", "Ollama let go of the model" if let_go else "Ollama didn't let go of the model (it may not have had it loaded)")
 		if _recast == null:
 			_recast_shooting = false
@@ -6523,6 +6546,7 @@ func _recast_regular(id: String) -> void:
 		add_child(_maker)
 		problem = await _maker.open()
 		_maker.counts.merge(_ai.last_let_go, true)  # (whether Ollama really let go of the GPU first: ai.gd let_go)
+		_maker.counts.merge(_titles_wait, true)
 	var photos: Array = []
 	if problem == "" and _maker != null:
 		var look: Dictionary = regular.get("look", {})

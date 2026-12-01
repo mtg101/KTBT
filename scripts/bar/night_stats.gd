@@ -1429,12 +1429,16 @@ static func comfy_text(faces: Dictionary, rounds: String = "") -> String:
 		comfy += " · the 8-bit text encoder file" if str(faces["te_file"]) == "8-bit" else " · the FULL-SIZE text encoder file (no 8-bit copy: tools/make_small_text_encoder.bat)"
 	if faces.has("te_mb"):  # (what ComfyUI's log says it loaded: portrait_maker.gd loaded_models; full size is the 8-bit switch ignored, 29 Nov)
 		comfy += " · text encoder %.1f GB%s" % [int(faces["te_mb"]) / 1024.0, " (FULL SIZE)" if int(faces["te_mb"]) > PortraitMaker.TEXT_ENCODER_MAX_MB and not str(faces.get("te_dtype", "")).begins_with("float8") else (" (at %s)" % faces["te_dtype"]) if faces.has("te_dtype") else ""]
+	if faces.has("te_device") and not bool(faces.get("fake", false)):  # (where it ran: portrait_maker.gd text_encoder_device, the CPU when it won't fit beside the image model, 1 Dec; not for the test's pictures)
+		comfy += " · text encoder on the CPU" if str(faces["te_device"]) == "cpu" else " · text encoder on the card"
 	if bool(faces.get("dynamic", false)):  # (off for both files since 29 Nov, night 23: on, the GPU down to 1.4 GB free and a picture 42s)
 		comfy += " · its DYNAMIC VRAM loader ON"
 	if faces.has("gpu_low_gb"):  # (the least free on the GPU while making: under GPU_LOW_GB spills into the PC's RAM)
 		comfy += " · GPU lowest free %.1f GB%s" % [float(faces["gpu_low_gb"]), " (SPILLING into the PC's RAM)" if float(faces["gpu_low_gb"]) < PortraitMaker.GPU_LOW_GB else ""]
 	if faces.has("ollama_gone"):  # (Ollama asked to let go of the GPU first: ai.gd let_go)
 		comfy += " · Ollama %s" % (("let go in %.1fs" % (int(faces.get("ollama_ms", 0)) / 1000.0)) if bool(faces["ollama_gone"]) else "STILL LOADED after %.0fs" % (int(faces.get("ollama_ms", 0)) / 1000.0))
+	if faces.has("titles_ms"):  # (the AI's episode titles waited for before Ollama let go: visit.gd _let_ai_go, 1 Dec)
+		comfy += " · waited %.1fs for the AI's titles first" % (int(faces["titles_ms"]) / 1000.0)
 	if bool(faces.get("early", false)):  # (started while the bar was made: portrait_maker.gd launch)
 		comfy += " · started early, %.1fs waited for it" % (int(faces.get("waited_ms", 0)) / 1000.0)
 	var took := (" · %ds" % int(faces["seconds"])) if faces.has("seconds") else ""

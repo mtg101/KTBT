@@ -55,6 +55,13 @@ const SMALL_TEXT_ENCODER := "qwen_3_4b_fp8.safetensors"
 const TEXT_ENCODER_MAX_MB := 5000
 ## Less than this free on the GPU while making (GB) and Windows spills into the PC's RAM.
 const GPU_LOW_GB := 1.0
+## Free on the GPU (GB) as the pictures start for the text encoder to go on the card beside the
+## image model: the text encoder as ComfyUI loads the 8-bit copy (7.7 GB), the image model (3.9),
+## the VAE and room to make a picture (about 0.4), and the 1.5 kept back (MEMORY_SWITCHES). With
+## less, the text encoder runs on the CPU (its loader's "device"), so only the image model's on
+## the card (1 Dec: on the 12 GB card, 10.8 free, the after-closing shoot stuck twice with the
+## text encoder loaded and the image model never, and Netflix and Chrome stuttered while it ran).
+const BOTH_ON_CARD_GB := 13.5
 const PICTURE_SECONDS := 180  # one picture at most (the first loads the model: about 5 seconds each after)
 ## After a restart (_recover), the next picture's wait (seconds): a fresh ComfyUI's first picture,
 ## the model loading, took 15 to 18s on 30 Nov (once 157s, the PC crawling).
@@ -102,6 +109,10 @@ var _opened_at := 0
 var _workflow := {}
 var _edit := {}
 var _text_encoder := ""  # (the file the workflows are given: text_encoder_in, once ComfyUI's folder is known)
+var _te_device := ""  # (where the text encoder runs, each picture's workflow given it: text_encoder_device, once open)
+## The GPU's free memory (GB) as the pictures start, -1.0 until ComfyUI says (tests set it, with
+## fake_comfy): where the text encoder runs is picked from it.
+var start_free_gb := -1.0
 var _launch := ""  # launch(): "" (not used), "starting", "done"
 var _launched_problem := ""  # launch()'s start: "" when ComfyUI answered, otherwise why not
 ## When launch()'s start is done (answering or not).
@@ -166,6 +177,46 @@ static func with_text_encoder(workflow: Dictionary, file: String) -> Dictionary:
 		if node is Dictionary and str(node.get("class_type", "")) == "CLIPLoader" and node.get("inputs") is Dictionary and (node["inputs"] as Dictionary).has("clip_name"):
 			node["inputs"]["clip_name"] = file
 	return out
+
+
+## Where the text encoder runs with this much free on the GPU (GB; -1.0, not known): "default"
+## (the card) when it fits beside the image model (BOTH_ON_CARD_GB), else "cpu".
+static func text_encoder_device(free_gb: float) -> String:
+	return "default" if free_gb >= BOTH_ON_CARD_GB else "cpu"
+
+
+## A copy of a workflow with its text encoder loader (CLIPLoader) run on this device ("default" or
+## "cpu"); unchanged if device is "".
+static func with_text_encoder_device(workflow: Dictionary, device: String) -> Dictionary:
+	var out: Dictionary = workflow.duplicate(true)
+	if device == "":
+		return out
+	for id in out:
+		var node = out[id]
+		if node is Dictionary and str(node.get("class_type", "")) == "CLIPLoader" and node.get("inputs") is Dictionary:
+			node["inputs"]["device"] = device
+	return out
+
+
+## Picks where the text encoder runs from the GPU's free memory, notes it and counts it.
+func _choose_device() -> void:
+	_te_device = text_encoder_device(start_free_gb)
+	counts["te_device"] = "cpu" if _te_device == "cpu" else "gpu"
+	var why := ("%.1f GB free on the GPU, both need %.1f" % [start_free_gb, BOTH_ON_CARD_GB]) if start_free_gb >= 0.0 else "the GPU's free memory not known"
+	DebugLog.say("Faces", "text encoder on the %s (%s)" % ["CPU, only the image model on the card" if _te_device == "cpu" else "card, beside the image model", why])
+
+
+## ComfyUI's own error for a picture from its history entry ("" if none): the failing node and its
+## message, for the notes.
+static func history_error(entry: Dictionary) -> String:
+	var status = entry.get("status", {})
+	if not status is Dictionary:
+		return ""
+	for message in status.get("messages", []):
+		if message is Array and message.size() >= 2 and str(message[0]) == "execution_error" and message[1] is Dictionary:
+			var error: Dictionary = message[1]
+			return "%s: %s" % [str(error.get("node_type", "?")), str(error.get("exception_message", "?")).strip_edges().split("\n")[0]]
+	return ""
 
 
 ## ComfyUI's start-up switches for this text encoder file: all of MEMORY_SWITCHES, for the 8-bit
@@ -255,6 +306,7 @@ func open() -> String:
 		var problem := await _start()
 		if problem == "":
 			await _note_gpu()
+			_choose_device()
 		return problem
 	counts["early"] = true
 	var since := Time.get_ticks_msec()
@@ -264,6 +316,7 @@ func open() -> String:
 	DebugLog.say("Faces", "ComfyUI was started early, while the bar was made: %s" % ("ready, %.1fs still to wait for it" % (int(counts["waited_ms"]) / 1000.0) if _launched_problem == "" else "it failed (%s)" % _launched_problem))
 	if _launched_problem == "":
 		await _note_gpu()
+		_choose_device()
 	return _launched_problem
 
 
@@ -510,7 +563,7 @@ func _note_loaded() -> void:
 	counts["dynamic"] = bool(loaded.get("dynamic", false))
 	if loaded.has("te_dtype"):
 		counts["te_dtype"] = str(loaded["te_dtype"])
-	DebugLog.say("Faces", "ComfyUI loaded: " + text)
+	DebugLog.say("Faces", "ComfyUI loaded: " + text + (" (the text encoder on the CPU, not the card)" if _te_device == "cpu" else ""))
 
 
 ## Asks a ComfyUI that was already running to unload its models (/free), so Ollama gets the
@@ -814,12 +867,13 @@ func _ask(base: Dictionary, prompt: String, pic_seed: int, k: int, prefix: Strin
 	var asked := Time.get_ticks_msec()
 	if not Hooks.fake_comfy.is_empty():
 		if not base.is_empty():
-			sent.append(workflow_for(base, prompt, pic_seed, WIDTH, HEIGHT, prefix, reference))
+			sent.append(with_text_encoder_device(workflow_for(base, prompt, pic_seed, WIDTH, HEIGHT, prefix, reference), _te_device))
 		order.append("ask %d" % pic_seed)
 		return {"fake": k, "asked": asked}
 	var workflow := workflow_for(base, prompt, pic_seed, WIDTH, HEIGHT, prefix, reference)
 	if workflow.is_empty():
 		return {"error": "the workflow has no prompt box" + (" or Load Image" if reference != "" else "")}
+	workflow = with_text_encoder_device(workflow, _te_device)
 	var queued := await _request(URL + "/prompt", HTTPClient.METHOD_POST, JSON.stringify({"prompt": workflow, "client_id": "ktbt-game"}), 15.0)
 	var answer = JSON.parse_string((queued[2] as PackedByteArray).get_string_from_utf8()) if queued[0] else null
 	if not answer is Dictionary or str(answer.get("prompt_id", "")) == "":
@@ -892,7 +946,8 @@ func _collect(ticket: Dictionary) -> Image:
 					return picture
 				last_error = "couldn't fetch the picture from ComfyUI"
 				return null
-		last_error = "ComfyUI finished without a picture"
+		var why := history_error(entries[id])
+		last_error = "ComfyUI finished without a picture" + ((" (%s)" % why) if why != "" else "")
 		return null
 	last_error = "no picture after %d seconds" % wait
 	_broken = "stuck"
@@ -1131,6 +1186,8 @@ func _note_gpu(quiet: bool = false) -> void:
 	var parsed = JSON.parse_string((reply[2] as PackedByteArray).get_string_from_utf8()) if reply[0] else null
 	var stats: Dictionary = parsed if parsed is Dictionary else {}
 	var free_gb := gpu_free_gb(stats)
+	if not quiet and free_gb >= 0.0:
+		start_free_gb = free_gb
 	var lowest := float(counts.get("gpu_low_gb", 999.0))
 	if free_gb >= 0.0 and free_gb < lowest:
 		counts["gpu_low_gb"] = snappedf(free_gb, 0.1)

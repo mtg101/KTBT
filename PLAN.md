@@ -8,19 +8,18 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 customers, 14,400 AI calls). Each stage has its baseline from that run, so the next batch can show whether it worked. One stage per chat.
 
-- **Stage 1, what's left: the stall itself** (a broken ComfyUI now costs one wait, about 5 minutes at most, and the night carries on: see DEVLOG, 1 Dec):
-  - why the game's own notes stopped the same second ComfyUI crashed on night 47 (07:41:49), when a picture's wait would have noted it 3 minutes later: Godot's log for that run (`%APPDATA%\Godot\app_userdata\KTBT\logs\`) should say whether the game crashed or froze
-  - worth trying as the fix for the stall: one model on the card at a time (the text encoder unloaded once the prompts are encoded, then the image model), as planned for smaller cards in Pretending to release it (Faces on other people's PCs); if the next batch still shows ComfyUI STUCK in the night stats, try it, and if it fixes this PC too, it moves here from there
 - **Stage 2: fill the gaps in the logs and stats** (30 Nov, from night 24's and the batch's):
   - a batch that stops early says why and when in its summary (this one just says "46 of 64")
   - errors in the nights: Godot's errors are only counted by an autoplay batch (`autoplay.gd` Errors, in its summary), not in the night's notes or stats, so which night and moment they came from is lost; a save that fails is only a `push_error` (`game.gd` save)
   - how the game ran: nothing on frame rate, slow frames or the game's own RAM; per night, the average fps, frames over 100 ms and the worst, the peak RAM, in the stats, and a bad hitch noted when it happens
+  - a freeze that leaves a trace: on 30 Nov the game froze when ComfyUI crashed (night 47, 07:41:49) and nothing says why (no crash report, nothing in Windows' Event Viewer); a watchdog on its own thread that notes when the main thread hasn't moved for 10 seconds (and again if it comes back), with what it was last doing, so the next freeze says when and where
   - the AI's failures in the notes: the stats count calls, rejections (with reasons) and give-ups, but the notes had 2 AI lines all night; each rejection, timeout and give-up noted with its time and kind
   - a save that works noted too
 - **Stage 3: casting photos that don't contradict themselves:**
   - 26 of 30 prompts had the AI's "Who they are" giving clothes or hair against the fixed look ("navy suit and tie" beside "a plain bright red T-shirt with nothing over it")
   - 7 had someone in their sixties or seventies with "black hair with no grey in it"
   - the AI's part: personality and mood only, no clothes or hair; older people can have grey hair
+  - casting photos that don't split into a face: on 1 Dec (Sarang Pocha, 6 nights) 4 of 8 regulars' three photos all scored over 0.30 (0.59 to 1.45) and they kept the library's face for good; see whether it's the contradicting prompts above, or the split (`rules/portrait_split.gd`)
 - **Stage 4: fewer AI lines thrown away** (baseline: 6.7% rejected, 963 of 14,439; 39 given up on). The checks are working (a rejection costs a retry, about a second), so this is about the prompts; read LLM-TUNING.md's entries first, as some of these already have a prompt rule the model ignores:
   - said too often (214): mostly "you look like you've…" (41), "a long day" (24), "try to eat" (20); the prompt already warns once a phrase is in three lines (LLM-TUNING, "Saying the same thing all night"), so warn sooner, or list the model's known stock openers from the start of the night
   - food that wasn't ordered (148): mostly Soju (31) and Ramyeon (27); some are natural ("we should get soju"), so let a wish through and turn it into an extra order
@@ -53,6 +52,15 @@ From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 
 
 ### Richer play
 
+- **crew are running it:**
+  - hover: would be good in the new top-bar hover card style
+  - quit in crew mode just quits: need a confirmation to stop accidentally quitting a long running test
+
+- **Creating a bar - more visuals:**
+  - it is going to take time to create bars, no matter how efficient we are
+  - so let's make it more interesting while we wait
+  - eg show info of what's created "the owner is ajjuma lee eu-yong", "here's what regular kim jo-hyun looks like"
+  - plus other tropey sayings and popups
 - **Older saves kept up to date** (in `scripts/save/save_upgrades.gd`): upgrade by the save's `version` (`save_store.gd`'s VERSION has been 1 since the start, and nothing reads it) rather than by what's missing. And fill in whatever a new feature needs: a bar from before the cat still has none (`visit.gd`: "bars saved before cats have none, for now").
 - **finish up PD controls**
   - **PD's setup & stepping in screens** Both are just a list of stuff now
@@ -100,6 +108,10 @@ From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 
 
 ### Pretending to release it
 
+- **Less than 12gb gpu ram:**
+  - we've been tuning for my 12gig 3080ti, but not everyone has that
+  - we can say 'min 10 gigs' or something reasonable (this is an AI driven game)
+  - but it also has to not stutter things while running in the bg watching netflix on that 10gig card
 - **A store page we never make public?**
   - can we sign up for Steam or itch.io and make a game page, and preview it
   - then never actually publish?
@@ -113,8 +125,10 @@ From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 
     - Ollama plus model... COmfyUI plus model... I mena.. ti's all opensource?
   - **Faces on other people's PCs:** players won't change driver settings (NVIDIA's Sysmem Fallback Policy only helps on the user's own PC), so the faces have to fit on the card by themselves, or not be tried
     - ship the small files ready-made: the 8-bit text encoder downloaded or bundled, not made by a .bat on the player's PC (check Qwen3's and Klein 4B's licences allow it: both thought to be Apache 2.0)
-    - check the card before starting ComfyUI: its free memory against the text encoder (about 4.4 GB) plus the image model (about 4 GB) with room spare; too little and the library faces are used, said in the notes and the night stats
-    - one model on the card at a time for smaller cards (8 GB): the text encoder unloaded once the prompts are encoded, then the image model; slower, but never spilling
+    - check the card before starting ComfyUI: too little free even for the image model alone (about 4 GB with room spare, the text encoder going on the CPU below `BOTH_ON_CARD_GB`) and the library faces are used, said in the notes and the night stats
+    - smaller cards (8 GB): the text encoder already runs on the CPU there (`portrait_maker.gd` text_encoder_device); check the image model alone makes pictures on one without spilling
+    - the helper's art (`tools/autoplay_mcp.ps1` generate_art) still puts the text encoder on the card: give it the same choice (`portrait_maker.gd` text_encoder_device) if it stalls or the PC stutters while it runs
+    - the text encoder on the CPU costs the PC's RAM instead (about 8 GB while the faces are made) and time (about 20s a new prompt on this PC's CPU): check both on a slower PC with 16 GB, and say the faces' needs (card, RAM) beside the AI's in the requirements
     - faces of their own as an optional extra in the settings, for PCs that can: the library faces and offline mode already cover the rest
     - is ComfyUI plus about 9 GB of models too much to ship with a game? Perhaps found if it's installed, as Ollama is, rather than bundled
 - **A first night for someone new:** a guided first episode, the producer explaining one control per beat (the desk, cards, pins, spins, the edit suite).

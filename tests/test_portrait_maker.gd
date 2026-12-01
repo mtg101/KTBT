@@ -561,3 +561,44 @@ func test_comfyuis_crash_and_the_pcs_memory_are_noted_and_its_logs_kept() -> voi
 	# A "loaded" line goes with the "Requested to load" just before it, once.
 	var reloaded := "Requested to load Flux2TEModel_\nloaded completely; 9000.0 MB usable, 7672.00 MB loaded, full load: True\nRequested to load AutoencoderKL\nloaded completely; 8000.0 MB usable, 160.00 MB loaded, full load: True\nloaded completely; 9000.0 MB usable, 7672.00 MB loaded, full load: True\n"
 	assert_dict(PortraitMaker.loaded_models(reloaded)["models"]).is_equal({"Flux2TEModel_": 7672, "AutoencoderKL": 160})
+
+
+## Where the text encoder runs is picked from the GPU's free memory as the pictures start: on the
+## CPU when it won't fit beside the image model (1 Dec: the 12 GB card, 10.8 free, the
+## after-closing shoot stuck twice with the text encoder loaded and the image model never), on the
+## card when it will; each picture's workflow given it, noted and counted; and a picture ComfyUI
+## finished with an error says ComfyUI's own words.
+func test_the_text_encoder_runs_on_the_cpu_when_the_card_cant_hold_both() -> void:
+	assert_str(PortraitMaker.text_encoder_device(10.8)).is_equal("cpu")
+	assert_str(PortraitMaker.text_encoder_device(-1.0)).is_equal("cpu")  # (not known: the safe side)
+	assert_str(PortraitMaker.text_encoder_device(PortraitMaker.BOTH_ON_CARD_GB)).is_equal("default")
+	assert_str(PortraitMaker.text_encoder_device(22.5)).is_equal("default")
+	for path in [PortraitMaker.WORKFLOW, PortraitMaker.EDIT_WORKFLOW]:
+		var base: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		assert_str(str(_inputs(PortraitMaker.with_text_encoder_device(base, "cpu"), "CLIPLoader")["device"])).is_equal("cpu")
+		assert_str(str(_inputs(base, "CLIPLoader")["device"])).is_equal("default")  # (the exported one left as it was)
+		assert_dict(PortraitMaker.with_text_encoder_device(base, "")).is_equal(base)
+	# The game's way: open() picks it from the GPU's free memory, and each picture's given it.
+	for card_free in [10.8, 22.5]:
+		Hooks.fake_comfy = [_picture(REACTIONS + "react_m_40s_side_part_shock_41400.png")]
+		var maker = auto_free(PortraitMaker.new())
+		add_child(maker)
+		maker.start_free_gb = card_free
+		DebugLog.everything_to_console = true
+		DebugLog.printed = []
+		assert_str(await maker.open()).is_empty()
+		await maker.redraw(_picture(CALM), "owner", false, ["shock"], 1, 41400)
+		var cpu: bool = card_free < PortraitMaker.BOTH_ON_CARD_GB
+		assert_str(str(_inputs(maker.sent[0], "CLIPLoader")["device"])).is_equal("cpu" if cpu else "default")
+		assert_str(str(maker.counts["te_device"])).is_equal("cpu" if cpu else "gpu")
+		var noted := "Faces: text encoder on the CPU, only the image model on the card (10.8 GB free on the GPU, both need 13.5)" if cpu else "Faces: text encoder on the card, beside the image model (22.5 GB free on the GPU, both need 13.5)"
+		assert_str("\n".join(DebugLog.printed)).contains(noted)
+		maker.close()
+	# The night stats say where.
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "te_device": "cpu"})).contains(" · text encoder on the CPU")
+	assert_str(NightStats.comfy_text({"started": true, "stopped": true, "te_device": "gpu"})).contains(" · text encoder on the card")
+	# ComfyUI's own error from a picture's history, its first line.
+	var entry := {"status": {"status_str": "error", "messages": [["execution_start", {}], ["execution_error", {"node_type": "CLIPTextEncode", "exception_message": "expected scalar type Float\nbut found Float8"}]]}}
+	assert_str(PortraitMaker.history_error(entry)).is_equal("CLIPTextEncode: expected scalar type Float")
+	assert_str(PortraitMaker.history_error({"status": {"messages": [["execution_success", {}]]}})).is_empty()
+	assert_str(PortraitMaker.history_error({})).is_empty()

@@ -393,6 +393,43 @@ func test_after_closing_a_stuck_comfyui_ends_the_shoot_and_the_regulars_wait() -
 	DebugLog.everything_to_console = false
 
 
+## 1 Dec: 3am's episode titles are drafted in the background, and drafted after the faces had
+## Ollama let go of the GPU they loaded its model back beside ComfyUI's (the shoot crawled, 92s a
+## step, and Netflix stuttered). The faces wait for them first, say so, and the night stats say how long.
+func test_after_closing_the_faces_wait_for_the_titles_before_ollama_lets_go() -> void:
+	Hooks.founding_regulars = true
+	Hooks.own_moods = false
+	var runner := await _open_visit()  # (offline: no photos as the bar's made)
+	var scene = runner.scene()
+	assert_bool(await _wait_until(func(): return scene._night_open)).is_true()
+	_faces_for_regulars(INF, scene)
+	DebugLog.everything_to_console = true
+	DebugLog.printed = []
+	scene._titles_drafting = true  # (as if 3am's titles were still with the AI)
+	scene._faces_after_closing()
+	for _k in 10:
+		await get_tree().process_frame
+	assert_bool(scene._maker == null).override_failure_message("ComfyUI opened before the titles were done").is_true()
+	assert_array(scene._regulars_without_faces()).has_size(2)
+	assert_str("\n".join(PackedStringArray(DebugLog.printed))).contains("Faces: waiting for the AI's episode titles before Ollama lets go of the GPU").not_contains("after closing: Ollama")
+	DebugLog.printed = []  # (the notes keep their last 20 lines)
+	scene._titles_drafting = false
+	assert_bool(await _wait_until(func(): return scene._maker != null)).is_true()
+	var notes := "\n".join(PackedStringArray(DebugLog.printed))
+	assert_str(notes).contains("Faces: the titles done after ").contains("after closing: Ollama")
+	assert_int(notes.find("the titles done after")).is_less(notes.find("after closing: Ollama"))
+	assert_bool(await _wait_until(func(): return scene._regulars_without_faces().is_empty() and scene._maker == null)).is_true()
+	assert_str(scene._stats.panel_text(0, 0)).contains(" · waited ").contains("s for the AI's titles first")
+	# Titles drafted (offline: the game's own) leave nothing waiting; nothing to wait for, nothing said.
+	await scene._draft_titles(Game.bar["diary"][-1] if not Game.bar.get("diary", []).is_empty() else {"facts": {}})
+	assert_bool(scene._titles_drafting).is_false()
+	DebugLog.printed = []
+	await scene._let_ai_go()
+	assert_dict(scene._titles_wait).is_empty()
+	assert_str("\n".join(PackedStringArray(DebugLog.printed))).not_contains("waiting for the AI's episode titles")
+	DebugLog.everything_to_console = false
+
+
 func test_after_closing_do_it_another_time_keeps_whats_done_and_the_rest_wait() -> void:
 	Hooks.founding_regulars = true
 	Hooks.own_moods = false
