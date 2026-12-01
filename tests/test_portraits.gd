@@ -166,21 +166,48 @@ func _same(pixel: Color, step: Color) -> bool:
 # --- Faces of their own ---------------------------------------------------------------------------
 
 func test_a_face_of_their_own_is_asked_for_in_the_librarys_style_and_colours() -> void:
-	var prompt := PortraitRules.prompt_for("woman", {"age_range": "60s", "hair": "perm", "hair_colour": "grey", "glasses": true}, 63,
-		"A small, quick woman in a padded vest, grey curls under a headscarf, always wiping the counter.")
-	assert_str(prompt).starts_with("Head and shoulders portrait of a Korean woman in her sixties with very curly, tightly permed short black hair")
-	assert_str(prompt).contains("lines and wrinkles on her face, and thin-framed glasses")
-	assert_str(prompt).contains("Who they are: A small, quick woman in a padded vest, grey curls under a headscarf, always wiping the counter.")
-	assert_str(prompt).contains("Whatever the description says: black hair with no grey in it, and a plain bright red T-shirt with nothing over it (no apron")  # (said again after the description's own colours and clothes)
+	var prompt := PortraitRules.prompt_for("woman", {"age_range": "40s", "hair": "perm", "hair_colour": "grey", "glasses": true}, 45,
+		"blunt, caring, nosy")
+	assert_str(prompt).starts_with("Head and shoulders portrait of a Korean woman in her forties with very curly, tightly permed short black hair")
+	assert_str(prompt).contains("and thin-framed glasses")
+	assert_str(prompt).contains("Their manner: blunt, caring, nosy.")
+	assert_str(prompt).contains("Always: black hair with no grey in it, and a plain bright red T-shirt with nothing over it (no apron")
 	assert_str(prompt).ends_with("Plain flat green background, no text.")
 	var plain := PortraitRules.prompt_for("man", {"age_range": "30s", "hair": "two_block"})
-	assert_str(plain).contains("man in his thirties with black hair in a two-block cut").contains("and no glasses").not_contains("Who they are")
+	assert_str(plain).contains("man in his thirties with black hair in a two-block cut").contains("and no glasses").not_contains("Their manner")
 
 
-func test_a_long_description_is_cut_to_a_line() -> void:
-	var about := "word ".repeat(100)
-	var prompt := PortraitRules.prompt_for("man", {"age_range": "40s", "hair": "short"}, 0, about)
-	var line := prompt.get_slice("Who they are: ", 1).get_slice("...", 0)
+func test_older_people_are_asked_for_dyed_black_hair_not_no_grey_beside_a_wrinkled_face() -> void:
+	# (30 Nov: 7 of 30 prompts had someone in their sixties or seventies with "black hair with no
+	# grey in it"; the split still needs it dark, and the game repaints their look's grey onto it)
+	for age_range in ["60s", "70s"]:
+		var prompt := PortraitRules.prompt_for("man", {"age_range": age_range, "hair": "side_part"}, 0, "")
+		assert_str(prompt).contains("with dyed black hair neatly combed").contains("Always: hair dyed black all over, with no grey in it")
+		assert_str(prompt).not_contains("Always: black hair")
+	assert_str(PortraitRules.prompt_for("man", {"age_range": "70s", "hair": "balding"})).contains("a little short dyed black hair at the sides")
+	assert_str(PortraitRules.prompt_for("man", {"age_range": "50s", "hair": "short"})).contains("with short neat black hair").contains("Always: black hair with no grey")
+
+
+func test_a_casting_photo_says_their_manner_never_their_clothes_or_hair() -> void:
+	# (30 Nov: 26 of 30 prompts had the AI's appearance line giving clothes or hair against the stencil;
+	# 1 Dec: "a black long padded coat" split as 70% hair, "pink-dyed hair" as skin)
+	var boss := {"personality": "blunt, caring, nosy", "speech_style": "short and gruff", "appearance": "A navy suit and tie, grey at the temples."}
+	assert_dict(PortraitRules.manner_of(boss)).is_equal({"text": "blunt, caring, nosy", "dropped": ""})
+	var regular := {"speech_style": "dry, tired", "appearance": "Her pink-dyed hair is tied back, a white blazer over a black T-shirt."}
+	assert_str(str(PortraitRules.manner_of(regular)["text"])).is_equal("dry, tired")
+	var prompt := PortraitRules.prompt_for("woman", {"age_range": "30s", "hair": "ponytail"}, 0, str(PortraitRules.manner_of(regular)["text"]))
+	assert_str(prompt).not_contains("pink").not_contains("blazer")
+	# A manner that still says how they look is left out (whole words only).
+	assert_dict(PortraitRules.manner_of({"speech_style": "mumbles into his scarf"})).is_equal({"text": "", "dropped": "scarf"})
+	assert_str(PortraitRules.look_word_in("Talks in a Black-Coat hurry")).is_equal("black")
+	assert_str(PortraitRules.look_word_in("cheerful, tiresome, chatty")).is_empty()  # ("tie" inside "tiresome")
+	assert_dict(PortraitRules.manner_of({})).is_equal({"text": "", "dropped": ""})
+
+
+func test_a_long_manner_is_cut_to_a_line() -> void:
+	var manner := "word ".repeat(100)
+	var prompt := PortraitRules.prompt_for("man", {"age_range": "40s", "hair": "short"}, 0, manner)
+	var line := prompt.get_slice("Their manner: ", 1).get_slice("...", 0)
 	assert_int(line.length()).is_less_equal(PortraitRules.ABOUT_MOST)
 	assert_str(prompt).contains("word...")
 

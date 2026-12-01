@@ -74,11 +74,16 @@ static func pick(gender: String, look: Dictionary, have: Array, age: int = 0) ->
 
 ## The image model's prompt for a face of someone's own, as tools/art/portraits.py's PROMPT
 ## (the same style, and always black hair and a plain bright red top on flat green, so the
-## split finds the parts and the game repaints them onto their own colours), with their look's
-## hairstyle, age and glasses, and a line of who they are (about: their appearance, in the AI's
-## words) after it. The colours are said again last, as the description may give others (an
-## apron from it came out as a dark block the split read as hair; grey at the temples as skin).
-const PROMPT := "Head and shoulders portrait of a Korean %s with %s, wearing a plain bright red top, facing the viewer, neutral friendly expression.%s Flat cel-shaded illustration, simple shapes, clean dark outlines, two tones of shading, like a cozy visual novel character portrait. Whatever the description says: black hair with no grey in it, and a plain bright red T-shirt with nothing over it (no apron, jacket, scarf or straps). Plain flat green background, no text."
+## split finds the parts and the game repaints them onto their own colours: grey hair too, from
+## their look), with their look's hairstyle, age and glasses, and their manner after it (manner_of:
+## never their clothes or hair). The colours are said again last. The AI's own appearance line
+## used to go in instead, and its clothes and hair fought the stencil (30 Nov: 26 of 30 prompts; a
+## black padded coat came out as hair, pink-dyed hair as skin, and 4 of 8 regulars' photos all
+## failed on 1 Dec); sixties and seventies get dyed black hair, not "no grey" beside a wrinkled face.
+const PROMPT := "Head and shoulders portrait of a Korean %s with %s, wearing a plain bright red top, facing the viewer, neutral friendly expression.%s Flat cel-shaded illustration, simple shapes, clean dark outlines, two tones of shading, like a cozy visual novel character portrait. Always: %s, and a plain bright red T-shirt with nothing over it (no apron, jacket, scarf or straps). Plain flat green background, no text."
+const BLACK_HAIR := "black hair with no grey in it"
+const DYED_HAIR := "hair dyed black all over, with no grey in it"
+const DYED_AGES := ["60s", "70s"]  # (many older Koreans dye their hair black; their look's grey is the game's repaint)
 const HAIR_SHAPES := {
 	"long": "long straight black hair falling past the shoulders",
 	"bob": "black hair cut in a chin-length bob",
@@ -95,10 +100,10 @@ const HAIR_SHAPES := {
 const AGE_WORDS := {"20s": ["twenties", ""], "30s": ["thirties", ""], "40s": ["forties", ""],
 	"50s": ["fifties", "a few lines on {p} face"], "60s": ["sixties", "lines and wrinkles on {p} face"],
 	"70s": ["seventies", "an old, wrinkled face"]}
-const ABOUT_MOST := 220  # (characters of the description: a line, not a paragraph)
+const ABOUT_MOST := 220  # (characters of their manner: a line, not a paragraph)
 
 
-static func prompt_for(gender: String, look: Dictionary, age: int = 0, about: String = "") -> String:
+static func prompt_for(gender: String, look: Dictionary, age: int = 0, manner: String = "") -> String:
 	var who: String = {"woman": "woman", "man": "man"}.get(gender, "person")
 	var p: String = {"woman": "her", "man": "his"}.get(gender, "their")
 	var age_range := str(look.get("age_range", ""))
@@ -109,15 +114,51 @@ static func prompt_for(gender: String, look: Dictionary, age: int = 0, about: St
 	if not HAIR_SHAPES.has(hair):
 		hair = "bob" if side_of(gender, hair) == "w" else "short"
 	var shape := str(HAIR_SHAPES[hair])
+	var dyed := age_range in DYED_AGES
+	if dyed:
+		shape = shape.replace("black", "dyed black")
 	if str(words[1]) != "":
 		shape += ", " + str(words[1]).format({"p": p})
 	shape += ", and thin-framed glasses" if bool(look.get("glasses", false)) else ", and no glasses"
-	var line := about.strip_edges().replace("\n", " ")
+	var line := manner.strip_edges().replace("\n", " ")
 	if line.length() > ABOUT_MOST:
 		line = line.left(ABOUT_MOST).rsplit(" ", true, 1)[0] + "..."
 	if line != "" and not line.ends_with(".") and not line.ends_with("..."):
 		line += "."
-	return PROMPT % ["%s in %s %s" % [who, p, words[0]], shape, (" Who they are: " + line) if line != "" else ""]
+	return PROMPT % ["%s in %s %s" % [who, p, words[0]], shape, (" Their manner: " + line) if line != "" else "", DYED_HAIR if dyed else BLACK_HAIR]
+
+
+## Words that say how someone looks (clothes, hair, colours): a manner with one isn't put in a
+## casting photo's prompt (manner_of), as it fights the stencil's black hair and red T-shirt.
+const LOOK_WORDS := ["hair", "haired", "bald", "fringe", "bangs", "ponytail", "bun", "curls", "perm", "beard",
+	"coat", "jacket", "hoodie", "jumper", "sweater", "cardigan", "shirt", "t-shirt", "blouse", "apron",
+	"scarf", "hat", "cap", "beanie", "suit", "tie", "uniform", "scrubs", "vest", "dress", "skirt", "glasses",
+	"wearing", "wears", "dressed", "dyed", "black", "white", "grey", "gray", "navy", "pink", "brown", "beige",
+	"cream", "blonde", "red", "blue", "green"]
+
+
+## What a casting photo says of who someone is: their manner, never how they look (the owner's
+## personality, or a regular's way of talking), as a dictionary: {"text": "" if none or dropped,
+## "dropped": the look word it named, if it was dropped}.
+static func manner_of(person: Dictionary) -> Dictionary:
+	var text := str(person.get("personality", "")).strip_edges()
+	if text == "":
+		text = str(person.get("speech_style", "")).strip_edges()
+	var word := look_word_in(text)
+	return {"text": "" if word != "" else text, "dropped": word}
+
+
+## The first of LOOK_WORDS in text, as a whole word or part of a hyphenated one ("" if none).
+static func look_word_in(text: String) -> String:
+	var words := RegEx.create_from_string("[a-z][a-z-]*").search_all(text.to_lower())
+	for each in words:
+		var word: String = each.get_string()
+		if word in LOOK_WORDS:
+			return word
+		for part in word.split("-", false):  # ("black-coat": its parts too)
+			if part in LOOK_WORDS:
+				return part
+	return ""
 
 
 ## A face of their own's portrait id: unique to the bar, the person and the picture (a new one

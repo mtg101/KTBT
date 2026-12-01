@@ -341,7 +341,8 @@ func test_after_closing_regulars_without_a_face_get_one_or_keep_the_librarys() -
 	assert_str(str(regulars[1]["face"]["by"])).is_equal("game")
 	assert_bool(scene._maker == null).override_failure_message("the image model's still held").is_true()
 	assert_bool(scene._writing_up).is_false()  # (the summary page's buttons back)
-	assert_str(scene._stats.panel_text(0, 0)).contains("Faces of their own after closing: the regulars' own 2, the library's 0 (%s, %s) · 6 made, 0 failed · the test's pictures" % [regulars[0]["name"], regulars[1]["name"]])
+	assert_str(scene._stats.panel_text(0, 0)).contains("Faces of their own after closing: the regulars' own 2, the library's 0 (%s, %s) · their best photos " % [regulars[0]["name"], regulars[1]["name"]]).contains(" · 6 made, 0 failed · the test's pictures")
+	assert_int(scene._stats.story["faces_after"]["best"].size()).is_equal(2)  # (each one's cleanest casting photo, for the next batch against 1 Dec's)
 	# A regular coming in brings their face with them (the hover's their own).
 	var customer := {"look": regulars[1]["look"], "face": regulars[1]["face"]}
 	assert_str(scene._own_face(customer)).is_equal(str(regulars[1]["face"]["key"]))

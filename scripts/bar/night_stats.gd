@@ -1391,7 +1391,9 @@ static func regulars_faces_text(regulars: Dictionary) -> String:
 		return "the regulars keep the library's faces for now (%s, %d waiting)" % [regulars["why"], int(regulars.get("waiting", 0))]
 	var left := (", %d still to do" % int(regulars["left"])) if int(regulars.get("left", 0)) > 0 else ""
 	var again := (", %d again next night (no photos came out)" % int(regulars["again"])) if int(regulars.get("again", 0)) > 0 else ""  # (visit.gd FACE_NIGHTS)
-	return "the regulars' own %d, the library's %d%s%s (%s)" % [int(regulars.get("own", 0)), int(regulars.get("library", 0)), again, left, ", ".join(PackedStringArray(regulars.get("names", [])))]
+	var best: Array = regulars.get("best", [])  # (each one's cleanest casting photo, in order: over PortraitRules.CLEAN_ENOUGH is the library's)
+	var scores := (" · their best photos %s" % ", ".join(PackedStringArray(best.map(func(v): return "%.3f" % float(v))))) if not best.is_empty() else ""
+	return "the regulars' own %d, the library's %d%s%s (%s)%s" % [int(regulars.get("own", 0)), int(regulars.get("library", 0)), again, left, ", ".join(PackedStringArray(regulars.get("names", []))), scores]
 
 
 ## After closing (visit.gd _faces_after_closing): the regulars' new faces (if any were to do), and

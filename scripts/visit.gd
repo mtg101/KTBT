@@ -473,6 +473,7 @@ var _shoot_latest: TextureRect
 var _shoot_caption: Label
 var _shoot_strip: HBoxContainer
 var _shoot_who := ""
+var _shoot_best := -1.0  # (the last regular's cleanest casting photo's score, -1 for none: _cast_regulars counts it)
 var _shoot_shown := 0
 ## "Do it another time" (_put_off_faces): the button under the shoot while the faces after closing
 ## are made, whether it's been pressed this gap, and how many pictures were done when it was.
@@ -5887,7 +5888,7 @@ func _cast_owner_face() -> void:
 ## none came out (the face they had stays).
 func _shoot_owner() -> void:
 	_typing_label.text = "The casting photographer's taking the owner's photos..."
-	var prompt := PortraitRules.prompt_for(str(_owner.get("gender", "")), _owner.get("look", {}), int(_owner.get("age", 0)), str(_owner.get("appearance", "")))
+	var prompt := _casting_prompt(_owner, _owner.get("look", {}))
 	DebugLog.say("Faces", "the owner's casting photos: %s" % prompt)
 	var photos: Array = await _maker.make(prompt, "owner", 3, _casting_seed(), PortraitRules.split_name("owner", _owner.get("look", {})))
 	if _closed() or photos.is_empty():
@@ -6026,6 +6027,8 @@ func _cast_regulars(people: Array) -> Dictionary:
 		if got == "later":  # (put off part-way: they wait for the next gap, nothing marked)
 			break
 		story[got] = int(story.get(got, 0)) + 1
+		if _shoot_best >= 0.0:  # (their cleanest casting photo's score, kept or not: the 1 Dec baseline, 4 of 8 all over 0.30)
+			story["best"] = story.get("best", []) + [snappedf(_shoot_best, 0.001)]
 		story["names"].append(str(regular.get("name", "?")) + {"own": "", "library": " (the library's)", "again": " (again next night)"}[got])
 	if _put_off or (_maker != null and _maker.ended != ""):
 		story["left"] = people.size() - story["names"].size()
@@ -6044,6 +6047,15 @@ const SHOOT_BIG := Vector2(96, 120)  # (the newest picture: the model's are 768 
 const SHOOT_SMALL := Vector2(40, 50)
 
 
+## A casting photo's prompt for someone (the owner or a regular): their look, and their manner
+## (PortraitRules.manner_of, never their clothes or hair), noted when it's dropped for naming one.
+func _casting_prompt(person: Dictionary, look: Dictionary) -> String:
+	var manner := PortraitRules.manner_of(person)
+	if str(manner["dropped"]) != "":
+		DebugLog.say("Faces", "%s's manner left out of the casting photos, as it says how they look (\"%s\"): %s" % [person.get("name", "someone"), manner["dropped"], person.get("personality", person.get("speech_style", ""))])
+	return PortraitRules.prompt_for(str(person.get("gender", "")), look, int(person.get("age", 0)), str(manner["text"]))
+
+
 ## Three casting photos of a regular, the cleanest split their face if it's clean enough
 ## (PortraitRules.CLEAN_ENOUGH), else the library's for good (noted with why). "own" or "library",
 ## or "later" when the PD put the rest off part-way (_put_off) and none of those made would do: no
@@ -6053,13 +6065,15 @@ func _shoot_regular(regular: Dictionary) -> String:
 	var look: Dictionary = regular.get("look", {})
 	_typing_label.text = "The casting photographer's taking %s's photos..." % who
 	_shoot_who = who
+	_shoot_best = -1.0
 	_tell_backstage()
-	var prompt := PortraitRules.prompt_for(str(regular.get("gender", "")), look, int(regular.get("age", 0)), str(regular.get("appearance", "")))
+	var prompt := _casting_prompt(regular, look)
 	DebugLog.say("Faces", "%s's casting photos: %s" % [who, prompt])
 	var photos: Array = await _maker.make(prompt, _face_tag(regular), 3, _casting_seed(), PortraitRules.split_name(_face_tag(regular), look))
 	if _closed():
 		return "library"
 	var k := PortraitSplit.best(photos) if not photos.is_empty() else -1
+	_shoot_best = float(photos[k]["score"]) if k >= 0 else -1.0
 	var most: float = PortraitRules.CLEAN_ENOUGH if is_nan(Hooks.clean_enough) else Hooks.clean_enough
 	if _put_off and (k < 0 or float(photos[k]["score"]) > most):
 		DebugLog.say("Faces", "%s's casting photos put off to another time (%d of 3 made, none kept): tried again next time" % [who, photos.size()])
@@ -6569,7 +6583,7 @@ func _recast_regular(id: String) -> void:
 	var photos: Array = []
 	if problem == "" and _maker != null:
 		var look: Dictionary = regular.get("look", {})
-		var prompt := PortraitRules.prompt_for(str(regular.get("gender", "")), look, int(regular.get("age", 0)), str(regular.get("appearance", "")))
+		var prompt := _casting_prompt(regular, look)
 		DebugLog.say("Faces", "%s's casting photos: %s" % [who, prompt])
 		photos = await _maker.make(prompt, _face_tag(regular), 3, _casting_seed(), PortraitRules.split_name(_face_tag(regular), look))
 		_recast_story["shot"] = int(_recast_story.get("shot", 0)) + 1
