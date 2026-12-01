@@ -26,9 +26,18 @@ with --cache-classic (ComfyUI's default is --cache-ram).
 The first picture of every setup has the same seed and calm picture, so they're kept side by side
 (sheet.png) to show whether the faces change with the format.
 
+Job A2, --threads default,4,8,12,16: instead of the formats, the 8-bit small file under the game's
+switches and --cache-lru 50 once for each thread count, given to ComfyUI's PyTorch when it starts
+(OMP_NUM_THREADS and MKL_NUM_THREADS in its environment; "default" sets neither). Before each, the
+same Python with the same environment says what PyTorch would use (torch.get_num_threads()), so the
+default's logged and a count that didn't take shows. The CPU's sampled as well: how many of its
+threads ComfyUI kept busy (its process's CPU time, 1.0 a thread) and the whole PC's busy %, averaged
+over each picture (a night has the game and Ollama on the CPU too).
+
 Run with ComfyUI's own Python (it has psutil and PIL), the game and ComfyUI closed, Ollama idle:
     <ComfyUI folder>\\python_embeded\\python.exe tools\\bench_text_encoder.py [--only fp8-small,fp32-full]
         [--calm picture.png] [--folder <ComfyUI folder>] [--port 8199] [--skip-cache]
+        [--threads default,4,8,12,16]
 Writes logs/bench_text_encoder/<date time>/: report.md, results.json, each setup's picture and
 ComfyUI's logs. About 2 to 4 minutes a setup, half an hour for all of them. Nothing with a window.
 """
@@ -133,15 +142,31 @@ class Watcher(threading.Thread):
         self.peak_rss = 0
         self.least_free = psutil.virtual_memory().available
         self.done = False
+        self.cpu = []  # [time, ComfyUI's CPU in threads (1.0 a thread), the PC's busy %]
+        try:
+            self.proc.cpu_percent(None)
+        except psutil.Error:
+            pass
+        psutil.cpu_percent(None)
 
     def run(self):
         while not self.done:
+            time.sleep(0.25)
             try:
                 self.peak_rss = max(self.peak_rss, self.proc.memory_info().rss)
+                mine = self.proc.cpu_percent(None) / 100.0
             except psutil.Error:
-                pass
+                mine = 0.0
+            self.cpu.append((time.time(), mine, psutil.cpu_percent(None)))
             self.least_free = min(self.least_free, psutil.virtual_memory().available)
-            time.sleep(0.25)
+
+    def cpu_between(self, began, ended):
+        """ComfyUI's average and most threads busy, and the PC's average busy %, from began to ended."""
+        got = [c for c in list(self.cpu) if began <= c[0] <= ended]
+        if not got:
+            return None
+        return {"threads": round(sum(c[1] for c in got) / len(got), 1), "threads_most": round(max(c[1] for c in got), 1),
+                "pc_pct": round(sum(c[2] for c in got) / len(got))}
 
     def peak(self):
         """Windows' own peak working set when it has one (catches what a sample misses)."""
@@ -151,14 +176,36 @@ class Watcher(threading.Thread):
             return self.peak_rss
 
 
-def start(folder, port, switches, logs):
+def thread_env(threads):
+    """The environment ComfyUI starts with: the PC's, with the thread count given to PyTorch unless "default"."""
+    env = dict(os.environ)
+    for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+        env.pop(key, None)
+        if threads and threads != "default":
+            env[key] = str(threads)
+    return env
+
+
+def torch_threads(folder, env):
+    """What ComfyUI's PyTorch would use with this environment: "N (interop M)", or why not."""
+    python = os.path.join(folder, "python_embeded", "python.exe")
+    code = "import torch; print(torch.get_num_threads(), torch.get_num_interop_threads())"
+    try:
+        out = subprocess.run([python, "-s", "-c", code], env=env, capture_output=True, text=True, timeout=120,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.split()
+        return "%s (interop %s)" % (out[0], out[1])
+    except (OSError, subprocess.SubprocessError, IndexError) as e:
+        return "? (%s)" % e
+
+
+def start(folder, port, switches, logs, env=None):
     python = os.path.join(folder, "python_embeded", "python.exe")
     args = [python, "-s", os.path.join("ComfyUI", "main.py"), "--windows-standalone-build", "--disable-auto-launch", "--port", str(port)] + switches
     say("starting ComfyUI: " + " ".join(args[3:]))
     out = open(logs + "_comfyui.log", "w", encoding="utf-8", errors="replace")
     err = open(logs + "_comfyui_errors.log", "w", encoding="utf-8", errors="replace")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    proc = subprocess.Popen(args, cwd=folder, stdout=out, stderr=err, creationflags=flags)
+    proc = subprocess.Popen(args, cwd=folder, stdout=out, stderr=err, creationflags=flags, env=env)
     return proc, out, err
 
 
@@ -255,9 +302,14 @@ def run_setup(setup, folder, port, calm, base, game):
     switches = game + setup["switches"] + setup.get("extra", [])
     row = {"name": name, "file": setup["file"], "switches": " ".join(switches), "pictures": []}
     say("--- %s: %s, %s" % (name, setup["file"], " ".join(setup["switches"] + setup.get("extra", [])) or "no format switch"))
+    env = thread_env(setup.get("threads", ""))
+    if setup.get("threads"):
+        row["threads"] = setup["threads"]
+        row["torch_threads"] = torch_threads(folder, env)
+        say("threads %s: PyTorch would use %s" % (setup["threads"], row["torch_threads"]))
     free_before = psutil.virtual_memory().available
     launched = time.time()
-    proc, out, err = start(folder, port, switches, logs)
+    proc, out, err = start(folder, port, switches, logs, env)
     watcher = Watcher(proc.pid)
     watcher.start()
     try:
@@ -276,16 +328,22 @@ def run_setup(setup, folder, port, calm, base, game):
         reference = upload(port, calm)
         for label, mood, seed in PICTURES:
             flow, encode_id = workflow_for(base, setup["file"], mood_prompt(mood), seed, reference, "ktbt/bench/%s_%s" % (name, label.replace(" ", "_")))
+            began = time.time()
             got = make(port, flow, encode_id)
             picture = {"label": label, "mood": mood, "ms": got.get("ms", -1), "wall_ms": got.get("wall_ms", -1),
                        "encode_reused": got.get("encode_reused", False)}
+            cpu = watcher.cpu_between(began, time.time())
+            if cpu:
+                picture["cpu"] = cpu
             if "error" in got:
                 picture["error"] = got["error"]
             if label == "first" and "image" in got:
                 with open(os.path.join(out_dir, name + ".png"), "wb") as f:
                     f.write(got["image"])
             row["pictures"].append(picture)
-            say("%-9s %-6s %6.1fs%s%s" % (label, mood, picture["ms"] / 1000.0, "  (encode reused)" if picture["encode_reused"] else "", "  ERROR " + picture["error"] if "error" in picture else ""))
+            say("%-9s %-6s %6.1fs%s%s%s" % (label, mood, picture["ms"] / 1000.0, "  (encode reused)" if picture["encode_reused"] else "",
+                                             "  CPU: ComfyUI %.1f threads (most %.1f), the PC %d%%" % (cpu["threads"], cpu["threads_most"], cpu["pc_pct"]) if cpu else "",
+                                             "  ERROR " + picture["error"] if "error" in picture else ""))
             if "error" in got:
                 break
     finally:
@@ -344,6 +402,44 @@ def report(rows, calm, game):
     say("report: " + os.path.join(out_dir, "report.md"))
 
 
+def new_prompts(row):
+    """The three new prompts (new, A, B): their average seconds, and ComfyUI's threads and the PC's busy % over them."""
+    got = [p for p in row.get("pictures", []) if p["label"] in ("new", "A", "B") and p["ms"] >= 0 and "error" not in p]
+    if not got:
+        return None, None, None
+    seconds = sum(p["ms"] for p in got) / 1000.0 / len(got)
+    cpus = [p["cpu"] for p in got if "cpu" in p]
+    if not cpus:
+        return seconds, None, None
+    return seconds, "%.1f (most %.1f)" % (sum(c["threads"] for c in cpus) / len(cpus), max(c["threads_most"] for c in cpus)),         "%d%%" % round(sum(c["pc_pct"] for c in cpus) / len(cpus))
+
+
+def threads_report(rows, calm, game):
+    lines = ["# The faces' text encoder on the CPU: thread counts", "",
+             "%s, calm picture `%s`, %s with `%s --cache-lru %d`, the text encoder on the CPU, %d logical CPUs. Seconds are ComfyUI's own (its history) for one 768 x 960 mood picture; \"new prompts\" is the average of new, A and B, with how many threads ComfyUI kept busy over them (its CPU time, 1.0 a thread) and the whole PC's busy %%." % (
+                 time.strftime("%Y-%m-%d %H:%M"), os.path.basename(calm), SMALL, " ".join(game), CACHE_LRU, psutil.cpu_count()), "",
+             "| threads | PyTorch uses | start | first (loading) | new | same again | A | B | A again | new prompts | ComfyUI's threads busy | PC busy | peak RAM GB | PC's least free GB |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for row in rows:
+        if "error" in row and not row.get("pictures"):
+            lines.append("| %s | %s | %s | - | - | - | - | - | - | - | - | - | %s | %s |" % (row.get("threads", "?"), row.get("torch_threads", "?"), row["error"], row.get("peak_ram_gb", "-"), row.get("least_free_gb", "-")))
+            continue
+        seconds, busy, pc = new_prompts(row)
+        lines.append("| %s | %s | %ss | %s | %s | %s | %s | %s | %s (%s) | %s | %s | %s | %s | %s |" % (
+            row.get("threads", "?"), row.get("torch_threads", "?"), row.get("start_s", "-"), fmt(secs(row, "first")), fmt(secs(row, "new")), fmt(secs(row, "same")),
+            fmt(secs(row, "A")), fmt(secs(row, "B")), fmt(secs(row, "A again")), reused(row, "A again"), fmt(seconds), busy or "-", pc or "-",
+            row.get("peak_ram_gb", "-"), row.get("least_free_gb", "-")))
+    errors = [(r["name"], p["label"], p["error"]) for r in rows for p in r.get("pictures", []) if "error" in p]
+    if errors:
+        lines += ["", "Failed: " + "; ".join("%s %s: %s" % e for e in errors)]
+    lines += ["", "Each count's first picture (same seed, same calm picture) is `<setup>.png`; side by side in `sheet.png`, the calm picture first.", ""]
+    with open(os.path.join(out_dir, "report.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    with open(os.path.join(out_dir, "results.json"), "w", encoding="utf-8") as f:
+        json.dump(rows, f, indent=1)
+    say("report: " + os.path.join(out_dir, "report.md"))
+
+
 def sheet(rows, calm):
     from PIL import Image, ImageDraw
     tiles = [("calm", calm)] + [(r["name"], os.path.join(out_dir, r["name"] + ".png")) for r in rows]
@@ -365,6 +461,7 @@ def main():
     parser.add_argument("--port", type=int, default=8199)
     parser.add_argument("--only", help="setups by name, comma-separated (fp8-small, fp8-full, bf16-small, bf16-full, fp32-small, fp32-full, fp16-full)")
     parser.add_argument("--skip-cache", action="store_true", help="no --cache-lru and --cache-classic runs after the formats")
+    parser.add_argument("--threads", help="instead of the formats: fp8-small with --cache-lru at each thread count, comma-separated (default = none set), e.g. default,4,8,12,16")
     args = parser.parse_args()
     if args.port == 8188:
         sys.exit("not 8188: that's the game's ComfyUI")
@@ -384,6 +481,17 @@ def main():
     base = json.load(open(EDIT_WORKFLOW, encoding="utf-8"))
     game = game_switches()
     say("ComfyUI %s, calm picture %s, the PC's free RAM %.1f GB, into %s" % (folder, calm, psutil.virtual_memory().available / 1073741824.0, out_dir))
+    if args.threads:
+        rows = []
+        for threads in args.threads.split(","):
+            threads = threads.strip()
+            setup = {"name": "fp8-small+lru+t%s" % threads, "file": SMALL, "switches": ["--fp8_e4m3fn-text-enc"],
+                     "extra": ["--cache-lru", str(CACHE_LRU)], "threads": threads}
+            rows.append(run_setup(setup, folder, args.port, calm, base, game))
+            threads_report(rows, calm, game)
+        sheet(rows, calm)
+        say("done")
+        return
     rows_to_run, skip_cache = setups(args.only, args.skip_cache)
     rows = []
     for setup in rows_to_run:
