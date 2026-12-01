@@ -38,6 +38,14 @@ From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 
   - (29 Nov: the session disk `/sessions` 100% full, 82 MB free of 9.8 GB). It's 57 old chats' session folders, which belong to another user in the VM, so Claude can't read or delete them from inside. The VM's main disk (`/tmp`) still had 2.9 GB free, which is why START-HERE's keep-it-in-`/tmp` rule keeps the tests running. The fix is on the PC, between chats: quit Claude, delete the VM's session-data disk file (`sessiondata.vhdx` on Windows, according to other users' GitHub reports, not an official page; some needed a PC restart too), then restart. Your project folders aren't touched. No setting or reset button for it found yet.
 
 
+### Ways of working
+
+How we work on KTBT between the chat (planning, art, checking) and Claude Code (building), which share nothing but this repo.
+
+- **The time from a hook in Claude Code, not typed:** a hook (or the status line) puts the UK time on each reply or each step, so the stamps can't drift the way typed ones did in the chat. Then CLAUDE.md's "`[HH:MM]` from `date`" rule and the Code project's instruction about it go. Try it as a small job in Code: it can set the hook up and test it itself.
+- **GitHub for Claude Code:** so it can see the tests' result on GitHub for each push (`.github/workflows/tests.yml`) and read a failure there itself, rather than the user copying it across. For now it reads only: CLAUDE.md says never commit, push or change anything on GitHub. Later, once the user's used to how Code works, maybe more: opening issues, or pull requests for the user to approve, in place of committing from VS Code. That's a change to CLAUDE.md's rule when it comes.
+
+
 ## Future ideas and improvements
 
 
