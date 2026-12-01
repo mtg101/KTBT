@@ -20,6 +20,10 @@ From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 
   - 7 had someone in their sixties or seventies with "black hair with no grey in it"
   - the AI's part: personality and mood only, no clothes or hair; older people can have grey hair
   - casting photos that don't split into a face: on 1 Dec (Sarang Pocha, 6 nights) 4 of 8 regulars' three photos all scored over 0.30 (0.59 to 1.45) and they kept the library's face for good; see whether it's the contradicting prompts above, or the split (`rules/portrait_split.gd`)
+- **Stage 3b: the faces after closing 4 minutes faster on this PC** (1 Dec; after Stages 2 and 3, as the logging helps debug it and Stage 3 changes the faces' prompts, so measure with those in): the text encoder's on the CPU here (below 13.5 GB free on the GPU, `portrait_maker.gd` `BOTH_ON_CARD_GB`; 10.8 free on this card). Measured 1 Dec: a picture with a new prompt about 9s with it on the card, about 25s on the CPU (20s of it encoding); one with the same prompt 2.5s either way; the GPU's lowest free under 1 GB on the card, 6.8 GB on the CPU; an after-closing shoot of about 20 pictures about 3 minutes (estimated) against 6 to 8. Not known: whether on the card stalls or stutters by itself, as every on-card shoot that day also had the titles' race in it. In order:
+  - a faster CPU encode first: the 8-bit copy is converted layer by layer on the CPU, so the full-size file may encode faster there; one quick test, nothing on the card, and it helps smaller cards too
+  - a setting (auto, CPU, card; auto as now), so the card can be tried without a code change
+  - try the card for 2 or 3 nights with it, watching for stalls and for stutter in Netflix and Chrome; if it's clean, the card when there's room
 - **Stage 4: fewer AI lines thrown away** (baseline: 6.7% rejected, 963 of 14,439; 39 given up on). The checks are working (a rejection costs a retry, about a second), so this is about the prompts; read LLM-TUNING.md's entries first, as some of these already have a prompt rule the model ignores:
   - said too often (214): mostly "you look like you've…" (41), "a long day" (24), "try to eat" (20); the prompt already warns once a phrase is in three lines (LLM-TUNING, "Saying the same thing all night"), so warn sooner, or list the model's known stock openers from the start of the night
   - food that wasn't ordered (148): mostly Soju (31) and Ramyeon (27); some are natural ("we should get soju"), so let a wish through and turn it into an extra order
@@ -112,6 +116,7 @@ From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 
   - we've been tuning for my 12gig 3080ti, but not everyone has that
   - we can say 'min 10 gigs' or something reasonable (this is an AI driven game)
   - but it also has to not stutter things while running in the bg watching netflix on that 10gig card
+  - the faces' text encoder on a smaller card: see Stage 3b (on the CPU below 13.5 GB free, `BOTH_ON_CARD_GB`), and what it costs a slower PC in time and RAM (below)
 - **A store page we never make public?**
   - can we sign up for Steam or itch.io and make a game page, and preview it
   - then never actually publish?
