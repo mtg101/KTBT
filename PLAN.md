@@ -28,12 +28,6 @@ From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 
   - the rain card in midwinter freezing fog gave "a sudden downpour": below freezing, sleet (the weather changing on its own through the night stays in Future ideas: Weather that changes)
 
 
-### Tooling
-
-- **VM disk full keeps costing us time:** still happening 
-  - (29 Nov: the session disk `/sessions` 100% full, 82 MB free of 9.8 GB). It's 57 old chats' session folders, which belong to another user in the VM, so Claude can't read or delete them from inside. The VM's main disk (`/tmp`) still had 2.9 GB free, which is why START-HERE's keep-it-in-`/tmp` rule keeps the tests running. The fix is on the PC, between chats: quit Claude, delete the VM's session-data disk file (`sessiondata.vhdx` on Windows, according to other users' GitHub reports, not an official page; some needed a PC restart too), then restart. Your project folders aren't touched. No setting or reset button for it found yet.
-
-
 ### Ways of working
 
 How we work on KTBT between the chat (planning, art, checking) and Claude Code (building), which share nothing but this repo.
@@ -132,9 +126,9 @@ How we work on KTBT between the chat (planning, art, checking) and Claude Code (
   - Can we include the local AI models as part of the install?
     - Or we have to explain it in docs with fallback modes?
     - Ollama plus model... COmfyUI plus model... I mena.. ti's all opensource?
-  - **Faces on other people's PCs:** players won't change driver settings (NVIDIA's Sysmem Fallback Policy only helps on the user's own PC), so the faces have to fit on the card by themselves, or not be tried
+  - **Faces on other people's PCs:** with the driver's settings as they come (players won't change them, and this PC doesn't either), so the faces have to fit on the card by themselves, or not be tried
     - **the CPU path faster** (for cards that keep the text encoder on the CPU; ideas from Stage 3b, 1 Dec): the moods encoded during the night (ComfyUI already starts early, `launch()`; the regulars and their glasses are known before closing, so their mood prompts could be encoded while the bar's open; first check how to have ComfyUI encode without making a picture, and what it costs the game's CPU at 4 threads), or the moods' prompts the same with or without glasses (`PortraitRules.react_prompt`: the glasses are already in the calm picture being edited; check a sheet that the glasses don't come or go)
-    - **the card's swapping on other PCs:** on this PC the text encoder and image model don't both fit on the 12 GB card, and ComfyUI swaps their weights with RAM without stalling (the 1 Dec trial); auto now picks the card on any card with 10.6 GB free, so check that holds on a PC with the driver's default Sysmem Fallback Policy
+    - **the card's swapping on other PCs:** on this PC the text encoder and image model don't both fit on the 12 GB card, and ComfyUI swaps their weights with RAM without stalling (the 1 Dec trial); auto now picks the card on any card with 10.6 GB free, so check that holds on other cards and PCs
     - ship the small files ready-made: the 8-bit text encoder downloaded or bundled, not made by a .bat on the player's PC (check Qwen3's and Klein 4B's licences allow it: both thought to be Apache 2.0)
     - check the card before starting ComfyUI: too little free even for the image model alone (about 4 GB with room spare, the text encoder going on the CPU below `BOTH_ON_CARD_GB`) and the library faces are used, said in the notes and the night stats
     - smaller cards (8 GB): the text encoder already runs on the CPU there (`portrait_maker.gd` text_encoder_device); check the image model alone makes pictures on one without spilling
