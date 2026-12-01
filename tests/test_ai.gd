@@ -103,7 +103,9 @@ func test_it_gives_up_after_max_attempts() -> void:
 	assert_int(notes.size()).is_equal(4)
 	assert_str(str(notes[0])).contains("AI: turned down other (try 1): \"x\" must be 2")
 	assert_str(str(notes[3])).contains("AI: gave up on other after").contains("and 3 turned down: the AI's reply was rejected 3 times")
-	assert_dict(DebugLog.waiting_on).is_empty()  # (nothing still marked as waited on)
+	# (nothing of the AI's still marked as waited on; only its own: a ComfyUI request an earlier test
+	# left can still be waiting on the PC, 1 Dec)
+	assert_bool(DebugLog.waiting_on.keys().any(func(what: String) -> bool: return what.begins_with("the AI"))).is_false()
 
 
 func test_a_request_can_ask_for_fewer_tries() -> void:
