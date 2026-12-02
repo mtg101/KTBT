@@ -49,13 +49,13 @@ Parked from Next stages on 2 Dec while the user decides what's next. From Claude
 
 ### Ways of working
 
-How we work on KTBT between the chat (planning, art, checking) and Claude Code (building), which share nothing but this repo.
+How we work on KTBT. From 2 Dec the user's trying Claude Code for everything (before, the chat planned, drew and checked and Code built: DEVLOG has how).
 
-- **Working inside VScode?:**
-  - currently I'm using Claude Desktop for both CoWork and Code (and flipping between them)
-  - obvious I could do Claude Code from within VScode...
-  - but what about CoWork/chat?
-  - if everything was in VScode, each project I work on could have it local Claude without me having to find the right project/chat in Desktop Claude each time
+- **Code for everything: does it stick?** Still to see:
+  - mockups without the chat's design canvas: Code writes the HTML page and its picture in `docs/mockups/`; good enough to react to?
+  - checking in from the phone, which the chat could do
+  - if it sticks: START-HERE's chat-only parts (the Linux VM, the tests in two halves, `device_bash`, SendUserMessage, the time tool) come out, and CLAUDE.md's "What's different" shrinks with them
+  - Code inside VS Code (the extension) rather than Claude Desktop, so each project has its own Claude without finding the right project in Desktop
 - **The time from a hook in Claude Code, not typed:**
   - a hook (or the status line) puts the UK time on each reply or each step, so the stamps can't drift the way typed ones did in the chat
   - then CLAUDE.md's "`[HH:MM]` from `date`" rule and the Code project's instruction about it go
