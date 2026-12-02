@@ -116,6 +116,8 @@ const Socials = preload("res://scripts/rules/socials.gd")
 const SocialFeed = preload("res://scripts/ui/social_feed.gd")
 const Viewers = preload("res://scripts/rules/viewers.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
+const SetupChoices = preload("res://scripts/rules/setup_choices.gd")
+const ContentSetting = preload("res://scripts/rules/content_setting.gd")
 
 const HUNGRY_CHANCE := 0.15  # How often a customer is hungry enough to order two main dishes.
 const ROUGH_NIGHT_CHANCE := 0.2  # How often a customer is having a rough enough night to order two drinks.
@@ -255,10 +257,16 @@ var _camera := PdCamera.new()  # the PD's camera: who the show's following tonig
 const CAMERA_RED := PdDesk.CAMERA_RED  # the camera's REC (the shock caption's red)
 # The edit: the PD stepping in to cut last night's episode (see _step_in).
 ## Setting up the show (ui/show_setup.gd): offered while a new bar's being made; the bar waits
-## while the PD's in there; what they chose ({"rung"}), applied once the bar's saved.
+## while the PD's in there; what they chose (rules/setup_choices.gd), applied once the bar's
+## saved. Again at 3am after a finale, for the next season (_open_season_setup).
 var _setup_open := false
 var _setting_up := false
 var _setup := {}
+var _setup_by := "pd"  # who chose it: "pd", or "crew" (the autopilot, in a batch)
+var _setup_reopen := false  # the meeting opens by itself (the owner was just recast: _take_setup)
+var _owner_picks_used := {}  # the owner's picks they were made with (a change after: _recast_owner)
+var _age_badge: Label  # the content setting's age rating, in the stage's top right (ContentSetting.badge)
+var _season_setup_button: Button  # on the summary after a finale: set up the next season
 var _setup_screen: Control  # (while it's open: the casting photos are shown on it as they come)
 ## Faces of their own (ai/portrait_maker.gd): a new bar's owner's casting photos, taken in the gap
 ## before the first night when the GPU's free. The bar waits for them as for the setup.
@@ -582,6 +590,7 @@ func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)  # (closing the window asks first while the bar's open: _ask_before_quitting)
 	if Game.autoplay != null:  # (a batch playing itself: the PD's desk is played too)
 		_autopilot = Autopilot.new("%s nights %d" % [Game.bar.get("id", "new"), int(Game.bar.get("nights", 0))])
+	ContentSetting.level = ContentSetting.of_show(Game.bar.get("show", {}))  # (a new bar's: Standard, until the meeting says)
 	_people_view = PeopleView.new(_scenery_dice, _night)  # (the same dice as the rest of the scenery)
 	_tent_cat = Cat.new(_scenery_dice, STAGE_SIZE.x)
 	_scenery = Scenery.new(_scenery_dice, STAGE_SIZE.x)
@@ -813,14 +822,20 @@ func _invent_owner() -> void:
 	_owner_working = true
 	_step_from = Time.get_ticks_msec() / 1000.0  # (a try again carries on the owner's step)
 	_start_comfy_early()  # (its start-up overlaps the AI inventing the owner and making the bar; once, a try again aside)
+	_take_setup()
 	_offer_setup()
 	_narrate("Somewhere under a Seoul overpass, someone is unrolling a tarp...")
 	_typing_label.text = "The casting team are finding the tent's owner..."
-	var gender: String = ["woman", "man"].pick_random()
-	# The game decides their age range and how they look; the AI invents who they are.
-	var look := Looks.pick_look(gender, Looks.pick_age_range(randf(), true), "", true)
-	var result: Dictionary = await _ai.ask_json(Prompts.owner_messages(gender, look), _validate_owner.bind(gender, str(look["age_range"])), {"temperature": 0.9},
-		{"purpose": "owner", "gender": gender, "look": look})
+	var rolled_gender: String = ["woman", "man"].pick_random()
+	var rolled_age := Looks.pick_age_range(randf(), true)
+	# The game decides their age range and how they look (the PD's picks first); the AI invents who they are.
+	var picks: Dictionary = SetupChoices.tidy(_setup)["owner"]
+	_owner_picks_used = picks.duplicate()
+	var kind := SetupChoices.owner_kind(picks, rolled_gender, rolled_age)
+	var gender := str(kind["gender"])
+	var look := Looks.pick_look(gender, str(kind["age_range"]), "", true)
+	var result: Dictionary = await _ai.ask_json(Prompts.owner_messages(gender, look, SetupChoices.owner_type_prompt(picks)), _validate_owner.bind(gender, str(look["age_range"])), {"temperature": 0.9},
+		{"purpose": "owner", "gender": gender, "look": look, "type": str(picks.get("type", ""))})
 	_typing_label.text = ""
 	if _stopped:  # (the bar closed while it was waiting)
 		return
@@ -835,6 +850,8 @@ func _invent_owner() -> void:
 	_owner["gender"] = gender
 	_owner["title"] = Prompts.OWNER_ADDRESS[gender]["title"]
 	_owner["look"] = look
+	if str(picks.get("type", "")) != "":
+		_owner["kind"] = str(picks["type"])  # (the PD's casting: SetupChoices.owner_fits)
 	People.fill_owner_life(_owner, randf())  # (anything the AI left out)
 	_people_view.dress(_owner_node, look)
 	_people_view.ready_gestures(_owner_node)
@@ -918,6 +935,7 @@ func _choose_look() -> void:
 		return
 	if look.is_empty():
 		look = BarLook.default_bar_look()
+	look = SetupChoices.with_look(look, SetupChoices.tidy(_setup)["look"])  # (the PD's picks over the AI's, if they've chosen yet)
 	Game.bar["look"] = {"hangul": look["hangul"], "tarp": look["tarp"], "sign": look["sign"], "shape": look.get("shape", "classic"), "touches": look["touches"]}
 	Game.save()
 	if _loading != null and _loading.visible:  # the placeholder tent becomes the bar's, as the tarp goes up
@@ -1423,6 +1441,13 @@ func _start_night() -> void:
 	if not Game.bar.has("show"):
 		Game.bar["show"] = ShowSeasons.fresh()
 	_show_place = ShowSeasons.tonight(Game.bar["show"])
+	ContentSetting.level = ContentSetting.of_show(Game.bar["show"])
+	_update_age_badge()
+	if _options != null:
+		_options.show_content()  # (the menu's The show: the content setting, any time)
+		_options.content_changed = func(_level): _update_age_badge()
+		if _options.content != null:
+			_options.content.selected = ContentSetting.ORDER.find(ContentSetting.level)
 	_remember_channels()
 	_season_ended = {}
 	_pick_weather()
@@ -1786,6 +1811,7 @@ func _end_night() -> void:
 	_update_clock_label()
 	_season_page.visible = false
 	_season_button.visible = false
+	_season_setup_button.visible = false
 	_summary.visible = true
 	_ambience.cue("bumper", 1.0, 0.0, "into the 3am screens")  # (the show's theme, its bumper)
 	_end_card()  # (over the whole window, while the owner starts writing: the page is under it)
@@ -1826,6 +1852,8 @@ func _end_season() -> void:
 	_season_ended["nights"] = this_season.duplicate()
 	_season_ended["ratings"] = the_show.get("ratings", []).duplicate()
 	ShowSeasons.end_season(the_show, judged)
+	if _autopilot != null:  # (a batch: the crew set the next season up)
+		_apply_season_setup(SetupChoices.tidy(_autopilot.season_choices()), "crew")
 	_stats.story["show"]["verdict"] = ShowSeasons.log_text(judged)
 	_stats.story["show"]["verdict_words"] = str(judged["words"])
 	DebugLog.say("Season", "%s" % ShowSeasons.log_text(judged))
@@ -1839,6 +1867,8 @@ func _show_season_page() -> void:
 	_season_page.show_season(rows, _season_ended, str(Game.bar.get("name", "")))
 	_season_button.text = "Diary"
 	_season_button.visible = true
+	_season_setup_button.text = "📋  Set up season %d" % int(Game.bar["show"].get("season", 2))
+	_season_setup_button.visible = Game.autoplay == null  # (the crew set theirs at the finale: _end_season)
 	_diary_page.visible = false
 	_season_page.visible = true
 	var outcome := str(_season_ended.get("outcome", "stay"))  # (up a rung: a fanfare climbing; down: the sad trombone)
@@ -1851,6 +1881,51 @@ func _show_season_page() -> void:
 	_stats.story["show"]["looked_back"] = rows.size()
 	_show("[i][color=#%s]Season %d, looked back on: %s. %s %s[/color][/i]\n\n" % [MUTED.to_html(false), int(_season_ended["season"]), _esc(" · ".join(said)),
 		_esc(str(_season_ended["stamp"])), _esc(str(_season_ended["words"]))])
+
+
+## The bar's setup as it stands (SetupChoices), for the meeting at a new season: what's
+## fixed for the bar (the rung the verdict chose, who films it, the owner, the look) shown locked.
+func _setup_now() -> Dictionary:
+	var the_show: Dictionary = Game.bar.get("show", {})
+	var look: Dictionary = Game.bar.get("look", {})
+	var owner_now: Dictionary = Game.bar.get("owner", _owner)
+	return SetupChoices.tidy({"rung": ShowSeasons.rung_of(the_show), "relation": str(the_show.get("pd", {}).get("relation", "")),
+		"episodes": ShowSeasons.episodes(the_show), "content": ContentSetting.of_show(the_show),
+		"owner": {"gender": str(owner_now.get("gender", "")), "age": str(owner_now.get("look", {}).get("age_range", "")), "type": str(owner_now.get("kind", ""))},
+		"look": {"sign": str(look.get("sign", "")), "shape": str(look.get("shape", "")), "tarp": str(look.get("tarp", "")),
+			"touch": str(look.get("touches", [""])[0]) if not look.get("touches", []).is_empty() else ""}})
+
+
+## 3am after a finale: the production meeting for the next season (the summary's 📋 button): its
+## length and the content setting; the rest's the bar's, shown locked.
+func _open_season_setup() -> void:
+	if _setting_up or Game.bar.is_empty():
+		return
+	_setting_up = true
+	var screen := ShowSetup.new()
+	add_child(screen)
+	screen.open(_setup_now(), int(Game.bar["show"].get("season", 2)))
+	screen.show_names(str(Game.bar.get("name", "")), str(_owner.get("name", "")))
+	var chosen: Dictionary = await screen.finished
+	_setting_up = false
+	if _closed():
+		return
+	_apply_season_setup(SetupChoices.tidy(chosen), "pd")
+
+
+## A new season's setup, onto the show: its length and the content setting (from the next
+## night). Noted, in the transcript, and in the next night's stats.
+func _apply_season_setup(chosen: Dictionary, by: String) -> void:
+	var the_show: Dictionary = Game.bar["show"]
+	the_show["episodes"] = int(chosen["episodes"])
+	the_show["content"] = str(chosen["content"])
+	ContentSetting.level = str(chosen["content"])
+	_update_age_badge()
+	Game.save()
+	var words := "%d-night season, %s" % [int(chosen["episodes"]), ContentSetting.name_of(str(chosen["content"]))]
+	_before_night["season_setup"] = {"by": by, "words": words}
+	_show("[i][color=#%s]📋 The %s set up season %d: %s.[/color][/i]\n\n" % [CAMERA_RED.to_html(false), "crew" if by == "crew" else "PD", int(the_show.get("season", 2)), words])
+	DebugLog.say("Setup", "season %d, by the %s: %s" % [int(the_show.get("season", 2)), by, words])
 
 
 ## The summary's season button (after a finale): the season page or the diary, and back.
@@ -2574,7 +2649,9 @@ func _cast_relative() -> void:
 	var the_show: Dictionary = Game.bar["show"]
 	if not the_show.get("pd", {}).is_empty():
 		return
-	var relation := Channels.relation(fposmod(float(hash(str(Game.bar.get("id", "")))) / 997.0, 1.0))
+	var relation := str(SetupChoices.tidy(_setup)["relation"])  # (the PD's pick in the production meeting)
+	if relation == "":
+		relation = Channels.relation(fposmod(float(hash(str(Game.bar.get("id", "")))) / 997.0, 1.0))
 	var by := "game"
 	var reply: Dictionary = {}
 	if Hooks.channels:
@@ -2651,45 +2728,102 @@ func _on_air_text() -> String:
 	return "%s (%s)" % [where, Channels.full_name(channel).replace(" (", ", ").trim_suffix(")")]
 
 
-## A new bar: the PD can set the show up (where it starts on the ladder, for now) while the bar's
+## A new bar's setup before its owner's invented (their kind's in it): the one the PD chose before
+## recasting the owner (Game.pending_setup: the meeting opens again by itself), or in a batch
+## the crew's (the autopilot's picks). The content setting's in force from now (the owner's AI calls).
+func _take_setup() -> void:
+	if not Game.pending_setup.is_empty():
+		_setup = SetupChoices.tidy(Game.pending_setup)
+		Game.pending_setup = {}
+		_setup_reopen = true
+		_setup_by = "pd"
+	elif _setup.is_empty() and _autopilot != null:
+		_setup = SetupChoices.tidy(_autopilot.setup_choices())
+		_setup_by = "crew"
+		var changed := SetupChoices.changes_text(_setup)
+		_before_night["setup"] = {"rung": str(_setup["rung"]), "by": "crew", "changes": changed}
+		_show("[i][color=#%s]📋 The crew set up the show%s.[/color][/i]\n\n" % [CAMERA_RED.to_html(false), (": " + changed) if changed != "" else ", as the game had it"])
+		DebugLog.say("Setup", "by the crew: %s" % (changed if changed != "" else "the game's picks"))
+	if not _setup.is_empty():
+		ContentSetting.level = str(_setup["content"])
+
+
+## A new bar: the PD can set the show up (where it starts on the ladder, who's filming, the
+## season's length, the content setting, the owner's kind and the bar's look) while the bar's
 ## being made, from the loading screen's button or Enter. Never waits on them: not stepping in,
-## the game's defaults (the phone stream).
+## the game's defaults (SetupChoices.defaults). Opens by itself when the owner was just recast.
 func _offer_setup() -> void:
 	_setup_open = true
 	if _loading != null and _loading.visible:
 		var button: Button = _loading.show_step_in("📋  The PD sets up the show…  (Enter)", "LoadingSetUp")
 		button.pressed.connect(_open_setup)
+	if _setup_reopen:
+		_setup_reopen = false
+		_open_setup.call_deferred()
 
 
-## The setup screen, over everything; the bar waits for it (see _invent_owner).
+## The setup screen, over everything; the bar waits for it (see _invent_owner). A change to the
+## owner's kind once they've been invented (or while they're being) recasts them: the tent goes
+## up again, the meeting reopened (_recast_owner).
 func _open_setup() -> void:
 	if not _setup_open or _setting_up:
 		return
 	_setting_up = true
 	var screen := ShowSetup.new()
 	add_child(screen)
-	screen.open(_setup if not _setup.is_empty() else {"rung": Ladder.FIRST})
+	screen.open(_setup if not _setup.is_empty() else SetupChoices.defaults())
 	_setup_screen = screen
 	screen.face_picked.connect(_pd_picks_owner_face)
 	screen.reshoot_wanted.connect(_reshoot_owner_face)
 	_tell_setup_casting()
-	_setup = await screen.finished
+	_setup = SetupChoices.tidy(await screen.finished)
 	_setup_screen = null
-	_setting_up = false
 	if _closed():
+		_setting_up = false
 		return
-	_before_night["setup"] = {"rung": str(_setup["rung"]), "by": "pd"}
-	_show("[i][color=#%s]📋 The PD sets up the show: it starts on %s.[/color][/i]\n\n" % [CAMERA_RED.to_html(false), Ladder.rung(str(_setup["rung"]))["name"]])
+	_setup_by = "pd"
+	ContentSetting.level = str(_setup["content"])
+	_update_age_badge()
+	if _setup["owner"] != _owner_picks_used and not SetupChoices.owner_fits(_owner, _setup["owner"]):
+		_recast_owner()
+		return
+	_setting_up = false
+	var changed := SetupChoices.changes_text(_setup)
+	_before_night["setup"] = {"rung": str(_setup["rung"]), "by": "pd", "changes": changed}
+	_show("[i][color=#%s]📋 The PD sets up the show: it starts on %s%s.[/color][/i]\n\n" % [CAMERA_RED.to_html(false), Ladder.rung(str(_setup["rung"]))["name"],
+		("; " + changed) if changed != "" else ""])
 	_apply_setup()
 
 
-## What the PD chose, onto the bar once it's saved (before its first night only).
+## The PD changed the owner's kind after they were made (or while): this half-made bar goes, and
+## the tent goes up again with the PD's choices, the meeting reopened (Game.remake_bar).
+func _recast_owner() -> void:
+	DebugLog.say("Setup", "the PD recast the owner (%s): the tent goes up again" % SetupChoices.owner_words(_setup["owner"]))
+	_stopped = true
+	Game.remake_bar(_setup)
+
+
+## What the PD (or the crew) chose, onto the bar once it's saved (before its first night only):
+## the rung, the season's length, the content setting, and the bar's look over the AI's (if it's
+## chosen already: otherwise _choose_look lays it on). The niece or nephew's taken when they're
+## cast (_cast_relative), the owner's kind when they're invented.
 func _apply_setup() -> void:
 	if _setup.is_empty() or not Game.bar.has("show") or int(Game.bar.get("nights", 0)) > 0:
 		return
-	Game.bar["show"]["rung"] = str(_setup["rung"])
+	var the_show: Dictionary = Game.bar["show"]
+	the_show["rung"] = str(_setup["rung"])
+	the_show["episodes"] = int(_setup["episodes"])
+	the_show["content"] = str(_setup["content"])
+	ContentSetting.level = str(_setup["content"])
+	if Game.bar.has("look") and SetupChoices.look_picked(_setup["look"]):
+		Game.bar["look"] = SetupChoices.with_look(Game.bar["look"], _setup["look"])
+		_show_look()
+		if _loading != null and _loading.visible:
+			_loading.show_bar(Game.bar)
 	Game.save()
-	DebugLog.say("Setup", "the show starts on %s" % Ladder.rung(str(_setup["rung"]))["name"])
+	_update_age_badge()
+	DebugLog.say("Setup", "the show starts on %s, %d-night seasons, %s%s" % [Ladder.rung(str(_setup["rung"]))["name"], int(_setup["episodes"]),
+		ContentSetting.name_of(str(_setup["content"])), ("; " + SetupChoices.changes_text(_setup)) if SetupChoices.changes_text(_setup) != "" else ""])
 
 
 ## The PD can step in and cut last night's episode, from now until the first customer
@@ -3042,6 +3176,7 @@ func _on_next_night_pressed() -> void:
 	_recast_button.visible = false
 	_season_page.visible = false
 	_season_button.visible = false
+	_season_setup_button.visible = false
 	_story.forget_before()  # (the end of last night, the diary: not tonight's)
 	_getting_ready = true
 	if Hooks.bar_menus and not Game.bar.get("menu", []).is_empty():
@@ -7739,6 +7874,17 @@ func _build_ui() -> void:
 	add_child(_stage)
 	_street = Street.new(_night, _people_view, _stage)  # (people walk along in front of the tent)
 	_build_stage(_stage)
+	# The content setting's age rating, in the stage's top right, as Korean TV shows it.
+	_age_badge = Ktv.label("", 18, Ktv.INK)
+	_age_badge.name = "AgeBadge"
+	_age_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_age_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_age_badge.size = Vector2(66, 30)
+	_age_badge.position = Vector2(STAGE_SIZE.x - 66 - 24, 16)
+	_age_badge.z_index = 6
+	_age_badge.mouse_filter = Control.MOUSE_FILTER_STOP
+	_stage.add_child(_age_badge)
+	_update_age_badge()
 
 	# Bottom left: what's being said, and in tabs beside it who's here now, the show, the diary and
 	# tonight's debug stats (bar/stats_panel.gd).
@@ -7882,6 +8028,13 @@ func _build_ui() -> void:
 	_season_button.visible = false
 	_season_button.pressed.connect(_on_season_toggled)
 	summary_buttons.add_child(_season_button)
+	_season_setup_button = Button.new()
+	_season_setup_button.name = "SeasonSetupButton"
+	_season_setup_button.custom_minimum_size = Vector2(220, 48)
+	_season_setup_button.tooltip_text = Text.tip("The production meeting for the next season: its length and the content setting (the rest belong to the bar).")
+	_season_setup_button.visible = false
+	_season_setup_button.pressed.connect(_open_season_setup)
+	summary_buttons.add_child(_season_setup_button)
 	_recast_button = Button.new()
 	_recast_button.name = "RecastButton"
 	_recast_button.text = "📷  Recast a face"
@@ -7898,6 +8051,22 @@ func _build_ui() -> void:
 	_summary_leave.custom_minimum_size = Vector2(200, 48)
 	_summary_leave.pressed.connect(_on_leave_pressed)
 	summary_buttons.add_child(_summary_leave)
+
+
+## The age badge as the content setting is now (ContentSetting.level): its number and colour
+## (Korean TV's: green 12, yellow 15, red 19), and its hover.
+func _update_age_badge() -> void:
+	if _age_badge == null:
+		return
+	var level := ContentSetting.level
+	_age_badge.text = ContentSetting.badge(level)
+	var style := StyleBoxFlat.new()
+	style.bg_color = {"family": Ktv.MINT, "standard": Ktv.YELLOW, "late_night": CAMERA_RED}.get(level, Ktv.YELLOW)
+	style.set_corner_radius_all(15)
+	style.border_color = Ktv.INK
+	style.set_border_width_all(2)
+	_age_badge.add_theme_stylebox_override("normal", style)
+	_age_badge.tooltip_text = Text.tip(ContentSetting.hover(level))
 
 
 func _badge(colour: Color) -> StyleBoxTexture:

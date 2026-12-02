@@ -246,6 +246,11 @@ func test_the_pd_sets_up_a_new_show_and_the_bar_waits_for_them() -> void:
 	assert_str((setup.find_child("About_video", true, false) as Label).text).is_equal(Ladder.describe("video"))
 	assert_str((setup.find_child("Rung_network", true, false) as CheckBox).text).starts_with("Network TV")
 	await _click(runner, setup.find_child("Rung_video", true, false))
+	await _click(runner, setup.find_child("Pick_episodes_4", true, false))  # more of the show's setup (rules/setup_choices.gd)
+	await _click(runner, setup.find_child("Pick_content_late_night", true, false))
+	await _click(runner, setup.find_child("Pick_relation_nephew", true, false))
+	setup.pick_menu("sign", "neon")
+	setup.pick_menu("touch", "lanterns")
 	for k in 10:  # the bar waits for the PD: nothing opens while they're in here
 		await get_tree().process_frame
 	assert_bool(scene._night_open).is_false()
@@ -253,10 +258,53 @@ func test_the_pd_sets_up_a_new_show_and_the_bar_waits_for_them() -> void:
 	assert_bool(await _wait_until(func(): return scene._night_open)).override_failure_message("the bar never opened").is_true()
 	assert_str(ShowSeasons.rung_of(Game.bar["show"])).is_equal("video")
 	assert_str(str(SaveStore.load_bar(str(Game.bar["id"]))["show"]["rung"])).is_equal("video")  # (saved)
-	assert_str((runner.find_child("Transcript") as RichTextLabel).get_parsed_text()).contains("The PD sets up the show: it starts on an online video channel.")
-	assert_str(scene._stats.panel_text(0, 0)).contains("Setup: the show starts on video (the PD's)")
+	assert_str((runner.find_child("Transcript") as RichTextLabel).get_parsed_text()).contains("The PD sets up the show: it starts on an online video channel; a 4-night season; Late night (19+); the nephew filming; the bar: neon sign, lanterns.")
+	assert_str(scene._stats.panel_text(0, 0)).contains("Setup: the show starts on video (the PD's) · a 4-night season")
+	assert_int(int(Game.bar["show"]["episodes"])).is_equal(4)
+	assert_str(str(Game.bar["show"]["content"])).is_equal("late_night")
+	assert_str(str(Game.bar["show"]["pd"]["relation"])).is_equal("nephew")
+	assert_str(str(Game.bar["look"]["sign"])).is_equal("neon")
+	assert_array(Game.bar["look"]["touches"]).is_equal(["lanterns"])
+	assert_str(str(scene._show_place["of"])).is_equal("4")
+	assert_str((runner.find_child("AgeBadge", true, false) as Label).text).is_equal("19세+")  # (the content setting's age rating, in the corner)
 	var beside := (runner.find_child("RatingsLabel") as Label).text  # the Korean, and the English beside it
 	assert_str(beside).starts_with("구독자 subscribers ").not_contains("+").ends_with("·  online video channel")  # (the channel's total subscribers)
+
+
+## A change to the owner's kind once they're made recasts them: the half-made bar goes, and the
+## tent goes up again with the PD's choices (Game.pending_setup), the meeting open by itself, and
+## the owner made as picked.
+func test_changing_the_owner_recasts_them() -> void:
+	var runner := scene_runner(VISIT)
+	var scene = runner.scene()
+	assert_bool(await _wait_until(func(): return not scene._owner.is_empty() and Game.bar.has("id"))).override_failure_message("no owner").is_true()
+	var first_id := str(Game.bar["id"])
+	var other := "man" if str(scene._owner["gender"]) == "woman" else "woman"
+	scene._open_setup()
+	var setup = runner.find_child("ShowSetup", true, false)
+	setup.pick_menu("gender", other)
+	setup.pick_menu("type", "gruff")
+	setup.pick_choice("episodes", 12)
+	assert_str((setup.find_child("SetupDone", true, false) as Button).text).is_equal("Recast the owner  (Enter)")
+	await _click(runner, setup.find_child("SetupDone", true, false))
+	assert_str(Game.requested_scene).is_equal(VISIT)  # (the tent goes up again)
+	assert_bool(SaveStore.load_bar(first_id).is_empty()).override_failure_message("the half-made bar's save is still there").is_true()
+	assert_dict(Game.pending_setup["owner"]).is_equal({"gender": other, "age": "", "type": "gruff"})
+	runner = null
+	var again := scene_runner(VISIT)
+	var remade = again.scene()
+	assert_bool(await _wait_until(func(): return again.find_child("ShowSetup", true, false) != null)).override_failure_message("the meeting didn't reopen").is_true()
+	assert_dict(Game.pending_setup).is_empty()
+	assert_bool(await _wait_until(func(): return not remade._owner.is_empty())).is_true()
+	assert_str(str(remade._owner["gender"])).is_equal(other)
+	assert_str(str(remade._owner["kind"])).is_equal("gruff")
+	var reopened = again.find_child("ShowSetup", true, false)
+	assert_str((reopened.find_child("SetupDone", true, false) as Button).text).is_equal("Start the show  (Enter)")  # (as picked: no recast this time)
+	assert_bool((reopened.find_child("Pick_episodes_12", true, false) as CheckBox).button_pressed).is_true()  # (the rest kept)
+	await _click(again, reopened.find_child("SetupDone", true, false))
+	assert_bool(await _wait_until(func(): return remade._night_open)).override_failure_message("the bar never opened").is_true()
+	assert_int(int(Game.bar["show"]["episodes"])).is_equal(12)
+	assert_str(str(Game.bar["owner"]["kind"])).is_equal("gruff")
 
 
 # --- Faces of their own (ai/portrait_maker.gd: here from the test's pictures, not ComfyUI) -----------

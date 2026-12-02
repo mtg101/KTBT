@@ -12,6 +12,7 @@ extends RefCounted
 const Names = preload("res://scripts/rules/names.gd")
 const Talk = preload("res://scripts/rules/talk.gd")
 const Text = preload("res://scripts/rules/text.gd")
+const ContentSetting = preload("res://scripts/rules/content_setting.gd")
 
 ## The opening hand, as the night opens: two events, a write-in and, always, a word from our
 ## sponsor (the PPL card).
@@ -464,19 +465,23 @@ static func check_written(card: String, typed: String) -> Dictionary:
 		return {"text": text, "problem": "Write a few words first."}
 	if text.length() > most:
 		return {"text": text, "problem": "Too long: %d characters at most." % most}
-	if Text.find_phrase(text, HARD_LIMITS) != "":
+	if Text.find_phrase(text, hard_limits()) != "":
 		return {"text": text, "problem": "That's not something the show can put on air."}
 	if Talk.crosses_line(text) != "":
 		return {"text": text, "problem": "Teasing's fine, but not about looks, bodies or anything crude."}
 	return {"text": text, "problem": ""}
 
 
-## Hard limits on what the PD can write, until the content setting (see PLAN.md, "Content
-## boundaries"), which is the proper answer before anyone else plays: nothing sexual, and
-## nothing about self-harm or suicide (the night isn't set up to treat those with the care
-## they need).
+## Hard limits on what the PD can write: nothing sexual, and nothing about self-harm or suicide
+## (the night isn't set up to treat those with the care they need). The content setting's Late
+## night lets frank talk of sex through (hard_limits); self-harm stays out at every level.
 const HARD_LIMITS := ["sex", "sexual", "naked", "nude", "porn", "orgasm", "rape", "suicide", "suicidal", "kill myself", "kill yourself",
 	"kill themselves", "self-harm", "self harm", "cut myself"]
+
+## The hard limits at the content setting's level (ContentSetting.allowed).
+static func hard_limits() -> Array:
+	return ContentSetting.allowed(HARD_LIMITS)
+
 
 ## Words too common to show a written card was taken up.
 const COMMON_WORDS := ["the", "and", "about", "their", "they", "them", "that", "this", "with", "your", "what", "when", "where", "which",

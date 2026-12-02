@@ -7,7 +7,9 @@ extends RefCounted
 ## one unlucky season doesn't decide it), never below the phone stream. Kept with the bar as
 ## "show": {"season", "rung" (where the show is on the ladder), "subscribers" (the online video
 ## channel's total, kept if the show moves on and comes back), "aired" (episodes this season
-## so far), "nights" and "ratings" (this season's), "seasons" (the verdicts of the ones before)}.
+## so far), "nights" and "ratings" (this season's), "seasons" (the verdicts of the ones before),
+## "episodes" (a season's length, chosen in the production meeting: EPISODES when it isn't),
+## "content" (the content setting: rules/content_setting.gd)}.
 ## (Part of the game's rules: pure functions and the tables they use. See ARCHITECTURE.md.)
 
 const Ratings = preload("res://scripts/rules/ratings.gd")
@@ -45,10 +47,18 @@ static func rung_of(show: Dictionary) -> String:
 	return str(show.get("rung", Ladder.OLDER))
 
 
+## A season's length, in episodes: as the production meeting chose (one of the meeting's
+## lengths: 4, 8, 12 or 16), or EPISODES (an older bar's, or one never chosen).
+static func episodes(show: Dictionary) -> int:
+	var nights := int(show.get("episodes", EPISODES))
+	return nights if nights in [4, 8, 12, 16] else EPISODES
+
+
 ## Tonight's episode: {"season", "episode" (of this season, from 1), "of", "finale"}.
 static func tonight(show: Dictionary) -> Dictionary:
 	var episode := int(show.get("aired", 0)) + 1
-	return {"season": int(show.get("season", 1)), "episode": episode, "of": EPISODES, "finale": episode >= EPISODES}
+	var of_them := episodes(show)
+	return {"season": int(show.get("season", 1)), "episode": episode, "of": of_them, "finale": episode >= of_them}
 
 
 ## A night's been rated: it's aired. Returns whether that was the season's finale.
@@ -60,7 +70,7 @@ static func record(show: Dictionary, night: int, rating: float) -> bool:
 	var ratings: Array = show.get("ratings", [])
 	ratings.append(snappedf(rating, 0.1))
 	show["ratings"] = ratings
-	return int(show["aired"]) >= EPISODES
+	return int(show["aired"]) >= episodes(show)
 
 
 ## A new season's first night, in plain words: the show moved up or down a rung ("Your show's

@@ -6,18 +6,24 @@ extends Control
 ## (rules/ladder.gd: a new bar's starts on the phone stream; starting higher skips the climb,
 ## mostly for trying the rungs out); the owner's casting photos below (faces of their own:
 ## visit.gd _cast_owner_face shows them here as they come, show_casting; the game's pick framed in
-## the camera's red, the PD can choose another or have three more taken); space beside them for
-## more of the show's setup (later stages: left empty); and the call sheet on the right, the show
-## at a glance as it'll start (only what's there to choose or know so far).
+## the camera's red, the PD can choose another or have three more taken); beside them more of the
+## show's setup (rules/setup_choices.gd): behind the camera (the niece or nephew), the season's
+## length, the content setting (rules/content_setting.gd), and the owner's kind and the bar's
+## look, each the game's own pick to start with; and the call sheet on the right, the show at a
+## glance as it'll start, each choice's row changing with it.
 ## Nothing's running while it's open, and the bar waits for it. "Start the show" (Enter) closes
 ## it with what's picked (Esc is the game's menu, on every screen).
+## Opened again at 3am after a finale for the next season (open's season): then only the season's
+## length and the content setting can change; the rest belong to the bar, shown locked.
 
 const Ladder = preload("res://scripts/rules/ladder.gd")
 const Text = preload("res://scripts/rules/text.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
+const SetupChoices = preload("res://scripts/rules/setup_choices.gd")
+const ContentSetting = preload("res://scripts/rules/content_setting.gd")
 
-## What's chosen: {"rung"}.
+## What's chosen: the setup (SetupChoices: {"rung", "relation", "episodes", "content", "owner", "look"}).
 signal finished(choices: Dictionary)
 ## The PD picks the owner's face: this round's casting photo k.
 signal face_picked(k: int)
@@ -30,6 +36,8 @@ const HEADING_HANGUL := "방송 준비"
 const LADDER_RECT := Rect2(40, 110, 1350, 300)
 const CASTING_RECT := Rect2(40, 432, 620, 526)
 const SHEET_RECT := Rect2(1420, 110, 460, 848)
+const MORE_RECT := Rect2(680, 432, 710, 526)  # beside the casting photos: more of the show's setup
+const SMALL_HEIGHT := 210.0  # the top row's three panels (behind the camera, the season, the content setting)
 const RUNG_WIDTH := 410.0
 
 var _rung_picks: Array = []  # CheckBoxes, one a rung, lowest first
@@ -39,7 +47,12 @@ var _casting_note: Label
 var _casting_row: HBoxContainer
 var _reshoot: Button
 var _regulars_note: Label
-var _sheet: Dictionary = {}  # the call sheet's values: "bar", "owner", "starts", "season", "casting", "regulars" -> Label
+var _sheet: Dictionary = {}  # the call sheet's values: "bar", "owner", "starts", "season", "camera", "content", "kind", "look", "casting", "regulars" -> Label
+var _season := 0  # 0: a new bar's meeting; otherwise the season it's setting up (the rest locked)
+var _start_with := {}  # the setup it opened with (SetupChoices.tidy)
+var _picks := {}  # each choice's radio buttons: "relation", "episodes", "content" -> [[value, CheckBox]...]
+var _menus := {}  # the owner's and the bar's look's: "gender", "age", "type", "sign", "shape", "tarp", "touch" -> [OptionButton, [values]]
+var _start: Button
 const PHOTO_SCALE := 2  # the casting photos: the portrait's pixels two to one, never smoothed
 
 
@@ -50,16 +63,21 @@ func _init() -> void:
 	z_index = 40
 
 
-## Opens it with what's chosen so far (the game's defaults to start with).
-func open(start_with: Dictionary = {}) -> void:
+## Opens it with what's chosen so far (the game's defaults to start with: SetupChoices.defaults).
+## season: 0 for a new bar's; the next season's number at 3am after a finale (only its length and
+## the content setting can change then).
+func open(start_with: Dictionary = {}, season: int = 0) -> void:
+	_season = season
+	_start_with = SetupChoices.tidy(start_with)
 	var dim := ColorRect.new()
 	dim.color = Color(Ktv.BACKGROUND, 0.98)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	_add_heading()
-	_add_ladder(str(start_with.get("rung", Ladder.FIRST)))
+	_add_ladder(str(_start_with["rung"]))
 	_add_casting()
+	_add_more()
 	_add_call_sheet()
 	_add_bottom()
 	_refresh()
@@ -78,12 +96,12 @@ func _add_heading() -> void:
 	heading.mouse_filter = Control.MOUSE_FILTER_STOP
 	heading.tooltip_text = Text.tip(Glossary.hangul_tip(HEADING_HANGUL))
 	row.add_child(heading)
-	var tag := Ktv.label("BEFORE EP 1", 20, Ktv.INK)
+	var tag := Ktv.label("BEFORE EP 1" if _season == 0 else "BEFORE S%d · EP 1" % _season, 20, Ktv.INK)
 	tag.name = "SetupTag"
 	tag.add_theme_stylebox_override("normal", _tag_style(Ktv.PINK))
 	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(tag)
-	var status := Ktv.label("●  THE PRODUCTION MEETING · THE TENT'S GOING UP", 17, RED)
+	var status := Ktv.label("●  THE PRODUCTION MEETING · THE TENT'S GOING UP" if _season == 0 else "●  THE PRODUCTION MEETING · BETWEEN SEASONS", 17, RED)
 	status.position = Vector2(1280, 50)
 	status.size = Vector2(600, 30)
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -99,7 +117,8 @@ func _add_ladder(chosen: String) -> void:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(top)
 	top.add_child(_heading("WHERE THE SHOW STARTS"))
-	var about := Ktv.label("A new show starts on the phone and climbs season by season. Starting higher skips the climb.", 16, Ktv.MUTED)
+	var about := Ktv.label("A new show starts on the phone and climbs season by season. Starting higher skips the climb." if _season == 0 else
+		"Where the show is now: the channel's verdict on the last season decided it.", 16, Ktv.MUTED)
 	about.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(about)
 	var rungs := HBoxContainer.new()
@@ -124,7 +143,7 @@ func _rung_panel(rung: Dictionary, chosen: String) -> PanelContainer:
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP  # (a click anywhere on it picks it)
 	panel.gui_input.connect(func(event: InputEvent):
 		var click := event as InputEventMouseButton
-		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and _season == 0:
 			pick_rung(id))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
@@ -143,6 +162,7 @@ func _rung_panel(rung: Dictionary, chosen: String) -> PanelContainer:
 	pick.tooltip_text = Text.tip("%s: %s\n%s" % [rung["word"], Glossary.hangul_tip(str(rung["word"])), rung["about"]])
 	pick.button_pressed = id == chosen
 	pick.toggled.connect(func(_on): _refresh())
+	pick.disabled = _season > 0  # (between seasons: the verdict's)
 	_rung_picks.append(pick)
 	_rung_panels.append(panel)
 	box.add_child(pick)
@@ -158,7 +178,7 @@ func _rung_panel(rung: Dictionary, chosen: String) -> PanelContainer:
 	about.mouse_filter = Control.MOUSE_FILTER_PASS
 	about.tooltip_text = Text.tip(Glossary.hangul_tips(Ladder.describe(id)))
 	box.add_child(about)
-	if id == Ladder.FIRST:
+	if id == Ladder.FIRST and _season == 0:
 		var game_pick := Ktv.label("THE GAME'S PICK", 12, RED)
 		game_pick.name = "GamePick"
 		box.add_child(game_pick)
@@ -169,7 +189,7 @@ func _rung_panel(rung: Dictionary, chosen: String) -> PanelContainer:
 func _add_casting() -> void:
 	var box := _panel("CastingPanel", CASTING_RECT)
 	box.add_child(_heading("THE OWNER'S CASTING PHOTOS"))
-	_casting_note = _note("The casting photographer comes once the tent's up.", CASTING_RECT.size.x - 44)
+	_casting_note = _note("The casting photographer comes once the tent's up." if _season == 0 else "The owner's cast: their face is the show's.", CASTING_RECT.size.x - 44)
 	_casting_note.name = "CastingNote"
 	box.add_child(_casting_note)
 	_casting_row = HBoxContainer.new()
@@ -196,7 +216,128 @@ func _add_casting() -> void:
 	_regulars_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_regulars_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	under.add_child(_regulars_note)
-	# (beside the photos: more of the show's setup and booking a guest come in later stages; their space is left empty)
+
+
+## Beside the casting photos, more of the show's setup: a row of three (behind the camera, the
+## season, the content setting), then the owner and the bar's look. Between seasons, only the
+## season and the content setting can change.
+func _add_more() -> void:
+	var width := floorf((MORE_RECT.size.x - 24) / 3.0)
+	var camera := _small_panel("CameraPanel", 0, width, "BEHIND THE CAMERA", "Who films the show on their phone.")
+	_add_radios(camera, "relation", SetupChoices.RELATIONS.keys().map(func(id): return [id, SetupChoices.RELATIONS[id]]), _season > 0,
+		"The owner's niece or nephew films the show (and goes with it as it climbs). The game's pick: one or the other, by the bar.")
+	var season := _small_panel("SeasonPanel", 1, width, "THE SEASON", "How many episodes a season.")
+	_add_radios(season, "episodes", SetupChoices.SEASON_LENGTHS.map(func(n): return [n, "%d nights" % n]), false,
+		"A season's length: the channel's verdict comes after its finale. 4 for a quick season; 8 is the show's own.", 2)
+	var content := _small_panel("ContentPanel", 2, width, "CONTENT SETTING", "How far the show goes.")
+	_add_radios(content, "content", ContentSetting.ORDER.map(func(id): return [id, ContentSetting.name_of(id)]), false, "")
+	for pair in _picks["content"]:
+		(pair[1] as CheckBox).tooltip_text = Text.tip(ContentSetting.hover(str(pair[0])))
+	var rect := Rect2(MORE_RECT.position + Vector2(0, SMALL_HEIGHT + 12), Vector2(MORE_RECT.size.x, MORE_RECT.size.y - SMALL_HEIGHT - 12))
+	var box := _panel("OwnerBarPanel", rect)
+	box.add_child(_heading("THE OWNER & THE BAR", 20))
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 30)
+	columns.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(columns)
+	var left := _column(columns)
+	_add_menu(left, "gender", "The owner", SetupChoices.OWNER_GENDERS.keys(), func(id): return SetupChoices.OWNER_GENDERS[id], _start_with["owner"]["gender"])
+	_add_menu(left, "age", "Their age", [""] + SetupChoices.OWNER_AGE_BANDS, func(id): return "Surprise me" if id == "" else "In their %s" % id, _start_with["owner"]["age"])
+	_add_menu(left, "type", "Their kind", [""] + SetupChoices.OWNER_TYPES.keys(), func(id): return "Surprise me" if id == "" else str(SetupChoices.OWNER_TYPES[id]["name"]), _start_with["owner"]["type"])
+	var right := _column(columns)
+	for part in SetupChoices.LOOK_PARTS:
+		_add_menu(right, part, {"sign": "The sign", "shape": "The cover", "tarp": "Its colour", "touch": "A touch"}[part], [""] + SetupChoices.look_options(part),
+			SetupChoices.look_words, _start_with["look"][part])
+	var note := _note("Changing the owner recasts them: the tent goes up again (about a minute), and you're back here with them." if _season == 0 else
+		"The owner and the bar's look are the bar's own: they stay as they are.", rect.size.x - 44)
+	note.name = "OwnerBarNote"
+	note.add_theme_font_size_override("font_size", 15)
+	box.add_child(note)
+
+
+## One of the top row's three small panels (k: which, from the left), with its heading and a line.
+func _small_panel(panel_name: String, k: int, width: float, title: String, line: String) -> VBoxContainer:
+	var box := _panel(panel_name, Rect2(MORE_RECT.position + Vector2(k * (width + 12), 0), Vector2(width, SMALL_HEIGHT)))
+	((box.get_parent() as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(14)  # (a small panel: less margin)
+	box.add_theme_constant_override("separation", 4)
+	box.add_child(_heading(title, 18))
+	var said := Ktv.label(line, 14, Ktv.MUTED)
+	said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	said.custom_minimum_size = Vector2(width - 28, 0)
+	box.add_child(said)
+	return box
+
+
+## A choice's radio buttons (offered: [[value, words]...]), the one it opened with ticked; locked:
+## shown, not changeable; columns: side by side in a grid.
+func _add_radios(box: VBoxContainer, key: String, offered: Array, locked: bool, tip: String, columns: int = 1) -> void:
+	var holder: Container
+	if columns > 1:
+		var grid := GridContainer.new()
+		grid.columns = columns
+		grid.add_theme_constant_override("h_separation", 12)
+		grid.add_theme_constant_override("v_separation", 0)
+		holder = grid
+	else:
+		var list := VBoxContainer.new()
+		list.add_theme_constant_override("separation", 0)
+		holder = list
+	holder.name = "Picks_%s" % key
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(holder)
+	var group := ButtonGroup.new()
+	var made: Array = []
+	for choice in offered:
+		var pick := CheckBox.new()
+		pick.name = "Pick_%s_%s" % [key, str(choice[0]) if str(choice[0]) != "" else "game"]
+		pick.text = str(choice[1])
+		pick.button_group = group
+		pick.focus_mode = Control.FOCUS_NONE
+		pick.add_theme_font_size_override("font_size", 15)
+		pick.add_theme_color_override("font_color", Ktv.CREAM)
+		pick.add_theme_color_override("font_pressed_color", Ktv.CREAM)
+		pick.add_theme_color_override("font_disabled_color", Ktv.MUTED)
+		Ktv.light_radios(pick)
+		pick.button_pressed = str(choice[0]) == str(_start_with[key])
+		pick.disabled = locked
+		if tip != "":
+			pick.tooltip_text = Text.tip(tip)
+		pick.toggled.connect(func(_on): _refresh())
+		holder.add_child(pick)
+		made.append([choice[0], pick])
+	_picks[key] = made
+
+
+func _column(row: HBoxContainer) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(column)
+	return column
+
+
+## A drop-down for one of the owner's or the look's picks, beside its name ("" is Surprise me).
+func _add_menu(column: VBoxContainer, key: String, title: String, ids: Array, words: Callable, chosen: String) -> void:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 10)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(line)
+	var name_label := Ktv.label(title, 16, Ktv.MUTED)
+	name_label.custom_minimum_size = Vector2(92, 0)
+	line.add_child(name_label)
+	var menu := OptionButton.new()
+	menu.name = "Menu_%s" % key
+	menu.focus_mode = Control.FOCUS_NONE
+	menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu.add_theme_font_size_override("font_size", 16)
+	for k in ids.size():
+		menu.add_item(str(words.call(ids[k])), k)
+	menu.selected = maxi(0, ids.find(chosen))
+	menu.disabled = _season > 0
+	menu.item_selected.connect(func(_k): _refresh())
+	line.add_child(menu)
+	_menus[key] = [menu, ids]
 
 
 ## The call sheet: the show at a glance, as it'll start.
@@ -204,7 +345,8 @@ func _add_call_sheet() -> void:
 	var box := _panel("CallSheet", SHEET_RECT)
 	box.add_child(_heading("THE CALL SHEET"))
 	box.add_child(_note("The show at a glance, as it'll start.", SHEET_RECT.size.x - 44))
-	for row in [["bar", "The bar"], ["owner", "The owner"], ["starts", "Starts on"], ["season", "A season"], ["casting", "Casting photos"], ["regulars", "Regulars"]]:
+	for row in [["bar", "The bar"], ["owner", "The owner"], ["kind", "The owner's kind"], ["look", "The bar's look"], ["starts", "Starts on"], ["season", "A season"],
+			["content", "Content setting"], ["camera", "Behind the camera"], ["casting", "Casting photos"], ["regulars", "Regulars"]]:
 		var line := HBoxContainer.new()
 		line.name = "Sheet_%s" % row[0]
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -224,9 +366,8 @@ func _add_call_sheet() -> void:
 		box.add_child(rule)
 	(_sheet["bar"] as Label).text = "being named…"
 	(_sheet["owner"] as Label).text = "being cast…"
-	(_sheet["season"] as Label).text = "%d episodes" % Ladder.EPISODES
-	(_sheet["casting"] as Label).text = "not yet"
-	(_sheet["regulars"] as Label).text = "after the owner's"
+	(_sheet["casting"] as Label).text = "not yet" if _season == 0 else "taken"
+	(_sheet["regulars"] as Label).text = "after the owner's" if _season == 0 else "known to the bar"
 	var rest := Control.new()
 	rest.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -242,12 +383,14 @@ func _add_bottom() -> void:
 	line.size = Vector2(1840, 1)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(line)
-	var says := Ktv.label("You're the PD, setting up the show before its first episode. The game's picks are ticked: change what you like.", 18, Ktv.MUTED)
+	var says := Ktv.label("You're the PD, setting up the show before its first episode. The game's picks are ticked: change what you like." if _season == 0 else
+		"You're the PD, setting up season %d. Its length and the content setting can change; the rest is the bar's." % _season, 18, Ktv.MUTED)
 	says.position = Vector2(40, 1010)
 	add_child(says)
 	var start := Button.new()
+	_start = start
 	start.name = "SetupDone"
-	start.text = "Start the show  (Enter)"
+	start.text = "Start the show  (Enter)" if _season == 0 else "Start season %d  (Enter)" % _season
 	start.focus_mode = Control.FOCUS_NONE
 	start.position = Vector2(1560, 998)
 	start.size = Vector2(320, 50)
@@ -294,8 +437,8 @@ func _tag_style(colour: Color) -> StyleBoxFlat:
 	return style
 
 
-func _heading(text: String) -> Label:
-	return Ktv.label(text, 24, Ktv.ORANGE)
+func _heading(text: String, font_size: int = 24) -> Label:
+	return Ktv.label(text, font_size, Ktv.ORANGE)
 
 
 func _note(text: String, width: float) -> Label:
@@ -317,8 +460,22 @@ func _refresh() -> void:
 		style.set_content_margin_all(18)
 		(_rung_panels[k] as PanelContainer).add_theme_stylebox_override("panel", style)
 	if _sheet.has("starts"):
-		var short := str(Ladder.rung(str(choices()["rung"]))["short"])
+		var chosen := choices()
+		var short := str(Ladder.rung(str(chosen["rung"]))["short"])
 		(_sheet["starts"] as Label).text = short.left(1).to_upper() + short.substr(1)
+		(_sheet["season"] as Label).text = "%d episodes" % int(chosen["episodes"])
+		(_sheet["content"] as Label).text = ContentSetting.name_of(str(chosen["content"]))
+		(_sheet["camera"] as Label).text = str(SetupChoices.RELATIONS[chosen["relation"]])
+		var kind := SetupChoices.owner_words(chosen["owner"])
+		(_sheet["kind"] as Label).text = kind.left(1).to_upper() + kind.substr(1)
+		var look_said := PackedStringArray()
+		for part in SetupChoices.LOOK_PARTS:
+			if str(chosen["look"][part]) != "":
+				look_said.append(SetupChoices.look_words(str(chosen["look"][part])).to_lower())
+		var look_text := ", ".join(look_said)
+		(_sheet["look"] as Label).text = look_text.left(1).to_upper() + look_text.substr(1) if look_text != "" else "The AI's choice"
+		if _start != null and _season == 0:
+			_start.text = "Recast the owner  (Enter)" if chosen["owner"] != _start_with["owner"] else "Start the show  (Enter)"
 
 
 ## The owner's casting photos, as they are: {"status": "waiting" (not yet), "shooting", "ready"
@@ -379,6 +536,12 @@ func show_casting(state: Dictionary) -> void:
 		(_sheet["regulars"] as Label).text = "%d of %d photographed" % [int(state.get("regulars_done", 0)), int(state["regulars_of"])]
 
 
+## The bar's and the owner's names on the call sheet (between seasons: they're known).
+func show_names(bar_name: String, owner_name: String) -> void:
+	(_sheet["bar"] as Label).text = bar_name
+	(_sheet["owner"] as Label).text = owner_name
+
+
 ## Picks a rung (as clicking it does).
 func pick_rung(id: String) -> void:
 	for pick in _rung_picks:
@@ -386,12 +549,40 @@ func pick_rung(id: String) -> void:
 			(pick as CheckBox).button_pressed = true
 
 
-## What's picked now: {"rung"}.
+## What's picked now: the setup (SetupChoices).
 func choices() -> Dictionary:
+	var chosen := _start_with.duplicate(true)
+	if chosen.is_empty():
+		chosen = SetupChoices.defaults()
 	for k in _rung_picks.size():
 		if (_rung_picks[k] as CheckBox).button_pressed:
-			return {"rung": str(Ladder.RUNGS[k]["id"])}
-	return {"rung": Ladder.FIRST}
+			chosen["rung"] = str(Ladder.RUNGS[k]["id"])
+	for key in _picks:
+		for pair in _picks[key]:
+			if (pair[1] as CheckBox).button_pressed:
+				chosen[key] = pair[0]
+	for key in _menus:
+		var menu: OptionButton = _menus[key][0]
+		var value := str(_menus[key][1][maxi(0, menu.selected)])
+		if key in ["gender", "age", "type"]:
+			chosen["owner"][key] = value
+		else:
+			chosen["look"][key] = value
+	return chosen
+
+
+## Picks one of a choice's radio buttons by its value (as clicking it does): "episodes", 3.
+func pick_choice(key: String, value: Variant) -> void:
+	for pair in _picks.get(key, []):
+		if str(pair[0]) == str(value):
+			(pair[1] as CheckBox).button_pressed = true
+
+
+## Picks one of the owner's or the look's drop-downs by its id ("" is Surprise me).
+func pick_menu(key: String, id: String) -> void:
+	var menu: OptionButton = _menus[key][0]
+	menu.select(maxi(0, (_menus[key][1] as Array).find(id)))
+	_refresh()
 
 
 ## "Start the show": closes it with what's picked.

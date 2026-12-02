@@ -6,12 +6,11 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Finishing the basic PD controls
 
-The PD's two screens came first (Stage 1, done 2 Dec: DEVLOG), as most of the rest goes on them; then the choices that make the PD matter on the night; the biggest last. One stage per chat; each adds what the autopilot PD needs to use it in a batch (`bar/autopilot.gd`), so a batch can try it.
+The PD's two screens came first (Stage 1), then more of the show's setup (Stage 2), both done 2 Dec (DEVLOG), as most of the rest goes on them; then the choices that make the PD matter on the night; the biggest last. One stage per chat; each adds what the autopilot PD needs to use it in a batch (`bar/autopilot.gd`), so a batch can try it.
 
-- **Stage 2: more of the show's setup.** Choosing more than the rung, in the production meeting's empty space beside the casting photos (`docs/mockups/production-meeting.html`; each choice gets its call sheet row as it comes): the niece or nephew, the season's length, the content setting, perhaps the owner's kind or the bar's look (good for sandbox play, and makes testing a feature easier).
 - **Stage 3: pins and the edit paying off on the night.** A pinned line a small bump on the ratings and a "clip"; at 3am a one-click choice of the editors' cut or yours, before the full suite the next day. First, so the PD's choices count (the parked Stage 6, ratings that mean something, then has something to tune).
 - **Stage 4: the next-episode teaser.** (다음 회 예고) At 3am, a teaser cut from tonight (the writers' or the PD's pick of moments, a line of the AI's over it), now and then a bait teaser (낚시 예고) that misleads on purpose; the next night's "Previously on…" pays it off or owns up to the troll. After Stage 3, as it sits in the same 3am choice.
-- **Stage 5: booking a guest.** (섭외, 특별출연) Before the night (on the step-in screen, and a new bar's setup), the PD asks someone to come: a regular they'd like back, or a made-up celebrity cameo in disguise. Their turning up is a game fact; never a real person.
+- **Stage 5: booking a guest.** (섭외, 특별출연) Before the night (on the step-in screen, and a new bar's setup: the meeting's space beside the casting photos is full now, so it wants a row of its own, perhaps under the owner and the bar), the PD asks someone to come: a regular they'd like back, or a made-up celebrity cameo in disguise. Their turning up is a game fact; never a real person.
 - **Stage 6: the camera deciding what airs, and leads.** A big moment the camera's on gets the full caption, TV box and bump; off camera it still happens, "caught on the B-cam", a little smaller (doing nothing stays fine). Leads on the desk: things worth watching, from what the game already knows (a card in play, a regular's thread, a pair hitting it off, last night's cliffhanger due), as hints for the camera and the cards. **Viewer requests:** the live chat (on the phone stream) or the comments and board (higher up) ask for things during the night ("show the cat!!", "ask her about the ring"), as leads to follow or ignore, never goals; one followed gets the viewers' cheer in the 3am comments. Last: the biggest, and may want splitting (the camera; leads; viewer requests).
 - **Then:** an autoplay batch to check them all, and the parked stages 4-8 (Future ideas) looked at again, Stage 6's ratings especially.
 
@@ -42,6 +41,10 @@ Parked from Next stages on 2 Dec while the user decides what's next. From Claude
   - the autoplay crew never opens the menu board (0 in 46 nights), so it's never tried in a batch
   - the rain card in midwinter freezing fog gave "a sudden downpour": below freezing, sleet (the weather changing on its own through the night stays in Future ideas: Weather that changes)
 
+### Issues
+- **No sound on the night opening screens:**
+  - missing music
+  - plus those vfx look like they need some sounds to go with them!
 
 ### Ways of working
 
@@ -56,7 +59,7 @@ How we work on KTBT. From 2 Dec the user's trying Claude Code for everything (be
   - a hook (or the status line) puts the UK time on each reply or each step, so the stamps can't drift the way typed ones did in the chat
   - then CLAUDE.md's "`[HH:MM]` from `date`" rule and the Code project's instruction about it go
   - a small job for Code: it can set the hook up and test it itself
-- **More GitHub for Claude Code, once the user's used to how it works:** it reads GitHub through `gh` (the tests' runs, a failure's log) and, since 2 Dec, commits and syncs `main` when the user says to; CLAUDE.md says it changes nothing else there. Each of these would loosen that rule a little, one at a time:
+- **More GitHub for Claude Code, once the user's used to how it works:** it reads GitHub through `gh` (the tests' runs, a failure's log) and, from 2 Dec, commits and syncs `main` when the user says to; CLAUDE.md says it changes nothing else there. Each of these would loosen that rule a little, one at a time:
   - **issues:** Code (or the chat, through the files) writes up a bug from a batch or a playtest as a GitHub issue, with the log lines, and works from one later. To decide: issues or PLAN.md as the one list of what's left (two lists drift)
   - **pull requests:** Code puts each change on a branch as a pull request; GitHub runs the tests on it before anything's merged, and the user reads the diff and merges on GitHub, in place of committing straight to `main`
   - **a habit for now, no new access:** after each push, ask Code to check that push's run on GitHub and fix what failed (it reads the log, and commits the fix when the user says to)
@@ -85,7 +88,7 @@ How we work on KTBT. From 2 Dec the user's trying Claude Code for everything (be
 - **My fave tropes:** I'm creating a tropey Korean game... I know some tropes I want to hear!
   - repeating words: chijeu chijeu, gogi gogi, etc
   - ye jeon-ha / ma-ma (sarcasm in a tent bar :)
-  - **Drinking too much:** past three or four bottles, someone dozes face-down on the counter (the owner drapes something over them), someone heartbroken makes the 2am call to an ex (술김에?! on TV), and one of a pair piggybacks the other home. Drunkenness played for drama, so alongside 
+  - **Drinking too much:** past three or four bottles, someone dozes face-down on the counter (the owner drapes something over them), someone heartbroken makes the 2am call to an ex (술김에?! on TV), and one of a pair piggybacks the other home. Drunkenness played for drama, so alongside the content setting, which is there now: at Family it stays light (merry, never drunk), at Late night it can go further. The setting only changes what the AI's told for now, so this would be its first mechanic.
   - myers briggs (and other astrology ;)
   - everyone is welcome - Midnight Diner style - doesn't matter who you are what you do, everyone is welcome
   - probably all similar updates so wait until I've got a list not just a few items before asking for it

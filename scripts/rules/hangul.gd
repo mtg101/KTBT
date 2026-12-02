@@ -192,6 +192,8 @@ const MEANINGS := {
 	"분당 조회수": "bundang johoesu: minute-by-minute views, how many views the episode's on course for, minute by minute",
 	# The show's seasons (rules/show_seasons.gd)
 	"최종회": "choejonghoe: the final episode, the season's finale",
+	# The content setting's age badge (rules/content_setting.gd): 12세, 15세, 19세
+	"세": "se: years old (Korean TV's age rating in the corner: 15세+ is for 15 and over)",
 	"시즌 결산": "sijeun gyeolsan: the season, looked back on (결산: settling up, a review)",
 	"시즌": "sijeun: season",
 	"파일럿": "pailleot: a pilot, an episode aired before the show had seasons",

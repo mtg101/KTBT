@@ -18,6 +18,7 @@ const DishArt = preload("res://scripts/rules/dish_art.gd")
 const Signatures = preload("res://scripts/rules/signatures.gd")
 const FIRST_SNOW := Seasons.FIRST_SNOW
 const Text = preload("res://scripts/rules/text.gd")
+const ContentSetting = preload("res://scripts/rules/content_setting.gd")
 const Regulars = preload("res://scripts/rules/regulars.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
 const Viewers = preload("res://scripts/rules/viewers.gd")
@@ -51,6 +52,12 @@ Tone: warm, melodramatic, a little melancholy, with humour mixed in. Late-night 
 
 Never use a real person, brand, product, TV show, film, song or game by name: no celebrities, TV chefs, idols or actors, no brands of drink, coffee or snacks, no shops or chains. Describe them instead: "a TV chef", "mix coffee from the vending machine", "that cooking show", "the convenience store"."""
 
+## The writers' room guide, with the show's content setting's note (none at Standard).
+static func style_guide() -> String:
+	var note := ContentSetting.prompt_note()
+	return STYLE_GUIDE if note == "" else STYLE_GUIDE + "\n\n" + note
+
+
 const DIALOGUE_RULES := """You write one line of dialogue at a time for a scene at the tent. Stay in character. Show feelings through what people say and small actions, not by explaining them. Keep it natural: people at a tent bar talk in short, plain sentences.
 
 They're speaking Korean, which we show in English: everyone speaks fluent, natural English in their own voice (blunt, rambling, slangy, whatever suits them), never broken English.
@@ -72,14 +79,17 @@ const OWNER_ADDRESS := {
 ## The game decides whether the owner is a woman or a man (and so their title);
 ## the AI invents the rest.
 ## look: how the game has decided the owner looks (Looks.pick_look), including their age range.
-static func owner_messages(gender: String, look: Dictionary = {}) -> Array:
+## kind: the kind of owner the PD cast in the production meeting (SetupChoices.OWNER_TYPES), or "".
+static func owner_messages(gender: String, look: Dictionary = {}, kind: String = "") -> Array:
 	var title: String = OWNER_ADDRESS[gender]["title"]
 	var ages := "a whole number, 40 or older"
 	var seen := ""
+	if kind != "":
+		seen += "\n\nThe show's PD has cast them as this kind of owner, so their archetype, personality and way of talking must fit it: %s." % kind
 	if not look.is_empty():
 		var band: Array = Looks.AGE_RANGES[look["age_range"]]
 		ages = "a whole number from %d to %d" % [maxi(40, int(band[0])), int(band[1])]
-		seen = "\n\nHow they look (the game has decided this, so keep to it): %s. Let it shape who they are." % look_text_for(look)
+		seen += "\n\nHow they look (the game has decided this, so keep to it): %s. Let it shape who they are." % look_text_for(look)
 	var request := """Invent the owner of this pojangmacha. The owner is a %s, and customers call them "%s". They've run the tent for years, and every regular knows them. Everything about them (archetype, appearance) must fit a %s.%s
 
 Reply with ONLY a JSON object with exactly these keys:
@@ -96,7 +106,7 @@ Reply with ONLY a JSON object with exactly these keys:
 """ % [gender, title, gender, seen, ages,
 		": keep to how they look, in your own words, and add how they seem (their expression, or how they carry themselves)" if not look.is_empty() else ""]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -112,7 +122,7 @@ Reply with ONLY a JSON object with exactly these keys:
 - "name": the tent's name in romanised Korean
 - "meaning": what the name means in English, in a few words""" % describe_owner(owner)
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -132,7 +142,7 @@ Reply with ONLY a JSON object with exactly these keys:
 - "hangul": their name in Hangul
 - "handle": the handle, without the @""" % [describe_owner(owner), bar_name, relation, "woman" if relation == "niece" else "man", "aunt" if str(owner.get("gender", "woman")) == "woman" else "uncle"]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -155,7 +165,7 @@ Reply with ONLY a JSON object with exactly these keys:
 - "meaning": what the Korean means, in a few English words""" % [STYLE_GUIDE.get_slice("\n", 0), bar_name, what,
 		(" It's been on %s before: not those." % ", ".join(PackedStringArray(taken))) if not taken.is_empty() else ""]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -183,7 +193,7 @@ Reply with ONLY a JSON object with exactly these keys:
 - "why": one line on why this is their menu, in the owner's spirit""" % [describe_owner(owner), bar_name, meaning, Catalogue.CLASSICS_AT_LEAST,
 		Catalogue.OWN_PICKS.x, Catalogue.OWN_PICKS.y, Catalogue.MENU_SIZE.y - Catalogue.SIGNATURES - Catalogue.ALWAYS.size(), Catalogue.prompt_list()]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -213,7 +223,7 @@ Reply with ONLY a JSON object: {"dishes": [one or two dishes]}""" % [describe_ow
 		", ".join(PackedStringArray(Signatures.CATEGORIES)), ", ".join(PackedStringArray(Signatures.food_vessels())),
 		", ".join(PackedStringArray(DishArt.BITS)), ", ".join(PackedStringArray(DishArt.GARNISHES))]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -235,7 +245,7 @@ Reply with ONLY a JSON object with exactly these keys:
 - "dish": the id of the one they choose
 - "why": one short line on why, in the owner's spirit""" % [describe_owner(owner), bar_name, out_name, "\n".join(listed)]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -264,7 +274,7 @@ Reply with ONLY a JSON object with exactly these keys:
 		describe_owner(owner), bar_name, meaning, ", ".join(shapes), ", ".join(tarps),
 		", ".join(PackedStringArray(BarLook.SIGN_STYLES.keys())), ", ".join(touches)]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -303,7 +313,7 @@ Reply with ONLY a JSON object with exactly these keys:
 - "hangul": the same name in Korean letters (Hangul), e.g. "김지호" for Kim Ji-ho
 - "gender": either woman or man"""
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -340,7 +350,7 @@ Reply with ONLY a JSON object with exactly these keys:
 		if not used_looks.is_empty() and look.is_empty():  # with a game-decided look, not needed (and the AI copied them)
 			details += "\nHow they looked (don't describe this one the same way, e.g. no more dark circles or messy buns if those have come up): %s" % " / ".join(PackedStringArray(used_looks))
 		return [
-			{"role": "system", "content": STYLE_GUIDE},
+			{"role": "system", "content": style_guide()},
 			{"role": "user", "content": details},
 		]
 	var request := """It's %s, %s, with %s.
@@ -359,7 +369,7 @@ Reply with ONLY a JSON object with exactly these keys:
 		request += """
 - "opening_line": the first thing they say to the owner as they sit down"""
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -397,7 +407,7 @@ Reply with ONLY a JSON object with exactly these keys:
 		describe_moment(moment), describe_owner(owner), describe_customer(customer),
 		describe_relationship(owner, customer), transcript_text(transcript), menu_text, customer["name"], (" " + situation) if situation != "" else "", appetite, thirst]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -432,7 +442,7 @@ Reply with ONLY a JSON object with exactly these keys:
 		describe_relationship(owner, customer), table, transcript_text(transcript), menu_text,
 		what_just_happened(transcript), customer["name"]]
 	return [
-		{"role": "system", "content": STYLE_GUIDE + "\n\n" + DIALOGUE_RULES},
+		{"role": "system", "content": style_guide() + "\n\n" + DIALOGUE_RULES},
 		{"role": "user", "content": request},
 	]
 
@@ -470,7 +480,7 @@ static func hangul_messages(person_name: String) -> Array:
 Reply with ONLY a JSON object with exactly one key:
 - "hangul": the name in Hangul, e.g. "김지호" for Kim Ji-ho, or "나비" for Nabi""" % person_name
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -488,7 +498,7 @@ Which of these nicknames did they give it?
 Reply with ONLY a JSON object with exactly one key:
 - "name": the nickname, spelled exactly as above""" % [bar_name, owner["name"], coat, "female" if sex == "she" else "male", CatRules.CAT_PERSONALITIES.get(personality, personality), "\n".join(choices)]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -536,7 +546,7 @@ Reply with ONLY a JSON object with one key:
 		describe_moment(moment), "\n".join(who), owner_part, STRANGERS_RULES, ("\n\n" + cat) if cat != "" else "",
 		transcript_text(transcript), what_just_happened(transcript), speaker, addressee, direction, speaker, speaker]
 	return [
-		{"role": "system", "content": STYLE_GUIDE + "\n\n" + DIALOGUE_RULES},
+		{"role": "system", "content": style_guide() + "\n\n" + DIALOGUE_RULES},
 		{"role": "user", "content": request},
 	]
 
@@ -571,7 +581,7 @@ Reply with ONLY a JSON object with one key:
 		describe_relationship(owner, customer), served, ("\n\n" + cat) if cat != "" else "",
 		transcript_text(transcript), what_just_happened(transcript), speaker, role, direction, speaker, speaker]
 	return [
-		{"role": "system", "content": STYLE_GUIDE + "\n\n" + DIALOGUE_RULES},
+		{"role": "system", "content": style_guide() + "\n\n" + DIALOGUE_RULES},
 		{"role": "user", "content": request},
 	]
 
@@ -744,7 +754,7 @@ Reply with ONLY a JSON object with exactly these keys:
 		Regulars.ROLES.get(role, role), Orders.item_names(usual), ", ".join(PackedStringArray(taken)),
 		maxi(19, int(band[0])), int(band[1])]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -761,7 +771,7 @@ Reply with ONLY a JSON object with exactly these keys:
 - "reason": why they're here tonight, in one sentence""" % [day, time_text, weather, customer["name"], gender_phrase(str(customer.get("gender", ""))),
 		customer.get("age", ""), customer.get("job", ""), customer.get("speech_style", "")]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -800,7 +810,7 @@ Only what was actually said or happened tonight: nothing invented.""" % [
 		describe_owner(owner), describe_customer(customer), transcript_text(transcript),
 		transcript_text(chat) if not chat.is_empty() else "(they didn't chat with anyone)", "\n".join(sticking)]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -830,7 +840,7 @@ Only what was actually said tonight: nothing invented, and nothing about how the
 		first["name"], first.get("age", ""), first.get("job", ""), second["name"], second.get("age", ""), second.get("job", ""),
 		transcript_text(lines), first["name"], second["name"], second["name"], first["name"], first["name"], kinds, second["name"], first["name"], second["name"]]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request.strip_edges()},
 	]
 
@@ -882,7 +892,7 @@ Only what's above: no other names, nothing invented.
 
 Reply with ONLY a JSON object: {"titles": [{"hangul": "Korean, in Hangul, or \"\"", "english": "the title in English, at most %d characters"}, ...three]}""" % [_episode_words(facts), diary_facts_text(facts), " ".join(PackedStringArray(Story.Hangul.TITLE_WORDS.keys())), Story.TITLE_MOST]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -914,7 +924,7 @@ Reply with ONLY a JSON object:
 
 Only what was actually said: nothing invented.""" % [transcript_text(lines), ("\n" + about + "\n") if about != "" else "", Captions.REACTION_MIN_SIZE, Captions.REACTION_MIN_SIZE - 1, ", ".join(moods), ", ".join(PackedStringArray(names))]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -943,7 +953,7 @@ Reply with ONLY a JSON object: {"posts": [{"handle": "the handle above, as it is
 		facts.get("owner", "the owner"), (" (" + str(facts["weather"]) + " tonight)") if str(facts.get("weather", "")) != "" else "", "\n".join(lines),
 		Socials.MOST_CHARS, ", ".join(PackedStringArray(_social_names(facts))), " ".join(PackedStringArray(Socials.HASHTAGS))]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -993,7 +1003,7 @@ Reply with ONLY a JSON object: {"comments": [{"viewer": "the viewer above, as it
 		facts.get("place", "comments"), "\n".join(lines), Viewers.MOST_CHARS, cheer, Glossary.hangul_tip(cheer), facts.get("figure", ""),
 		", ".join(PackedStringArray(names)) if not names.is_empty() else "none"]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -1023,7 +1033,7 @@ Only what's above: no other names, no numbers but the ones above, nothing invent
 
 Reply with ONLY a JSON object: {"entry": "the diary entry"}""" % [describe_owner(owner), owner.get("title", "Ajumma"), closed if closed != "" else closing, owner["name"], _episode_words(facts), diary_facts_text(facts), owner.get("speech_style", ""), early]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -1045,7 +1055,7 @@ Then a TV caption for it, the way a Korean variety show captions a moment: two t
 
 Reply with ONLY a JSON object: {"line": "what they say", "caption": "THE CAPTION"}""" % [describe_owner(owner), context.get("time", ""), context.get("weather", ""), int(context.get("customers", 0)), context.get("closing", "3am"), owner.get("speech_style", ""), who]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]
 
@@ -1140,6 +1150,6 @@ Reply with ONLY a JSON object: {"beats": ["...", "..."], "teaser": "...?", "clif
 		_recap_scenes_text(facts.get("scenes", []), last, facts.get("online", {})),
 		str(facts.get("teaser_example", Story.RECAP_TEASER_EXAMPLES[0])), Story.cliffhanger_kinds_text()]
 	return [
-		{"role": "system", "content": STYLE_GUIDE},
+		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
 	]

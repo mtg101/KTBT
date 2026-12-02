@@ -3,6 +3,7 @@ extends Control
 ## (see visit.gd _end_season), a K-TV board with an episode a row (its title, a bar for its
 ## ratings, the line pinned that night) and, at the bottom, the channel's verdict stamped on
 ## (ShowSeasons.verdict), with its hover saying how it was decided. The best episode's in yellow.
+## A season longer than 8 (12 or 16 nights) fits the same page: a line a row, without its quote.
 
 const ShowSeasons = preload("res://scripts/rules/show_seasons.gd")
 const Ratings = preload("res://scripts/rules/ratings.gd")
@@ -25,6 +26,7 @@ var _stamp: Label
 var _words: Label
 var _shown := 0
 var _rung := ""  # the rung the season aired on (its numbers in its units)
+var _row_height := ROW_HEIGHT  # (shorter for a season of more than 8: see show_season)
 
 
 func _init() -> void:
@@ -76,6 +78,7 @@ func show_season(rows: Array, judged: Dictionary, bar_name: String) -> void:
 	for row in rows:
 		best = maxf(best, float(row.get("rating", 0.0)))
 	_shown = 0
+	_row_height = ROW_HEIGHT if rows.size() <= ShowSeasons.EPISODES else floorf(ROW_HEIGHT * ShowSeasons.EPISODES / rows.size())
 	var tween := create_tween()
 	for k in rows.size():
 		var made := _row(rows[k], int(judged.get("season", 1)), k == rows.size() - 1, is_equal_approx(float(rows[k].get("rating", 0.0)), best))
@@ -111,14 +114,15 @@ func _row(row: Dictionary, season: int, finale: bool, best: bool) -> Control:
 	var width := PAGE.x - 48
 	var box := Control.new()
 	box.name = "Episode%d" % int(row.get("episode", 0))
-	box.custom_minimum_size = Vector2(width, ROW_HEIGHT)
+	var compact := _row_height < ROW_HEIGHT  # (a long season: one line, no quote)
+	box.custom_minimum_size = Vector2(width, _row_height)
 	box.clip_contents = true  # (nothing drawn outside its row)
 	box.mouse_filter = Control.MOUSE_FILTER_STOP  # (its hover: the whole line)
 	var colour := Ktv.YELLOW if best else Ktv.CREAM
-	var episode := Ktv.label(ShowSeasons.tag({"season": season, "episode": int(row.get("episode", 0))}), 16, Ktv.PINK)
-	episode.position = Vector2(4, 4)
+	var episode := Ktv.label(ShowSeasons.tag({"season": season, "episode": int(row.get("episode", 0))}), 14 if compact else 16, Ktv.PINK)
+	episode.position = Vector2(4, 2 if compact else 4)
 	box.add_child(episode)
-	if finale:
+	if finale and not compact:
 		var last := Ktv.label(ShowSeasons.FINALE_HANGUL, 14, Ktv.PINK)
 		last.position = Vector2(4, 27)
 		last.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -127,28 +131,29 @@ func _row(row: Dictionary, season: int, finale: bool, best: bool) -> Control:
 	var title := str(row.get("title", ""))
 	var number_x := width - 66
 	var bar_x := number_x - BAR_WIDTH - 12
-	var heading := _clipped(title if title != "" else ("Tonight's finale" if finale else "(no title)"), 19, colour, Vector2(TEXT_LEFT, 1), Vector2(bar_x - TEXT_LEFT - 12, 26))
+	var heading := _clipped(title if title != "" else ("Tonight's finale" if finale else "(no title)"), 16 if compact else 19, colour, Vector2(TEXT_LEFT, 0 if compact else 1), Vector2(bar_x - TEXT_LEFT - 12, 24 if compact else 26))
 	heading.name = "Title"
 	box.add_child(heading)
 	var rating := float(row.get("rating", 0.0))
 	var bar := ColorRect.new()
 	bar.color = Ktv.YELLOW if best else Ktv.MINT
-	bar.position = Vector2(bar_x, 7)
+	bar.position = Vector2(bar_x, 5 if compact else 7)
 	bar.size = Vector2(maxf(4.0, BAR_WIDTH * minf(rating / BAR_FULL, 1.0)), 14)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(bar)
-	var number := _clipped(Ladder.short(rating, _rung), 19, colour, Vector2(number_x, 1), Vector2(64, 26))
+	var number := _clipped(Ladder.short(rating, _rung), 16 if compact else 19, colour, Vector2(number_x, 0 if compact else 1), Vector2(64, 24 if compact else 26))
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	box.add_child(number)
 	var quote: Dictionary = row.get("quote", {})
 	var said := "“%s”  — %s" % [str(quote.get("text", "")), str(quote.get("speaker", ""))] if str(quote.get("text", "")) != "" else ""
-	var line := _clipped(said, 15, Ktv.MUTED, Vector2(TEXT_LEFT, 27), Vector2(width - TEXT_LEFT - 4, 22))
-	line.name = "Quote"
-	box.add_child(line)
+	if not compact:
+		var line := _clipped(said, 15, Ktv.MUTED, Vector2(TEXT_LEFT, 27), Vector2(width - TEXT_LEFT - 4, 22))
+		line.name = "Quote"
+		box.add_child(line)
 	if not finale:
 		var rule := ColorRect.new()
 		rule.color = Color(Ktv.LIGHT, 0.08)
-		rule.position = Vector2(4, ROW_HEIGHT - 1)
+		rule.position = Vector2(4, _row_height - 1)
 		rule.size = Vector2(width - 8, 1)
 		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(rule)

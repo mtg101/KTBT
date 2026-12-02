@@ -428,6 +428,18 @@ func test_the_eighth_episode_is_the_finale_and_the_season_is_looked_back_on() ->
 				.is_less_equal((row as Control).size.x)
 		quotes.append((row.find_child("Quote", true, false) as Label).text)
 	assert_str(str(quotes[0])).starts_with("“But it's not just").ends_with("— Choi Woo-jin")
+	# A 12-night season fits the same page: a line a row (its quote left out).
+	var twelve: Array = range(1, 13).map(func(n): return {"episode": n, "night": n, "title": "Title %d" % n, "rating": 5.0, "quote": long_line})
+	page.show_season(twelve, Game.bar["show"]["seasons"][0], "Doldol Pocha")
+	for _k in 2:
+		await get_tree().process_frame
+	assert_int(page.rows_shown()).is_equal(12)
+	var rows := (page.find_child("SeasonRows", true, false) as Control).get_children().filter(func(row): return not row.is_queued_for_deletion())
+	assert_int(rows.size()).is_equal(12)
+	assert_float((rows[-1] as Control).position.y + (rows[-1] as Control).size.y).is_less_equal(51.0 * 8 + 1)
+	assert_object((rows[0] as Node).find_child("Quote", true, false)).is_null()
+	page.show_season([{"episode": 1, "night": 1, "title": "스트레스의 무게 · The Weight of Stress and Everything That Comes With It", "rating": 5.5, "quote": long_line},
+		{"episode": 2, "night": 2, "title": "", "rating": 1.1, "quote": {}}], Game.bar["show"]["seasons"][0], "Doldol Pocha")  # (as it was, for what follows)
 	# The verdict: kept with the season, and the next one begins.
 	var the_show: Dictionary = Game.bar["show"]
 	assert_int(int(the_show["season"])).is_equal(2)
@@ -451,11 +463,34 @@ func test_the_eighth_episode_is_the_finale_and_the_season_is_looked_back_on() ->
 	assert_bool(page.visible).is_false()
 	await _click(runner, button)
 	assert_bool(page.visible).is_true()
+	# The production meeting for season 2 (rules/setup_choices.gd): its length and the content setting.
+	var set_up := runner.find_child("SeasonSetupButton") as Button
+	assert_bool(set_up.visible).is_true()
+	assert_str(set_up.text).contains("Set up season 2")
+	await _click(runner, set_up)
+	var meeting = runner.find_child("ShowSetup", true, false)
+	assert_object(meeting).override_failure_message("the meeting didn't open").is_not_null()
+	assert_bool((meeting.find_child("Menu_gender", true, false) as OptionButton).disabled).is_true()  # (the owner's the bar's)
+	await _click(runner, meeting.find_child("Pick_episodes_12", true, false))
+	await _click(runner, meeting.find_child("Pick_content_family", true, false))
+	await _click(runner, meeting.find_child("SetupDone", true, false))
+	assert_int(int(Game.bar["show"]["episodes"])).is_equal(12)
+	assert_str(str(Game.bar["show"]["content"])).is_equal("family")
+	assert_str((runner.find_child("AgeBadge", true, false) as Label).text).is_equal("12세+")
+	assert_str(_transcript(runner)).contains("The PD set up season 2: 12-night season, Family (12+).")
 	# The next night's the new season's first.
 	Hooks.run_clock = false
 	await _click(runner, runner.find_child("NextNightButton"))
 	assert_bool(await _wait_until(func(): return scene._night_number == 9)).is_true()
-	assert_str(_transcript(runner)).contains("Season 2, episode 1 of 8")
+	assert_str(_transcript(runner)).contains("Season 2, episode 1 of 12")
+	assert_str(scene._stats.panel_text(0, 0)).contains("Season set up (by the PD, after the finale): 12-night season, Family (12+)")
+	# The content setting in the menu's Options, any time (The show).
+	var options = scene._options
+	assert_object(options.content).is_not_null()
+	assert_int(options.content.selected).is_equal(0)  # (Family)
+	options.set_content("late_night")
+	assert_str(str(Game.bar["show"]["content"])).is_equal("late_night")
+	assert_str((runner.find_child("AgeBadge", true, false) as Label).text).is_equal("19세+")
 	assert_bool(page.visible).is_false()
 
 

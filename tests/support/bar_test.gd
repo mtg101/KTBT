@@ -7,6 +7,7 @@ extends GdUnitTestSuite
 ## TEST_STATS and TEST_TRANSCRIPTS consts, and can add to the setup in _setup().
 
 const Hooks = preload("res://scripts/test_hooks.gd")
+const ContentSetting = preload("res://scripts/rules/content_setting.gd")
 
 const TIMEOUT_MS := 15000
 
@@ -34,6 +35,8 @@ func after_test() -> void:
 		_clear_folder(folder)
 	Hooks.restore()
 	Game.bar = {}
+	Game.pending_setup = {}
+	ContentSetting.level = ContentSetting.DEFAULT  # (a test's bar's content setting)
 	Game.end_autoplay()  # (an autoplay test that failed part way: never left on)
 	var notes_script = preload("res://scripts/debug_log.gd")  # (not a const here: the suites have their own DebugLog)
 	notes_script.printed_most = 20  # (a test that kept more of the console's lines and failed part way)

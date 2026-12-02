@@ -8,6 +8,8 @@ extends RefCounted
 
 const Plants = preload("res://scripts/rules/plants.gd")
 const Tunes = preload("res://scripts/sound/tunes.gd")
+const SetupChoices = preload("res://scripts/rules/setup_choices.gd")
+const ContentSetting = preload("res://scripts/rules/content_setting.gd")
 
 ## On the usual hours (6pm to 3am): tonight's move with tonight's hours (set_hours).
 const FIRST_CARD := 19 * 60  # 7pm, an hour after opening: no card before (the tent needs people in)
@@ -29,6 +31,8 @@ const MUSIC_EVERY := 45.0  # game minutes between thoughts about the BGM (from F
 const MUSIC_CHANCE := 0.35  # ... that it puts a tune under what's happening
 const SFX_EVERY := 30.0  # game minutes between thoughts about the soundboard (from FIRST_CARD to GIVE_UP_AT)
 const SFX_CHANCE := 0.3  # ... that it fires one of its effects
+const SETUP_CHANCE := 0.5  # the production meeting: each choice changed from the game's pick (or left)
+const CONTENT_WEIGHTS := {"family": 0.25, "standard": 0.5, "late_night": 0.25}  # ... the content setting, when it's changed or not
 const AHEAD_CHANCE := 0.5  # a write-in dealt: written ahead there and then (and played later, as written)
 const DEALT_SOONEST := 5  # a card dealt later: played this many game minutes on, at the soonest...
 const DEALT_LATEST := 60  # ... and at the latest
@@ -58,6 +62,7 @@ var schedule: Array = []  # tonight's cards and when to play them: [{"card", "at
 var music_dice := RandomNumberGenerator.new()  # the BGM picks' own (so they never shift the cards' or the camera's)
 var music_next := float(FIRST_CARD)  # game minutes: when it next thinks about the BGM
 var sfx_dice := RandomNumberGenerator.new()  # the soundboard's own (so it never shifts the cards', the camera's or the BGM's)
+var setup_dice := RandomNumberGenerator.new()  # the production meeting's own (so its picks never shift the night's)
 var sfx_next := float(FIRST_CARD)  # game minutes: when it next thinks about the soundboard
 var camera_next := 0.0  # game minutes: when it next thinks about the camera
 ## What it's done tonight, for the stats: how many cards played, camera moves, pins, spins
@@ -70,6 +75,7 @@ func _init(seed_text: String = "") -> void:
 	dice.seed = hash("autopilot " + seed_text)
 	music_dice.seed = hash("autopilot music " + seed_text)
 	sfx_dice.seed = hash("autopilot sfx " + seed_text)
+	setup_dice.seed = hash("autopilot setup " + seed_text)
 
 
 ## Tonight's hours ({"open", "close"}: NightRules): the cards, the BGM and the soundboard from
@@ -194,6 +200,43 @@ func spin_for(spins: int) -> int:
 		return -1
 	counts["spins"] = int(counts["spins"]) + 1
 	return dice.randi_range(0, spins - 1)
+
+
+## A new bar's production meeting (rules/setup_choices.gd): each choice left as the game's pick
+## or, half the time, one of the others; the show always starts on the phone stream (a batch
+## climbs the ladder). The owner's kind's picked before they're invented, so they're never recast.
+func setup_choices() -> Dictionary:
+	var chosen := SetupChoices.defaults()
+	chosen["relation"] = _maybe(SetupChoices.RELATIONS.keys(), "")
+	chosen["owner"]["gender"] = _maybe(SetupChoices.OWNER_GENDERS.keys(), "")
+	chosen["owner"]["age"] = _maybe([""] + SetupChoices.OWNER_AGE_BANDS, "")
+	chosen["owner"]["type"] = _maybe([""] + SetupChoices.OWNER_TYPES.keys(), "")
+	for part in SetupChoices.LOOK_PARTS:
+		chosen["look"][part] = _maybe([""] + SetupChoices.look_options(part), "")
+	var season := season_choices()
+	chosen["episodes"] = season["episodes"]
+	chosen["content"] = season["content"]
+	return chosen
+
+
+## The meeting at a new season (3am after a finale), or a new bar's: the season's length and
+## the content setting.
+func season_choices() -> Dictionary:
+	var content := ContentSetting.DEFAULT
+	var roll := setup_dice.randf()
+	for level in ContentSetting.ORDER:
+		roll -= float(CONTENT_WEIGHTS[level])
+		if roll < 0.0:
+			content = level
+			break
+	return {"episodes": _maybe(SetupChoices.SEASON_LENGTHS, SetupChoices.DEFAULT_LENGTH), "content": content}
+
+
+## One of choices half the time (SETUP_CHANCE), otherwise the game's pick (kept).
+func _maybe(choices: Array, kept: Variant) -> Variant:
+	if setup_dice.randf() >= SETUP_CHANCE:
+		return kept
+	return choices[setup_dice.randi_range(0, choices.size() - 1)]
 
 
 ## The next day, as the bar opens: whether to step in and cut last night's episode.

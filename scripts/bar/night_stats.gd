@@ -1265,8 +1265,13 @@ func panel_text(seated: int, cooking: int) -> String:
 		lines.append("On air: %s · filmed by %s%s%s" % [story["show"]["on_air"], crew,
 			(" · cast tonight: %s, the owner's %s (@%s, by the %s)" % [story["relative"]["name"], story["relative"]["relation"], story["relative"]["handle"], story["relative"]["by"]]) if story.get("relative", {}) is Dictionary and not story.get("relative", {}).is_empty() else "",
 			(" · booked tonight: %s (by the %s)" % [story["booked"]["channel"], story["booked"]["by"]]) if story.get("booked", {}) is Dictionary and not story.get("booked", {}).is_empty() else ""])
-	if story.get("setup", {}) is Dictionary and not story.get("setup", {}).is_empty():  # (a new bar: the PD set the show up)
-		lines.append("Setup: the show starts on %s (the PD's)" % story["setup"].get("rung", "?"))
+	if story.get("setup", {}) is Dictionary and not story.get("setup", {}).is_empty():  # (a new bar: the PD, or the crew, set the show up: rules/setup_choices.gd)
+		var setup: Dictionary = story["setup"]
+		lines.append("Setup: the show starts on %s (the %s's)%s" % [setup.get("rung", "?"), "crew" if str(setup.get("by", "pd")) == "crew" else "PD",
+			(" · " + str(setup["changes"])) if str(setup.get("changes", "")) != "" else " · the game's picks otherwise"])
+	if story.get("season_setup", {}) is Dictionary and not story.get("season_setup", {}).is_empty():  # (3am after a finale: this season set up)
+		var season_setup: Dictionary = story["season_setup"]
+		lines.append("Season set up (by the %s, after the finale): %s" % ["crew" if str(season_setup.get("by", "pd")) == "crew" else "PD", season_setup.get("words", "?")])
 	if story.get("faces", {}) is Dictionary and not story.get("faces", {}).is_empty():  # (a new bar: faces of their own, ai/portrait_maker.gd)
 		lines.append(faces_text(story["faces"]))
 	if story.get("faces_recast", {}) is Dictionary and not story.get("faces_recast", {}).is_empty():  # (the PD, before tonight)

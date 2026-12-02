@@ -9,6 +9,7 @@ const CatRules = preload("res://scripts/rules/cat_rules.gd")
 const Menu = preload("res://scripts/rules/menu.gd")
 const Orders = preload("res://scripts/rules/orders.gd")
 const Text = preload("res://scripts/rules/text.gd")
+const ContentSetting = preload("res://scripts/rules/content_setting.gd")
 const Names = preload("res://scripts/rules/names.gd")
 const Catalogue = preload("res://scripts/rules/catalogue.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
@@ -130,9 +131,10 @@ const CROSSES_THE_LINE := ["sex", "sexy", "sexual", "naked", "nude", "porn", "bo
 	"why are you still single", "old maid"]
 
 
-## The words that cross the line, or "" (see CROSSES_THE_LINE).
+## The words that cross the line, or "" (see CROSSES_THE_LINE): at the content setting's level
+## (Late night lets frank talk through: ContentSetting.allowed).
 static func crosses_line(text: String) -> String:
-	return Text.find_phrase(text, CROSSES_THE_LINE)
+	return Text.find_phrase(text, ContentSetting.allowed(CROSSES_THE_LINE))
 
 
 ## The direction for a line said to camera (the PD's interview cut): instead of how they
@@ -241,6 +243,9 @@ static func validate_line(data: Variant, speaker: String, alias: String, items: 
 	var ick := crosses_line(line)
 	if ick != "":
 		return "the line says \"%s\": teasing here is warm, about something someone did, never how they look, their body, or anything crude: say something else" % ick
+	var rated := ContentSetting.line_problem(line)
+	if rated != "":
+		return rated
 	var dark := dark_idiom(line)
 	if dark != "":
 		return "the line says \"%s\": too dark a turn of phrase for a cosy tent bar, even said lightly: say it another way" % dark

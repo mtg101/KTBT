@@ -144,7 +144,7 @@ func _bar_button(bar: Dictionary, index: int) -> Button:
 		var on := str(Ladder.rung(ShowSeasons.rung_of(aired))["name"])
 		if str(channel.get("rung", "")) == ShowSeasons.rung_of(aired):
 			on += " (%s)" % channel.get("english", "")  # (the channel it's booked on)
-		button.text += "  ·  season %d on %s, %d of %d aired" % [int(aired.get("season", 1)), on, int(aired.get("aired", 0)), ShowSeasons.EPISODES]
+		button.text += "  ·  season %d on %s, %d of %d aired" % [int(aired.get("season", 1)), on, int(aired.get("aired", 0)), ShowSeasons.episodes(aired)]
 	if bool(bar.get("autoplay", false)):
 		button.text += "  ·  played by autoplay"  # (a test bar: see autoplay.gd)
 	button.add_theme_font_size_override("font_size", 18)

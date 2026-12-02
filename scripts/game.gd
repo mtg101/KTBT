@@ -35,6 +35,10 @@ var music: Music = null
 ## A batch of nights playing themselves (`-- --autoplay=10`: see autoplay.gd), or null.
 var autoplay: Autoplay = null
 
+## The production meeting's choices for a new bar being made again (the PD recast the owner:
+## remake_bar), taken by the next bar the tent makes (visit.gd _invent_owner). {} otherwise.
+var pending_setup := {}
+
 ## The title screen's warm-up of the AI's model (warm_up_ai), for the next night's stats (the
 ## bar takes it when its loading screen's done, and clears it): {"ok", "seconds", "why"}, with
 ## "going": true while it's still loading. {} if there's been none since.
@@ -166,6 +170,18 @@ func new_bar() -> void:
 	bar = {}
 	DebugLog.bar_opening()
 	DebugLog.say("Title", "a new bar")
+	_go(VISIT_SCENE)
+
+
+## A new bar made again, with the production meeting's choices (the PD changed the owner's kind
+## after they'd been made: visit.gd _recast_owner): the half-made bar's save goes, and the tent
+## goes up again, the meeting reopened with setup.
+func remake_bar(setup: Dictionary) -> void:
+	if str(bar.get("id", "")) != "" and int(bar.get("nights", 0)) == 0:
+		SaveStore.delete_bar(str(bar["id"]))
+	bar = {}
+	pending_setup = setup.duplicate(true)
+	DebugLog.say("Title", "a new bar, made again: the PD recast the owner")
 	_go(VISIT_SCENE)
 
 

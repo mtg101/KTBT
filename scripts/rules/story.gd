@@ -741,7 +741,7 @@ static func validate_titles(data: Variant, facts: Dictionary) -> String:
 static func _typed_problem(text: String) -> String:
 	if Talk.real_brand(text) != "":
 		return "names a real brand"
-	if Text.find_phrase(text, Plants.HARD_LIMITS) != "":
+	if Text.find_phrase(text, Plants.hard_limits()) != "":
 		return "isn't something the show can put on air"
 	if Talk.crosses_line(text) != "":
 		return "is about looks, bodies or something crude"

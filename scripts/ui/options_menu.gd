@@ -9,6 +9,8 @@ extends RefCounted
 const Settings = preload("res://scripts/settings.gd")
 const Text = preload("res://scripts/rules/text.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
+const ContentSetting = preload("res://scripts/rules/content_setting.gd")
+const DebugLog = preload("res://scripts/debug_log.gd")
 
 const TIPS := {
 	"screen/reading_pauses": "Wait after each line so there's time to read it. Off: lines come as fast as the AI writes them.",
@@ -35,11 +37,16 @@ var background: CheckBox
 var sound_volume: HSlider
 var effects_volume: HSlider
 var music_volume: HSlider
+var content: OptionButton  # the open bar's content setting (The show: only with a bar open)
+## Called with the new level when the content setting's changed here (the tent's badge).
+var content_changed := Callable()
+var _box: VBoxContainer  # the Options section (show_content adds The show to it)
 
 
 ## The two groups under `options` (the menu's Options section), each tick box and slider as the
 ## settings were left. label_width: the tick boxes' column beside their sliders.
 func build(options: VBoxContainer, label_width: float) -> void:
+	_box = options
 	var screen := _group(options, "Screen")
 	reading = _tick(screen, "ReadingToggle", "Reading pauses", "screen/reading_pauses")
 	bubbles = _tick(screen, "BubblesToggle", "Bubbles", "screen/bubbles")
@@ -55,6 +62,43 @@ func build(options: VBoxContainer, label_width: float) -> void:
 	# Godot's default tick boxes are dark: on this background an empty one disappears.
 	for toggle in [reading, sound, effects, music, background, bubbles, captions]:
 		Ktv.light_ticks(toggle)
+	show_content()
+
+
+## The show group, with the content setting, once there's a bar open with a show (a new bar's
+## once it's saved: the tent asks as each night opens). Only once.
+func show_content() -> void:
+	if content != null or _box == null or not (Game.bar.get("show", {}) is Dictionary) or Game.bar.get("show", {}).is_empty():
+		return
+	_add_content(_group(_box, "The show"))
+
+
+## The open bar's content setting (rules/content_setting.gd), any time: kept with its show,
+## saved, noted, and in force from the next line.
+func _add_content(group: VBoxContainer) -> void:
+	content = OptionButton.new()
+	content.name = "ContentSetting"
+	content.focus_mode = Control.FOCUS_NONE
+	for k in ContentSetting.ORDER.size():
+		content.add_item("Content: %s" % ContentSetting.name_of(ContentSetting.ORDER[k]), k)
+		content.set_item_tooltip(k, ContentSetting.hover(ContentSetting.ORDER[k]))
+	content.selected = ContentSetting.ORDER.find(ContentSetting.of_show(Game.bar["show"]))
+	content.tooltip_text = Text.tip("How far the show goes: Korean TV's age rating, in the corner of the tent. Changes from the next line.")
+	content.item_selected.connect(func(k: int): set_content(str(ContentSetting.ORDER[k])))
+	group.add_child(content)
+
+
+## Changes the open bar's content setting (as picking it in the list does).
+func set_content(level: String) -> void:
+	var the_show: Dictionary = Game.bar.get("show", {})
+	if ContentSetting.of_show(the_show) == level:
+		return
+	the_show["content"] = level
+	ContentSetting.level = level
+	Game.save()
+	DebugLog.say("Setup", "the content setting's now %s (from Options)" % ContentSetting.name_of(level))
+	if content_changed.is_valid():
+		content_changed.call(level)
 
 
 ## A setting changed from the Options: kept, noted (unless a slider's still being dragged), heard,
