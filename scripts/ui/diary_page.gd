@@ -238,7 +238,11 @@ func _show_ratings(ratings: Dictionary) -> void:
 	var banner := str(ratings.get("banner", ""))
 	var rung := str(ratings.get("rung", Ladder.OLDER))  # (in the units of the rung it aired on: before the ladder, network TV)
 	_ratings.text = "%s%s" % [Ladder.label(float(ratings["rating"]), rung, int(ratings.get("subscribers", -1))), ("  ·  %s %s" % [banner, Ladder.banner_english(banner)]) if banner != "" else ""]  # (the Korean, and the English beside it)
+	if str(ratings.get("cut", "")) == "pd":  # (it went out with the PD's cut, from their pins: rules/pin_cut.gd)
+		_ratings.text += "  ·  ✂ your cut"
 	var tip := Ladder.hover(ratings, rung)
+	if str(ratings.get("cut", "")) == "pd":
+		tip = "✂ It went out with your cut, built on your pins (the parts below say what it added).\n%s" % tip
 	if banner != "":
 		tip = "%s: %s\n%s" % [banner, Glossary.hangul_tip(banner), tip]
 	_ratings.tooltip_text = Text.tip(tip)

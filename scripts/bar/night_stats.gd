@@ -226,6 +226,9 @@ var events: Array = []  # tonight's events (NightEvents.timeline), for the log
 var pins_made := 0  # lines the PD pinned for the episode tonight...
 var pins_dropped := 0  # ...a fourth dropping the oldest
 var pinned: Array = []  # ...and the ones kept at the end: {"speaker", "text"}
+var pin_bumps: Array = []  # ...each pin's bump on the minute line, by why it's worth keeping ("moment", "card", "camera", "ordinary": rules/pin_cut.gd)
+var night_cut := {}  # how tonight went out at 3am: {"by" ("writers"/"pd"), "how", "points", "pins", "worth_keeping", "yours_would_be", "writers"}
+var clips: Array = []  # tonight's clips, one a pin kept: {"speaker", "views", "why", "best"}
 var edits_offered := 0  # big moments the PD could edit
 var edits_made := {}  # "the AI's mood→the PD's" -> how many
 var edits_missed := 0  # ... that went out because time ran out (nothing picked: was the popup missed?)
@@ -440,6 +443,20 @@ func worn_out(most: int = 5) -> Array:
 	var keys := phrases.keys().filter(func(k): return int(phrases[k]) >= WORN_OUT)
 	keys.sort_custom(func(a, b): return int(phrases[a]) > int(phrases[b]) or (int(phrases[a]) == int(phrases[b]) and str(a) < str(b)))
 	return keys.slice(0, most)
+
+
+## The pins paying off (rules/pin_cut.gd), one line: their bumps on the minute line, how
+## tonight went out at 3am and what it added, and the clips' views.
+func pins_paid_text() -> String:
+	var worth := pin_bumps.filter(func(r): return r != "ordinary").size()
+	var bumps := "bumps %d (%d worth keeping, %d ordinary)" % [pin_bumps.size(), worth, pin_bumps.size() - worth] if not pin_bumps.is_empty() else "no bumps"
+	var cut := "no cut picked (closed before 3am)"
+	if not night_cut.is_empty():
+		var how := str({"click": "clicked", "time": "the choice ran out", "crew": "the crew's pick", "none": "no pins"}.get(str(night_cut.get("how", "")), str(night_cut.get("how", ""))))
+		cut = "%s +%.1f (%s; %d of %d pins worth keeping, yours would be +%.1f, the writers' +%.1f)" % ["your cut" if str(night_cut.get("by", "")) == "pd" else "the writers' cut",
+			float(night_cut.get("points", 0.0)), how, int(night_cut.get("worth_keeping", 0)), int(night_cut.get("pins", 0)), float(night_cut.get("yours_would_be", 0.0)), float(night_cut.get("writers", 0.0))]
+	var listed := ", ".join(PackedStringArray(clips.map(func(c): return "%s %d views%s" % [str(c["speaker"]), int(c["views"]), " (most watched)" if bool(c["best"]) else ""])))
+	return "Pins paying off: %s · tonight's cut: %s · clips: %s" % [bumps, cut, listed if listed != "" else "none"]
 
 
 ## What the PD used in the edit suite (EditSuite.used): "ticked from the strip 2, the list 1 ·
@@ -1201,6 +1218,7 @@ func panel_text(seated: int, cooking: int) -> String:
 	lines.append("Pinned: %d%s · kept %d%s%s" % [pins_made, (" (%d dropped, a fourth pushing out the oldest)" % pins_dropped) if pins_dropped > 0 else "", pinned.size(),
 		(": " + " · ".join(PackedStringArray(pinned.map(func(p): return "%s «%s»" % [p["speaker"], Text.shorten(str(p["text"]), 40)])))) if not pinned.is_empty() else "",
 		(" · last time's in the recap: %s" % story["recap_pins"]) if story.has("recap_pins") else ""])
+	lines.append(pins_paid_text())
 	var edited := 0
 	for change in edits_made:
 		edited += int(edits_made[change])
@@ -1763,7 +1781,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", ""), "hours": story.get("hours", {}).duplicate()},
 		"pocha_life": {"rituals": rituals.duplicate(), "table_games": table_games(), "double_takes": [int(hints_given.get("stunned", 0)), int(hints_taken.get("stunned", 0))],
 			"hwaiting_chorus": int(event_counts.get("cheered_on", 0)), "first_snow": int(event_counts.get("first_snow", 0)) > 0},
-		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "top_bar": top_bar.duplicate(true), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "sound_test": sound_test.duplicate(true), "settings": settings.duplicate()},
+		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true), "bumps": pin_bumps.duplicate(), "cut": night_cut.duplicate(), "clips": clips.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "top_bar": top_bar.duplicate(true), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "sound_test": sound_test.duplicate(true), "settings": settings.duplicate()},
 			"noticed_camera": [int(hints_given.get("camera", 0)), int(hints_taken.get("camera", 0))]},
 		"menu": {"chosen_by": story.get("menu_by", ""), "its_own": story.get("menu_own", []), "board_opened": menu_opened,
 			"signatures": signature_orders(), "signatures_by": story.get("signatures_by", ""), "change": story.get("menu_change", {})},

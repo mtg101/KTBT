@@ -190,6 +190,9 @@ const MEANINGS := {
 	"분당 시청률": "bundang sicheongnyul: minute-by-minute ratings, how many were watching each minute",
 	"분당 최고": "bundang choego: the peak minute, the most watched minute of the episode",
 	"분당 조회수": "bundang johoesu: minute-by-minute views, how many views the episode's on course for, minute by minute",
+	# The PD's pins paying off at 3am (rules/pin_cut.gd)
+	"편집": "pyeonjip: the edit, how an episode's cut",
+	"클립": "keullip: a clip, the short cut of a show a channel puts out online",
 	# The show's seasons (rules/show_seasons.gd)
 	"최종회": "choejonghoe: the final episode, the season's finale",
 	# The content setting's age badge (rules/content_setting.gd): 12세, 15세, 19세

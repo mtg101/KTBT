@@ -197,6 +197,53 @@ func test_the_customers_post_about_their_night_round_the_diary_page() -> void:
 	assert_bool(feed.visible).is_true()
 
 
+func test_the_pds_pins_pay_off_on_the_night() -> void:
+	Hooks.cut_seconds = 60.0  # (held open: the test clicks it)
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	scene._arrive(scene._clock)
+	assert_bool(await _wait_until(func(): return scene._said.size() >= 2)).is_true()
+	scene._card_lines.append({"who": str(scene._said[0]["speaker"]), "text": str(scene._said[0]["text"])})  # (as if it took up a card: worth keeping)
+	scene._on_transcript_link("pin:0")
+	scene._on_transcript_link("pin:1")
+	assert_str(str(scene._stats.pin_bumps[0])).is_equal("card")
+	assert_bool(scene._minutes.bumps.any(func(b): return str(b["kind"]) == "pin")).is_true()  # (a bump on the minute line, full size)
+	scene._on_transcript_link("pin:0")  # (let go and pinned again: no second bump)
+	scene._on_transcript_link("pin:0")
+	assert_int(scene._stats.pin_bumps.size()).is_equal(2)
+	# 3am: the choice, the writers' picked to start with; the PD clicks theirs.
+	assert_bool(await _wait_until(func(): return runner.find_child("CutChoice", true, false) != null, NIGHT_TIMEOUT_MS)).is_true()
+	var choice = runner.find_child("CutChoice", true, false)
+	choice.yours_card.pressed.emit()
+	assert_bool(await _wait_for_summary(runner)).is_true()
+	assert_bool(await _wait_until(func(): return Game.bar.has("diary") and runner.find_child("ClipsRow").visible)).is_true()
+	assert_object(runner.find_child("CutChoice", true, false)).is_null()
+	var entry: Dictionary = Game.bar["diary"][0]
+	assert_str(str(entry["ratings"]["cut"])).is_equal("pd")
+	assert_str(str(entry["facts"]["cut"])).is_equal("pd")
+	assert_bool(entry["ratings"]["parts"].any(func(p): return str(p[0]).begins_with("your cut"))).is_true()
+	assert_str(runner.find_child("DiaryPage").ratings_text()).contains("your cut")
+	assert_int(entry["clips"].size()).is_equal(scene._pd.pins.size())
+	assert_int(runner.find_child("ClipCards", true, false).get_child_count()).is_equal(entry["clips"].size())
+	assert_bool(entry["viewers"]["comments"].any(func(c): return c["about"] == "clip")).is_true()
+	assert_str(_transcript(runner)).contains("Tonight goes out with your cut")
+	assert_str(scene._stats.panel_text(0, 0)).contains("Pins paying off: bumps 2").contains("tonight's cut: your cut")
+	assert_str(str(scene._stats.night_cut["how"])).is_equal("click")
+
+
+func test_no_pins_the_writers_cut_goes_out_without_asking() -> void:
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	assert_bool(await _wait_for_summary(runner)).is_true()
+	assert_bool(await _wait_until(func(): return Game.bar.has("diary"))).is_true()
+	var entry: Dictionary = Game.bar["diary"][0]
+	assert_str(str(entry["ratings"]["cut"])).is_equal("writers")
+	assert_str(str(scene._stats.night_cut["how"])).is_equal("none")
+	assert_bool(entry["ratings"]["parts"].any(func(p): return str(p[0]) == "the writers' cut")).is_true()
+	assert_array(entry["clips"]).is_empty()
+	assert_bool(runner.find_child("ClipsRow").visible).is_false()
+
+
 func test_the_night_ends_with_the_owners_diary() -> void:
 	var runner := await _open_bar()
 	var scene = runner.scene()

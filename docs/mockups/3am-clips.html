@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KTBT mockup: 3am, the diary page and tonight's clips</title>
+<!-- A layout mockup for PLAN's PD controls Stage 3 (2 Dec 2026). The 3am page as it is (the diary in the middle, the posts and the viewers' comments round it), with tonight's clips in a row under the page: each pin kept becomes a clip the channel puts out. Sample bar, people and lines are made up; grey boxes stand for faces and posts. Hover Korean for its meaning. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&amp;family=Noto+Sans+KR:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+.note{font-size:14px;color:#a9a6c2;margin:0;line-height:1.4}
+.post{position:absolute;width:330px;height:380px;background:#f6ecd6;border-radius:6px;opacity:0.35}
+.clip{width:250px;background:#22203a;border:1px solid #3a3760;border-radius:6px;overflow:hidden;display:flex;flex-direction:column}
+.thumb{height:140px;background:linear-gradient(#3c2a5c,#1a1840);position:relative;display:flex;align-items:flex-end;justify-content:center}
+.thumb .face{width:70px;height:88px;background:#5a4a80;border-radius:4px 4px 0 0}
+.play{position:absolute;left:10px;top:10px;font-family:Silkscreen,sans-serif;font-size:11px;background:#e0413a;color:#fff4e0;padding:2px 6px;border-radius:3px}
+.len{position:absolute;right:8px;bottom:8px;font-family:Silkscreen,sans-serif;font-size:11px;background:rgba(0,0,0,0.6);padding:1px 5px;border-radius:2px}
+.cap{padding:10px 12px;font-size:14px;color:#d8d5ee;line-height:1.35;flex-grow:1}
+.views{padding:0 12px 10px;font-family:Silkscreen,sans-serif;font-size:12px;color:#a9a6c2}
+</style>
+</head>
+<body style="background:#14132a">
+<div style="width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden;color:#fff4e0;font-family:'Noto Sans KR',system-ui,sans-serif;background:#14132a">
+
+<!-- the posts round the page, as now (faded: not part of this stage) -->
+<div class="post" style="left:110px;top:150px;transform:rotate(-2.6deg)"></div>
+<div class="post" style="left:1460px;top:190px;transform:rotate(2.3deg);height:330px"></div>
+<div class="post" style="left:130px;top:590px;transform:rotate(1.7deg);height:300px"></div>
+
+<!-- the diary page, as now: the rating's hover now names the cut -->
+<div style="position:absolute;left:570px;top:110px;width:780px;height:600px;background:#f6ecd6;border-radius:4px;color:#2b3a67;
+  background-image:repeating-linear-gradient(transparent 0 37px,rgba(115,153,217,0.28) 37px 38px);background-position:0 150px">
+<div style="position:absolute;left:80px;top:0;bottom:0;width:2px;background:rgba(217,77,77,0.45)"></div>
+<div style="position:absolute;left:100px;top:28px;font-family:Silkscreen,sans-serif;font-size:16px;background:#ff7eb6;color:#14132a;padding:4px 10px;border-radius:3px">S1 · EP 5</div>
+<div style="position:absolute;left:100px;top:72px;font-size:20px"><span title="목요일 (mogyoil): Thursday">목요일</span> Thursday · rain</div>
+<div style="position:absolute;right:40px;top:30px;text-align:right">
+<div style="font-size:15px">Mi-ran's diary</div>
+<div style="font-size:24px;font-weight:700;color:#a8326e"><span title="시청률 (sicheongnyul): the TV ratings">시청률</span> 1.8K views</div>
+<div style="font-size:13px;color:#a8326e;opacity:0.85">✂ your cut · hover for what it added</div>
+</div>
+<div style="position:absolute;left:100px;top:160px;right:60px;font-size:19px;line-height:38px;opacity:0.55">The rain kept most people home, but Soo-ah came, and for once she talked about the ring. Ji-woo wants the corner seat kept…</div>
+</div>
+
+<!-- the viewers' comments, as now: one about the most-watched clip -->
+<div style="position:absolute;left:1440px;top:640px;width:400px;background:#fff;border-radius:6px;color:#222;padding:14px 16px;transform:rotate(-1.1deg);display:flex;flex-direction:column;gap:8px">
+<div style="font-family:Silkscreen,sans-serif;font-size:12px;color:#e0413a">LIVE CHAT · @jiwoo_pocha_live</div>
+<div style="font-size:14px;opacity:0.45">lunchbox_kim: the cat!!! 😂</div>
+<div style="font-size:14px;opacity:0.45">rainy_owl: this show is my 3am comfort</div>
+<div style="font-size:14px;background:#ffe6f0;border-radius:4px;padding:4px 6px">night_bus_7: «I still carry it» 😭 watched the clip four times</div>
+</div>
+
+<!-- new: tonight's clips, under the page -->
+<div style="position:absolute;left:570px;top:740px;width:780px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:baseline;gap:12px">
+<div style="font-family:Silkscreen,'Noto Sans KR',sans-serif;font-size:18px;color:#e8833a;letter-spacing:1px">TONIGHT'S <span title="클립 (keullip): clips, the short cuts a show puts out online">클립</span> · CLIPS</div>
+<p class="note">your pins, put out by the channel</p>
+</div>
+<div style="display:flex;gap:15px">
+<div class="clip" style="border-color:#ff7eb6">
+<div class="thumb"><div class="face"></div><span class="play">▶ CLIP</span><span class="len">0:42</span></div>
+<div class="cap">Soo-ah: «I bought it two years ago. I still carry it.»</div>
+<div class="views" style="color:#ff7eb6">★ 3.4K VIEWS · MOST WATCHED</div>
+</div>
+<div class="clip">
+<div class="thumb"><div class="face"></div><span class="play">▶ CLIP</span><span class="len">0:18</span></div>
+<div class="cap">Ji-woo: «Same time tomorrow? Keep my corner seat.»</div>
+<div class="views">1.1K VIEWS</div>
+</div>
+<div class="clip">
+<div class="thumb"><div class="face"></div><span class="play">▶ CLIP</span><span class="len">0:09</span></div>
+<div class="cap">The rider: «Is it always this spicy?»</div>
+<div class="views">310 VIEWS</div>
+</div>
+</div>
+</div>
+
+<!-- notes, not in the game -->
+<div style="position:absolute;left:40px;bottom:24px;width:470px;border:2px dashed #4a4770;border-radius:6px;padding:10px 14px">
+<p class="note"><b style="color:#d8d5ee">The clips:</b> one per pin kept. Clips live online, so they count views on every rung, TV too. A line worth keeping draws more views. Each clip's hover says what it was and why it did well or didn't. No pins: no row, the page as now.</p>
+</div>
+
+</div>
+</body>
+</html>

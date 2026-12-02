@@ -868,8 +868,9 @@ static func _recap_scenes_text(scenes: Array, last: Dictionary, online: Dictiona
 		return ". But the PD has chosen the scenes: write exactly %d beat%s, one for each of these, in this order (each a short, dramatic sentence about it):\n%s\n" % [
 			scenes.size(), "" if scenes.size() == 1 else "s", "\n".join(listed)]
 	var cut_online := "" if online.is_empty() else (". Then, as K-TV does, end on what the internet said after the night (\"The internet had opinions…\"): make the last beat cut to this, naming whoever wrote it or what it said: %s" % Story.scene_text(online))
-	if not last.get("pinned", []).is_empty():
-		return ". The show kept %d line%s for the episode (above): make the beats those moments, one each, in order%s" % [last["pinned"].size(), "" if last["pinned"].size() == 1 else "s", cut_online]
+	var kept := Story.cut_pins(last)  # (none if the writers' cut went out at 3am: theirs to choose)
+	if not kept.is_empty():
+		return ". The show kept %d line%s for the episode (above): make the beats those moments, one each, in order%s" % [kept.size(), "" if kept.size() == 1 else "s", cut_online]
 	return cut_online
 
 

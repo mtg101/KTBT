@@ -16,7 +16,7 @@ const NightRules = preload("res://scripts/rules/night_rules.gd")
 
 ## How big a bump each kind of thing that airs gives (in the score's points), before the camera.
 const BUMPS := {"moment": 1.0, "card": 0.8, "cat_stole": 0.7, "first_snow": 1.0, "full_house": 0.5, "table_game": 0.5,
-	"cheered_on": 0.6, "cliffhanger": 1.0, "new_regular": 0.5}
+	"cheered_on": 0.6, "cliffhanger": 1.0, "new_regular": 0.5, "pin": 0.6, "pin_small": 0.2}  # (a line the PD pinned: rules/pin_cut.gd)
 const MOMENT_PER_SIZE := 0.2  # a big moment's bump grows with its size (3 is ordinary: 4 is 1.2, 5 is 1.4)
 const ON_CAMERA := 1.3  # the camera on whoever it's about: a bigger bump
 const HALF_LIFE := 6.0  # game minutes for a bump to fade to half

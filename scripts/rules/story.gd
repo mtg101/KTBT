@@ -535,6 +535,7 @@ static func diary_facts(events: Array, context: Dictionary) -> Dictionary:
 		"cat": str(context.get("cat", "")), "cat_laps": laps, "cat_thefts": thefts, "walked_on": walked_on,
 		"line": context.get("line", {}).duplicate(), "ordered": ordered,
 		"pinned": context.get("pinned", []).duplicate(true),  # the lines the PD kept for the episode ({"speaker", "text", "at"}), oldest first
+		"cut": str(context.get("cut", "pd")),  # how tonight went out at 3am: "pd" (built on the pins) or "writers" (rules/pin_cut.gd, cut_pins)
 		"happenings": happenings,  # other things that happened (for the PD's "Previously on…" scenes) "specials": context.get("specials", []).duplicate(),
 		"closing": str(context.get("closing", "3am")),  # tonight's closing time, in words (NightRules.hour_text)
 		"closed_early": str(context.get("closed_early", "")),  # the time, if the owner closed up early
@@ -542,6 +543,15 @@ static func diary_facts(events: Array, context: Dictionary) -> Dictionary:
 		"cliffhanger": context.get("cliffhanger", {}).duplicate(),  # last time's teaser, and whether it came true
 		"menu_change": context.get("menu_change", {}).duplicate(),  # a dish off the board, and the new one (ids, and why)
 	}
+
+
+## The pinned lines "Previously on…" is built on, from last night's facts: the night's, if the
+## PD's cut went out at 3am (or an entry from before the choice); none, if the writers' did
+## (they pick the scenes). See rules/pin_cut.gd.
+static func cut_pins(facts: Dictionary) -> Array:
+	if str(facts.get("cut", "pd")) == "writers":
+		return []
+	return facts.get("pinned", [])
 
 
 ## How many of last time's pinned lines the recap's beats used ("2/3"): a line counts if a beat
@@ -985,7 +995,7 @@ static func board_of(scene: Dictionary) -> Dictionary:
 ## its posts or viewers' comments (pick: which, as an index), or {} (nothing went online, the
 ## roll's over ONLINE_CHANCE, or the PD pinned three lines: the beats are those).
 static func online_pick(entry: Dictionary, roll: float, pick: int) -> Dictionary:
-	if roll >= ONLINE_CHANCE or entry.get("facts", {}).get("pinned", []).size() >= MAX_SCENES:
+	if roll >= ONLINE_CHANCE or cut_pins(entry.get("facts", {})).size() >= MAX_SCENES:
 		return {}
 	var all: Array = []
 	for post in entry.get("socials", []):

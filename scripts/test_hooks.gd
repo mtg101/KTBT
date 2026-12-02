@@ -110,6 +110,9 @@ static var viewers := true
 ## >= 0: a fixed roll for whether the writers' "Previously on…" ends on a post or comment
 ## (Story.online_pick: 0.0 whenever there's one, 1.0 never); -1 for the bar's own dice.
 static var online_roll := -1.0
+## >= 0: how many seconds the 3am choice of tonight's cut waits (ui/cut_choice.gd), unscaled
+## by pause_scale_override (a test that clicks it holds it open).
+static var cut_seconds := -1.0
 
 # --- On screen ---------------------------------------------------------------------------------
 ## false: no speech bubbles.
@@ -162,6 +165,7 @@ static func for_tests(saves: String, stats: String, transcripts: String) -> void
 	socials = false
 	viewers = false
 	online_roll = 1.0  # no post or comment in the writers' recap unless a test says so
+	cut_seconds = -1.0
 	bubbles = false
 	caption_pacing = false  # (pacing has its own rule tests)
 	transcript_folder = transcripts
@@ -220,6 +224,7 @@ static func restore() -> void:
 	socials = true
 	viewers = true
 	online_roll = -1.0
+	cut_seconds = -1.0
 	bubbles = true
 	captions = true
 	caption_pacing = true

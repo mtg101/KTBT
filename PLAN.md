@@ -6,10 +6,9 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Finishing the basic PD controls
 
-The PD's two screens came first (Stage 1), then more of the show's setup (Stage 2), both done 2 Dec (DEVLOG), as most of the rest goes on them; then the choices that make the PD matter on the night; the biggest last. One stage per chat; each adds what the autopilot PD needs to use it in a batch (`bar/autopilot.gd`), so a batch can try it.
+The PD's two screens came first (Stage 1), then more of the show's setup (Stage 2), then the pins and the edit paying off on the night (Stage 3), all done 2 Dec (DEVLOG), as most of the rest goes on them; then the choices that make the PD matter on the night; the biggest last. One stage per chat; each adds what the autopilot PD needs to use it in a batch (`bar/autopilot.gd`), so a batch can try it.
 
-- **Stage 3: pins and the edit paying off on the night.** A pinned line a small bump on the ratings and a "clip"; at 3am a one-click choice of the editors' cut or yours, before the full suite the next day. First, so the PD's choices count (the parked Stage 6, ratings that mean something, then has something to tune).
-- **Stage 4: the next-episode teaser.** (다음 회 예고) At 3am, a teaser cut from tonight (the writers' or the PD's pick of moments, a line of the AI's over it), now and then a bait teaser (낚시 예고) that misleads on purpose; the next night's "Previously on…" pays it off or owns up to the troll. After Stage 3, as it sits in the same 3am choice.
+- **Stage 4: the next-episode teaser.** (다음 회 예고) At 3am, a teaser cut from tonight (the writers' or the PD's pick of moments, a line of the AI's over it), now and then a bait teaser (낚시 예고) that misleads on purpose; the next night's "Previously on…" pays it off or owns up to the troll. After Stage 3, as it sits beside the same 3am choice (`ui/cut_choice.gd`).
 - **Stage 5: booking a guest.** (섭외, 특별출연) Before the night (on the step-in screen, and a new bar's setup: the meeting's space beside the casting photos is full now, so it wants a row of its own, perhaps under the owner and the bar), the PD asks someone to come: a regular they'd like back, or a made-up celebrity cameo in disguise. Their turning up is a game fact; never a real person.
 - **Stage 6: the camera deciding what airs, and leads.** A big moment the camera's on gets the full caption, TV box and bump; off camera it still happens, "caught on the B-cam", a little smaller (doing nothing stays fine). Leads on the desk: things worth watching, from what the game already knows (a card in play, a regular's thread, a pair hitting it off, last night's cliffhanger due), as hints for the camera and the cards. **Viewer requests:** the live chat (on the phone stream) or the comments and board (higher up) ask for things during the night ("show the cat!!", "ask her about the ring"), as leads to follow or ignore, never goals; one followed gets the viewers' cheer in the 3am comments. Last: the biggest, and may want splitting (the camera; leads; viewer requests).
 - **Then:** an autoplay batch to check them all, and the parked stages 4-8 (Future ideas) looked at again, Stage 6's ratings especially.
@@ -33,18 +32,13 @@ Parked from Next stages on 2 Dec while the user decides what's next. From Claude
   - five of the bonuses fire almost every night (cards taken up, the peak minute, a full house, regulars back: 46 of 46; big moments 43), so 7-16% is mostly big moments and luck, and what the PD does barely moves it
   - every season was 대박, on the phone and on network TV alike: the bar for a hit rising with each channel, and the bonuses scaled by how well it went, not on or off
   - ratings go down too: it's cosy and you can't 'die', but it's not all upward; higher levels are harder (easy to go from phone to streamer, harder to get on TV, much easier to fail on TV than streaming)
-  - this stage tunes what's there; the PD's choices counting for more comes later, with Pins and the edit paying off on the night and the camera deciding what airs (Next stages: Finishing the basic PD controls)
+  - this stage tunes what's there; the PD's choices counting for more comes later, with the camera deciding what airs (pins and the edit paying off on the night came first, 2 Dec) (Next stages: Finishing the basic PD controls)
 - **Stage 7: the owner's the bottleneck:**
   - a customer waits 6.8 minutes on average to be greeted (longest 32) and 11 for a first drink (longest 35); the owner's waiting on lines 41% of the night, and 16 of 20 greetings are quick ones
   - to look at: pouring and greeting not waiting on a line, a helper (a part-timer?) when it's busy, or bringing forward "Greeted and ordering together, sometimes" (Future ideas: Customers coming in together), one welcome for a pair
 - **Stage 8: smaller things:**
   - the autoplay crew never opens the menu board (0 in 46 nights), so it's never tried in a batch
   - the rain card in midwinter freezing fog gave "a sudden downpour": below freezing, sleet (the weather changing on its own through the night stays in Future ideas: Weather that changes)
-
-### Issues
-- **No sound on the night opening screens:**
-  - missing music
-  - plus those vfx look like they need some sounds to go with them!
 
 ### Ways of working
 
@@ -72,8 +66,11 @@ How we work on KTBT. From 2 Dec the user's trying Claude Code for everything (be
 - **crew are running it:**
   - hover: would be good in the new top-bar hover card style
   - quit in crew mode just quits: need a confirmation to stop accidentally quitting a long running test
-- **pics of people often have 'dotted outlines':**
-  - think this might be the placeholder ones hot the generated? but I haven't looked into it
+- **pics of people sometimes have 'dotted outlines':**
+  - in the bar it's ok I think
+  - I noticed it around shoulders on the intro to the night screens I think
+  - And maybe it was before proper faces ad been made?
+  - Need to find examples before we can fix...
 - **Creating a bar - more visuals:**
   - it is going to take time to create bars, no matter how efficient we are
   - so let's make it more interesting while we wait

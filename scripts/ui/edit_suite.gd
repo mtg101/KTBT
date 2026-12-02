@@ -50,6 +50,7 @@ var _scenes: Array = []  # what "Previously on…" could be made of (Story.scene
 var _scene_ticks: Array = []  # CheckBoxes, one a scene
 var _scene_rows: Array = []  # ...each one's row (PanelContainer), lit when ticked
 var _strip_dots: Dictionary = {}  # scene k -> its dot on the night's strip (Button)
+var tick_pins := true  # the PD's pins ticked to start with (false: the writers' cut went out at 3am, rules/pin_cut.gd)
 var _ticked: Array = []  # ...the ticked ones, oldest tick first (a fourth drops the oldest)
 var _first_ticks: Array = []  # ...as it opened (the pins): unchanged, nothing's rewritten
 var _faces: Dictionary = {}
@@ -246,7 +247,7 @@ func _scene_row(k: int) -> PanelContainer:
 	var korean := Glossary.hangul_tips(str(scene["text"]))  # (a post's app, a comment's place, Korean in their words)
 	if korean != "":
 		tick.tooltip_text = Text.tip(korean)
-	if str(scene["kind"]) == "pin" and _ticked.size() < Story.MAX_SCENES:
+	if tick_pins and str(scene["kind"]) == "pin" and _ticked.size() < Story.MAX_SCENES:
 		tick.button_pressed = true
 		_ticked.append(k)
 	tick.toggled.connect(_on_scene_ticked.bind(k))

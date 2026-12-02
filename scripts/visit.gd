@@ -105,6 +105,9 @@ const Regulars = preload("res://scripts/rules/regulars.gd")
 const SaveStore = preload("res://scripts/save/save_store.gd")
 const NightStats = preload("res://scripts/bar/night_stats.gd")
 const MinuteLine = preload("res://scripts/bar/minute_line.gd")
+const PinCut = preload("res://scripts/rules/pin_cut.gd")
+const CutChoice = preload("res://scripts/ui/cut_choice.gd")
+const ClipsRow = preload("res://scripts/ui/clips_row.gd")
 const CaptionPopup = preload("res://scripts/ui/caption.gd")
 const DiaryPage = preload("res://scripts/ui/diary_page.gd")
 const DiaryBook = preload("res://scripts/ui/diary_book.gd")
@@ -560,6 +563,14 @@ var _feed: Control  # the posts round the 3am diary page (ui/social_feed.gd)
 var _busier := 1.0
 var _night_ratings := {}
 var _minutes := MinuteLine.new()  # tonight's minute-by-minute ratings on the PD's desk (bar/minute_line.gd)
+## The PD's pins paying off (rules/pin_cut.gd): tonight's lines that took up a PD's card
+## ({"who", "text"}: a pin on one's worth keeping), how tonight went out at 3am (PinCut.cut), and
+## its clips (PinCut.clips), with the choice while it's up and the clips row under the diary page.
+var _card_lines: Array = []
+var _night_cut := {}
+var _night_clips: Array = []
+var _cut_choice: CutChoice
+var _clips_row: ClipsRow
 ## Tonight's place in the show's seasons (ShowSeasons.tonight), and, after a finale, the season
 ## just ended: its verdict, nights and ratings (ShowSeasons.verdict), for the season page.
 var _show_place := {}
@@ -1550,6 +1561,9 @@ func _start_night() -> void:
 	_stats.story["season"] = _date_words().get_slice(", ", 1)
 	_busier = Ratings.busier(Ratings.from_log(Game.bar.get("night_log", [])))
 	_night_ratings = {}
+	_card_lines = []
+	_night_cut = {}
+	_night_clips = []
 	_stats.story["busier"] = _busier
 	_stats.story["show"] = {"place": ShowSeasons.label(_show_place), "rung": _rung(), "finale": bool(_show_place["finale"]), "so_far": ShowSeasons.so_far(Game.bar["show"]),
 		"on_air": _on_air_text(), "crew": Channels.camera_crew(Game.bar["show"]).trim_suffix(",")}
@@ -1794,6 +1808,9 @@ func _end_night() -> void:
 	_fade_regulars()
 	_update_stats_panel()
 	var line := _night_quote()
+	await _pick_cut()
+	if _closed():
+		return
 	_rate_night()
 	SaveStore.record_night(Game.bar, {
 		"night": _night_number, "day": _night_day, "weather": _night_weather,
@@ -2194,6 +2211,20 @@ func _minute_card(who: String, card: String) -> void:
 	_minute_bumped(_minutes.add("card", _clock, "%s, on %s" % [title.left(1).to_lower() + title.substr(1), _minute_name(who)], _on_camera_named(who), 0, "card:%s:%s" % [card, who]))
 
 
+## A line just pinned: its bump, full for one worth keeping (PinCut.why: a big moment's, a card
+## taken up, said on camera), small for an ordinary one; once a line (unpinning keeps it, pinning
+## it again adds nothing). Worth keeping is judged as it stands: a big moment that comes after
+## the pin counts at 3am, not here.
+func _minute_pin(line: Dictionary) -> void:
+	if _clock > _close_at() or not _night_ratings.is_empty() or not _night_open:
+		return
+	var reason := PinCut.why(line, _events.of_kind("big_moment"), _card_lines)
+	var one := _minutes.add(PinCut.bump_kind(reason), _clock, "%s's line, pinned" % _minute_name(str(line.get("speaker", ""))), false, 0, "pin:%d" % int(line.get("id", -1)))
+	if not one.is_empty():
+		_stats.pin_bumps.append(reason)
+	_minute_bumped(one)
+
+
 ## A bump taken (or {}): logged and shown, with a rising blip (a chime when it's the night's
 ## new peak) on the desk.
 func _minute_bumped(one: Dictionary) -> void:
@@ -2227,7 +2258,8 @@ func _rate_night() -> void:
 	_stats.minute_ratings = minute_counts
 	DebugLog.say("Ratings", "minute: %s" % (("peak %s, +%.1f to the score · %d bumps (%d on camera) · the line's highest %.2f" % [minute_counts["peak_words"],
 		float(minute_counts["points"]), _minutes.bumps.size(), int(minute_counts["on_camera"]), float(minute_counts["highest"])]) if not minute_counts["peak"].is_empty() else "nothing aired over the level tonight"))
-	_night_ratings = Ratings.score(_events.timeline, {"cards_taken_up": cards, "peak_points": minute_counts["points"], "peak_words": minute_counts["peak_words"]}, _ratings_dice.randf())
+	_night_ratings = Ratings.score(_events.timeline, {"cards_taken_up": cards, "peak_points": minute_counts["points"], "peak_words": minute_counts["peak_words"],
+		"cut_points": float(_night_cut.get("points", 0.0)), "cut_words": str(_night_cut.get("words", ""))}, _ratings_dice.randf())
 	var rating := float(_night_ratings["rating"])
 	var rung := _rung()
 	_night_ratings["rung"] = rung  # (shown in its rung's units, wherever it's shown later)
@@ -2238,6 +2270,8 @@ func _rate_night() -> void:
 	_night_ratings["band"] = Ladder.band(rating, rung)
 	_night_ratings["banner"] = Ladder.banner(rating, before, rung)
 	_night_ratings["record"] = Ratings.is_record(rating, before)
+	_night_ratings["cut"] = str(_night_cut.get("by", "writers"))  # (how it went out: the diary page says so under the rating)
+	_make_clips(rating, rung)
 	_stats.story["ratings"] = rating
 	_stats.story["ratings_text"] = Ratings.log_text(_night_ratings)
 	_stats.story["ratings_shown"] = "%s on %s" % [Ladder.text(rating, rung, int(_night_ratings.get("subscribers", -1))), Ladder.rung(rung)["name"]]
@@ -2245,6 +2279,71 @@ func _rate_night() -> void:
 		_stats.story["ratings_banner"] = Glossary.hangul_tip(str(_night_ratings["banner"]))  # (in words: the panel has no hovers)
 	DebugLog.say("Ratings", "night %d, %s%s · %s" % [_night_number, Ratings.log_text(_night_ratings), (" · " + str(_night_ratings["banner"])) if str(_night_ratings["banner"]) != "" else "", _stats.story["ratings_shown"]])
 	_update_ratings()
+
+
+## 3am: how tonight goes out (rules/pin_cut.gd). With pins kept, the PD picks the writers' cut
+## or theirs (ui/cut_choice.gd, over the closed tent), and when its bar runs down the writers'
+## goes out (it never waits); in a batch the autopilot picks. No pins: the writers', nothing to
+## ask. Its points go into tonight's rating; counted, logged and in the transcript.
+func _pick_cut() -> void:
+	var moments := _events.of_kind("big_moment")
+	var pins := PinCut.judged([] if _pd == null else _pd.pins, moments, _card_lines)
+	var by := "writers"
+	var how := "none"
+	if not pins.is_empty() and _autopilot != null:
+		by = PinCut.crew_pick(pins)
+		how = "crew"
+		_autopilot.counts["night_cut"] = by
+		_autopilot_did("picks tonight's cut: %s" % ("its own, from its pins" if by == "pd" else "the writers'"))
+	elif not pins.is_empty():
+		var shown: Array = []
+		for pin in pins:
+			var with: Dictionary = pin.duplicate()
+			with["face"] = _clip_face(str(pin["speaker"]))
+			shown.append(with)
+		var writers: Array = moments.duplicate()
+		writers.sort_custom(func(a, b): return int(a.get("size", 0)) > int(b.get("size", 0)))
+		var rows: Array = []
+		for moment in writers.slice(0, 3):
+			var who := _minute_name(str(moment.get("who", "")))
+			rows.append({"text": "%s: %s" % ["The owner" if who == "the owner" else who, str(moment.get("caption", ""))], "mood": str(moment.get("mood", ""))})
+		_cut_choice = CutChoice.new()
+		add_child(_cut_choice)
+		_cut_choice.open(shown, rows, ShowSeasons.tag(_show_place), Hooks.cut_seconds if Hooks.cut_seconds >= 0.0 else _scaled(PinCut.SECONDS))
+		DebugLog.say("Edit", "3am: tonight's cut offered (%d pins, %d worth keeping)" % [pins.size(), PinCut.good(pins)])
+		var picked: Array = await _cut_choice.picked
+		if is_instance_valid(_cut_choice):
+			remove_child(_cut_choice)
+			_cut_choice.queue_free()
+		_cut_choice = null
+		if _closed():
+			return
+		by = str(picked[0])
+		how = str(picked[1])
+	_night_cut = PinCut.cut(by, how, pins)
+	_stats.night_cut = {"by": _night_cut["by"], "how": how, "points": _night_cut["points"], "pins": pins.size(), "worth_keeping": PinCut.good(pins),
+		"yours_would_be": PinCut.yours(pins), "writers": PinCut.WRITERS}
+	DebugLog.say("Edit", "3am: tonight goes out with %s" % PinCut.log_text(_night_cut))
+	if not pins.is_empty():
+		_show("[i][color=#%s]✂ Tonight goes out with %s.[/color][/i]\n\n" % [CAMERA_RED.to_html(false), _esc(str(_night_cut["words"]))])
+
+
+## Tonight's clips, one a pin kept (PinCut.clips: views from tonight's rating, on the night's own
+## dice), for the 3am page and the viewers. Counted and logged.
+func _make_clips(rating: float, rung: String) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash("%s night %d clips" % [Game.bar.get("id", ""), _night_number])
+	_night_clips = PinCut.clips(_night_cut.get("pins", []), rating, rung, dice)
+	_stats.clips = _night_clips.map(func(c): return {"speaker": str(c["speaker"]), "views": int(c["views"]), "why": str(c["why"]), "best": bool(c["best"])})
+	for clip in _night_clips:
+		DebugLog.say("Edit", "a clip: %s «%s», %s (%s)%s" % [clip["speaker"], Text.shorten(str(clip["text"]), 50), PinCut.views_text(clip), PinCut.WHY[clip["why"]],
+			", the most watched" if clip["best"] else ""])
+
+
+## Someone's face for a clip: their calm portrait, or null.
+func _clip_face(person_name: String) -> Variant:
+	var face := _tv_face(person_name, "calm")
+	return face.get("texture", null)
 
 
 ## 3am: the owner writes tonight up in their diary (the AI, from the facts the game picks, or
@@ -2256,6 +2355,7 @@ func _write_diary() -> void:
 	var facts := _diary_facts()
 	_diary_page.visible = true
 	_feed.show_posts([], "")  # (last night's come down: tonight's go up with the entry)
+	_clips_row.show_clips([], _clip_face)
 	_diary_page.show_writing(ShowSeasons.tag(_show_place), _night_day, _night_weather, _owner_display())
 	var text := ""
 	var by := "game"
@@ -2270,7 +2370,7 @@ func _write_diary() -> void:
 		text = Story.stitched_diary(facts)
 	var entry := {"episode": _night_number, "night": _night_number, "day": _night_day, "weather": _night_weather,
 		"text": text, "stamp": Story.diary_stamp(facts), "by": by, "facts": facts, "when": int(Time.get_unix_time_from_system()),
-		"ratings": _night_ratings.duplicate(true),
+		"ratings": _night_ratings.duplicate(true), "clips": _night_clips.duplicate(true),
 		"season": int(_show_place["season"]), "season_episode": int(_show_place["episode"]), "finale": bool(_show_place["finale"])}
 	_keep_faces(entry)
 	await _post_socials(entry)
@@ -2292,6 +2392,7 @@ func _write_diary() -> void:
 	_sounds_at_3am(entry)
 	_diary_page.show_entry(entry, "%s's diary" % _owner["name"])
 	_feed.show_posts(entry.get("socials", []), str(Game.bar.get("id", "")), entry.get("viewers", {}))
+	_clips_row.show_clips(entry.get("clips", []), _clip_face)
 	_sync_feed()
 	_show("[i][color=#%s]%s's diary, %s: %s[/color][/i]\n\n" % [MUTED.to_html(false), _owner["name"], ShowSeasons.words(_show_place), _esc(text)])
 	if not entry.get("socials", []).is_empty():
@@ -2481,7 +2582,7 @@ func _viewers_comment(entry: Dictionary) -> void:
 	var plants := _stats.plants()
 	var taken: Array = plants.keys().filter(func(card): return int(plants[card][2]) > 0)
 	var info := {"rung": str(ratings.get("rung", _rung())), "score": float(ratings.get("rating", 0.0)), "record": bool(ratings.get("record", false)),
-		"owner": str(_owner.get("name", "")), "cat": str(_cat.get("name", "")), "taken_cards": taken}
+		"owner": str(_owner.get("name", "")), "cat": str(_cat.get("name", "")), "taken_cards": taken, "clip": PinCut.best(entry.get("clips", []))}
 	var board := Viewers.pick(_events.timeline, info, dice)
 	var still_in := {}
 	for guest in _guests:
@@ -2579,6 +2680,8 @@ func _kept_out_of_shots() -> Array:
 func _sync_feed() -> void:
 	if _feed != null:
 		_feed.visible = _summary.visible and _diary_page.visible
+	if _clips_row != null:  # (under the page; out of the way while the faces after closing are shot, or there's no room)
+		_clips_row.visible = _summary.visible and _diary_page.visible and _clips_row.has_clips() and not (_shoot != null and _shoot.visible)
 
 
 func _validate_diary(data: Variant, facts: Dictionary) -> String:
@@ -2595,6 +2698,7 @@ func _diary_facts() -> Dictionary:
 		"before": Game.bar.get("night_log", []).slice(0, -1).map(func(n): return int(n.get("customers", 0))),
 		"regulars": _regulars().map(func(r): return {"name": str(r["name"]), "founding": bool(r.get("founding", false)), "gender": str(r.get("gender", ""))}),
 		"cat": str(_cat.get("name", "")), "line": _night_quote(), "specials": _specials.duplicate(),
+		"cut": str(_night_cut.get("by", "writers")),  # (the writers' cut at 3am: "Previously on…" isn't built on the pins, Story.cut_pins)
 		"pinned": [] if _pd == null else _pd.pins.map(func(p): return {"speaker": str(p["speaker"]), "text": str(p["text"]), "at": int(p.get("at", -1))}),
 		"closing": NightRules.hour_text(int(_hours["close"])),
 		"closed_early": NightRules.clock_text(int(_closed_early_at)) if _closing_early else "",
@@ -2893,6 +2997,7 @@ func _cut_episode() -> Dictionary:
 	add_child(suite)
 	var offered := Story.scene_options(entry.get("facts", {}), entry.get("socials", []), entry.get("viewers", {}))  # (with last night's posts and comments)
 	var can_set_hours := not _night_open and Game.autoplay == null  # (tonight's hours: only before it opens, and not while the crew run it)
+	suite.tick_pins = not Story.cut_pins(entry.get("facts", {})).is_empty()  # (the cut picked at 3am: the PD's pins ticked, or the writers' to choose)
 	suite.open(ShowSeasons.words(ShowSeasons.of(entry)), entry.get("titles", []), str(_writers_recap.get("teaser", "")), Story.cliffhanger_options(entry.get("facts", {})),
 		offered, entry.get("faces", {}), NightRules.bar_hours(Game.bar) if can_set_hours else {})
 	var scene_faces := [suite.scenes_with_faces, offered.size()]  # (scenes with faces, of all: for the stats)
@@ -3090,7 +3195,7 @@ func _play_recap(recap: Dictionary, opener: bool) -> void:
 	if not opener:  # (the series opener: the show's theme under it is its music)
 		_recap_music_in(style)
 	var extras := {"people": facts["hangul"], "moments": facts["last"].get("moments", []), "weather": str(facts["last"].get("weather", "")), "style": style,
-		"quotes": [] if opener else recap.get("quotes", facts["last"].get("pinned", [])),
+		"quotes": [] if opener else recap.get("quotes", Story.cut_pins(facts["last"])),
 		"episode_title": "" if opener or recap.get("title", {}).is_empty() else "%s · %s" % [ShowSeasons.tag(ShowSeasons.of(Game.bar.get("diary", [{}])[-1])), Story.title_text(recap["title"])],
 		"step_in": not opener and _step_in_open,
 		"ratings": "" if opener else _last_ratings_text(),
@@ -3106,8 +3211,8 @@ func _play_recap(recap: Dictionary, opener: bool) -> void:
 			var kept: Dictionary = _faces_kept[owner_name]
 			extras["faces"] = {owner_name: kept.duplicate(true)}
 			extras["photos"] = [{"name": owner_name, "mood": "calm", "key": str(kept["key"]), "look": (kept["look"] as Dictionary).duplicate(true)}]
-	if not opener and not facts["last"].get("pinned", []).is_empty():
-		_before_night["recap_pins"] = Story.pins_in_recap(facts["last"]["pinned"], recap.get("beats", []))  # (for the stats: tonight's start in them)
+	if not opener and not Story.cut_pins(facts["last"]).is_empty():
+		_before_night["recap_pins"] = Story.pins_in_recap(Story.cut_pins(facts["last"]), recap.get("beats", []))  # (for the stats: tonight's start in them)
 	screen.play(recap.get("beats", []), str(recap.get("teaser", "")), int(extras["place"]["episode"]), str(Game.bar.get("name", "")), opener, extras)
 	await screen.finished
 	_recap_screen = null
@@ -3760,7 +3865,8 @@ func _show(bbcode: String, pin: int = -1) -> void:
 
 ## A line said, kept so the PD can pin it for the episode (see _on_transcript_link). Its id.
 func _said_line(speaker: String, text: String) -> int:
-	_said.append({"id": _said.size(), "speaker": speaker, "text": text, "at": int(_clock), "night": _night_number})
+	_said.append({"id": _said.size(), "speaker": speaker, "text": text, "at": int(_clock), "night": _night_number,
+		"on_camera": _night_open and _on_camera_named(speaker)})  # (a pin on a line said on camera is worth keeping: rules/pin_cut.gd)
 	if _autopilot != null and _night_open and _autopilot.pins_it():
 		_on_transcript_link.call_deferred("pin:%d" % (_said.size() - 1))  # (once it's on screen)
 	return _said.size() - 1
@@ -3811,6 +3917,7 @@ func _on_transcript_link(meta: Variant) -> void:
 	var said := "%s: «%s»" % [line["speaker"], Text.shorten(str(line["text"]), 80)]
 	if happened.has("pinned"):
 		var dropped: Dictionary = happened.get("dropped", {})
+		_minute_pin(line)
 		_show("[i][color=#%s]📌 Pinned for the episode: %s%s[/color][/i]\n\n" % [CAMERA_RED.to_html(false), _esc(said),
 			(_esc(" (%s's line drops off: three a night)" % dropped["speaker"])) if not dropped.is_empty() else ""])
 	else:
@@ -6478,6 +6585,7 @@ func _show_shoot(picture: Image, person: String, mood: String) -> void:
 	_shoot_latest.tooltip_text = Text.tip(what)
 	_shoot_caption.text = "Just made: " + what
 	_shoot.visible = true
+	_sync_feed()  # (the clips make room)
 	_shoot_shown += 1
 	DebugLog.say("Faces", "the shoot on the summary page: %s (picture %d tonight)" % [what, _shoot_shown])
 
@@ -6506,6 +6614,7 @@ func _clear_shoot() -> void:
 	_shoot_latest.tooltip_text = Text.tip("")
 	_shoot_caption.text = ""
 	_shoot.visible = false
+	_sync_feed()
 
 
 ## The "Do it another time" button beside the shoot: shown (and ready) while the faces after
@@ -7563,6 +7672,7 @@ func _log_card_line(who: String, hint: String, taken: bool, line: String, where:
 		_ambience.answer_phone(who)  # (their line on it: the phone picked up, the ringing stops)
 	if taken:
 		_minute_card(who, hint.trim_prefix("plant_"))
+		_card_lines.append({"who": who, "text": line})  # (a pin on it's worth keeping: rules/pin_cut.gd)
 	DebugLog.say("Plants", "%s's line on the %s card, %s: %s «%s»" % [who, hint.trim_prefix("plant_"), where, "taken up" if taken else "not taken up (by the words)", Text.shorten(line, 90)])
 
 
@@ -7958,6 +8068,8 @@ func _build_ui() -> void:
 	_diary_page.name = "DiaryPage"
 	_diary_page.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	summary_col.add_child(_diary_page)
+	_clips_row = ClipsRow.new()  # (tonight's clips, under the page: rules/pin_cut.gd)
+	summary_col.add_child(_clips_row)
 	_feed = SocialFeed.new()  # (the posts round the page: over the whole window)
 	_feed.z_index = 25  # (as the summary: the page and its posts together)
 	_feed.visible = false

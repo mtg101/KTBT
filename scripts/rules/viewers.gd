@@ -3,7 +3,7 @@ extends RefCounted
 ## episode, where the show's rung has them: live comments on the phone stream (실시간 채팅, live
 ## chat), comments under the episode on the online video channel (댓글), the viewer board on
 ## network TV (시청자 게시판). The game picks what they're about (pick: the night's figure,
-## always first; then the big moment, the cat's theft, first snow, a new regular, a PD's card
+## always first; then the PD's most watched clip, the big moment, the cat's theft, first snow, a new regular, a PD's card
 ## taken up, the owner), how many (a busier night, more), and their hearts, likes or recommends
 ## and the count at the top, all scaled from the night's score; the AI writes the words (ai_facts,
 ## Prompts.viewers_messages, validate_reply), and the game checks them (check: tonight's figure
@@ -40,7 +40,7 @@ const TV_AUDIENCE_PER_POINT := 4000.0  # on TV there are no views: the board's c
 const LIKES_FADE := 0.6  # each comment down gets about this much of the one above's
 
 ## How much each thing's worth commenting on (a big moment adds its size); the figure's always first.
-const WORTH := {"moment": 50, "cat_theft": 45, "first_snow": 40, "new_regular": 35, "card": 30, "owner": 10}
+const WORTH := {"clip": 55, "moment": 50, "cat_theft": 45, "first_snow": 40, "new_regular": 35, "card": 30, "owner": 10}
 
 ## The viewers' handles: the game's own, never anyone real.
 const HANDLES := ["night_owl", "tarp_watcher", "soju_aunty", "couch_ajusshi", "cat_police", "stoolside", "noodle_critic",
@@ -61,7 +61,8 @@ const HAPPENED := {"ratings": "tonight's episode got {figure} ({band})",
 	"first_snow": "the first snow of the winter fell on the tent's tarp",
 	"new_regular": "{who} is becoming a regular: the owner knew them, and their order",
 	"card": "something out of a drama happened to {who} at the counter",
-	"owner": "{owner}, the owner, running the tent and looking after everyone"}
+	"owner": "{owner}, the owner, running the tent and looking after everyone",
+	"clip": "the channel put out a clip of {who}'s line from tonight, and it's the most watched"}
 
 ## The game's own words, by what they're about (the figure's by its band, a moment's by its
 ## mood). {figure}: the night's, as the rung shows it; {cheer}: the rung's.
@@ -87,6 +88,7 @@ const TEMPLATES := {
 	"first_snow": ["first snow on the tarp... watching this in bed, perfect", "the snow on the tent tonight 대박", "first snow and a tent bar. cosiest episode yet"],
 	"new_regular": ["{who} is a regular now, i'm so proud", "the owner remembered {who}'s order. crying", "{who} has a stool of their own now"],
 	"card": ["no way that just happened by chance", "real life at that counter is more drama than a drama", "the producers didn't plan that... right?"],
+	"clip": ["watched the {who} clip on repeat. that line", "the clip of {who} is going round my group chat", "came here from the {who} clip. staying for the tent"],
 	"owner": ["{owner} looks after everyone. i want a stool at that counter", "i'd watch {owner} cook all night", "{owner} is the heart of this show"],
 }
 
@@ -145,6 +147,9 @@ static func pick(events: Array, info: Dictionary, dice: RandomNumberGenerator) -
 	var owner_name := str(info.get("owner", ""))
 	var taken: Array = info.get("taken_cards", [])
 	var found: Array = []
+	var clip: Dictionary = info.get("clip", {})  # (the most watched of tonight's clips: rules/pin_cut.gd)
+	if not clip.is_empty() and str(clip.get("speaker", "")) != "":
+		found.append({"about": "clip", "who": Names.given_name(str(clip["speaker"])), "said": str(clip.get("text", ""))})
 	var moment := {}
 	for event in events:
 		var who := Names.given_name(str(event.get("name", "")))
@@ -297,7 +302,7 @@ static func ai_facts(board: Dictionary, info: Dictionary) -> Dictionary:
 	for comment in board.get("comments", []):
 		var about := str(comment.get("about", ""))
 		var happened := fill(str(HAPPENED.get(about, HAPPENED["owner"])), comment, words)
-		if about == "moment" and str(comment.get("said", "")) != "":
+		if (about == "moment" or about == "clip") and str(comment.get("said", "")) != "":
 			happened += ": they said \"%s\"" % comment["said"]
 		listed.append({"viewer": str(comment["viewer"]), "about": about, "who": str(comment.get("who", "")), "mood": str(comment.get("mood", "")),
 			"dish": str(comment.get("dish", "")), "happened": happened})
