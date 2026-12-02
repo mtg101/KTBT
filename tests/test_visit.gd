@@ -2145,9 +2145,9 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	var scene = runner.scene()  # tonight's cues counted in tonight's stats: an event's, and a button's click
 	var background := runner.find_child("BackgroundQuietToggle") as CheckBox  # quiet while the window's behind another: on to start with
 	assert_bool(background.button_pressed).is_true()
-	assert_bool(BackgroundQuiet.in_front_now("Windows", false)).is_false()  # launched behind another window: quiet from the start (PLAN.md 29 Nov)
-	assert_bool(BackgroundQuiet.in_front_now("Windows", true)).is_true()
-	assert_bool(BackgroundQuiet.in_front_now("headless", false)).is_true()  # (the tests and a batch)
+	assert_bool(BackgroundQuiet.at_launch("Windows", -1)).is_false()  # launched with no focus signal yet: quiet from the start (PLAN.md 29 Nov)
+	assert_bool(BackgroundQuiet.at_launch("Windows", 1)).is_true()
+	assert_bool(BackgroundQuiet.at_launch("headless", -1)).is_true()  # (the tests and a batch)
 	Game._front_at_launch()
 	assert_bool(Game.in_front).is_true()
 	assert_bool(Game.quiet_now).is_false()
@@ -2180,6 +2180,53 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	assert_bool(sound_test.visible).is_false()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Ambience.settings_path))
 	Game.quiet_in_background = true  # (back to how it starts)
+	Game.in_front = true
+
+
+## Quiet in the background with the window in front (2 Dec): decided by the focus signals, a
+## click, a key or ticking the box, never by what the window says (a step behind: in front just
+## after a focus-out). A launch with a focus-in before Game's setup has sound; one with no signal
+## yet is quiet till it's clicked or focused.
+func test_quiet_in_the_background_follows_the_window_in_front() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Ambience.settings_path))
+	Game.quiet_in_background = true
+	Hooks.display_name = "Windows"  # (a launch with a window: the tests are headless)
+	Hooks.window_front = 0  # the window saying behind, a step late...
+	Game._focus_seen = -1
+	Game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)  # ...after a focus-in that came before setup
+	Game._front_at_launch()  # (kept, not overwritten)
+	assert_bool(Game.in_front).is_true()
+	assert_bool(Game.quiet_now).is_false()
+	Game._focus_seen = -1  # a launch behind another window: no signal yet...
+	Hooks.window_front = 1  # (the window saying in front, wrongly: ignored)
+	Game._front_at_launch()
+	assert_bool(Game.quiet_now).is_true()
+	var moved := InputEventMouseMotion.new()  # (the mouse moving over it isn't a click)
+	Game._input(moved)
+	assert_bool(Game.quiet_now).is_true()
+	var click := InputEventMouseButton.new()  # ...quiet till it's clicked
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	Game._input(click)
+	assert_bool(Game.quiet_now).is_false()
+	Game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)  # a focus-out with the window still saying in front: quiet
+	assert_bool(Game.quiet_now).is_true()
+	var key := InputEventKey.new()  # a key counts as in front too
+	key.keycode = KEY_SPACE
+	key.pressed = true
+	Game._input(key)
+	assert_bool(Game.quiet_now).is_false()
+	Game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	Game.set_quiet_in_background(false)  # ticking the box: in front to be clicked, whatever was thought
+	Hooks.window_front = 0
+	Game.set_quiet_in_background(true)
+	assert_bool(Game.in_front).is_true()
+	assert_bool(Game.quiet_now).is_false()
+	assert_str(BackgroundQuiet.front_note(true, "focus in", false)).is_equal("In front (focus in); the window says behind")  # (the notes show the window's answer beside)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Ambience.settings_path))
+	Hooks.window_front = -1
+	Hooks.display_name = ""
+	Game._focus_seen = -1
 	Game.in_front = true
 
 

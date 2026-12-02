@@ -4,6 +4,10 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
+### Still to fix
+
+- **Quiet in the background, after a launch behind another window:** it starts quiet, as it should, but bringing the window to the front the first time leaves it quiet; clicking away and back brings the sound (user, 2 Dec, after the second quick fix). Nothing in the logs to say why: the notes only start once a bar opens (`logs/debug/`), so the title screen's focus signals go nowhere, and `godot.log` has no Sound lines. First, log them from launch (Game's notes before any bar: into `godot.log`, or a launch file in `logs/debug/`), then look at which focus signal the first time in front does or doesn't send (perhaps none when it's brought forward from the taskbar, or one that arrives before Game hears it).
+
 ### Finishing the basic PD controls
 
 The PD's two screens came first (Stage 1, done 2 Dec: DEVLOG), as most of the rest goes on them; then the choices that make the PD matter on the night; the biggest last. One stage per chat; each adds what the autopilot PD needs to use it in a batch (`bar/autopilot.gd`), so a batch can try it.

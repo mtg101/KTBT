@@ -14,6 +14,7 @@ const Ai = preload("res://scripts/ai/ai.gd")
 const BackgroundQuiet = preload("res://scripts/sound/background_quiet.gd")
 const ErrorNotes = preload("res://scripts/error_notes.gd")
 const Watchdog = preload("res://scripts/watchdog.gd")
+const Hooks = preload("res://scripts/test_hooks.gd")
 
 const TITLE_SCENE := "res://scenes/title.tscn"
 const VISIT_SCENE := "res://scenes/visit.tscn"
@@ -55,6 +56,8 @@ var in_front := true
 var quiet_now := false
 var quiet_counts := {}
 var _quiet_since := 0
+var _window_said := -1  # (what the window last said about being in front, 1 or 0: logged when it changes)
+var _focus_seen := -1  # (the last focus signal, 1 in or 0 out, kept from before setup too: -1 for none yet)
 
 
 func _ready() -> void:
@@ -208,19 +211,48 @@ func _notification(what: int) -> void:
 			Autoplay.clear_running()  # (the batch closed by hand: not running any more)
 			DebugLog.say("Autoplay", "the window was closed: the batch stops here")
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		in_front = false
-		quiet_check()
+		_focus_seen = 0
+		_set_front(false, "focus out")
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
-		in_front = true
-		quiet_check()
+		_focus_seen = 1
+		_set_front(true, "focus in")
 
 
-## At launch: whether the window started behind another (BackgroundQuiet.in_front_now), quiet
-## from the start if so; logged, and counted as any other time.
-func _front_at_launch() -> void:
-	in_front = BackgroundQuiet.in_front_now(DisplayServer.get_name(), DisplayServer.window_is_focused())
-	DebugLog.say("Sound", "At launch the window's " + ("in front" if in_front else "in the background: quiet till it's clicked"))
+## A click or a key in the window: it's in front, whatever was thought (2 Dec: a click sent no
+## focus-in, and the sound stayed off).
+func _input(event: InputEvent) -> void:
+	if not in_front and BackgroundQuiet.proves_in_front(event):
+		_set_front(true, "a click or key in the window")
+
+
+## What the window says about being in front (DisplayServer.window_is_focused; Hooks.window_front in
+## the tests): only noted beside what the game thinks, never used to decide (2 Dec: it's a step
+## behind, in front just after a focus-out and behind just after a focus-in).
+func _window_in_front() -> bool:
+	if Hooks.window_front >= 0:
+		return Hooks.window_front == 1
+	return DisplayServer.window_is_focused()
+
+
+## Whether the window's in front, and why it's thought so: logged when it changes, with what the
+## window itself says beside it (so a wrong answer from the window shows in the notes), then
+## quiet_check.
+func _set_front(front: bool, why: String) -> void:
+	var says := _window_in_front()
+	if front != in_front or int(says) != _window_said:
+		DebugLog.say("Sound", BackgroundQuiet.front_note(front, why, says))
+	in_front = front
+	_window_said = int(says)
 	quiet_check()
+
+
+## At launch: in front if a focus-in has come already (even before this setup), behind with none
+## yet (quiet till it's clicked or focused: it can open behind another window, and then no signal
+## comes), headless (the tests, a batch) in front (BackgroundQuiet.at_launch).
+func _front_at_launch() -> void:
+	var display := Hooks.display_name if Hooks.display_name != "" else DisplayServer.get_name()
+	in_front = not BackgroundQuiet.at_launch(display, _focus_seen)  # (so the launch is always noted)
+	_set_front(BackgroundQuiet.at_launch(display, _focus_seen), "at launch" if _focus_seen < 0 else "at launch, from the focus signal before it")
 
 
 ## The Sound menu's "Quiet in the background" tick box: remembered, and applied straight away.
@@ -228,7 +260,10 @@ func set_quiet_in_background(on: bool) -> void:
 	quiet_in_background = on
 	BackgroundQuiet.save_enabled(on)
 	DebugLog.say("Sound", "Quiet in the background %s" % ("on" if on else "off"))
-	quiet_check()
+	if on:
+		_set_front(true, "the tick box was clicked")  # (it's in front to be clicked: 2 Dec, ticking it muted at once)
+	else:
+		quiet_check()
 
 
 ## Every sound muted while the window's behind another (the tick box on), back when it's in front

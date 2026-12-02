@@ -91,6 +91,12 @@ static var mood_clean_enough := NAN
 ## Every sound made in code, as if none had its file (sound/sound_files.gd): the made-ahead
 ## tunes' tests.
 static var no_sound_files := false
+## What the window says about being in front (Game._window_in_front, only noted): -1 asks the
+## window, 0 says behind, 1 in front. The tests of a window that says wrong.
+static var window_front := -1
+## The display's name at launch instead of DisplayServer's ("Windows": a launch with a window, in
+## the tests, which are headless).
+static var display_name := ""
 ## The test's pictures' splits, kept for the whole run (ai/portrait_maker.gd _split): never cleared
 ## between tests, since the same picture always splits the same. Only used with fake_comfy.
 static var kept_splits := {}
@@ -149,6 +155,8 @@ static func for_tests(saves: String, stats: String, transcripts: String) -> void
 	own_moods = false
 	mood_clean_enough = NAN
 	no_sound_files = false
+	window_front = -1
+	display_name = ""
 	titles = false
 	socials = false
 	viewers = false
@@ -202,6 +210,8 @@ static func restore() -> void:
 	own_moods = true
 	mood_clean_enough = NAN
 	no_sound_files = false
+	window_front = -1
+	display_name = ""
 	titles = true
 	socials = true
 	viewers = true

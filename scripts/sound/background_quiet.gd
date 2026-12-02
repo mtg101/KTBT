@@ -27,14 +27,28 @@ static func save_enabled(on: bool) -> void:
 	settings.save(Ambience.settings_path)
 
 
-## Whether the window's in front at launch, as the window itself says: it can start behind another
-## (opened while something else is in front), and then no focus-out ever comes (PLAN.md 29 Nov:
-## the tune played till it was clicked in and out). Headless (the tests, a batch) counts as in front.
-static func in_front_now(display_name: String, focused: bool) -> bool:
-	return display_name == "headless" or focused
+## Whether the window's in front at launch: as the last focus signal said (1 in, 0 out; it can come
+## before Game's set up), and behind with none yet, quiet till it's clicked or focused (it can open
+## behind another window, and then no signal comes: PLAN.md 29 Nov). Never what the window says
+## (DisplayServer.window_is_focused is a step behind: 2 Dec). Headless (the tests, a batch) counts
+## as in front.
+static func at_launch(display_name: String, focus_seen: int) -> bool:
+	return display_name == "headless" or focus_seen == 1
 
 
 ## Whether the game should be quiet now: the tick box on, the window behind another, and not a
 ## batch of autoplay (which mutes everything itself, and is left to).
 static func wanted(enabled: bool, in_front: bool, batch: bool) -> bool:
 	return enabled and not in_front and not batch
+
+
+## Whether an input event proves the window's in front: a click or a key pressed in it (moving the
+## mouse over a window behind another doesn't).
+static func proves_in_front(event: InputEvent) -> bool:
+	return (event is InputEventMouseButton or event is InputEventKey) and event.is_pressed()
+
+
+## The note when the game's mind or the window's answer changes: "Sound: in front (a click or key
+## in the window); the window says behind".
+static func front_note(front: bool, why: String, window_says: bool) -> String:
+	return "%s (%s); the window says %s" % ["In front" if front else "Behind", why, "in front" if window_says else "behind"]
