@@ -944,6 +944,11 @@
 		"source": "drawn in code by tools/art/people.py",
 		"licence": "CC BY-SA 4.0 (this project)"
 	},
+	"person/front_mask": {
+		"file": "people/front_mask.png",
+		"source": "drawn in code by tools/art/people.py",
+		"licence": "CC BY-SA 4.0 (this project)"
+	},
 	"person/front_tote": {
 		"file": "people/front_tote.png",
 		"source": "drawn in code by tools/art/people.py",
@@ -1221,6 +1226,11 @@
 	},
 	"person/side_legs_3": {
 		"file": "people/side_legs_3.png",
+		"source": "drawn in code by tools/art/people.py",
+		"licence": "CC BY-SA 4.0 (this project)"
+	},
+	"person/side_mask": {
+		"file": "people/side_mask.png",
 		"source": "drawn in code by tools/art/people.py",
 		"licence": "CC BY-SA 4.0 (this project)"
 	},

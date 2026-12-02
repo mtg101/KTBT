@@ -115,6 +115,9 @@ const CAPTIONS := {
 	# Last time's cliffhanger, answered: the biggest moment a night can have.
 	"cliffhanger": {"words": [["예고 적중!!", "THE CLIFFHANGER… ANSWERED!"], ["예고 적중!!", "{name}: <IT HAPPENED|NO WAY|THEY DID IT>!"]],
 		"icon": "🎬", "colour": "ff4f6d", "sound": "siren", "emergency": true, "always": true},
+	# The PD's booked star, found out (rules/guests.gd): as big as a cliffhanger.
+	"cameo": {"words": [["특별출연!", "IT'S REALLY {name}!"], ["특별출연!", "{name}?! <HERE?!|AT A POJANGMACHA?!|IN A FACE MASK?!>"], ["특별출연!", "A SPECIAL GUEST<!|!!>"]],
+		"icon": "🌟", "colour": "ffd23f", "sound": "tv_fanfare_big", "emergency": true, "always": true},
 	# The PD's plant cards, as they're played (see Plants.CARDS): so you can see it happen.
 	"plant_regular_in": {"words": [["섭외 전화!", "THE PD'S <ON THE PHONE|MAKING A CALL|CALLING IN A FAVOUR>"], ["섭외 전화!", "CALLING {name}<…|!>"]],
 		"icon": "📞", "colour": "ff7eb6", "sound": "ding", "emergency": false, "always": true},
@@ -206,7 +209,7 @@ const FACES := {
 	# One customer
 	"new_face": "calm", "late_guest": "awkward", "solo": "sad", "regular_back": "warm", "founding": "warm",
 	"new_regular": "sweet", "big_spender": "funny", "bill": "warm", "eating": "sweet", "cheers": "funny",
-	"another_round": "funny", "hwaiting": "warm", "joins": "funny", "first_snow": "shock", "cliffhanger": "shock",
+	"another_round": "funny", "hwaiting": "warm", "joins": "funny", "first_snow": "shock", "cliffhanger": "shock", "cameo": "shock",
 	# Two of them
 	"couple": "sweet", "jjin_chin": "funny", "bill_fight": "shock", "sunbae_treat": "warm", "hoesik_escape": "funny",
 	"chat_start": "awkward", "friendlier": "sweet", "game_love_shot": "awkward", "game_spoon_mic": "funny",
@@ -557,6 +560,8 @@ static func for_event(event: String, facts: Dictionary) -> Dictionary:
 			return {"kind": "hwaiting", "fill": {}}
 		"cliffhanger_answered":
 			return {"kind": "cliffhanger", "fill": {"name": facts.get("name", "")}}
+		"guest_revealed":
+			return {"kind": "cameo", "fill": {"name": facts.get("name", "")}}
 		"table_game":
 			return {"kind": "game_" + str(facts.get("game", "")), "fill": {}}
 		"plant_played":

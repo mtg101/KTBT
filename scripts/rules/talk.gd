@@ -655,6 +655,8 @@ const HINT_TELLS := {
 	"camera": ["camera", "film", "on tv", "episode", "crew", "broadcast"],
 	"crew_sound": ["sound", "crow", "caw", "ding", "boing", "trombone", "music", "song", "tune", "crew", "pd", "effect", "wah"],  # (the soundboard or a BGM pick, heard)
 	"plant_regular_in": ["rang", "phoned", "called me", "invited", "producer", "pd", "on tv", "camera", "episode"],
+	"plant_booked": ["rang", "phoned", "called me", "invited", "asked me", "producer", "pd", "on tv", "camera", "episode", "the show"],  # (a regular the PD booked: rules/guests.gd)
+	"plant_cameo": ["recognis", "recogniz", "it's you", "it's really", "famous", "autograph", "selfie", "photo", "mask", "star", "can't believe", "no way", "fan"],
 	"plant_rain": ["rain", "pour", "umbrella", "wet", "soaked", "downpour", "drumming", "tarp"],
 	"plant_phone": ["phone", "call", "ring", "answer", "text", "message", "mum", "mom", "boss", "eomma", "brother", "number", "ignore"],
 	"plant_first_snow": ["snow", "first snow", "wish", "winter", "snowflake"],

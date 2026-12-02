@@ -1191,6 +1191,8 @@ Every image in `art/` is listed here, with where it came from and its licence (a
 | `art/people/front_arm_pour_bare.png` | person/front_arm_pour_bare | drawn in code by tools/art/people.py | CC BY-SA 4.0 (this project) |
 | `art/people/front_arm_pour.png` | person/front_arm_pour | drawn in code by tools/art/people.py | CC BY-SA 4.0 (this project) |
 | `art/people/front_lanyard.png` | person/front_lanyard | drawn in code by tools/art/people.py | CC BY-SA 4.0 (this project) |
+| `art/people/front_mask.png` | person/front_mask | drawn in code by tools/art/people.py | CC BY-SA 4.0 (this project) |
+| `art/people/side_mask.png` | person/side_mask | drawn in code by tools/art/people.py | CC BY-SA 4.0 (this project) |
 | `art/people/side_hat_flat_cap.png` | person/side_hat_flat_cap | drawn in code by tools/art/people.py | CC BY-SA 4.0 (this project) |
 | `art/people/back_hat_flat_cap.png` | person/back_hat_flat_cap | drawn in code by tools/art/people.py | CC BY-SA 4.0 (this project) |
 | `art/people/front_hat_flat_cap.png` | person/front_hat_flat_cap | drawn in code by tools/art/people.py | CC BY-SA 4.0 (this project) |

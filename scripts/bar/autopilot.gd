@@ -11,6 +11,7 @@ const Tunes = preload("res://scripts/sound/tunes.gd")
 const SetupChoices = preload("res://scripts/rules/setup_choices.gd")
 const ContentSetting = preload("res://scripts/rules/content_setting.gd")
 const NextTime = preload("res://scripts/rules/next_time.gd")
+const Guests = preload("res://scripts/rules/guests.gd")
 
 ## On the usual hours (6pm to 3am): tonight's move with tonight's hours (set_hours).
 const FIRST_CARD := 19 * 60  # 7pm, an hour after opening: no card before (the tent needs people in)
@@ -37,6 +38,10 @@ const CONTENT_WEIGHTS := {"family": 0.25, "standard": 0.5, "late_night": 0.25}  
 const AHEAD_CHANCE := 0.5  # a write-in dealt: written ahead there and then (and played later, as written)
 const DEALT_SOONEST := 5  # a card dealt later: played this many game minutes on, at the soonest...
 const DEALT_LATEST := 60  # ... and at the latest
+const BOOK_CHANCE := 0.5  # in the edit suite before the night: books a guest (rules/guests.gd)...
+const STAR_CHANCE := 0.4  # ... a star, when one's allowed (otherwise a regular, if there are any)
+const OWN_STAR_CHANCE := 0.25  # ... and of those, its own, written in
+const OWN_STARS := [["Yeo Bo-ram", "the voice of a cartoon rabbit every child knows", "woman"], ["Coach Dok Gu-tae", "the gym coach from a late-night fitness show", "man"]]
 
 ## The write-ins' words: what a PD might type (checked like a player's, before it's played).
 const WRITE_INS := {
@@ -65,6 +70,7 @@ var music_next := float(FIRST_CARD)  # game minutes: when it next thinks about t
 var sfx_dice := RandomNumberGenerator.new()  # the soundboard's own (so it never shifts the cards', the camera's or the BGM's)
 var setup_dice := RandomNumberGenerator.new()  # the production meeting's own (so its picks never shift the night's)
 var teaser_dice := RandomNumberGenerator.new()  # the next-episode teaser's own (so its flips never shift the night's)
+var booking_dice := RandomNumberGenerator.new()  # booking a guest's own (so it never shifts the edit's picks)
 var sfx_next := float(FIRST_CARD)  # game minutes: when it next thinks about the soundboard
 var camera_next := 0.0  # game minutes: when it next thinks about the camera
 ## What it's done tonight, for the stats: how many cards played, camera moves, pins, spins
@@ -79,6 +85,7 @@ func _init(seed_text: String = "") -> void:
 	sfx_dice.seed = hash("autopilot sfx " + seed_text)
 	setup_dice.seed = hash("autopilot setup " + seed_text)
 	teaser_dice.seed = hash("autopilot teaser " + seed_text)
+	booking_dice.seed = hash("autopilot booking " + seed_text)
 
 
 ## Tonight's hours ({"open", "close"}: NightRules): the cards, the BGM and the soundboard from
@@ -248,6 +255,29 @@ func _maybe(choices: Array, kept: Variant) -> Variant:
 	if setup_dice.randf() >= SETUP_CHANCE:
 		return kept
 	return choices[setup_dice.randi_range(0, choices.size() - 1)]
+
+
+## In the edit suite before the night: who to book (offer: visit.gd _booking_offer), as the
+## booking panel's key ("" nobody, "regular:<id>", "star:<id>", "own"), and for its own star
+## [name, famous for, gender]. A regular not likely in anyway first. Counted.
+func booking_choice(offer: Dictionary) -> Dictionary:
+	var chosen := {"key": "", "own": []}
+	if booking_dice.randf() < BOOK_CHANCE:
+		var regulars: Array = offer.get("regulars", [])
+		var stars_ok := str(offer.get("star_wait", "")) == ""
+		if stars_ok and (regulars.is_empty() or booking_dice.randf() < STAR_CHANCE):
+			if booking_dice.randf() < OWN_STAR_CHANCE:
+				chosen["key"] = "own"
+				chosen["own"] = OWN_STARS[booking_dice.randi_range(0, OWN_STARS.size() - 1)]
+			else:
+				var stars: Array = offer.get("stars", Guests.STARS)
+				chosen["key"] = "star:%s" % str(stars[booking_dice.randi_range(0, stars.size() - 1)]["id"])
+		elif not regulars.is_empty():
+			var away: Array = regulars.filter(func(r): return not bool(r.get("due", false)))
+			var from: Array = away if not away.is_empty() else regulars
+			chosen["key"] = "regular:%s" % str(from[booking_dice.randi_range(0, from.size() - 1)]["id"])
+	counts["booked"] = str(chosen["key"]).get_slice(":", 0)
+	return chosen
 
 
 ## The next day, as the bar opens: whether to step in and cut last night's episode.

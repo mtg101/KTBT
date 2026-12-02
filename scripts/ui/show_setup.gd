@@ -9,8 +9,9 @@ extends Control
 ## the camera's red, the PD can choose another or have three more taken); beside them more of the
 ## show's setup (rules/setup_choices.gd): behind the camera (the niece or nephew), the season's
 ## length, the content setting (rules/content_setting.gd), and the owner's kind and the bar's
-## look, each the game's own pick to start with; and the call sheet on the right, the show at a
-## glance as it'll start, each choice's row changing with it.
+## look, each the game's own pick to start with; the call sheet on the right, the show at a
+## glance as it'll start, each choice's row changing with it; and under it, booking a guest for
+## the first night (ui/booking_panel.gd: a new bar has no regulars yet, so only a star).
 ## Nothing's running while it's open, and the bar waits for it. "Start the show" (Enter) closes
 ## it with what's picked (Esc is the game's menu, on every screen).
 ## Opened again at 3am after a finale for the next season (open's season): then only the season's
@@ -22,6 +23,7 @@ const Glossary = preload("res://scripts/rules/glossary.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const SetupChoices = preload("res://scripts/rules/setup_choices.gd")
 const ContentSetting = preload("res://scripts/rules/content_setting.gd")
+const BookingPanel = preload("res://scripts/ui/booking_panel.gd")
 
 ## What's chosen: the setup (SetupChoices: {"rung", "relation", "episodes", "content", "owner", "look"}).
 signal finished(choices: Dictionary)
@@ -35,7 +37,8 @@ const EDGE := Color(1, 1, 1, 0.08)  # a panel's border
 const HEADING_HANGUL := "방송 준비"
 const LADDER_RECT := Rect2(40, 110, 1350, 300)
 const CASTING_RECT := Rect2(40, 432, 620, 526)
-const SHEET_RECT := Rect2(1420, 110, 460, 848)
+const SHEET_RECT := Rect2(1420, 110, 460, 548)
+const BOOKING_RECT := Rect2(1420, 670, 460, 288)  # under the call sheet: booking a guest for the first night (섭외)
 const MORE_RECT := Rect2(680, 432, 710, 526)  # beside the casting photos: more of the show's setup
 const SMALL_HEIGHT := 210.0  # the top row's three panels (behind the camera, the season, the content setting)
 const RUNG_WIDTH := 410.0
@@ -53,6 +56,8 @@ var _start_with := {}  # the setup it opened with (SetupChoices.tidy)
 var _picks := {}  # each choice's radio buttons: "relation", "episodes", "content" -> [[value, CheckBox]...]
 var _menus := {}  # the owner's and the bar's look's: "gender", "age", "type", "sign", "shape", "tarp", "touch" -> [OptionButton, [values]]
 var _start: Button
+var booking: BookingPanel  # booking a guest for the first night (null between seasons)
+var _problem: Label  # what's wrong with a written-in star, along the bottom
 const PHOTO_SCALE := 2  # the casting photos: the portrait's pixels two to one, never smoothed
 
 
@@ -66,7 +71,8 @@ func _init() -> void:
 ## Opens it with what's chosen so far (the game's defaults to start with: SetupChoices.defaults).
 ## season: 0 for a new bar's; the next season's number at 3am after a finale (only its length and
 ## the content setting can change then).
-func open(start_with: Dictionary = {}, season: int = 0) -> void:
+## offer: who can be booked for the first night (visit.gd _booking_offer; {} between seasons).
+func open(start_with: Dictionary = {}, season: int = 0, offer: Dictionary = {}) -> void:
 	_season = season
 	_start_with = SetupChoices.tidy(start_with)
 	var dim := ColorRect.new()
@@ -79,6 +85,7 @@ func open(start_with: Dictionary = {}, season: int = 0) -> void:
 	_add_casting()
 	_add_more()
 	_add_call_sheet()
+	_add_booking(offer)
 	_add_bottom()
 	_refresh()
 
@@ -345,12 +352,16 @@ func _add_call_sheet() -> void:
 	var box := _panel("CallSheet", SHEET_RECT)
 	box.add_child(_heading("THE CALL SHEET"))
 	box.add_child(_note("The show at a glance, as it'll start.", SHEET_RECT.size.x - 44))
+	var rows := VBoxContainer.new()  # (closer together than the panel's own: the guest's row too)
+	rows.add_theme_constant_override("separation", 3)
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(rows)
 	for row in [["bar", "The bar"], ["owner", "The owner"], ["kind", "The owner's kind"], ["look", "The bar's look"], ["starts", "Starts on"], ["season", "A season"],
-			["content", "Content setting"], ["camera", "Behind the camera"], ["casting", "Casting photos"], ["regulars", "Regulars"]]:
+			["content", "Content setting"], ["camera", "Behind the camera"], ["casting", "Casting photos"], ["regulars", "Regulars"], ["guest", "Booked guest"]]:
 		var line := HBoxContainer.new()
 		line.name = "Sheet_%s" % row[0]
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		box.add_child(line)
+		rows.add_child(line)
 		var what := Ktv.label(str(row[1]), 17, Ktv.MUTED)
 		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(what)
@@ -363,16 +374,33 @@ func _add_call_sheet() -> void:
 		rule.color = EDGE
 		rule.custom_minimum_size = Vector2(0, 1)
 		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		box.add_child(rule)
+		rows.add_child(rule)
 	(_sheet["bar"] as Label).text = "being named…"
 	(_sheet["owner"] as Label).text = "being cast…"
 	(_sheet["casting"] as Label).text = "not yet" if _season == 0 else "taken"
 	(_sheet["regulars"] as Label).text = "after the owner's" if _season == 0 else "known to the bar"
+	(_sheet["guest"] as Label).text = "Nobody"
 	var rest := Control.new()
 	rest.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(rest)
 	box.add_child(_note("Nothing's running while you're in here; the bar waits.", SHEET_RECT.size.x - 44))
+
+
+## Under the call sheet: booking a guest for the first night (a star: there are no regulars yet);
+## between seasons, a line saying it's done in the edit bay.
+func _add_booking(offer: Dictionary) -> void:
+	var box := _panel("BookingBox", BOOKING_RECT)
+	if offer.is_empty():
+		box.add_child(_heading("BOOKING A GUEST · 섭외", 20))
+		box.add_child(_note("Book a guest in the edit bay, before any night.", BOOKING_RECT.size.x - 44))
+		return
+	booking = BookingPanel.new()
+	box.add_child(booking)
+	booking.build(offer, BOOKING_RECT.size.x - 44, 20)
+	booking.changed.connect(_refresh)
+	for typed in [booking.own_name, booking.own_famous]:
+		(typed as LineEdit).text_submitted.connect(func(_text): done())  # (Enter in a box: Start the show)
 
 
 ## Along the bottom: a line, what's going on, then Start the show.
@@ -385,8 +413,12 @@ func _add_bottom() -> void:
 	add_child(line)
 	var says := Ktv.label("You're the PD, setting up the show before its first episode. The game's picks are ticked: change what you like." if _season == 0 else
 		"You're the PD, setting up season %d. Its length and the content setting can change; the rest is the bar's." % _season, 18, Ktv.MUTED)
-	says.position = Vector2(40, 1010)
+	says.position = Vector2(40, 996)
 	add_child(says)
+	_problem = Ktv.label("", 18, RED)
+	_problem.name = "SetupProblem"
+	_problem.position = Vector2(40, 1026)
+	add_child(_problem)
 	var start := Button.new()
 	_start = start
 	start.name = "SetupDone"
@@ -474,6 +506,8 @@ func _refresh() -> void:
 				look_said.append(SetupChoices.look_words(str(chosen["look"][part])).to_lower())
 		var look_text := ", ".join(look_said)
 		(_sheet["look"] as Label).text = look_text.left(1).to_upper() + look_text.substr(1) if look_text != "" else "The AI's choice"
+		if booking != null:
+			(_sheet["guest"] as Label).text = booking.short_words()
 		if _start != null and _season == 0:
 			_start.text = "Recast the owner  (Enter)" if chosen["owner"] != _start_with["owner"] else "Start the show  (Enter)"
 
@@ -589,8 +623,15 @@ func pick_menu(key: String, id: String) -> void:
 func done() -> void:
 	if _done:
 		return
+	var chosen := choices()
+	if booking != null:
+		var booked := booking.value()
+		if str(booked["problem"]) != "":
+			_problem.text = str(booked["problem"])
+			return
+		chosen["booking"] = booked["booking"]  # (taken off before SetupChoices.tidy: visit.gd _open_setup)
 	_done = true
-	finished.emit(choices())
+	finished.emit(chosen)
 	queue_free()
 
 

@@ -61,6 +61,8 @@ static func layers_for(look: Dictionary, view: String, frame: int = 0, holding: 
 	var old: bool = str(look.get("age_range", "")) in ["60s", "70s"]
 	ids.append("front_head_old" if view == "front" and old else "%s_head" % view)
 	ids.append("%s_hair_%s" % [view, hair])
+	if view == "front" and bool(look.get("mask", false)):
+		ids.append("front_mask")  # (a star in disguise: rules/guests.gd)
 	if view == "front" and bool(look.get("glasses", false)):
 		ids.append("front_glasses")
 	if bag == "backpack":
@@ -93,6 +95,8 @@ static func side_layers(look: Dictionary, frame: int, holding: String = "") -> A
 	ids.append("side_hair_" + str(look.get("hair", "short")))
 	if Looks.HATS.has(str(look.get("hat", ""))):
 		ids.append("side_hat_" + str(look["hat"]))
+	if bool(look.get("mask", false)):
+		ids.append("side_mask")
 	if bool(look.get("glasses", false)):
 		ids.append("side_glasses")
 	if holding == "phone":  # (the near arm up, holding the phone in front of their face)

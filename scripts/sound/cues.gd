@@ -71,7 +71,7 @@ const EVENTS := {
 	"became_regular": [], "friendlier": [], "big_moment": [], "dawn": [], "last_orders": [],
 	"cat_stole": [{"sound": "meow"}],
 	"closed_early": [], "first_snow": [], "cheered_on": [], "table_game": [], "table_game_offered": [],
-	"cliffhanger_answered": [], "menu_changed": [], "camera_on": [], "camera_off": [], "plant_played": [],
+	"cliffhanger_answered": [], "guest_revealed": [], "menu_changed": [], "camera_on": [], "camera_off": [], "plant_played": [],
 	"saved_for_them": [], "bill_fight": [], "owner_noticed_camera": [], "owner_on_camera": [],
 	"cat_kept": [{"sound": "purr", "delay": 0.5}], "cat_fed": [{"sound": "purr", "delay": 1.0}],
 	"cat_answered": [{"sound": "meow"}],

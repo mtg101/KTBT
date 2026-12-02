@@ -511,6 +511,9 @@ static func diary_facts(events: Array, context: Dictionary) -> Dictionary:
 				happenings.append({"at": int(event.get("at", -1)), "text": "The first snow of the winter fell on the tarp.", "who": []})
 			"cheered_on":
 				happenings.append({"at": int(event.get("at", -1)), "text": "The whole counter cheered someone on: hwaiting!", "who": []})
+			"guest_revealed":
+				happenings.append({"at": int(event.get("at", -1)), "text": "The customer in the cap and mask turned out to be %s, booked by the PD." % str(event.get("name", "a star")),
+					"who": [str(event["name"])] if str(event.get("name", "")) != "" else []})
 			"cliffhanger_answered":
 				happenings.append({"at": int(event.get("at", -1)), "text": "Last time's cliffhanger came true%s." % ((": " + str(event.get("name", "")) + " came in") if str(event.get("name", "")) != "" else ""),
 					"who": [str(event["name"])] if str(event.get("name", "")) != "" else []})

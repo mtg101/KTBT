@@ -858,6 +858,16 @@ func plants() -> Dictionary:
 	return found
 
 
+## The PD's booked guest (visit.gd _plan_booking), in a line: "a star, Bang Ok-sun (…), by the PD;
+## due 9pm, in at 9:10pm, found out at 9:45pm".
+static func booked_text(booked: Dictionary) -> String:
+	var said := "%s, by %s; due %s" % [booked.get("who", "?"), "the autopilot" if str(booked.get("by", "")) == "autopilot" else "the PD", booked.get("due", "?")]
+	said += (", in at %s" % booked["came"]) if str(booked.get("came", "")) != "" else ", never came in"
+	if str(booked.get("kind", "")) == "star":
+		said += (", found out at %s" % booked["revealed"]) if str(booked.get("revealed", "")) != "" else ", never found out"
+	return said
+
+
 ## ", waited 2, lost 1" for a card in plants() (or "" if it did neither).
 static func _waited_lost(card: Array) -> String:
 	var said := ""
@@ -1020,6 +1030,8 @@ func highlights() -> Array:
 		var kind := str(event.get("kind", ""))
 		var what := ""
 		match kind:
+			"guest_revealed":
+				what = "STAR FOUND OUT: %s" % event.get("name", "")
 			"cliffhanger_answered":
 				var named := str(event.get("name", ""))
 				what = "CLIFFHANGER CAME TRUE (%s%s)" % [event.get("cliffhanger", ""), (", " + named) if named != "" else ""]
@@ -1204,8 +1216,9 @@ func panel_text(seated: int, cooking: int) -> String:
 			(" · stopped: %s" % crew_run["stopped"]) if crew_run.has("stopped") else "",
 			(" · handed back %s" % (("at " + str(crew_run["handed_back"])) if not str(crew_run["handed_back"]).begins_with("after") else str(crew_run["handed_back"]))) if crew_run.has("handed_back") else ""])
 	if not autopilot.is_empty():
-		lines.append("Autopilot PD (an autoplay batch): cards played %d · camera moves %d · BGM picks %d · sound effects %d · pinned %d · spins picked %d · stepped in: %s" % [int(autopilot.get("cards", 0)),
-			int(autopilot.get("camera", 0)), int(autopilot.get("music", 0)), int(autopilot.get("sfx", 0)), int(autopilot.get("pins", 0)), int(autopilot.get("spins", 0)), str(autopilot.get("stepped_in", "")) if str(autopilot.get("stepped_in", "")) != "" else "no"])
+		lines.append("Autopilot PD (an autoplay batch): cards played %d · camera moves %d · BGM picks %d · sound effects %d · pinned %d · spins picked %d · stepped in: %s%s" % [int(autopilot.get("cards", 0)),
+			int(autopilot.get("camera", 0)), int(autopilot.get("music", 0)), int(autopilot.get("sfx", 0)), int(autopilot.get("pins", 0)), int(autopilot.get("spins", 0)), str(autopilot.get("stepped_in", "")) if str(autopilot.get("stepped_in", "")) != "" else "no",
+			(" · booked: %s" % (str(autopilot["booked"]) if str(autopilot["booked"]) != "" else "nobody")) if autopilot.has("booked") else ""])
 	lines.append(bgm_text(sound.get("music", {})))
 	lines.append(soundboard_text(sound.get("soundboard", {}), [int(hints_given.get("crew_sound", 0)), int(hints_taken.get("crew_sound", 0))]))
 	lines.append(minute_ratings_text())
@@ -1314,6 +1327,8 @@ func panel_text(seated: int, cooking: int) -> String:
 		lines.append("Faces of their own after closing: " + after_closing_text(story["faces_after"]) + comfy_text(story["faces_after"]) + shoot_text(story["faces_after"]) + put_off_text(story["faces_after"]))
 	if story.has("cliffhanger"):
 		lines.append("Cliffhanger: %s · %s" % [story["cliffhanger"], "came true!" if bool(story.get("cliffhanger_answered", false)) else "not yet"])
+	if story.has("guest"):
+		lines.append("Booked guest: " + booked_text(story["guest"]))
 	lines.append("")
 	lines.append_array(ratings_lines())
 	lines.append("")

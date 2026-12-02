@@ -59,6 +59,7 @@ Every kind has a sting (`Captions.CAPTIONS`' "sound"): the six shared ones where
 | `full_house` | ✅ siren | — |
 | `stove` | ✅ siren | (pans clattering under it: 2) |
 | `cliffhanger` | ✅ siren | — |
+| `cameo` | ✅ the big fanfare (tv_fanfare_big) | (a gasp round the counter: 2) |
 | `cat_thief` | ✅ siren (and a meow) | — |
 | `rush` | ✅ a crowd's bustle swelling | — |
 | `multitask` | ✅ whoosh | — |
@@ -151,6 +152,7 @@ What each event in `bar/night_events.gd` sounds like in the tent itself (any cap
 | `table_game` | 🔇 | — |
 | `table_game_offered` | 🔇 | — |
 | `cliffhanger_answered` | 🔇 | — |
+| `guest_revealed` | 🔇 (its caption's fanfare) | — |
 | `bill_fight` | 🔇 | — |
 | `menu_changed` | 🔇 | chalk on the board (2) |
 | `saved_for_them` | 🔇 | a ladle in the pot (2) |

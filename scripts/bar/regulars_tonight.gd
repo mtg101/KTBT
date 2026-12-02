@@ -53,6 +53,23 @@ static func plan(bar: Dictionary, night: int, day_index: int, cliffhanger: Dicti
 	return due
 
 
+## The regulars likely in tonight anyway (their ids), for booking a guest (rules/guests.gd): a
+## founding regular not yet introduced, one the night's more likely than not to bring in, and
+## one last time's cliffhanger names. The night's own plan is rolled as it opens (plan), so it's
+## a guide, not a promise.
+const LIKELY := 0.5
+
+static func likely(bar: Dictionary, night: int, day_index: int, cliffhanger: Dictionary) -> Array:
+	var ids: Array = []
+	var named: Array = cliffhanger.get("who", []) if ["comes_back", "meet_again"].has(str(cliffhanger.get("kind", ""))) else []
+	for regular in all(bar):
+		var first := bool(regular.get("founding", false)) and not bool(regular.get("introduced", false))
+		var chance := Regulars.visit_chance(float(regular["pull"]), day_index, regular.get("favourite_days", []), Regulars.keen(regular, night))
+		if first or chance >= LIKELY or named.has(str(regular["name"])):
+			ids.append(str(regular["id"]))
+	return ids
+
+
 const TOGETHER_MINUTES := 20.0  # close friends coming in tonight: the second within this of the first
 const TAG_ALONG := 0.3  # the chance a close friend who wasn't coming in turns up anyway, around the same time
 

@@ -43,7 +43,7 @@ static func ids(kind: String) -> Array:
 				"front_arm_phone", "front_arm_phone_bare", "side_arm_phone", "side_arm_phone_bare"])
 			for hat in Looks.HATS:  # on the head, each way round
 				layers.append_array(["front_hat_" + hat, "back_hat_" + hat, "side_hat_" + hat])
-			layers.append("front_lanyard")
+			layers.append_array(["front_lanyard", "front_mask", "side_mask"])  # (the mask: a star in disguise, rules/guests.gd)
 			for gesture in ["drink", "eat", "head"]:  # seated, from behind, an arm up for a moment
 				layers.append_array(["back_arm_" + gesture, "back_arm_%s_bare" % gesture])
 			for gesture in ["pour", "carry", "cook_0", "cook_1", "wave_0", "wave_1", "head"]:  # facing us (the owner)

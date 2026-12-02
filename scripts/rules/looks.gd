@@ -175,6 +175,8 @@ static func look_text(look: Dictionary) -> String:
 		text += " under an apron"
 	if HATS.has(str(look.get("hat", ""))):
 		text += " and %s" % HATS[look["hat"]]
+	if bool(look.get("mask", false)):  # (a star in disguise: rules/guests.gd)
+		text += " and a face mask"
 	if bool(look.get("lanyard", false)):
 		text += ", an ID card on a lanyard round their neck"
 	var bag := str(look.get("bag", ""))

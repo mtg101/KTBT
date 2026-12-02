@@ -580,6 +580,26 @@ def hat(kind, view):
     return s.image(down)
 
 
+def mask(view):
+    """A star's face mask (rules/guests.gd: their disguise), black: over the nose and mouth, its
+    loops to the ears. Facing us, or in profile (facing right); from behind, nothing shows."""
+    s = Layer()
+    y = HEAD_Y
+    if view == "side":
+        s.rect(17, y + 10, 23, y + 15, "trousers", 0.95)
+        s.rect(23, y + 10, 24, y + 13, "trousers", 1.1)  # over the nose
+        s.rect(17, y + 12, 23, y + 13, "trousers", 0.8)  # a pleat
+        s.rect(14, y + 10, 17, y + 11, "trousers", 0.75)  # the loop back to the ear
+        return s.image()
+    s.rect(11, y + 10, 21, y + 15, "trousers", 0.95)
+    s.rect(12, y + 15, 20, y + 16, "trousers", 0.8)  # round the chin
+    s.rect(14, y + 10, 18, y + 11, "trousers", 1.15)  # over the bridge of the nose, lit
+    s.rect(11, y + 12, 21, y + 13, "trousers", 0.78)  # a pleat
+    s.rect(10, y + 10, 11, y + 11, "trousers", 0.7)  # its loops to the ears
+    s.rect(21, y + 10, 22, y + 11, "trousers", 0.7)
+    return s.image()
+
+
 def lanyard():
     """An ID card on a lanyard round the neck (an office's, a hospital's), facing us."""
     s = Layer()
@@ -712,6 +732,8 @@ def layers():
         for view in ("front", "back", "side"):
             out["%s_hat_%s" % (view, kind)] = hat(kind, view)
     out["front_lanyard"] = lanyard()
+    out["front_mask"] = mask("front")
+    out["side_mask"] = mask("side")
     for kind in FRONT_GESTURES:
         out["front_arm_%s" % kind] = front_gesture(kind)
         out["front_arm_%s_bare" % kind] = front_gesture(kind, bare=True)

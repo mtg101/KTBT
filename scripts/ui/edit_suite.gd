@@ -10,8 +10,8 @@ extends Control
 ##   (time, a tag for its kind, the faces of who it's about, its words; ticked rows lit). The
 ##   customers' posts and the viewers' comments (at closing) are scenes too;
 ## - right, On air: the title card as it'll air, a line on what the cut's made of, and, before the
-##   night's opened, tonight's hours (영업시간: NightRules' limits, the bar's usual picked); space
-##   below for booking a guest (a later stage).
+##   night's opened, tonight's hours (영업시간: NightRules' limits, the bar's usual picked) and
+##   booking a guest for it (섭외: ui/booking_panel.gd, rules/guests.gd).
 ## Nothing's running while it's open, so there's no timer. "Cut it" (Enter) airs it; Leave it to
 ## the writers leaves it (Esc is the game's menu, on every screen). What the PD used (filters, ticks from the strip or the list) is kept for the stats.
 
@@ -22,6 +22,7 @@ const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const Keepsakes = preload("res://scripts/rules/keepsakes.gd")
 const Polaroid = preload("res://scripts/ui/polaroid.gd")
+const BookingPanel = preload("res://scripts/ui/booking_panel.gd")
 
 ## The cut: {"title", "title_by", "cliffhanger" (if the PD chose one), "cliffhanger_by",
 ## "own_teaser", "hours" (tonight's, {"open", "close"}, if the PD changed them)}; {} leaves it
@@ -60,6 +61,7 @@ var own_teaser: LineEdit
 var opens: OptionButton  # tonight's hours (null: the night's already open)
 var closes: OptionButton
 var _usual_hours := {}  # ...as they opened (the bar's usual)
+var booking: BookingPanel  # booking a guest for tonight (null: the night's already open)
 var problem: Label
 var _done := false
 # Previously on…'s parts, redrawn as the picks change.
@@ -95,8 +97,9 @@ func _init() -> void:
 ## Opens it on last night's episode: which it was ("season 1, episode 4": ShowSeasons.words), the drafted titles (the writers' first), the
 ## writers' teaser, the cliffhangers the night can answer, the scenes it could be made of, and
 ## the faces its diary entry kept (name -> {"key", "look"}); hours: the bar's usual, for tonight's
-## hours ({}: the night's open already, so there are none to set).
-func open(episode: String, titles: Array, writers_teaser: String, options: Array, scenes: Array = [], faces: Dictionary = {}, hours: Dictionary = {}) -> void:
+## hours ({}: the night's open already, so there are none to set); offer: who can be booked for
+## tonight (visit.gd _booking_offer; {}: none, as the night's open).
+func open(episode: String, titles: Array, writers_teaser: String, options: Array, scenes: Array = [], faces: Dictionary = {}, hours: Dictionary = {}, offer: Dictionary = {}) -> void:
 	Ambience.screen("screen_tape", "the edit suite opening")  # (the tape deck, the reels going)
 	_titles = titles.duplicate(true)
 	_options = options.duplicate(true)
@@ -112,7 +115,7 @@ func open(episode: String, titles: Array, writers_teaser: String, options: Array
 	_add_heading(episode)
 	_add_left()
 	_add_middle()
-	_add_right(hours)
+	_add_right(hours, offer)
 	_add_bottom()
 	(_title_picks[0] as CheckBox).button_pressed = true
 	(_cliff_picks[0] as CheckBox).button_pressed = true
@@ -383,8 +386,8 @@ func _filter_row() -> HBoxContainer:
 
 
 ## Right: On air (the title card as it'll air, and what the cut's made of), tonight's hours
-## before the night's opened, and space below for booking a guest (a later stage).
-func _add_right(hours: Dictionary) -> void:
+## before the night's opened, and booking a guest for it.
+func _add_right(hours: Dictionary, offer: Dictionary = {}) -> void:
 	var column := _column("EditRight", RIGHT)
 	var box := _panel(column, "OnAirPanel", false)
 	box.add_child(_heading("ON AIR · THE CUT"))
@@ -425,7 +428,13 @@ func _add_right(hours: Dictionary) -> void:
 	if not hours.is_empty():
 		column.add_child(_gap(10))
 		_add_hours(_panel(column, "HoursPanel", false), hours)
-	# (below: booking a guest, 섭외, comes in its own stage; its space is left empty)
+	if not offer.is_empty():
+		booking = BookingPanel.new()
+		_panel(column, "BookingBox", false).add_child(booking)
+		booking.build(offer, RIGHT.y - 46)
+		booking.menu.item_selected.connect(func(_k): Ambience.screen("screen_tape", "the edit suite: booking a guest"))
+		for typed in [booking.own_name, booking.own_famous]:
+			(typed as LineEdit).text_submitted.connect(func(_text): cut())  # (Enter in a box: Cut it, as the title's and the teaser's)
 
 
 ## Tonight's hours (영업시간): when it opens (5pm to 9pm) and closes (midnight to 5am), on the hour,
@@ -947,6 +956,13 @@ func cut() -> void:
 			return
 		if int(tonight["open"]) != int(_usual_hours["open"]) or int(tonight["close"]) != int(_usual_hours["close"]):
 			chosen["hours"] = tonight
+	if booking != null:
+		var booked := booking.value()
+		if str(booked["problem"]) != "":
+			problem.text = str(booked["problem"])
+			return
+		if not (booked["booking"] as Dictionary).is_empty():
+			chosen["booking"] = booked["booking"]
 	_finish(chosen)
 
 

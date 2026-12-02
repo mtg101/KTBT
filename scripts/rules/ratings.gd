@@ -32,7 +32,7 @@ const FRIENDLIER_MOST := 1.2
 const CARD_TAKEN_UP := 0.5  # a PD's card the people it happened to took up
 const CARDS_MOST := 1.5
 ## The night's happenings, once each a night.
-const HAPPENINGS := {"full_house": 0.6, "table_game": 0.5, "cat_stole": 0.4, "first_snow": 1.0, "cheered_on": 0.4}
+const HAPPENINGS := {"full_house": 0.6, "table_game": 0.5, "cat_stole": 0.4, "first_snow": 1.0, "cheered_on": 0.4, "guest_revealed": 1.0}
 const LUCK := 1.6  # from -0.8 to +0.8: some nights the other channels have the football
 
 ## Where a rating sits: [below this, its words]. 20% and over is legendary.
@@ -125,7 +125,7 @@ static func score(events: Array, context: Dictionary = {}, roll: float = 0.5) ->
 
 
 const HAPPENING_WORDS := {"full_house": "a full house", "table_game": "a drinking game", "cat_stole": "the cat's theft", "first_snow": "the first snow",
-	"cheered_on": "the whole counter cheering"}
+	"cheered_on": "the whole counter cheering", "guest_revealed": "a star's cameo"}
 
 
 static func _add(parts: Array, what: String, points: float) -> void:

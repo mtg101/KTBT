@@ -38,6 +38,7 @@ const MinuteGraph = preload("res://scripts/ui/minute_graph.gd")
 const HoverCard = preload("res://scripts/ui/hover_card.gd")
 const Soundboard = preload("res://scripts/bar/soundboard.gd")
 const EditSuite = preload("res://scripts/ui/edit_suite.gd")
+const Guests = preload("res://scripts/rules/guests.gd")
 const Autopilot = preload("res://scripts/bar/autopilot.gd")
 const CrewControls = preload("res://scripts/ui/crew_controls.gd")
 const TranscriptView = preload("res://scripts/ui/transcript_view.gd")
@@ -303,6 +304,10 @@ var _bgm: BgmDesk  # the PD's BGM 선곡 on the desk, across its bottom (scripts
 var _soundboard: Soundboard  # the PD's soundboard (효과음) on the desk, beside the pins (scripts/bar/soundboard.gd)
 var _pd: PdDesk  # the PD's desk: tonight's hand, the writing box, the edit, the REC corner (scripts/bar/pd_desk.gd)
 var _planted_regular := ""  # the regular the PD rang tonight, until they're in (their id)
+var _booking := {}  # the PD's booking for the coming night (the edit suite's, or the meeting's: Guests), until the night opens
+var _booked_regular := ""  # tonight's booked regular, until they're in (their id)
+var _star := {}  # tonight's booked star: {"star", "at", "came", "revealed", "reveal_at", "guest"} ({}: none)
+var _greeting_star := false  # the one being greeted is tonight's star
 var _blind_date: Variant = null  # the Guest a blind date's on its way for (the blind date card), until the date sits down
 const DATE_LINES := 6  # a chat of two strangers this many lines in: getting on (a penalty game's situation)
 var _lights_out := 0.0  # real seconds left of the lights being out (the lights-flicker card)
@@ -1593,6 +1598,7 @@ func _start_night() -> void:
 	_waiting_who.clear()
 	_skip_arrivals = 0
 	_plan_regulars_tonight()
+	_plan_booking()
 	_count_regulars()
 	_chats.clear()
 	_names_tonight.clear()
@@ -1688,6 +1694,8 @@ func _process(delta: float) -> void:
 		_tick_minutes()
 		_deal_tick()
 		_regulars_arrive()
+		_star_arrives()
+		_star_found_out()
 		while _clock >= _next_arrival and _next_arrival < NightRules.last_arrival(int(_hours["close"])):
 			if _skip_arrivals > 0:
 				_skip_arrivals -= 1
@@ -1769,7 +1777,7 @@ func _arrive_together(when: float, kind: String, regular_ids: Array = ["", ""]) 
 ## Someone who's waited too long with every stool taken gives up and walks on.
 func _give_up_waiting() -> void:
 	var gone := 0
-	while not _waiting.is_empty() and _seats_for_next() > _free_seats().size() and _clock - float(_waiting[0]) > NightRules.GIVE_UP_MINUTES:
+	while not _waiting.is_empty() and _seats_for_next() > _free_seats().size() and _clock - float(_waiting[0]) > NightRules.GIVE_UP_MINUTES and str(_waiting_who[0]) != Guests.STAR_ID:  # (a booked star waits for a stool)
 		_waiting.pop_front()
 		_waiting_who.pop_front()
 		_waiting_group.pop_front()
@@ -2011,10 +2019,16 @@ func _autopilot_tick() -> void:
 
 
 ## In the edit suite: the autopilot's picks, then "Cut it" (or, if that won't go, the writers').
-func _autopilot_cuts(suite: EditSuite, titles: int, options: int, scenes: int) -> void:
+func _autopilot_cuts(suite: EditSuite, titles: int, options: int, scenes: int, offer: Dictionary = {}) -> void:
 	if not is_instance_valid(suite):
 		return
 	var chosen := _autopilot.cut_choices(titles, options, scenes)
+	if suite.booking != null:
+		var booking := _autopilot.booking_choice(offer)
+		var key := str(booking["key"])
+		var booked := suite.booking.write_star(booking["own"][0], booking["own"][1], booking["own"][2]) if key == "own" else suite.booking.pick(key)
+		if key != "" and booked:
+			_autopilot_did("books %s" % suite.booking.short_words())
 	if int(chosen["title"]) >= 0:
 		suite.pick_title(int(chosen["title"]))
 	suite.pick_cliffhanger(int(chosen["cliffhanger"]))
@@ -2207,6 +2221,9 @@ func _minute_bump(kind: String, facts: Dictionary, _about: Variant, _spot: Vecto
 			one = _minutes.add("table_game", _clock, "a drinking game")
 		"cliffhanger_answered":
 			one = _minutes.add("cliffhanger", _clock, "last time's cliffhanger coming true", false, 0, "cliffhanger")
+		"guest_revealed":
+			var star_name := str(facts.get("name", ""))
+			one = _minutes.add("cameo", _clock, "%s found out" % _minute_name(star_name), _on_camera_named(star_name), 0, "cameo")
 		"became_regular":
 			var newcomer := str(facts.get("name", ""))
 			one = _minutes.add("new_regular", _clock, "%s becoming a regular" % _minute_name(newcomer), _on_camera_named(newcomer))
@@ -2969,12 +2986,19 @@ func _open_setup() -> void:
 	_setting_up = true
 	var screen := ShowSetup.new()
 	add_child(screen)
-	screen.open(_setup if not _setup.is_empty() else SetupChoices.defaults())
+	screen.open(_setup if not _setup.is_empty() else SetupChoices.defaults(), 0, {"regulars": [], "stars": Guests.STARS, "star_wait": ""})  # (a new bar: no regulars yet)
+	if not _booking.is_empty() and screen.booking != null:
+		screen.booking.show_booking(_booking)  # (back after a recast: as it was)
 	_setup_screen = screen
 	screen.face_picked.connect(_pd_picks_owner_face)
 	screen.reshoot_wanted.connect(_reshoot_owner_face)
 	_tell_setup_casting()
-	_setup = SetupChoices.tidy(await screen.finished)
+	var chosen: Dictionary = await screen.finished
+	if (chosen.get("booking", {}) as Dictionary).is_empty():
+		_booking = {}
+	else:
+		_book(chosen["booking"], "pd")
+	_setup = SetupChoices.tidy(chosen)
 	_setup_screen = null
 	if _closed():
 		_setting_up = false
@@ -3091,14 +3115,15 @@ func _cut_episode() -> Dictionary:
 	add_child(suite)
 	var offered := Story.scene_options(entry.get("facts", {}), entry.get("socials", []), entry.get("viewers", {}))  # (with last night's posts and comments)
 	var can_set_hours := not _night_open and Game.autoplay == null  # (tonight's hours: only before it opens, and not while the crew run it)
+	var offer := _booking_offer() if not _night_open and _booking.is_empty() else {}  # (booking a guest: only before it opens, once)
 	suite.tick_pins = not Story.cut_pins(entry.get("facts", {})).is_empty()  # (the cut picked at 3am: the PD's pins ticked, or the writers' to choose)
 	suite.open(ShowSeasons.words(ShowSeasons.of(entry)), entry.get("titles", []), str(_writers_recap.get("teaser", "")), Story.cliffhanger_options(entry.get("facts", {})),
-		offered, entry.get("faces", {}), NightRules.bar_hours(Game.bar) if can_set_hours else {})
+		offered, entry.get("faces", {}), NightRules.bar_hours(Game.bar) if can_set_hours else {}, offer)
 	var scene_faces := [suite.scenes_with_faces, offered.size()]  # (scenes with faces, of all: for the stats)
 	DebugLog.say("Keepsakes", "the edit suite: %d of %d scenes with faces (%d faces kept with the entry)" % [suite.scenes_with_faces, offered.size(), (entry.get("faces", {}) as Dictionary).size()])
 	DebugLog.say("Socials", "the edit suite offers %s as scenes" % (Story.online_counts(offered) if Story.online_counts(offered) != "" else "no posts or comments"))
 	if _autopilot != null:
-		_autopilot_cuts.call_deferred(suite, entry.get("titles", []).size(), Story.cliffhanger_options(entry.get("facts", {})).size(), offered.size())
+		_autopilot_cuts.call_deferred(suite, entry.get("titles", []).size(), Story.cliffhanger_options(entry.get("facts", {})).size(), offered.size(), offer)
 	var cut: Dictionary = await suite.finished
 	var used: Dictionary = suite.used() if is_instance_valid(suite) else {}  # (the filters, and ticks from the strip or the list)
 	DebugLog.say("Edit", "the edit suite closes (%s): %s" % ["cut" if not cut.is_empty() else "left to the writers", NightStats.edit_use_text(used)])
@@ -3124,6 +3149,8 @@ func _cut_episode() -> Dictionary:
 	var airing := Story.apply_cut(base, cut)
 	entry["title"] = airing.get("title", {}).duplicate()
 	entry["cut_by"] = {"title": str(cut.get("title_by", "writers")), "cliffhanger": str(cut.get("cliffhanger_by", "writers")), "scenes": str(cut.get("scenes_by", "writers"))}
+	if cut.has("booking") and not _night_open:  # (booking a guest: the night brings them)
+		_book(cut["booking"], "autopilot" if _autopilot != null else "pd")
 	if cut.has("hours") and not _night_open:  # (tonight's hours, the PD's: the night opens on them)
 		_pd_hours = cut["hours"].duplicate()
 		DebugLog.say("Night", "the PD sets tonight's hours in the edit suite: %s" % NightRules.hours_text(_pd_hours))
@@ -4108,7 +4135,9 @@ func _greet() -> void:
 	_owner_working = true
 	_owner_gesture("wave", 1.5)  # (come in, come in)
 	var turned_up: float = _waiting.pop_front()
-	var regular := _regular(str(_waiting_who.pop_front()) if not _waiting_who.is_empty() else "")
+	var who_id := str(_waiting_who.pop_front()) if not _waiting_who.is_empty() else ""
+	_greeting_star = who_id == Guests.STAR_ID  # (tonight's booked star: see _star_customer)
+	var regular := _regular("" if _greeting_star else who_id)
 	var group: Dictionary = _waiting_group.pop_front() if not _waiting_group.is_empty() else {}
 	# Two who came in together: the other one's off the queue too, invented before either walks
 	# in, so they come in side by side and sit down together (19 Nov: the second came in a whole
@@ -4190,6 +4219,17 @@ func _comes_in(regular: Dictionary, group: Dictionary, with: Guest) -> Guest:
 				Plants.happened("regular_in", str(regular["name"]), "", "", str(regular.get("gender", ""))))  # (just in: nothing else waiting for them)
 			_planted_regular = ""
 			_narrate("(%s)" % guest.plant_happened)
+		elif str(regular.get("id", "")) == _booked_regular:  # (the PD booked them before the night: they know why they're here)
+			CardSlots.plant(guest, "booked", Guests.booked_moment(str(regular["name"])), Guests.booked_happened(str(regular["name"])))
+			_booked_regular = ""
+			_booking_noted("came", guest.arrived)
+			_narrate("(%s)" % guest.plant_happened)
+	elif _greeting_star:
+		_greeting_star = false
+		_narrate("%s. Someone in a black cap and a face mask ducks under the tarp, head down." % guest.arrived)
+		customer = _star_customer()
+		look = customer["look"]
+		_booking_noted("came", guest.arrived)
 	else:
 		if group.is_empty():
 			_narrate("%s. Someone ducks under the tarp." % guest.arrived)
@@ -7409,7 +7449,7 @@ func _regular_in(regular_id: String, waiting_too: bool = true) -> bool:
 ## The bar's regulars who aren't here tonight and aren't waiting to come in.
 func _regulars_away() -> Array:
 	# (Not someone who's been and gone tonight either: 19 Nov, the PD rang one back two hours after he'd paid.)
-	return RegularsTonight.all(Game.bar).filter(func(r): return not _regular_in(str(r["id"])) and str(r["id"]) != _planted_regular and not _names_tonight.has(str(r["name"])))
+	return RegularsTonight.all(Game.bar).filter(func(r): return not _regular_in(str(r["id"])) and str(r["id"]) != _planted_regular and str(r["id"]) != _booked_regular and not _names_tonight.has(str(r["name"])))
 
 
 ## A card's been played on the desk (see PdDesk.play): it happens, now, to whoever it's for
@@ -8558,6 +8598,138 @@ func _owner_look() -> Dictionary:
 	return _owner.get("look", {})
 
 
+# --- Booking a guest (섭외: rules/guests.gd) ---------------------------------------------------
+
+## What the PD can book for the coming night, for the edit suite and the meeting: {"regulars":
+## [{"id", "name", "due"}] (due: likely in tonight anyway), "stars": Guests.STARS, "star_wait": "" or why not yet}.
+func _booking_offer() -> Dictionary:
+	var night := int(Game.bar.get("nights", 0)) + 1
+	var day := maxi(0, NightRules.DAYS.find(NightRules.night_day(int(Game.bar.get("first_day", 4)), night)))
+	var likely := RegularsTonight.likely(Game.bar, night, day, _cliffhanger)
+	return {"regulars": Guests.regulars_to_book(RegularsTonight.all(Game.bar), likely), "stars": Guests.STARS, "star_wait": Guests.star_wait(Game.bar, night)}
+
+
+## The PD's booking for the coming night (from the edit suite or the meeting; by: "pd" or "autopilot").
+func _book(booking: Dictionary, by: String) -> void:
+	if booking.is_empty() or _night_open:
+		return
+	_booking = booking.duplicate(true)
+	_booking["by"] = by
+	_show("[i][color=#%s]📞 The PD books %s for tonight.[/color][/i]
+
+" % [CAMERA_RED.to_html(false), _esc(Guests.words(_booking))])
+	DebugLog.say("Booking", "the PD (%s) books %s for the coming night" % [by, Guests.words(_booking)])
+
+
+## The night opens: the PD's booking comes true. A regular's due at a time in the busier part
+## of the night (instead of when they'd have come anyway); a star's arrival is set, and the bar
+## keeps the night, so the next waits STAR_EVERY nights.
+func _plan_booking() -> void:
+	_booked_regular = ""
+	_star = {}
+	var booking := _booking
+	_booking = {}
+	if booking.is_empty():
+		return
+	var at := Guests.arrival_at(_hours, randf())
+	match str(booking.get("kind", "")):
+		"regular":
+			var regular := _regular(str(booking.get("id", "")))
+			if regular.is_empty():
+				DebugLog.say("Booking", "the booked regular (%s) isn't one any more: nobody comes" % str(booking.get("id", "")))
+				return
+			_booked_regular = str(regular["id"])
+			for due in _regulars_due.duplicate():
+				if str(due["id"]) == _booked_regular:
+					_regulars_due.erase(due)  # (coming anyway: now when the PD asked)
+			_regulars_due.append({"time": at, "id": _booked_regular})
+			_regulars_due.sort_custom(func(x, y): return float(x["time"]) < float(y["time"]))
+		"star":
+			_star = {"star": (booking["star"] as Dictionary).duplicate(), "at": at, "came": false, "revealed": false, "reveal_at": -1.0}
+			Game.bar["last_star_night"] = _night_number
+		_:
+			return
+	_stats.story["guest"] = {"kind": str(booking["kind"]), "who": Guests.words(booking), "by": str(booking.get("by", "pd")), "due": NightRules.clock_text(int(at)),
+		"came": "", "revealed": ""}
+	DebugLog.say("Booking", "tonight's booking: %s, due about %s" % [Guests.words(booking), NightRules.clock_text(int(at))])
+
+
+## The booking's story so far, for the stats: "came" or "revealed", at what time.
+func _booking_noted(what: String, when: String) -> void:
+	if _stats != null and _stats.story.has("guest"):
+		_stats.story["guest"][what] = when
+
+
+## Tonight's star, when their time comes: at the tarp, waiting like anyone (but never giving up).
+func _star_arrives() -> void:
+	if _star.is_empty() or bool(_star["came"]) or _clock < float(_star["at"]) or _last_orders or _closing_early:
+		return
+	_star["came"] = true
+	_arrive(float(_star["at"]), Guests.STAR_ID)
+	_skip_arrivals += 1  # (the star instead of a newcomer: the night stays as busy)
+
+
+## Tonight's star as a customer: the game's own (Guests.customer), never invented by the AI.
+func _star_customer() -> Dictionary:
+	var one: Dictionary = _star.get("star", {})
+	return Guests.customer(one, Guests.star_look(one, _weather_kind))
+
+
+## The star at the counter, or null.
+func _star_guest() -> Guest:
+	for guest in _guests:
+		if str(guest.customer.get("star", "")) != "":
+			return guest
+	return null
+
+
+## Once they're sat down: a long enough stay, and when they'll be found out; then, when that
+## time comes (or last orders, whichever's first), they are.
+func _star_found_out() -> void:
+	if _star.is_empty() or bool(_star["revealed"]) or not bool(_star["came"]):
+		return
+	var guest := _star_guest()
+	if guest == null:
+		return
+	if float(_star["reveal_at"]) < 0.0:
+		guest.stay_left = maxf(guest.stay_left, float(Guests.STAR_STAYS_LEAST)) if not _last_orders else guest.stay_left
+		_star["reveal_at"] = _clock + Guests.reveal_after(guest.stay_left, randf())
+		DebugLog.say("Booking", "%s's at the counter in disguise; found out at about %s" % [guest.customer["name"], NightRules.clock_text(int(_star["reveal_at"]))])
+		return
+	if _clock >= float(_star["reveal_at"]) or _last_orders or guest.stay_left <= 1.0:
+		_reveal_star(guest)
+
+
+## Someone clocks them: the mask comes off, the caption (특별출연!), the ratings' bump, they're
+## told they've been recognised, and everyone else (the owner too) that it's them.
+func _reveal_star(guest: Guest) -> void:
+	_star["revealed"] = true
+	var one: Dictionary = _star["star"]
+	var star_name := str(guest.customer["name"])
+	var look: Dictionary = guest.customer.get("look", {})
+	look["mask"] = false
+	if is_instance_valid(guest.node):
+		_people_view.dress(guest.node, look)
+	guest.customer["job"] = str(one["famous_for"])
+	guest.customer["reason"] = "The show's PD booked them for a secret cameo; they came in disguise, but they've been recognised."
+	_narrate("The mask slips: the customer in the cap is %s, %s!" % [star_name, one["famous_for"]])
+	CardSlots.plant(guest, "cameo", Guests.revealed_moment(one), Guests.revealed_happened(one))
+	var steer := Talk.aftermath_hint(Guests.revealed_happened(one))
+	for other in _guests:
+		if other != guest and _chat_of(other) == null:
+			_steer_on(other, steer, Guests.REVEAL_LINES, "cameo", false, str(other.customer["name"]))
+	for chat in _chats:
+		if not chat.people.has(guest):
+			_steer_on(chat, steer, Guests.REVEAL_LINES, "cameo", false, "a chat with " + " and ".join(PackedStringArray(chat.people.map(func(g): return str(g.customer["name"])))))
+		chat.transcript.append({"action": Guests.revealed_happened(one)})
+	var owner_behind := CardSlots.owner_plant(_night, "cameo", Guests.revealed_happened(one))
+	if owner_behind != "":
+		DebugLog.say("Booking", "the owner's line on the star waits behind the %s card's" % owner_behind)
+	_booking_noted("revealed", NightRules.clock_text(int(_clock)))
+	DebugLog.say("Booking", "%s found out at %s" % [star_name, NightRules.clock_text(int(_clock))])
+	_event("guest_revealed", {"name": star_name, "star": str(one.get("id", ""))}, guest.node)
+
+
 # --- Regulars --------------------------------------------------------------------------------
 
 ## The bar's regulars (saved with it: see RegularsTonight).
@@ -8725,6 +8897,8 @@ func _after_visit(guest: Guest) -> void:
 		regular["pull"] = Regulars.pull_after_visit(float(regular["pull"]), verdict, rushed)
 		_stats.regulars_in += 1
 	else:
+		if str(guest.customer.get("star", "")) != "":
+			return  # (a booked star's a cameo: never a regular, rules/guests.gd)
 		var roll := Hooks.regular_roll_override if Hooks.regular_roll_override >= 0.0 else randf()
 		if not Regulars.becomes_regular(verdict, rushed, roll):
 			return
