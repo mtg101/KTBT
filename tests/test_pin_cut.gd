@@ -141,7 +141,7 @@ func test_the_choice_goes_to_the_writers_when_it_runs_out_and_greys_yours_withou
 	assert_array(got).is_equal([["writers", "time"]])
 
 
-func test_a_click_picks_your_cut_once() -> void:
+func test_a_click_lights_your_cut_and_cut_it_sends_it_once() -> void:
 	var choice: CutChoice = auto_free(CutChoice.new())
 	add_child(choice)
 	var got: Array = []
@@ -150,7 +150,11 @@ func test_a_click_picks_your_cut_once() -> void:
 	assert_str((choice.writers_card.get_node("Box/Head/Tag") as Label).text).is_equal("✓ PICKED")
 	assert_str((choice.yours_card.get_node("Box/Foot") as Label).text).contains("2 of 3")
 	choice.yours_card.pressed.emit()
+	assert_array(got).is_empty()  # (lit, not sent: the clock's stopped till Cut it)
+	assert_bool(choice.stepped_in).is_true()
+	choice.cut_button.pressed.emit()
 	choice.writers_card.pressed.emit()  # (once only)
+	choice.cut_button.pressed.emit()
 	assert_array(got).is_equal([["pd", "click"]])
 	assert_str((choice.yours_card.get_node("Box/Head/Tag") as Label).text).is_equal("✓ PICKED")
 
@@ -167,3 +171,26 @@ func test_the_clips_row_shows_each_clip_and_hides_with_none() -> void:
 	assert_str((row.find_child("ClipCards", true, false).get_child(0) as Control).tooltip_text.replace("\n", " ")).contains("Soo-ah")
 	row.show_clips([], func(_who): return null)
 	assert_bool(row.has_clips()).is_false()
+
+
+func test_enter_steps_in_and_the_choice_waits_for_a_click() -> void:
+	var choice: CutChoice = auto_free(CutChoice.new())
+	add_child(choice)
+	var got: Array = []
+	choice.picked.connect(func(by, how): got.append([by, how]))
+	choice.open(_judged(), [], "S1 · EP 5", 0.2)
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.pressed = true
+	choice._unhandled_key_input(enter)
+	assert_bool(choice.stepped_in).is_true()
+	assert_bool(choice.countdown.visible).is_false()
+	assert_str(choice.countdown_text.text).contains("take your time")
+	await await_millis(500)
+	assert_array(got).is_empty()  # (the clock stopped: no writers' cut by time)
+	choice.bait_button.pressed.emit()
+	choice.yours_card.pressed.emit()
+	assert_array(got).is_empty()
+	choice._unhandled_key_input(enter)  # (Enter again: Cut it)
+	assert_array(got).is_equal([["pd", "click"]])
+	assert_str(choice.teaser_switch).is_equal("bait")

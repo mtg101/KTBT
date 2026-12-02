@@ -6,15 +6,23 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Finishing the basic PD controls
 
-The PD's two screens came first (Stage 1), then more of the show's setup (Stage 2), then the pins and the edit paying off on the night (Stage 3), all done 2 Dec (DEVLOG), as most of the rest goes on them; then the choices that make the PD matter on the night; the biggest last. One stage per chat; each adds what the autopilot PD needs to use it in a batch (`bar/autopilot.gd`), so a batch can try it.
+The PD's two screens came first (Stage 1), then more of the show's setup (Stage 2), then the pins and the edit paying off on the night (Stage 3), then the next-episode teaser (Stage 4), all done 2 Dec (DEVLOG), as most of the rest goes on them; then the choices that make the PD matter on the night; the biggest last. One stage per chat; each adds what the autopilot PD needs to use it in a batch (`bar/autopilot.gd`), so a batch can try it.
 
-- **Stage 4: the next-episode teaser.** (다음 회 예고) At 3am, a teaser cut from tonight (the writers' or the PD's pick of moments, a line of the AI's over it), now and then a bait teaser (낚시 예고) that misleads on purpose; the next night's "Previously on…" pays it off or owns up to the troll. After Stage 3, as it sits beside the same 3am choice (`ui/cut_choice.gd`).
 - **Stage 5: booking a guest.** (섭외, 특별출연) Before the night (on the step-in screen, and a new bar's setup: the meeting's space beside the casting photos is full now, so it wants a row of its own, perhaps under the owner and the bar), the PD asks someone to come: a regular they'd like back, or a made-up celebrity cameo in disguise. Their turning up is a game fact; never a real person.
 - **Stage 6: the camera deciding what airs, and leads.** A big moment the camera's on gets the full caption, TV box and bump; off camera it still happens, "caught on the B-cam", a little smaller (doing nothing stays fine). Leads on the desk: things worth watching, from what the game already knows (a card in play, a regular's thread, a pair hitting it off, last night's cliffhanger due), as hints for the camera and the cards. **Viewer requests:** the live chat (on the phone stream) or the comments and board (higher up) ask for things during the night ("show the cat!!", "ask her about the ring"), as leads to follow or ignore, never goals; one followed gets the viewers' cheer in the 3am comments. Last: the biggest, and may want splitting (the camera; leads; viewer requests).
 - **Then:** an autoplay batch to check them all, and the parked stages 4-8 (Future ideas) looked at again, Stage 6's ratings especially.
 
 
+
+
 ## Future ideas and improvements
+
+
+### Issues
+- **Sound buttons:**
+  - 2 in Hangul 2 in English...
+- **after bar first open the PD deck sometimes still shows 'step in':**
+  - possibly only when you skip? not sure...
 
 
 ### The 30 Nov run's stages 4-8, parked
@@ -59,7 +67,6 @@ How we work on KTBT. From 2 Dec the user's trying Claude Code for everything (be
   - **a habit for now, no new access:** after each push, ask Code to check that push's run on GitHub and fix what failed (it reads the log, and commits the fix when the user says to)
   - **cloud threads from the repo:** Code working on GitHub's copy in the cloud while the PC's off: docs, rules and the tests (offline and headless, as GitHub's own run does), but never the Windows Godot, ComfyUI or Ollama
   - **releases:** the release files built and kept on GitHub (ties in with Pretending to release it: how do we make the release files?)
-
 
 ### Richer play
 

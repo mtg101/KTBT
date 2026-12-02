@@ -14,6 +14,7 @@ const Plants = preload("res://scripts/rules/plants.gd")
 const Hangul = preload("res://scripts/rules/hangul.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
 const Viewers = preload("res://scripts/rules/viewers.gd")
+const NextTime = preload("res://scripts/rules/next_time.gd")
 
 
 ## Each night is an episode; at 3am the owner writes it up in their diary, from facts the game
@@ -252,6 +253,13 @@ static func validate_recap(data: Variant, facts: Dictionary) -> String:
 	data["beats"] = beats
 	data["teaser"] = teaser
 	data["cliffhanger"] = tidy_cliffhanger(data.get("cliffhanger", {}), known)
+	var preview: Dictionary = facts.get("last", {}).get("next_time", {})  # (last time's next-episode teaser: paid off or owned up to, rules/next_time.gd)
+	if not preview.get("clips", []).is_empty():
+		var payoff := NextTime.tidy_payoff(data.get("payoff", ""))
+		if payoff != "" and unknown_name(payoff, known) != "":
+			payoff = ""
+		data["payoff"] = payoff if payoff != "" else NextTime.stitched_payoff(preview)
+		data["payoff_by"] = "ai" if payoff != "" else "game"
 	return ""
 
 
@@ -384,7 +392,11 @@ static func stitched_recap(facts: Dictionary) -> Dictionary:
 	var online: Dictionary = facts.get("online", {})
 	if facts.get("scenes", []).is_empty() and not online.is_empty():  # (the writers' cut ends on what went online)
 		beats = beats.slice(0, 2) + [online_beat(online)]
-	return {"beats": beats.slice(0, 3), "teaser": teaser, "cliffhanger": cliff}
+	var made := {"beats": beats.slice(0, 3), "teaser": teaser, "cliffhanger": cliff}
+	if not last.get("next_time", {}).get("clips", []).is_empty():  # (last time's next-episode teaser, paid off or owned up to)
+		made["payoff"] = NextTime.stitched_payoff(last["next_time"])
+		made["payoff_by"] = "game"
+	return made
 
 
 ## A new bar's first night: the series opener.
@@ -535,6 +547,7 @@ static func diary_facts(events: Array, context: Dictionary) -> Dictionary:
 		"cat": str(context.get("cat", "")), "cat_laps": laps, "cat_thefts": thefts, "walked_on": walked_on,
 		"line": context.get("line", {}).duplicate(), "ordered": ordered,
 		"pinned": context.get("pinned", []).duplicate(true),  # the lines the PD kept for the episode ({"speaker", "text", "at"}), oldest first
+		"next_time": context.get("next_time", {}).duplicate(true),  # the next-episode teaser at 3am ({"clips", "line", "bait", "by"}), for "Previously on…" to pay off (rules/next_time.gd)
 		"cut": str(context.get("cut", "pd")),  # how tonight went out at 3am: "pd" (built on the pins) or "writers" (rules/pin_cut.gd, cut_pins)
 		"happenings": happenings,  # other things that happened (for the PD's "Previously on…" scenes) "specials": context.get("specials", []).duplicate(),
 		"closing": str(context.get("closing", "3am")),  # tonight's closing time, in words (NightRules.hour_text)

@@ -10,7 +10,9 @@ extends Control
 ## from the faces its diary entry kept (none for nights from before they were). A beat that cuts
 ## to the internet (a customer's post, or a viewer's comment: Story.online_beats) has its card
 ## slammed on beside it under 네티즌 반응 NETIZENS REACT, as on the diary page, instead of a
-## face. Skip ends it any time. (See visit.gd _play_recap.)
+## face. Last time's next-episode teaser (rules/next_time.gd) is paid off after the beats, under
+## 예고 그대로 AS PROMISED, or owned up to, under 낚시 인정 WE OWN UP. Skip ends it any time.
+## (See visit.gd _play_recap.)
 
 signal finished
 signal step_in  ## the PD stepping in to cut it (see show_step_in)
@@ -50,6 +52,8 @@ var _quote: Label  # under a beat: the line the PD pinned for it, quoted
 var _episode_title: Label  # "EP. 28 · Salt and Overtime": last night's, under the title
 var _who: PanelContainer
 var _who_text: Label
+var payoff_tag: Label  # 예고 그대로 or 낚시 인정, over the payoff
+var payoff_shown := ""  # the payoff line, once it's played
 var _teaser: Label
 var _heart: Label
 var _card: Control
@@ -133,6 +137,13 @@ func _init() -> void:
 	_who_text = _label("", 32, INK, 0)
 	_who_text.name = "RecapWho"
 	_who.add_child(_who_text)
+
+	payoff_tag = _label("", 30, INK, 0)
+	payoff_tag.name = "RecapPayoffTag"
+	payoff_tag.add_theme_stylebox_override("normal", _pill(Color("7ec8ff"), 6))
+	payoff_tag.position = Vector2(SIZE.x / 2.0 - 220, 330)
+	payoff_tag.visible = false
+	_stage.add_child(payoff_tag)
 
 	_subtitle = _label("", 54, CREAM, 16)
 	_subtitle.name = "RecapBeat"
@@ -294,6 +305,28 @@ func play(beats: Array, teaser: String, episode: int, bar_name: String, opener: 
 		await _wait(0.3)
 	if _done:
 		return
+	var payoff: Dictionary = extras.get("payoff", {})  # (last time's next-episode teaser: paid off, or owned up to)
+	if str(payoff.get("text", "")) != "":
+		var bait := bool(payoff.get("bait", false))
+		payoff_tag.text = "낚시 인정 · WE OWN UP" if bait else "예고 그대로 · AS PROMISED"
+		payoff_tag.add_theme_stylebox_override("normal", _pill(Color("7ec8ff") if bait else YELLOW, 6))
+		payoff_tag.mouse_filter = Control.MOUSE_FILTER_PASS
+		payoff_tag.tooltip_text = Text.tip("낚시 인정 (naksi injeong): owning up to the bait. Last time's teaser misled on purpose." if bait else "예고 그대로 (yego geudaero): just as the preview said. Last time's teaser, paid off.")
+		payoff_tag.visible = true
+		_subtitle.text = str(payoff["text"])
+		_subtitle.add_theme_font_size_override("font_size", 46)
+		payoff_shown = str(payoff["text"])
+		_flash_white()
+		_bring_on(_subtitle, "slide")
+		_sting("boing" if bait else str(_style["sting"]))
+		await _wait(BEAT_SECONDS)
+		if _done:
+			return
+		payoff_tag.visible = false
+		_clear_beat()
+		await _wait(0.3)
+		if _done:
+			return
 	_teaser.text = teaser
 	_teaser.add_theme_font_size_override("font_size", 84 if teaser.length() <= 40 else (68 if teaser.length() <= 80 else 56))
 	match str(_style["teaser"]):

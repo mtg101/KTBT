@@ -551,10 +551,12 @@ func test_after_closing_do_it_another_time_keeps_whats_done_and_the_rest_wait() 
 	assert_bool(await _wait_until(func(): return scene._maker != null, FACES_WAIT_MS)).is_true()
 	# Pressed once the first casting photo's done: the one being made finished, the first regular's
 	# face picked from those two, the second regular left for the next gap (no face, not the library's).
-	scene._maker.picture_done.connect(func(): button.pressed.emit(), CONNECT_ONE_SHOT)
+	var bottom := [0.0]  # (with the shoot showing, the page, the shoot and the buttons fit the window: 2 Dec, it ran off the bottom)
+	scene._maker.picture_done.connect(func(): bottom[0] = scene._summary.position.y + scene._summary.get_combined_minimum_size().y; button.pressed.emit(), CONNECT_ONE_SHOT)
 	assert_bool(await _wait_until(func(): return not scene._writing_up, FACES_WAIT_MS)).is_true()
 	var regulars: Array = Game.bar["regulars"]
 	assert_str(str(regulars[0]["face"]["key"])).is_not_empty()
+	assert_float(bottom[0]).is_greater(0.0).is_less_equal(1080.0)
 	assert_bool(regulars[1].has("face")).override_failure_message("the second regular was marked: %s" % str(regulars[1].get("face"))).is_false()
 	assert_array(scene._regulars_without_faces()).has_size(1)
 	assert_bool(button.visible).is_false()

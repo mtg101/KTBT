@@ -10,6 +10,7 @@ const Plants = preload("res://scripts/rules/plants.gd")
 const Tunes = preload("res://scripts/sound/tunes.gd")
 const SetupChoices = preload("res://scripts/rules/setup_choices.gd")
 const ContentSetting = preload("res://scripts/rules/content_setting.gd")
+const NextTime = preload("res://scripts/rules/next_time.gd")
 
 ## On the usual hours (6pm to 3am): tonight's move with tonight's hours (set_hours).
 const FIRST_CARD := 19 * 60  # 7pm, an hour after opening: no card before (the tent needs people in)
@@ -63,6 +64,7 @@ var music_dice := RandomNumberGenerator.new()  # the BGM picks' own (so they nev
 var music_next := float(FIRST_CARD)  # game minutes: when it next thinks about the BGM
 var sfx_dice := RandomNumberGenerator.new()  # the soundboard's own (so it never shifts the cards', the camera's or the BGM's)
 var setup_dice := RandomNumberGenerator.new()  # the production meeting's own (so its picks never shift the night's)
+var teaser_dice := RandomNumberGenerator.new()  # the next-episode teaser's own (so its flips never shift the night's)
 var sfx_next := float(FIRST_CARD)  # game minutes: when it next thinks about the soundboard
 var camera_next := 0.0  # game minutes: when it next thinks about the camera
 ## What it's done tonight, for the stats: how many cards played, camera moves, pins, spins
@@ -76,6 +78,7 @@ func _init(seed_text: String = "") -> void:
 	music_dice.seed = hash("autopilot music " + seed_text)
 	sfx_dice.seed = hash("autopilot sfx " + seed_text)
 	setup_dice.seed = hash("autopilot setup " + seed_text)
+	teaser_dice.seed = hash("autopilot teaser " + seed_text)
 
 
 ## Tonight's hours ({"open", "close"}: NightRules): the cards, the BGM and the soundboard from
@@ -192,6 +195,14 @@ func pins_it() -> bool:
 		return false
 	counts["pins"] = int(counts["pins"]) + 1
 	return true
+
+
+## 3am: the next-episode teaser's switch (rules/next_time.gd): bait about as often as the
+## writers would, played straight otherwise. Counted.
+func teaser_switch() -> String:
+	var flipped := "bait" if teaser_dice.randf() < NextTime.WRITERS_BAIT else "straight"
+	counts["teaser"] = flipped
+	return flipped
 
 
 ## An edit's offered (spins: how many): the spin to air (0 is the AI's own), or -1 to leave it.

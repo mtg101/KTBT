@@ -112,7 +112,10 @@ func build() -> void:
 	new_button.visible = false
 	new_button.tooltip_text = Text.tip("Back to the latest line, following it again (End).")
 	new_button.pressed.connect(catch_up)
-	add_child(new_button)
+	transcript.add_child(new_button)  # (over the transcript's bottom edge, not under it: there it could fall off the panel and be lost, 2 Dec)
+	new_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 12)
+	new_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	new_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 	_settle = Timer.new()
 	_settle.one_shot = true

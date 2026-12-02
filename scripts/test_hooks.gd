@@ -113,6 +113,9 @@ static var online_roll := -1.0
 ## >= 0: how many seconds the 3am choice of tonight's cut waits (ui/cut_choice.gd), unscaled
 ## by pause_scale_override (a test that clicks it holds it open).
 static var cut_seconds := -1.0
+## >= 0: the 3am next-episode teaser's time scale (ui/next_time_screen.gd), unscaled by
+## pause_scale_override (a test that watches it play).
+static var next_time_scale := -1.0
 
 # --- On screen ---------------------------------------------------------------------------------
 ## false: no speech bubbles.
@@ -166,6 +169,7 @@ static func for_tests(saves: String, stats: String, transcripts: String) -> void
 	viewers = false
 	online_roll = 1.0  # no post or comment in the writers' recap unless a test says so
 	cut_seconds = -1.0
+	next_time_scale = -1.0
 	bubbles = false
 	caption_pacing = false  # (pacing has its own rule tests)
 	transcript_folder = transcripts
@@ -225,6 +229,7 @@ static func restore() -> void:
 	viewers = true
 	online_roll = -1.0
 	cut_seconds = -1.0
+	next_time_scale = -1.0
 	bubbles = true
 	captions = true
 	caption_pacing = true

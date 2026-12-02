@@ -229,6 +229,8 @@ var pinned: Array = []  # ...and the ones kept at the end: {"speaker", "text"}
 var pin_bumps: Array = []  # ...each pin's bump on the minute line, by why it's worth keeping ("moment", "card", "camera", "ordinary": rules/pin_cut.gd)
 var night_cut := {}  # how tonight went out at 3am: {"by" ("writers"/"pd"), "how", "points", "pins", "worth_keeping", "yours_would_be", "writers"}
 var clips: Array = []  # tonight's clips, one a pin kept: {"speaker", "views", "why", "best"}
+var next_time := {}  # the next-episode teaser at 3am (rules/next_time.gd): {"bait", "by", "switch", "clips", "line_by", "skipped", "words"}
+var teaser_paid := {}  # last time's teaser paying off tonight: {"points", "words", "payoff_by"}
 var edits_offered := 0  # big moments the PD could edit
 var edits_made := {}  # "the AI's mood→the PD's" -> how many
 var edits_missed := 0  # ... that went out because time ran out (nothing picked: was the popup missed?)
@@ -443,6 +445,19 @@ func worn_out(most: int = 5) -> Array:
 	var keys := phrases.keys().filter(func(k): return int(phrases[k]) >= WORN_OUT)
 	keys.sort_custom(func(a, b): return int(phrases[a]) > int(phrases[b]) or (int(phrases[a]) == int(phrases[b]) and str(a) < str(b)))
 	return keys.slice(0, most)
+
+
+## The next-episode teaser (rules/next_time.gd), one line: tonight's, and last time's paying off.
+func teaser_text() -> String:
+	var tonight := "none (no clips)"
+	if not next_time.is_empty():
+		tonight = "%s, %s (switch: %s) · %d clips · line the %s%s" % ["bait" if bool(next_time.get("bait", false)) else "straight", "the PD's" if str(next_time.get("by", "")) == "pd" else "the writers'",
+			str(next_time.get("switch", "")) if str(next_time.get("switch", "")) != "" else "left alone", int(next_time.get("clips", 0)), "AI's" if str(next_time.get("line_by", "")) == "ai" else "game's",
+			" · skipped" if bool(next_time.get("skipped", false)) else ""]
+	var paid := "none"
+	if not teaser_paid.is_empty():
+		paid = "%s %+.1f (payoff the %s)" % [str(teaser_paid.get("words", "")), float(teaser_paid.get("points", 0.0)), "AI's" if str(teaser_paid.get("payoff_by", "")) == "ai" else "game's"]
+	return "Next-episode teaser: %s · last time's: %s" % [tonight, paid]
 
 
 ## The pins paying off (rules/pin_cut.gd), one line: their bumps on the minute line, how
@@ -1219,6 +1234,7 @@ func panel_text(seated: int, cooking: int) -> String:
 		(": " + " · ".join(PackedStringArray(pinned.map(func(p): return "%s «%s»" % [p["speaker"], Text.shorten(str(p["text"]), 40)])))) if not pinned.is_empty() else "",
 		(" · last time's in the recap: %s" % story["recap_pins"]) if story.has("recap_pins") else ""])
 	lines.append(pins_paid_text())
+	lines.append(teaser_text())
 	var edited := 0
 	for change in edits_made:
 		edited += int(edits_made[change])
@@ -1781,7 +1797,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", ""), "hours": story.get("hours", {}).duplicate()},
 		"pocha_life": {"rituals": rituals.duplicate(), "table_games": table_games(), "double_takes": [int(hints_given.get("stunned", 0)), int(hints_taken.get("stunned", 0))],
 			"hwaiting_chorus": int(event_counts.get("cheered_on", 0)), "first_snow": int(event_counts.get("first_snow", 0)) > 0},
-		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true), "bumps": pin_bumps.duplicate(), "cut": night_cut.duplicate(), "clips": clips.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "top_bar": top_bar.duplicate(true), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "sound_test": sound_test.duplicate(true), "settings": settings.duplicate()},
+		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true), "bumps": pin_bumps.duplicate(), "cut": night_cut.duplicate(), "clips": clips.duplicate(true)}, "next_time": next_time.duplicate(true), "teaser_paid": teaser_paid.duplicate(), "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "top_bar": top_bar.duplicate(true), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "sound_test": sound_test.duplicate(true), "settings": settings.duplicate()},
 			"noticed_camera": [int(hints_given.get("camera", 0)), int(hints_taken.get("camera", 0))]},
 		"menu": {"chosen_by": story.get("menu_by", ""), "its_own": story.get("menu_own", []), "board_opened": menu_opened,
 			"signatures": signature_orders(), "signatures_by": story.get("signatures_by", ""), "change": story.get("menu_change", {})},

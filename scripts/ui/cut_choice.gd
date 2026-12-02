@@ -1,10 +1,14 @@
 extends Control
-## 3am: how tonight's episode goes out (편집, the edit), one click (rules/pin_cut.gd; the mockup's
+## 3am: how tonight's episode goes out (편집, the edit) (rules/pin_cut.gd; the mockup's
 ## docs/mockups/3am-cut.html). Over the whole window, the closed tent dimmed behind: the writers'
 ## cut (picked to start with: the night's biggest moments, a steady part of the rating) beside
 ## the PD's (their pins, each marked worth keeping or ordinary: a bet). A bar runs down, and the
 ## writers' goes out when it's done: it never waits. No pins: "Your cut" greyed, its hover says
-## why. Emits picked once, with "writers" or "pd" and how ("click" or "time").
+## why. Emits picked once, with "writers" or "pd" and how ("click" or "time"). Under the bar, the
+## next-episode teaser's switch (rules/next_time.gd): STRAIGHT or 🎣 BAIT, read as teaser_switch
+## once a cut's picked ("" left alone: the writers decide). Enter (or its button, or clicking a
+## card or the switch) is the PD stepping in, as everywhere else: the bar stops, and it waits as
+## long as they like; a card clicked is lit, and Cut it (or Enter again) sends the lit one out.
 
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const Text = preload("res://scripts/rules/text.gd")
@@ -14,9 +18,10 @@ const Names = preload("res://scripts/rules/names.gd")
 signal picked(by: String, how: String)
 
 const SCREEN := Vector2(1920, 1080)
-const CARD := Vector2(560, 330)
+const CARD := Vector2(560, 390)  # (three two-line pins and the foot fit: 2 Dec, 330 let the foot fall out)
 const FACE := Vector2(40, 50)
 const MOOD_COLOURS := {"sad": Color("7ec8ff"), "funny": Ktv.YELLOW, "warm": Ktv.MINT, "sweet": Ktv.PINK, "shock": Color("ff9a5a"), "awkward": Ktv.MUTED, "roast": Color("ff6f6f")}
+const SWITCH_TIP := "The teaser for tomorrow's episode (다음 회 예고) plays next, cut from tonight. Bait (낚시 예고) misleads on purpose: more on tomorrow's rating, unless you baited in the last three nights. Flip it before you pick a cut; left alone, the writers decide."
 const NO_PINS := "Pin a line or two during the night (the 📌 beside a line in the transcript) to cut your own."
 
 var writers_card: Button
@@ -27,6 +32,13 @@ var _seconds := PinCut.SECONDS
 var _left := PinCut.SECONDS
 var _done := false
 var _can_pick_yours := false
+var teaser_switch := ""  # the next-episode teaser: "straight", "bait", or "" (left to the writers)
+var straight_button: Button
+var step_in_button: Button
+var stepped_in := false  # the PD pressed Enter (or clicked a card or the switch): no countdown, it waits for Cut it
+var selected := "writers"  # the cut lit: what Cut it sends out
+var cut_button: Button
+var bait_button: Button
 
 
 func _init() -> void:
@@ -68,7 +80,7 @@ func open(pins: Array, moments: Array, tag: String, seconds: float) -> void:
 	var pill := Ktv.label(tag, 16, Ktv.INK)
 	pill.add_theme_stylebox_override("normal", Ktv.pill(Ktv.PINK, 3, 0, 10, false))
 	heading.add_child(pill)
-	var note := Ktv.label("How does tonight go out? One click. The writers' cut is safe; yours is built on your pins, and pays off as well as they were picked. Either one's where tomorrow's \"Previously on…\" starts (the full edit suite's still there when the bar opens).", 17, Ktv.MUTED)
+	var note := Ktv.label("How does tonight go out? The writers' cut is safe; yours is built on your pins, and pays off as well as they were picked. Either one's where tomorrow's \"Previously on…\" starts (the full edit suite's still there when the bar opens).", 17, Ktv.MUTED)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size = Vector2(1100, 0)
@@ -88,7 +100,7 @@ func open(pins: Array, moments: Array, tag: String, seconds: float) -> void:
 	for moment in moments.slice(0, 3):
 		var mood := str(moment.get("mood", ""))
 		writers_rows.add_child(_row(null, str(moment.get("text", "")), mood.to_upper(), MOOD_COLOURS.get(mood, Ktv.MUTED), ""))
-	writers_card.pressed.connect(choose.bind("writers", "click"))
+	writers_card.pressed.connect(select.bind("writers"))
 	var good := PinCut.good(pins)
 	yours_card = _card("YoursCut", "YOUR CUT", "Built on your %s. Lines worth keeping pay more than the writers'; ordinary lines, less." % ("pin" if pins.size() == 1 else "%d pins" % pins.size()) if _can_pick_yours else "No pins kept tonight.",
 		("A bet · %d of %d worth keeping" % [good, pins.size()]) if _can_pick_yours else "")
@@ -97,10 +109,10 @@ func open(pins: Array, moments: Array, tag: String, seconds: float) -> void:
 	for pin in pins:
 		var reason := str(pin.get("why", "ordinary"))
 		var keeping := PinCut.worth_keeping(reason)
-		your_rows.add_child(_row(pin.get("face", null), "%s: «%s»" % [Names.given_name(str(pin.get("speaker", ""))), Text.shorten(str(pin.get("text", "")), 60)],
+		your_rows.add_child(_row(pin.get("face", null), "%s: «%s»" % [Names.given_name(str(pin.get("speaker", ""))), Text.shorten(str(pin.get("text", "")), 54)],
 			"★ WORTH KEEPING" if keeping else "ORDINARY", Ktv.PINK if keeping else Ktv.MUTED, str(PinCut.WHY.get(reason, ""))))
 	if _can_pick_yours:
-		yours_card.pressed.connect(choose.bind("pd", "click"))
+		yours_card.pressed.connect(select.bind("pd"))
 	else:
 		yours_card.disabled = true
 		yours_card.modulate = Color(1, 1, 1, 0.45)
@@ -132,9 +144,135 @@ func open(pins: Array, moments: Array, tag: String, seconds: float) -> void:
 	countdown_text.name = "CutCountdownText"
 	countdown_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar_box.add_child(countdown_text)
+	column.add_child(_teaser_row())
+	step_in_button = Button.new()
+	step_in_button.name = "CutStepIn"
+	step_in_button.text = "✂  Step in as the PD  (Enter)"
+	step_in_button.focus_mode = Control.FOCUS_NONE
+	step_in_button.custom_minimum_size = Vector2(360, 52)
+	step_in_button.position = Vector2(60, SCREEN.y - 90)
+	step_in_button.add_theme_color_override("font_color", Color("ff4f6d"))
+	step_in_button.tooltip_text = Text.tip("Stop the clock: take as long as you like over the cut and the teaser, then click a cut to send it out.")
+	step_in_button.pressed.connect(step_in)
+	add_child(step_in_button)
+	cut_button = Button.new()
+	cut_button.name = "CutIt"
+	cut_button.text = "✂  Cut it  (Enter)"
+	cut_button.focus_mode = Control.FOCUS_NONE
+	cut_button.custom_minimum_size = Vector2(260, 52)
+	cut_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	cut_button.tooltip_text = Text.tip("Send tonight out with the cut that's lit, and the teaser as the switch says.")
+	cut_button.pressed.connect(func(): choose(selected, "click"))
+	column.add_child(cut_button)
 	_show_picked("writers")
 	_tick_text()
 	Ambience.screen("screen_tape", "3am: tonight's cut, the writers' or the PD's")
+
+
+## The teaser's switch: a heading, STRAIGHT and 🎣 BAIT, and what happens when it's left.
+func _teaser_row() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "TeaserSwitch"
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel.tooltip_text = Text.tip(SWITCH_TIP)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Ktv.PANEL
+	style.border_color = Color("3a3760")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 18
+	style.content_margin_right = 18
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	panel.add_theme_stylebox_override("panel", style)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(row)
+	var heading := Ktv.label("NEXT TIME'S TEASER", 14, Ktv.ORANGE)
+	heading.mouse_filter = Control.MOUSE_FILTER_PASS
+	heading.tooltip_text = Text.tip(SWITCH_TIP)
+	row.add_child(heading)
+	straight_button = _switch_button("TeaserStraight", "STRAIGHT")
+	straight_button.pressed.connect(flip.bind("straight"))
+	row.add_child(straight_button)
+	bait_button = _switch_button("TeaserBait", "🎣 낚시 · BAIT")
+	bait_button.tooltip_text = Text.tip("낚시 (naksi): fishing, bait. A bait teaser cuts lines short and promises more than happened; tomorrow's \"Previously on…\" owns up (낚시 인정).")
+	bait_button.pressed.connect(flip.bind("bait"))
+	row.add_child(bait_button)
+	var left := Ktv.label("left alone, the writers decide", 15, Ktv.MUTED)
+	left.name = "TeaserLeft"
+	row.add_child(left)
+	_show_switch()
+	return panel
+
+
+func _switch_button(button_name: String, words: String) -> Button:
+	var button := Button.new()
+	button.name = button_name
+	button.text = words
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_font_size_override("font_size", 14)
+	return button
+
+
+## The PD flips the teaser's switch (before a cut's picked).
+func flip(which: String) -> void:
+	if _done:
+		return
+	teaser_switch = which
+	_show_switch()
+	step_in()
+	Ambience.screen("screen_tape", "3am: the teaser, %s" % which)
+
+
+func _show_switch() -> void:
+	for pair in [[straight_button, "straight"], [bait_button, "bait"]]:
+		var button: Button = pair[0]
+		var lit: bool = teaser_switch == pair[1]
+		var on := Ktv.pill(Ktv.YELLOW if pair[1] == "straight" else Color("7ec8ff"), 3, 0, 9, false)
+		var off := Ktv.pill(Color.TRANSPARENT, 3, 1, 8, false)
+		off.border_color = Color("4a4770")
+		for state in ["normal", "hover", "pressed", "focus"]:
+			button.add_theme_stylebox_override(state, on if lit else off)
+		button.add_theme_color_override("font_color", Ktv.INK if lit else Ktv.MUTED)
+		button.add_theme_color_override("font_hover_color", Ktv.INK if lit else Ktv.LIGHT)
+	var left := (straight_button.get_parent() as Node).get_node_or_null("TeaserLeft") as Label if straight_button.get_parent() != null else null
+	if left != null:
+		left.text = "left alone, the writers decide" if teaser_switch == "" else ("played straight" if teaser_switch == "straight" else "bait: it owns up tomorrow")
+
+
+## A card clicked: lit as the cut to send out (Cut it sends it), and the clock stops.
+func select(by: String) -> void:
+	if _done or (by == "pd" and not _can_pick_yours):
+		return
+	selected = by
+	_show_picked(by)
+	step_in()
+	Ambience.screen("screen_tape", "3am: the %s cut lit" % ("PD's" if by == "pd" else "writers'"))
+
+
+## The PD steps in (Enter, a card or the switch): the countdown stops, and it waits for Cut it.
+func step_in() -> void:
+	if _done or stepped_in:
+		return
+	stepped_in = true
+	countdown.visible = false
+	step_in_button.visible = false
+	_tick_text()
+	Ambience.screen("screen_clock", "3am: the PD steps in on tonight's cut")
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER):
+		get_viewport().set_input_as_handled()
+		if stepped_in:
+			choose(selected, "click")  # (Enter again: Cut it)
+		else:
+			step_in()
 
 
 ## A cut picked (a click, the bar running out, or the autopilot): once.
@@ -149,7 +287,7 @@ func choose(by: String, how: String) -> void:
 
 
 func _process(delta: float) -> void:
-	if _done or countdown == null:
+	if _done or countdown == null or stepped_in:
 		return
 	_left -= delta
 	countdown.value = clampf(_left / _seconds, 0.0, 1.0)
@@ -160,7 +298,7 @@ func _process(delta: float) -> void:
 
 func _tick_text() -> void:
 	if countdown_text != null:
-		countdown_text.text = "Going out with the writers' cut in %ds · click a cut to pick it" % maxi(ceili(_left), 0)
+		countdown_text.text = "The PD's stepped in: take your time · pick a cut and the teaser, then Cut it" if stepped_in 			else "Going out with the writers' cut in %ds · Enter, or click a cut, to step in and take your time" % maxi(ceili(_left), 0)
 
 
 ## Which card's lit as picked.

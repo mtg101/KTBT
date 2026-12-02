@@ -214,7 +214,9 @@ func test_the_pds_pins_pay_off_on_the_night() -> void:
 	# 3am: the choice, the writers' picked to start with; the PD clicks theirs.
 	assert_bool(await _wait_until(func(): return runner.find_child("CutChoice", true, false) != null, NIGHT_TIMEOUT_MS)).is_true()
 	var choice = runner.find_child("CutChoice", true, false)
+	choice.bait_button.pressed.emit()  # (the next-episode teaser: bait)
 	choice.yours_card.pressed.emit()
+	choice.cut_button.pressed.emit()
 	assert_bool(await _wait_for_summary(runner)).is_true()
 	assert_bool(await _wait_until(func(): return Game.bar.has("diary") and runner.find_child("ClipsRow").visible)).is_true()
 	assert_object(runner.find_child("CutChoice", true, false)).is_null()
@@ -229,6 +231,15 @@ func test_the_pds_pins_pay_off_on_the_night() -> void:
 	assert_str(_transcript(runner)).contains("Tonight goes out with your cut")
 	assert_str(scene._stats.panel_text(0, 0)).contains("Pins paying off: bumps 2").contains("tonight's cut: your cut")
 	assert_str(str(scene._stats.night_cut["how"])).is_equal("click")
+	# The next-episode teaser: cut from the pins, bait as the PD flipped it, kept for tomorrow.
+	var teaser: Dictionary = entry["facts"]["next_time"]
+	assert_bool(bool(teaser["bait"])).is_true()
+	assert_str(str(teaser["by"])).is_equal("pd")
+	assert_int(teaser["clips"].size()).is_equal(scene._pd.pins.size())
+	assert_str(str(teaser["line"])).is_not_empty()
+	assert_str(str(Game.bar["night_log"][-1]["teaser"])).is_equal("bait")
+	assert_str(_transcript(runner)).contains("Next time")
+	assert_str(scene._stats.teaser_text()).contains("bait, the PD's (switch: bait)")
 
 
 func test_no_pins_the_writers_cut_goes_out_without_asking() -> void:
@@ -242,6 +253,8 @@ func test_no_pins_the_writers_cut_goes_out_without_asking() -> void:
 	assert_bool(entry["ratings"]["parts"].any(func(p): return str(p[0]) == "the writers' cut")).is_true()
 	assert_array(entry["clips"]).is_empty()
 	assert_bool(runner.find_child("ClipsRow").visible).is_false()
+	if not scene._events.of_kind("big_moment").filter(func(m): return str(m.get("said", "")) != "").is_empty():  # (a teaser of the writers' moments, if anything was said in one)
+		assert_str(str(entry["facts"]["next_time"]["by"])).is_equal("writers")
 
 
 func test_the_night_ends_with_the_owners_diary() -> void:

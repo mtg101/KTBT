@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KTBT mockup: 3am, the next-episode teaser</title>
+<!-- A layout mockup for PLAN's PD controls Stage 4 (2 Dec 2026). At 3am, after the cut's picked and before the rating and the diary: about 10 seconds of tonight's episode cut down as a teaser for tomorrow's "Previously on…", playing itself. This one's a bait teaser (낚시 예고): a line cut short, the narrator promising more than happened. Sample bar, people and lines are made up; grey boxes stand for faces. Hover Korean for its meaning. As built (after the user's first try, 2 Dec): a 다음 회 예고 title card first, the clips one at a time in a single frame (three cards side by side looked clickable), and it waits for On to the diary ▸. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&amp;family=Noto+Sans+KR:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+.note{font-size:15px;color:#a9a6c2;margin:0;line-height:1.4}
+.clip{width:480px;height:300px;background:#22203a;border:2px solid #3a3760;border-radius:4px;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.clip.now{border-color:#ffd27f;box-shadow:0 0 0 3px rgba(255,210,127,0.25);transform:scale(1.06)}
+.clip.dim{opacity:0.45}
+.face{width:96px;height:120px;border-radius:3px;background:#3c2a5c;border:1px solid #5a4a80;position:absolute;left:50%;top:40px;margin-left:-48px}
+.line{background:rgba(10,9,24,0.82);padding:12px 16px;font-size:19px;color:#fff4e0;line-height:1.35;text-align:center}
+.who{font-family:Silkscreen,sans-serif;font-size:12px;color:#ffd27f;display:block;margin-bottom:4px}
+.time{position:absolute;right:10px;top:8px;font-family:Silkscreen,sans-serif;font-size:12px;color:#a9a6c2}
+.box{position:absolute;width:540px;border:2px dashed #4a4770;border-radius:6px;padding:12px 16px}
+</style>
+</head>
+<body style="background:#14132a">
+<div style="width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden;color:#fff4e0;font-family:'Noto Sans KR',system-ui,sans-serif;background:#0b0a18">
+
+<!-- letterbox bars, as on TV -->
+<div style="position:absolute;left:0;right:0;top:0;height:70px;background:#000"></div>
+<div style="position:absolute;left:0;right:0;bottom:0;height:70px;background:#000"></div>
+
+<div style="position:absolute;left:0;right:0;top:110px;display:flex;flex-direction:column;align-items:center;gap:30px">
+
+<div style="display:flex;align-items:center;gap:18px">
+<div style="font-family:Silkscreen,'Noto Sans KR',sans-serif;font-size:44px;letter-spacing:3px;color:#ffd27f">NEXT TIME · <span title="다음 회 예고 (daeum hoe yego): the next episode's preview">다음 회 예고</span></div>
+<div style="font-family:Silkscreen,sans-serif;font-size:16px;background:#ff7eb6;color:#14132a;padding:4px 10px;border-radius:3px">S1 · EP 5</div>
+</div>
+
+<!-- the clips, one after another (about 3 seconds each): the one playing lit, the rest waiting -->
+<div style="display:flex;gap:36px;align-items:center;margin-top:20px">
+<div class="clip dim"><span class="time">23:41</span><div class="face"></div><div class="line"><span class="who">JI-WOO</span>«Same time tomorrow? Keep my…»</div></div>
+<div class="clip now"><span class="time">01:12</span><div class="face"></div><div class="line"><span class="who">SOO-AH</span>«I bought it two years ago. I still…»</div></div>
+<div class="clip dim"><span class="time">02:30</span><div class="face" style="background:#2c3a5c"></div><div class="line"><span class="who">THE OWNER</span>«Don't. Not here.»</div></div>
+</div>
+
+<!-- the narrator's line (the AI's, or the game's own), over the clips -->
+<div style="font-size:34px;font-style:italic;color:#fff4e0;text-align:center;max-width:1300px;margin-top:26px;text-shadow:0 2px 0 #000">A ring kept for two years. And the one person who tells her to stop…</div>
+<div style="font-family:Silkscreen,sans-serif;font-size:18px;color:#ff7eb6;letter-spacing:2px">TOMORROW NIGHT, ON HANEUL POCHA</div>
+
+<!-- plays itself: a thin bar, no buttons (a click anywhere skips) -->
+<div style="width:1160px;display:flex;flex-direction:column;gap:8px;align-items:center;margin-top:6px">
+<div style="width:100%;height:6px;background:#2a2848;border-radius:3px;overflow:hidden"><div style="width:45%;height:100%;background:#ffd27f"></div></div>
+<p class="note">Click to skip</p>
+</div>
+
+</div>
+
+<!-- only the PD sees it's bait -->
+<div style="position:absolute;right:40px;top:90px;font-family:Silkscreen,sans-serif;font-size:14px;color:#14132a;background:#7ec8ff;padding:4px 10px;border-radius:3px"
+  title="낚시 예고 (naksi yego): a bait teaser, misleading on purpose. Only you see this tag.">🎣 <span title="낚시 (naksi): fishing, bait">낚시</span> · BAIT</div>
+
+<!-- what's not shown -->
+<div class="box" style="left:40px;bottom:90px">
+<p class="note"><b style="color:#d8d5ee">Played straight:</b> the same screen, the lines whole and the narrator promising only what happened ("A ring kept two years. Will she give it?"). No tag. Next night: a little on the rating (+0.5).</p>
+</div>
+<div class="box" style="left:690px;bottom:90px">
+<p class="note"><b style="color:#d8d5ee">Tomorrow's "Previously on…" pays it off:</b> the clip in full ("Don't. Not here." was the owner to the cat, on the counter). A bait owns up on a card of its own, <span title="낚시 인정 (naksi injeong): owning up to the bait" style="color:#7ec8ff">낚시 인정</span>, "We may have oversold that…", and the comments say <span title="낚였다 (nakkyeotda): got baited">낚였다</span>. +1.5, but −1.5 if it baited within the last three nights.</p>
+</div>
+<div class="box" style="right:40px;bottom:90px">
+<p class="note"><b style="color:#d8d5ee">Where the clips come from:</b> the cut picked a moment ago, the writers' big moments or your pins. The 3am cut screen gets a 🎣 switch for bait (see 3am-cut). Left alone, or no pins and no screen, the writers bait 1 night in 5; the autopilot flips it as often.</p>
+</div>
+
+</div>
+</body>
+</html>

@@ -107,6 +107,8 @@ const NightStats = preload("res://scripts/bar/night_stats.gd")
 const MinuteLine = preload("res://scripts/bar/minute_line.gd")
 const PinCut = preload("res://scripts/rules/pin_cut.gd")
 const CutChoice = preload("res://scripts/ui/cut_choice.gd")
+const NextTime = preload("res://scripts/rules/next_time.gd")
+const NextTimeScreen = preload("res://scripts/ui/next_time_screen.gd")
 const ClipsRow = preload("res://scripts/ui/clips_row.gd")
 const CaptionPopup = preload("res://scripts/ui/caption.gd")
 const DiaryPage = preload("res://scripts/ui/diary_page.gd")
@@ -568,6 +570,10 @@ var _minutes := MinuteLine.new()  # tonight's minute-by-minute ratings on the PD
 ## its clips (PinCut.clips), with the choice while it's up and the clips row under the diary page.
 var _card_lines: Array = []
 var _night_cut := {}
+var _next_time := {}  # tonight's next-episode teaser, once it's played (rules/next_time.gd): {"clips", "line", "line_by", "bait", "by"}
+var _next_time_screen: NextTimeScreen  # while it plays
+var _teaser_switch := ""  # the PD's switch on the 3am cut screen: "straight", "bait", or "" (left to the writers)
+var _baited_last := false  # last night's teaser was bait: the viewers call it out at 3am
 var _night_clips: Array = []
 var _cut_choice: CutChoice
 var _clips_row: ClipsRow
@@ -1564,6 +1570,9 @@ func _start_night() -> void:
 	_card_lines = []
 	_night_cut = {}
 	_night_clips = []
+	_next_time = {}
+	_teaser_switch = ""
+	_baited_last = not Game.bar.get("night_log", []).is_empty() and str(Game.bar["night_log"][-1].get("teaser", "")) == "bait"
 	_stats.story["busier"] = _busier
 	_stats.story["show"] = {"place": ShowSeasons.label(_show_place), "rung": _rung(), "finale": bool(_show_place["finale"]), "so_far": ShowSeasons.so_far(Game.bar["show"]),
 		"on_air": _on_air_text(), "crew": Channels.camera_crew(Game.bar["show"]).trim_suffix(",")}
@@ -1811,6 +1820,9 @@ func _end_night() -> void:
 	await _pick_cut()
 	if _closed():
 		return
+	await _play_next_time()
+	if _closed():
+		return
 	_rate_night()
 	SaveStore.record_night(Game.bar, {
 		"night": _night_number, "day": _night_day, "weather": _night_weather,
@@ -1818,6 +1830,7 @@ func _end_night() -> void:
 		"ratings": float(_night_ratings["rating"]),
 		"season": int(_show_place["season"]), "season_episode": int(_show_place["episode"]),
 		"line": line.duplicate(),
+		"teaser": "" if _next_time.is_empty() else ("bait" if bool(_next_time["bait"]) else "straight"),  # (tomorrow's rating reads it: NextTime.points)
 		"when": int(Time.get_unix_time_from_system()),
 	})
 	if ShowSeasons.record(Game.bar["show"], _night_number, float(_night_ratings["rating"])):
@@ -2258,8 +2271,13 @@ func _rate_night() -> void:
 	_stats.minute_ratings = minute_counts
 	DebugLog.say("Ratings", "minute: %s" % (("peak %s, +%.1f to the score · %d bumps (%d on camera) · the line's highest %.2f" % [minute_counts["peak_words"],
 		float(minute_counts["points"]), _minutes.bumps.size(), int(minute_counts["on_camera"]), float(minute_counts["highest"])]) if not minute_counts["peak"].is_empty() else "nothing aired over the level tonight"))
+	var teaser := NextTime.points(Game.bar.get("night_log", []))  # (last time's next-episode teaser: tonight's audience came for it, or learnt)
+	if str(teaser["words"]) != "":
+		_stats.teaser_paid = {"points": float(teaser["points"]), "words": str(teaser["words"]), "payoff_by": str(_stats.story.get("payoff_by", ""))}
+		DebugLog.say("Ratings", "last time's teaser: %s %+.1f" % [teaser["words"], float(teaser["points"])])
 	_night_ratings = Ratings.score(_events.timeline, {"cards_taken_up": cards, "peak_points": minute_counts["points"], "peak_words": minute_counts["peak_words"],
-		"cut_points": float(_night_cut.get("points", 0.0)), "cut_words": str(_night_cut.get("words", ""))}, _ratings_dice.randf())
+		"cut_points": float(_night_cut.get("points", 0.0)), "cut_words": str(_night_cut.get("words", "")),
+		"teaser_points": float(teaser["points"]), "teaser_words": str(teaser["words"])}, _ratings_dice.randf())
 	var rating := float(_night_ratings["rating"])
 	var rung := _rung()
 	_night_ratings["rung"] = rung  # (shown in its rung's units, wherever it's shown later)
@@ -2290,6 +2308,8 @@ func _pick_cut() -> void:
 	var pins := PinCut.judged([] if _pd == null else _pd.pins, moments, _card_lines)
 	var by := "writers"
 	var how := "none"
+	if _autopilot != null:  # (the crew flips the teaser's switch, pins or none)
+		_teaser_switch = _autopilot.teaser_switch()
 	if not pins.is_empty() and _autopilot != null:
 		by = PinCut.crew_pick(pins)
 		how = "crew"
@@ -2313,6 +2333,7 @@ func _pick_cut() -> void:
 		DebugLog.say("Edit", "3am: tonight's cut offered (%d pins, %d worth keeping)" % [pins.size(), PinCut.good(pins)])
 		var picked: Array = await _cut_choice.picked
 		if is_instance_valid(_cut_choice):
+			_teaser_switch = _cut_choice.teaser_switch
 			remove_child(_cut_choice)
 			_cut_choice.queue_free()
 		_cut_choice = null
@@ -2326,6 +2347,68 @@ func _pick_cut() -> void:
 	DebugLog.say("Edit", "3am: tonight goes out with %s" % PinCut.log_text(_night_cut))
 	if not pins.is_empty():
 		_show("[i][color=#%s]✂ Tonight goes out with %s.[/color][/i]\n\n" % [CAMERA_RED.to_html(false), _esc(str(_night_cut["words"]))])
+
+
+## 3am, once the cut's picked: the next-episode teaser (rules/next_time.gd, ui/next_time_screen.gd),
+## two or three clips of the cut and the narrator's line (the AI's, asked while the clips play,
+## or the game's own), straight or bait (the PD's switch, or the writers'). Plays itself and
+## never waits; a writers' cut with fewer than two moments said is topped up from the pins and the
+## night's lines, so there's none only on a night with nothing said. Kept for the diary entry (tomorrow's "Previously on…" pays
+## it off) and the night log (tomorrow's rating); counted, logged and in the transcript.
+func _play_next_time() -> void:
+	var fill: Array = ([] if _pd == null else _pd.pins.duplicate()) + [_night_quote()]  # (a writers' cut with few moments said: topped up from the night's lines)
+	for k in range(_said.size() - 1, maxi(_said.size() - 30, 0) - 1, -1):
+		if str(_said[k]["text"]).split(" ", false).size() >= 4:
+			fill.append(_said[k])
+	var made := NextTime.clips(_night_cut, _events.of_kind("big_moment"), fill)
+	if made.is_empty():
+		DebugLog.say("Edit", "3am: no next-episode teaser (nothing said to cut from)")
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash("%s night %d teaser" % [Game.bar.get("id", ""), _night_number])
+	var decided := NextTime.decide(_teaser_switch, dice.randf())
+	var bait := bool(decided["bait"])
+	for clip in made:
+		clip["shown"] = NextTime.clip_words(str(clip["text"]), bait)
+	var bar_name := str(Game.bar.get("name", ""))
+	var fallback := NextTime.stitched_line(made, bait, bar_name, dice.randf())
+	var shown: Array = []
+	for clip in made:
+		var with: Dictionary = clip.duplicate()
+		with["face"] = _clip_face(str(clip["speaker"]))
+		shown.append(with)
+	var screen := NextTimeScreen.new()
+	screen.time_scale = Hooks.next_time_scale if Hooks.next_time_scale >= 0.0 else _scaled(1.0)
+	screen.sting = func(sound: String): _ambience.cue(sound, 1.0, 0.0, "Next time")
+	add_child(screen)
+	_next_time_screen = screen
+	_ask_next_time_line(made, bait, bar_name, screen)
+	screen.play(shown, ShowSeasons.tag(_show_place), bar_name, bait, fallback)
+	await screen.finished
+	if is_instance_valid(screen):
+		remove_child(screen)
+		screen.queue_free()
+	_next_time_screen = null
+	if _closed():
+		return
+	_next_time = {"clips": made.map(func(c): return {"speaker": str(c["speaker"]), "text": str(c["text"]), "shown": str(c["shown"]), "at": int(c["at"])}),
+		"line": screen.line, "line_by": screen.line_by, "bait": bait, "by": str(decided["by"])}
+	_stats.next_time = {"bait": bait, "by": str(decided["by"]), "switch": _teaser_switch, "clips": made.size(), "line_by": screen.line_by, "skipped": screen.skipped,
+		"words": screen.line}
+	DebugLog.say("Edit", "3am: the next-episode teaser, %s%s" % [NextTime.log_text(_next_time), " (skipped)" if screen.skipped else ""])
+	_show("[i][color=#%s]🎬 Next time (%s): %s%s[/color][/i]\n\n" % [CAMERA_RED.to_html(false), NextTime.WORD, _esc(screen.line), " 🎣 (bait)" if bait else ""])
+
+
+## The teaser's narrator line from the AI, while the clips play: handed to the screen if it's
+## still up (it shows the game's own otherwise). Never awaited by the night.
+func _ask_next_time_line(made: Array, bait: bool, bar_name: String, screen: NextTimeScreen) -> void:
+	var facts := {"bar": bar_name, "bait": bait, "clips": made.map(func(c): return {"speaker": str(c["speaker"]), "text": str(c["text"]), "shown": str(c["shown"])})}
+	var known: Array = made.map(func(c): return str(c["speaker"])) + [str(_owner.get("name", "")), bar_name, str(_cat.get("name", ""))]
+	var reply: Dictionary = await _ai.ask_json(Prompts.next_time_messages(facts), NextTime.validate_line.bind(known, Story.unknown_name), {"temperature": 0.9},
+		{"purpose": "next_time", "facts": facts, "tries": 2})
+	if reply.is_empty() or not is_instance_valid(screen) or _ai.offline:  # (offline: the canned AI's is the game's own: the screen's fallback says so)
+		return
+	screen.set_line(str(reply.get("line", "")))
 
 
 ## Tonight's clips, one a pin kept (PinCut.clips: views from tonight's rating, on the night's own
@@ -2618,6 +2701,12 @@ func _viewers_comment(entry: Dictionary) -> void:
 		counts["words_ai" if comment["by"] == "ai" else "words_game"] += 1
 		kept.append(comment)
 		DebugLog.say("Viewers", "%s: %s" % [board["place"], Viewers.log_text(board, comment)])
+	if _baited_last and not kept.is_empty():  # (last night's teaser was bait: someone calls it out, near the top)
+		var called := {"viewer": "fished_again", "about": "bait", "who": "", "mood": "", "dish": "", "by": "game", "likes": int(int(kept[0].get("likes", 0)) * 0.9),
+			"text": NextTime.bait_comment(dice.randf())}
+		kept.insert(1, called)
+		counts["words_game"] += 1
+		DebugLog.say("Viewers", "%s: %s (last night's bait teaser)" % [board["place"], Viewers.log_text(board, called)])
 	board["comments"] = kept
 	entry["viewers"] = board
 	_stats.socials["viewer_comments"] = kept.size()
@@ -2698,6 +2787,7 @@ func _diary_facts() -> Dictionary:
 		"before": Game.bar.get("night_log", []).slice(0, -1).map(func(n): return int(n.get("customers", 0))),
 		"regulars": _regulars().map(func(r): return {"name": str(r["name"]), "founding": bool(r.get("founding", false)), "gender": str(r.get("gender", ""))}),
 		"cat": str(_cat.get("name", "")), "line": _night_quote(), "specials": _specials.duplicate(),
+		"next_time": _next_time.duplicate(true),  # (the next-episode teaser: "Previously on…" pays it off or owns up)
 		"cut": str(_night_cut.get("by", "writers")),  # (the writers' cut at 3am: "Previously on…" isn't built on the pins, Story.cut_pins)
 		"pinned": [] if _pd == null else _pd.pins.map(func(p): return {"speaker": str(p["speaker"]), "text": str(p["text"]), "at": int(p.get("at", -1))}),
 		"closing": NightRules.hour_text(int(_hours["close"])),
@@ -2736,6 +2826,10 @@ func _write_recap(scenes: Array = []) -> Dictionary:
 	_before_night["recap_by"] = "game" if reply.is_empty() else "ai"
 	if reply.is_empty():
 		reply = Story.stitched_recap(facts)
+	if str(reply.get("payoff", "")) != "":  # (last time's next-episode teaser, paid off or owned up to)
+		_before_night["payoff_by"] = str(reply.get("payoff_by", "game"))
+		DebugLog.say("Recap", "last time's teaser, %s: «%s» (the %s)" % ["owned up to" if bool(facts.get("last", {}).get("next_time", {}).get("bait", false)) else "paid off",
+			reply["payoff"], "AI's" if str(reply.get("payoff_by", "")) == "ai" else "game's"])
 	reply["online"] = Story.online_beats(reply.get("beats", []), scenes, facts.get("online", {}))  # (each beat's post or comment, for its card)
 	return reply
 
@@ -3200,7 +3294,8 @@ func _play_recap(recap: Dictionary, opener: bool) -> void:
 		"step_in": not opener and _step_in_open,
 		"ratings": "" if opener else _last_ratings_text(),
 		"place": ShowSeasons.tonight(Game.bar.get("show", ShowSeasons.fresh())),
-		"online": [] if opener else recap.get("online", []), "bar_id": str(Game.bar.get("id", ""))}
+		"online": [] if opener else recap.get("online", []), "bar_id": str(Game.bar.get("id", "")),
+		"payoff": {} if opener or str(recap.get("payoff", "")) == "" else {"text": str(recap["payoff"]), "bait": bool(facts["last"].get("next_time", {}).get("bait", false))}}
 	var last_entry: Dictionary = Game.bar.get("diary", [{}])[-1] if not Game.bar.get("diary", []).is_empty() else {}
 	if not opener:  # (last night's faces, as its diary entry kept them: none from before 22 Nov)
 		extras["faces"] = last_entry.get("faces", {})
@@ -8083,20 +8178,26 @@ func _build_ui() -> void:
 	summary_col.add_child(_season_page)
 	_backstage = Label.new()  # (what's going on backstage while the faces after closing are made)
 	_backstage.name = "BackstageNote"
-	_backstage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_backstage.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_backstage.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_backstage.custom_minimum_size = Vector2(780, 0)
-	_backstage.add_theme_font_size_override("font_size", 18)
+	_backstage.custom_minimum_size = Vector2(440, 0)
+	_backstage.add_theme_font_size_override("font_size", 16)
 	_backstage.add_theme_color_override("font_color", MUTED)
 	_backstage.visible = false
-	summary_col.add_child(_backstage)
+	var backstage_row := HBoxContainer.new()  # (the note beside the shoot, not above it: the page, the shoot and the buttons fit the window)
+	backstage_row.name = "BackstageRow"
+	backstage_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	backstage_row.add_theme_constant_override("separation", 24)
+	backstage_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	summary_col.add_child(backstage_row)
+	backstage_row.add_child(_backstage)
 	_shoot = HBoxContainer.new()  # (each picture as it's made after closing: _show_shoot)
 	_shoot.name = "BackstageShoot"
 	_shoot.alignment = BoxContainer.ALIGNMENT_CENTER
 	_shoot.add_theme_constant_override("separation", 16)
 	_shoot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shoot.visible = false
-	summary_col.add_child(_shoot)
+	backstage_row.add_child(_shoot)
 	_shoot_latest = _shoot_picture(null, SHOOT_BIG, "")
 	_shoot_latest.name = "ShootLatest"
 	_shoot.add_child(_shoot_latest)
@@ -8118,16 +8219,16 @@ func _build_ui() -> void:
 	_put_off_button = Button.new()  # (the faces after closing stopped after this picture: _put_off_faces)
 	_put_off_button.name = "PutOffFacesButton"
 	_put_off_button.text = "Do it another time"
-	_put_off_button.custom_minimum_size = Vector2(200, 40)
+	_put_off_button.custom_minimum_size = Vector2(200, 48)
 	_put_off_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_put_off_button.tooltip_text = Text.tip("Stop making faces for tonight: the picture being made is finished, and every face and mood done so far is kept. Whoever's not done yet gets theirs after another night.")
 	_put_off_button.visible = false
 	_put_off_button.pressed.connect(_put_off_faces)
-	summary_col.add_child(_put_off_button)  # (under the shoot, there before the first picture's out)
 	var summary_buttons := HBoxContainer.new()
 	summary_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	summary_buttons.add_theme_constant_override("separation", 20)
 	summary_col.add_child(summary_buttons)
+	summary_buttons.add_child(_put_off_button)  # (in the buttons' row, there before the first picture's out)
 	var next_night := Button.new()
 	next_night.name = "NextNightButton"
 	next_night.text = "Open for another night"

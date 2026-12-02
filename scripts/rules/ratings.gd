@@ -59,7 +59,8 @@ const NUDGE_MOST := 0.1
 ## Tonight's rating, from tonight's events and anything else the game knows (context:
 ## "cards_taken_up", how many of the PD's cards were taken up; "peak_points" and "peak_words",
 ## the minute-by-minute ratings' peak, MinuteRatings.peak_points; "cut_points" and "cut_words",
-## how tonight went out, PinCut.cut). roll: 0 to 1, the luck.
+## how tonight went out, PinCut.cut; "teaser_points" and "teaser_words", last time's teaser,
+## NextTime.points: less than nothing for baiting again). roll: 0 to 1, the luck.
 ## Returns {"rating" (a percent, one decimal place), "parts": [[what, points]...] (biggest
 ## first, for the hover and the log), "band" (its words)}.
 static func score(events: Array, context: Dictionary = {}, roll: float = 0.5) -> Dictionary:
@@ -110,6 +111,9 @@ static func score(events: Array, context: Dictionary = {}, roll: float = 0.5) ->
 		_add(parts, HAPPENING_WORDS[kind], HAPPENINGS[kind])
 	_add(parts, str(context.get("peak_words", "the peak minute")), float(context.get("peak_points", 0.0)))  # (the minute-by-minute ratings' peak: rules/minute_ratings.gd)
 	_add(parts, str(context.get("cut_words", "the cut")), float(context.get("cut_points", 0.0)))  # (how tonight went out: the writers' cut or the PD's, rules/pin_cut.gd)
+	var teaser := float(context.get("teaser_points", 0.0))  # (last time's teaser, rules/next_time.gd: the one part that can cost)
+	if teaser != 0.0:
+		parts.append([str(context.get("teaser_words", "last time's teaser")), snappedf(teaser, 0.1)])
 	parts.sort_custom(func(a, b): return float(a[1]) > float(b[1]))
 	var luck := (clampf(roll, 0.0, 1.0) - 0.5) * LUCK
 	var total := BASE + luck

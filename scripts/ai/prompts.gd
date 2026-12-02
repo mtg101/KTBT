@@ -22,6 +22,7 @@ const ContentSetting = preload("res://scripts/rules/content_setting.gd")
 const Regulars = preload("res://scripts/rules/regulars.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
 const Viewers = preload("res://scripts/rules/viewers.gd")
+const NextTime = preload("res://scripts/rules/next_time.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
 const Names = preload("res://scripts/rules/names.gd")
 
@@ -1123,6 +1124,42 @@ static func diary_facts_text(facts: Dictionary) -> String:
 	return "\n".join(lines)
 
 
+## Last time's next-episode teaser, for the recap to pay off or own up to (rules/next_time.gd):
+## "" with none.
+static func _payoff_text(teaser: Dictionary) -> String:
+	var made: Array = teaser.get("clips", [])
+	if made.is_empty():
+		return ""
+	var shown := "; ".join(PackedStringArray(made.map(func(c): return "%s: \"%s\" (the whole line: \"%s\")" % [c.get("speaker", ""), c.get("shown", ""), c.get("text", "")])))
+	if bool(teaser.get("bait", false)):
+		return "Last time ended on a bait teaser for this episode: the narrator said \"%s\" over %s, cut short on purpose. Add \"payoff\": one short, sheepish line owning up to it, with a wink, saying what really happened (like \"We may have oversold that…\").
+
+" % [teaser.get("line", ""), shown]
+	return "Last time ended on a teaser for this episode: the narrator said \"%s\" over %s. Add \"payoff\": one short line that pays it off, as promised.
+
+" % [teaser.get("line", ""), shown]
+
+
+## 3am: the next-episode teaser's narrator line (rules/next_time.gd), over two or three clips of
+## tonight. facts: "bar", "clips" ([{"speaker", "text", "shown"}]), "bait".
+static func next_time_messages(facts: Dictionary) -> Array:
+	var made: Array = facts.get("clips", [])
+	var listed := "
+".join(PackedStringArray(made.map(func(c): return "- %s: \"%s\"%s" % [c.get("speaker", ""), c.get("shown", ""),
+		(" (the whole line: \"%s\")" % c.get("text", "")) if str(c.get("shown", "")) != str(c.get("text", "")) else ""])))
+	var how := "This one's bait (a fishing teaser, the kind Korean TV loves): mislead the viewer on purpose, by framing only. Make it sound bigger, sadder or more shocking than it was, so they think something dramatic happens; but never invent who was there or what was said." 		if bool(facts.get("bait", false)) else "Play it straight: make the viewer want to watch, but promise only what really happened."
+	var request := """You're the narrator of a K-drama about %s, a pojangmacha under a Seoul overpass. Tonight's episode airs next time, and it ends on a teaser for it: these clips of tonight, one after another:
+%s
+
+Write the narrator's line over them: one short, dramatic sentence (or two fragments), at most %d characters, in English. %s Name only the people in the clips, by their first name.
+
+Reply with ONLY a JSON object: {"line": "..."}""" % [facts.get("bar", ""), listed, NextTime.LINE_MOST, how]
+	return [
+		{"role": "system", "content": style_guide()},
+		{"role": "user", "content": request},
+	]
+
+
 ## Opening a bar: the "Previously on…" recap of last time, in a K-drama narrator's voice, from
 ## the last diary's facts (see visit.gd _recap_facts).
 static func recap_messages(facts: Dictionary) -> Array:
@@ -1147,9 +1184,10 @@ Only what's above: no other names, no numbers but the ones above, nothing invent
 
 Then say what the teaser asks, so the show knows if it comes true tonight: a "kind" from this list, and "who" (the full names it's about, if any): %s.
 
-Reply with ONLY a JSON object: {"beats": ["...", "..."], "teaser": "...?", "cliffhanger": {"kind": "...", "who": ["..."]}}""" % [describe_owner(facts.get("owner_data", {})) if not facts.get("owner_data", {}).is_empty() else "", facts.get("bar", ""), _episode_words(facts).left(1).to_upper() + _episode_words(facts).substr(1), "\n".join(lines),
+%sReply with ONLY a JSON object: {"beats": ["...", "..."], "teaser": "...?", "cliffhanger": {"kind": "...", "who": ["..."]}%s}""" % [describe_owner(facts.get("owner_data", {})) if not facts.get("owner_data", {}).is_empty() else "", facts.get("bar", ""), _episode_words(facts).left(1).to_upper() + _episode_words(facts).substr(1), "\n".join(lines),
 		_recap_scenes_text(facts.get("scenes", []), last, facts.get("online", {})),
-		str(facts.get("teaser_example", Story.RECAP_TEASER_EXAMPLES[0])), Story.cliffhanger_kinds_text()]
+		str(facts.get("teaser_example", Story.RECAP_TEASER_EXAMPLES[0])), Story.cliffhanger_kinds_text(), _payoff_text(last.get("next_time", {})),
+		"" if last.get("next_time", {}).get("clips", []).is_empty() else ", \"payoff\": \"...\""]
 	return [
 		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},

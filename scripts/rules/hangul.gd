@@ -295,6 +295,12 @@ const MEANINGS := {
 	"러브샷!": "reobeusyat!: a love shot",
 	"러브샷?!": "reobeusyat?!: a love shot?!",
 	"예고 적중!!": "yego jeokjung!!: the preview came true",
+	"다음 회 예고": "daeum hoe yego: the next episode's preview",
+	"낚시": "naksi: fishing; on TV, bait",
+	"낚시 예고": "naksi yego: a bait teaser, misleading on purpose",
+	"낚시 인정": "naksi injeong: owning up to the bait",
+	"예고 그대로": "yego geudaero: just as the preview said",
+	"낚였다": "nakkyeotda: got baited (hooked by a teaser that lied)",
 	# The menu board (menu_board.gd)
 	"특선": "teukseon: tonight's special",
 	"오늘의 특선": "oneurui teukseon: tonight's specials",

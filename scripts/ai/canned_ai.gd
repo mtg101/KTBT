@@ -18,6 +18,7 @@ const Looks = preload("res://scripts/rules/looks.gd")
 const Names = preload("res://scripts/rules/names.gd")
 const People = preload("res://scripts/rules/people.gd")
 const Story = preload("res://scripts/rules/story.gd")
+const NextTime = preload("res://scripts/rules/next_time.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
 const Viewers = preload("res://scripts/rules/viewers.gd")
 const Catalogue = preload("res://scripts/rules/catalogue.gd")
@@ -157,6 +158,9 @@ func reply(request: Dictionary) -> Variant:
 			return Story.stitched_recap(request.get("facts", {}))
 		"titles":
 			return {"titles": Story.stitched_titles(request.get("facts", {}))}
+		"next_time":  # (the next-episode teaser's narrator line: the game's own, rules/next_time.gd)
+			var facts: Dictionary = request.get("facts", {})
+			return {"line": NextTime.stitched_line(facts.get("clips", []), bool(facts.get("bait", false)), str(facts.get("bar", "")), randf())}
 		"diary":
 			return {"entry": Story.stitched_diary(request.get("facts", {}))}
 		"socials":  # (the customers' posts, from the game's own words: rules/socials.gd)
