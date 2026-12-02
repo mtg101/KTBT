@@ -25,6 +25,7 @@ var _bar_id := ""  # whose pictures the posts' snapshots are
 
 func _init() -> void:
 	name = "DiaryBook"
+	add_to_group("esc_closes")  # (Esc closes the book first, not the menu: ui/game_menu.gd)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP  # the book's open: nothing behind it gets clicked
 	z_index = 30

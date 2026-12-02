@@ -15,6 +15,7 @@ const BackgroundQuiet = preload("res://scripts/sound/background_quiet.gd")
 const ErrorNotes = preload("res://scripts/error_notes.gd")
 const Watchdog = preload("res://scripts/watchdog.gd")
 const Hooks = preload("res://scripts/test_hooks.gd")
+const Settings = preload("res://scripts/settings.gd")
 
 const TITLE_SCENE := "res://scenes/title.tscn"
 const VISIT_SCENE := "res://scenes/visit.tscn"
@@ -62,9 +63,15 @@ var _focus_seen := -1  # (the last focus signal, 1 in or 0 out, kept from before
 
 func _ready() -> void:
 	DebugLog.from_args(OS.get_cmdline_user_args())  # (-- --log-all: every note on the console too)
+	if not running_tests():  # (the notes from launch: logs/debug/<when>_launch.txt, till a night's file opens)
+		var launch := DebugLog.start_launch()
+		DebugLog.say("Debug log", "notes from launch in %s" % (ProjectSettings.globalize_path(launch) if launch != "" else "nowhere: couldn't write the launch file"))
+	DebugLog.say("Launch", launch_note(OS.get_name(), Hooks.display_name if Hooks.display_name != "" else DisplayServer.get_name(), OS.get_cmdline_user_args()))
 	OS.add_logger(error_notes)
 	watchdog.start()
 	quiet_in_background = BackgroundQuiet.load_enabled()
+	Settings.listen(_setting_changed)  # (Quiet in the background, changed from any screen's Options)
+	DebugLog.say("Settings", "at launch, from %s: %s" % [ProjectSettings.globalize_path(Settings.path), Settings.summary()])
 	autoplay = Autoplay.from_args(OS.get_cmdline_user_args())
 	if autoplay != null:
 		OS.add_logger(autoplay.errors)  # (the batch counts the errors, for its summary)
@@ -76,6 +83,20 @@ func _ready() -> void:
 		get_tree().quit.call_deferred(1)
 		return
 	_front_at_launch()
+
+
+## Whether this run is the tests (GdUnit's command line tool): no launch file then.
+static func running_tests() -> bool:
+	for arg in OS.get_cmdline_args():
+		if arg.ends_with("GdUnitCmdTool.gd"):
+			return true
+	return false
+
+
+## The launch's first note: "KTBT started on Windows (display Windows), Godot 4.7.2; arguments: --autoplay=3".
+static func launch_note(os_name: String, display: String, user_args: PackedStringArray) -> String:
+	return "KTBT started on %s (display %s), Godot %s; arguments: %s" % [os_name, display,
+		Engine.get_version_info().get("string", "?"), " ".join(user_args) if not user_args.is_empty() else "none"]
 
 
 ## The crew run it (the menu: autoplay started in the game) for so many nights, on the open bar.
@@ -140,6 +161,8 @@ func start_music() -> Music:
 ## Start a brand new bar.
 func new_bar() -> void:
 	bar = {}
+	DebugLog.bar_opening()
+	DebugLog.say("Title", "a new bar")
 	_go(VISIT_SCENE)
 
 
@@ -149,6 +172,8 @@ func open_bar(id: String) -> bool:
 	if loaded.is_empty():
 		return false
 	bar = loaded
+	DebugLog.bar_opening()
+	DebugLog.say("Title", "opening %s (%s), night %d next" % [str(bar.get("name", "?")), str(bar.get("id", "")), int(bar.get("nights", 0)) + 1])
 	_go(VISIT_SCENE)
 	return true
 
@@ -182,6 +207,9 @@ func save() -> void:
 func back_to_title() -> void:
 	save()
 	bar = {}
+	Settings.counts = {}  # (tonight's stats are done with: a change at the title is only noted)
+	if DebugLog.back_to_launch():
+		DebugLog.say("Debug log", "back at the title: the notes go on in the launch file")
 	_go(TITLE_SCENE)
 
 
@@ -248,18 +276,27 @@ func _set_front(front: bool, why: String) -> void:
 
 ## At launch: in front if a focus-in has come already (even before this setup), behind with none
 ## yet (quiet till it's clicked or focused: it can open behind another window, and then no signal
-## comes), headless (the tests, a batch) in front (BackgroundQuiet.at_launch).
+## comes), headless (the tests, a batch) in front (BackgroundQuiet.at_launch). The tests count as
+## headless whatever their display (BackgroundQuiet.launch_display: 2 Dec, GitHub's run has an X11
+## one, and every test after launch was quiet).
 func _front_at_launch() -> void:
-	var display := Hooks.display_name if Hooks.display_name != "" else DisplayServer.get_name()
+	var display := BackgroundQuiet.launch_display(Hooks.display_name, running_tests(), DisplayServer.get_name())
 	in_front = not BackgroundQuiet.at_launch(display, _focus_seen)  # (so the launch is always noted)
 	_set_front(BackgroundQuiet.at_launch(display, _focus_seen), "at launch" if _focus_seen < 0 else "at launch, from the focus signal before it")
 
 
-## The Sound menu's "Quiet in the background" tick box: remembered, and applied straight away.
+## The Sound menu's "Quiet in the background" tick box: remembered (noted and counted: settings.gd),
+## and applied straight away (_setting_changed).
 func set_quiet_in_background(on: bool) -> void:
+	Settings.change(BackgroundQuiet.KEY, on)
+
+
+## A setting changed (settings.gd), on any screen: Quiet in the background applied straight away.
+func _setting_changed(key: String, value: Variant) -> void:
+	if key != BackgroundQuiet.KEY:
+		return
+	var on := bool(value)
 	quiet_in_background = on
-	BackgroundQuiet.save_enabled(on)
-	DebugLog.say("Sound", "Quiet in the background %s" % ("on" if on else "off"))
 	if on:
 		_set_front(true, "the tick box was clicked")  # (it's in front to be clicked: 2 Dec, ticking it muted at once)
 	else:

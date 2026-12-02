@@ -203,6 +203,8 @@ const MEANINGS := {
 	"계속!": "gyesok!: it goes on",
 	# The ladder (rules/ladder.gd)
 	"방송 준비": "bangsong junbi: getting the show ready",
+	# The loading screen's light, before it's on air (ui/loading_screen.gd)
+	"방송 준비중": "bangsong junbijung: getting ready to go on air (standby)",
 	"조회수": "johoesu: views, how many times it's been watched",
 	"구독자": "gudokja: subscribers, people following the channel",
 	"자체 최고 조회수!": "jache choego johoesu!: the show's most views ever",

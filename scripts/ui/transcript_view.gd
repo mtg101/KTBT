@@ -11,6 +11,7 @@ extends VBoxContainer
 const Text = preload("res://scripts/rules/text.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
+const Settings = preload("res://scripts/settings.gd")
 
 signal used(what: String, detail: String)  # "search" (the query · how many lines), "jump", "filter" (all, talk, events), "catch_up" (how many new), "size", "compact" (on, off)
 
@@ -121,10 +122,8 @@ func build() -> void:
 			used.emit("search", "«%s» · %d line%s" % [query, matches.size(), "" if matches.size() == 1 else "s"]))
 	add_child(_settle)
 
-	var settings := ConfigFile.new()
-	if settings.load(Ambience.settings_path) == OK:
-		font_size = int(settings.get_value("transcript", "font_size", DEFAULT_SIZE))
-		compact = bool(settings.get_value("transcript", "compact", false))
+	font_size = int(Settings.read("transcript/font_size", DEFAULT_SIZE))
+	compact = bool(Settings.read("transcript/compact", false))
 	if not SIZES.has(font_size):
 		font_size = DEFAULT_SIZE
 	compact_button.set_pressed_no_signal(compact)
@@ -370,7 +369,4 @@ func _show_unseen() -> void:
 
 
 func _save(key: String, value: Variant) -> void:
-	var settings := ConfigFile.new()
-	settings.load(Ambience.settings_path)  # (keep the sound's, and anything else, in there)
-	settings.set_value("transcript", key, value)
-	settings.save(Ambience.settings_path)
+	Settings.save("transcript/" + key, value)  # (with the rest: settings.gd; its own use counted in the stats' transcript line)

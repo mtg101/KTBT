@@ -9,6 +9,7 @@ const CannedAi = preload("res://scripts/ai/canned_ai.gd")
 const SaveStore = preload("res://scripts/save/save_store.gd")
 const NightStats = preload("res://scripts/bar/night_stats.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
+const Settings = preload("res://scripts/settings.gd")
 const Menu = preload("res://scripts/rules/menu.gd")
 const Catalogue = preload("res://scripts/rules/catalogue.gd")
 const MenuChanges = preload("res://scripts/rules/menu_changes.gd")
@@ -81,6 +82,54 @@ func test_title_says_when_there_are_no_bars() -> void:
 
 
 
+func test_title_has_the_menu_cut_down_by_esc_and_its_button() -> void:
+	var runner := scene_runner(TITLE)
+	var scene = runner.scene()
+	var menu := runner.find_child("OptionsPanel") as Control
+	assert_bool(menu.visible).is_false()
+	var button := runner.find_child("OptionsButton") as Button  # the menu's own button, top right, as in the bar
+	assert_vector(button.get_global_rect().position).is_equal(Vector2(1756, 10))
+	assert_str(button.text).is_equal("☰ Menu (Esc)")
+	await _esc()  # Esc opens it
+	assert_bool(menu.visible).is_true()
+	assert_float(menu.size.x).is_equal(600.0)  # (its own width, never the screen's)
+	assert_bool((runner.find_child("MenuDim") as Control).visible).is_true()
+	# Cut down to what applies before a bar's open: Resume and Quit game, the Options, Testing.
+	var commands := runner.find_child("Commands", true, false) as Control
+	var buttons: Array = []
+	for each in commands.find_children("*", "BaseButton", true, false):
+		buttons.append(each.name)
+	assert_array(buttons).contains_exactly(["MenuClose", "QuitButton"])
+	assert_object(runner.find_child("LeaveButton", true, false)).is_null()  # nothing about the bar
+	assert_object(runner.find_child("CrewRow", true, false)).is_null()
+	for option in ["ReadingToggle", "BubblesToggle", "CaptionsToggle", "SoundToggle", "SoundVolume", "EffectsToggle", "EffectsVolume", "MusicToggle", "MusicVolume", "BackgroundQuietToggle"]:
+		assert_bool(menu.is_ancestor_of(runner.find_child(option, true, false))).override_failure_message(option).is_true()
+	assert_bool((runner.find_child("Testing", true, false) as Control).is_ancestor_of(runner.find_child("SoundTestButton", true, false))).is_true()
+	assert_float(menu.position.x + menu.size.x / 2).is_equal_approx(960.0, 1.0)  # (in the middle)
+	# An option changed here is kept for the next bar (the Options' own tests: test_visit.gd).
+	(runner.find_child("BubblesToggle", true, false) as CheckBox).button_pressed = false
+	assert_bool(Settings.flag("screen/bubbles")).is_false()
+	# The Sound test plays with no tent.
+	assert_object(Ambience.current).is_null()
+	var played: Array = []
+	scene._menu.sound_test_used.connect(func(sound: String): played.append(sound))
+	(runner.find_child("SoundTestButton", true, false) as Button).pressed.emit()
+	var sound_test := runner.find_child("SoundTest", true, false) as Control
+	assert_bool(sound_test.visible).is_true()
+	(sound_test.find_child("Play_rain", true, false) as Button).pressed.emit()
+	assert_array(played).is_equal(["", "rain"])  # (opened, then played: noted, as in a bar)
+	await _esc()  # Esc again closes it, and the Sound test with it
+	assert_bool(menu.visible).is_false()
+	assert_bool(sound_test.visible).is_false()
+	await _click(runner, button)  # its button opens it too
+	assert_bool(menu.visible).is_true()
+	await _click(runner, runner.find_child("MenuClose", true, false) as Button)  # Resume
+	assert_bool(menu.visible).is_false()
+	scene._menu.set_open(true)
+	(runner.find_child("QuitButton", true, false) as Button).pressed.emit()  # Quit game: quits (only recorded in the tests)
+	assert_str(Game.requested_scene).is_equal("quit")
+
+
 func test_title_doesnt_warm_the_model_up_offline() -> void:
 	# The title screen warms Ollama's model up (Game.warm_up_ai), but not in offline mode: nothing
 	# for the next night's stats, and nothing left running.
@@ -91,7 +140,11 @@ func test_title_doesnt_warm_the_model_up_offline() -> void:
 func test_title_lists_saved_bars_newest_first() -> void:
 	_saved_bar("Golmok Pocha", 12, 1000)
 	_saved_bar("Sarang Pocha", 34, 2000)
+	DebugLog.everything_to_console = true  # (to see the title's note: notes from launch, PLAN.md 2 Dec)
+	DebugLog.printed = []
 	var runner := scene_runner(TITLE)
+	assert_array(DebugLog.printed).contains(["Title: the title screen: 2 bars saved"])
+	DebugLog.everything_to_console = false
 	var first := runner.find_child("Bar0") as Button
 	var second := runner.find_child("Bar1") as Button
 	assert_str(first.text).contains("Sarang Pocha")

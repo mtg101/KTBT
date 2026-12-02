@@ -138,29 +138,74 @@ func _build_ribbons() -> void:
 			add_child(ribbon)
 
 
-## An "ON AIR" light by the channel bug, blinking.
+## The light by the channel bug, top left (clear of the menu's button, top right): before air an
+## amber "● 방송 준비중 · STANDBY", blinking slowly, its Korean on hover; as the bar opens and this
+## screen fades, it flips to the red "● ON AIR" (go_on_air) for about a second (on_air_hold).
+const STANDBY_TEXT := "● 방송 준비중 · STANDBY"
+const ON_AIR_TEXT := "● ON AIR"
+const STANDBY_COLOUR := Color("e89a1c")
+const ON_AIR_COLOUR := Color("e8263a")
+const LIGHT_AT := Vector2(190, 44)  # (just right of the KTBT bug)
+## How long the ON AIR light's held before the screen fades (real seconds; the tests, none).
+static var on_air_hold := 1.0
+
+## Whether the light's flipped to ON AIR.
+var on_air := false
+var _light: PanelContainer
+var _light_text: Label
+var _blink: Tween
+
+
 func _build_on_air() -> void:
-	var light := PanelContainer.new()
-	light.name = "OnAir"
+	_light = PanelContainer.new()
+	_light.name = "OnAir"
+	_light_text = Label.new()
+	_light_text.name = "OnAirText"
+	_light_text.add_theme_font_size_override("font_size", 22)
+	_light_text.add_theme_color_override("font_color", Color.WHITE)
+	_light_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_light.add_child(_light_text)
+	_light.position = LIGHT_AT
+	_light.mouse_filter = Control.MOUSE_FILTER_STOP  # (for its hover)
+	add_child(_light)
+	standby()
+
+
+## Before air: amber, blinking slowly, its Korean on hover.
+func standby() -> void:
+	on_air = false
+	_light_style(STANDBY_COLOUR)
+	_light_text.text = STANDBY_TEXT
+	_light.tooltip_text = Text.tip("방송 준비중 (%s): the crew are getting the show ready. It goes on air as the bar opens." % Hangul.MEANINGS["방송 준비중"].get_slice(":", 0))
+	if _blink != null:
+		_blink.kill()
+	_light.modulate.a = 1.0
+	_blink = _light.create_tween().set_loops()
+	_blink.tween_property(_light, "modulate:a", 0.35, 1.2)
+	_blink.tween_property(_light, "modulate:a", 1.0, 1.2)
+
+
+## The bar's opening: the red ON AIR, steady, until this screen's gone.
+func go_on_air() -> void:
+	on_air = true
+	if _blink != null:
+		_blink.kill()
+	_light.modulate.a = 1.0
+	_light_style(ON_AIR_COLOUR)
+	_light_text.text = ON_AIR_TEXT
+	_light.tooltip_text = Text.tip("On air: the show's going out.")
+
+
+func _light_style(colour: Color) -> void:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("e8263a")
+	style.bg_color = colour
 	style.set_corner_radius_all(8)
 	style.content_margin_left = 12
 	style.content_margin_right = 12
 	style.content_margin_top = 2
 	style.content_margin_bottom = 4
-	light.add_theme_stylebox_override("panel", style)
-	var text := Label.new()
-	text.text = "● ON AIR"
-	text.add_theme_font_size_override("font_size", 22)
-	text.add_theme_color_override("font_color", Color.WHITE)
-	light.add_child(text)
-	light.position = Vector2(SIZE.x - 190, 44)
-	light.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(light)
-	var blink := light.create_tween().set_loops()
-	blink.tween_property(light, "modulate:a", 0.35, 0.6)
-	blink.tween_property(light, "modulate:a", 1.0, 0.6)
+	_light.add_theme_stylebox_override("panel", style)
+	_light.reset_size()
 
 
 ## The night sky, fading down to a warm haze over the street.

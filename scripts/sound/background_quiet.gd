@@ -4,27 +4,16 @@ extends RefCounted
 ## made after closing, PLAN.md 29 Nov), and back as soon as it's clicked again. Game (the
 ## autoload) hears the window's focus and decides (Game.quiet_check); a batch of autoplay keeps
 ## everything muted anyway, so it's left alone then. Remembered with the rest of the sound
-## settings (Ambience.settings_path: "sound", "background_quiet"). Logged ("Sound: ...") and
+## settings (settings.gd: "sound/background_quiet"). Logged ("Sound: ...") and
 ## counted for the night's stats (NightStats.sound["background"]: "times", "seconds").
 
-const SECTION := "sound"
-const KEY := "background_quiet"
+const Settings = preload("res://scripts/settings.gd")
+const KEY := "sound/background_quiet"
 
 
 ## The tick box as it was left (on if it's never been set).
 static func load_enabled() -> bool:
-	var settings := ConfigFile.new()
-	if settings.load(Ambience.settings_path) != OK:
-		return true
-	return bool(settings.get_value(SECTION, KEY, true))
-
-
-## The tick box, remembered for next time (anything else in the settings kept).
-static func save_enabled(on: bool) -> void:
-	var settings := ConfigFile.new()
-	settings.load(Ambience.settings_path)
-	settings.set_value(SECTION, KEY, on)
-	settings.save(Ambience.settings_path)
+	return Settings.flag(KEY)
 
 
 ## Whether the window's in front at launch: as the last focus signal said (1 in, 0 out; it can come
@@ -34,6 +23,15 @@ static func save_enabled(on: bool) -> void:
 ## as in front.
 static func at_launch(display_name: String, focus_seen: int) -> bool:
 	return display_name == "headless" or focus_seen == 1
+
+
+## The display at launch, for at_launch: a test's own (Hooks.display_name) if it set one, headless
+## for any other test run (GitHub's runs the tests with an X11 display, where no focus signal comes:
+## 2 Dec, quiet from launch failed the run), and the real one otherwise.
+static func launch_display(hooked: String, tests: bool, real: String) -> String:
+	if hooked != "":
+		return hooked
+	return "headless" if tests else real
 
 
 ## Whether the game should be quiet now: the tick box on, the window behind another, and not a

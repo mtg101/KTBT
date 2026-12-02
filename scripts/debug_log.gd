@@ -5,6 +5,9 @@ extends RefCounted
 ## what's worth watching a night by: the hourly light (it's ticking along), autoplay and the crew,
 ## the season, and where the night's files are (errors show there anyway). The owner's every
 ## step isn't noted at all any more (20 Nov). `-- --log-all` puts everything on the console too.
+## Before a night's file opens (the title screen, a bar opening) and after going back to the title,
+## the notes go into the launch file (start_launch: logs/debug/<when>_launch.txt), so the focus,
+## the sound and the settings can be checked from the moment the game starts (PLAN.md, 2 Dec).
 
 ## Shown on the console as well as in the file.
 const CONSOLE := ["Light", "Autoplay", "Season", "Night transcript", "Night stats saved", "Debug log", "Freeze"]
@@ -17,6 +20,8 @@ static var printed: Array = []  # the console's last few lines (for the tests)
 static var printed_most := 20  # ...how many (a test that waits a while keeps more: the night's noise pushed a note out on GitHub, 1 Dec)
 static var _file: FileAccess
 static var _waiting: Array = []
+static var _launch_path := ""  # this run's launch file ("" for none: the tests)
+static var _in_launch := false  # the notes going into it now (no night's file open)
 ## The last note, with its time ("23:41:07  Faces: ..."), and what's being waited on (an AI call,
 ## a ComfyUI request: what -> since when, msec): what the game was last doing, for the watchdog
 ## (watchdog.gd) when the game freezes.
@@ -40,8 +45,8 @@ static func say(kind: String, text: String) -> void:
 	if _file != null:
 		_file.store_line(stamped)
 		_file.flush()
-	elif _waiting.size() < MOST_WAITING:
-		_waiting.append(stamped)
+	if (_file == null or _in_launch) and _waiting.size() < MOST_WAITING:
+		_waiting.append(stamped)  # (in the launch file too: kept for the night's file, which starts with the bar's first notes)
 	_lock.unlock()
 
 
@@ -76,15 +81,15 @@ static func doing_text() -> String:
 ## Tonight's file (visit.gd, as tonight's transcript starts): anything noted before it first.
 ## Its path, or "" if it couldn't be written.
 static func start_night(bar_id: String, night: int) -> String:
+	var where := _where()
+	var path := where.path_join("%s_%s_night%d.txt" % [_stamp(), bar_id, night])
 	_lock.lock()
+	if _in_launch and _file != null:  # (the launch file says where the notes went)
+		_file.store_line("%s  Debug log: the night's notes go on in %s" % [Time.get_time_string_from_system(), path.get_file()])
+		_file.flush()
 	_file = null
+	_in_launch = false
 	_lock.unlock()
-	var where := folder
-	if where == "":
-		where = "res://logs/debug/" if OS.has_feature("editor") else "user://logs/debug/"
-	DirAccess.make_dir_recursive_absolute(where)
-	var stamp := Time.get_datetime_string_from_system(false, true).replace(":", "").replace(" ", "_").left(15)
-	var path := where.path_join("%s_%s_night%d.txt" % [stamp, bar_id, night])
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		return ""
@@ -96,6 +101,71 @@ static func start_night(bar_id: String, night: int) -> String:
 	_file.flush()
 	_lock.unlock()
 	return path
+
+
+## The launch file (Game, as the game starts): every note from now until a night's file opens
+## (anything noted before it first). Its path, or "" if it couldn't be written.
+static func start_launch() -> String:
+	var path := _where().path_join("%s_launch.txt" % _stamp())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return ""
+	_lock.lock()
+	_file = file
+	_launch_path = path
+	_in_launch = true
+	for line in _waiting:
+		_file.store_line(line)
+	_file.flush()
+	_lock.unlock()
+	return path
+
+
+## Back at the title (Game.back_to_title): the notes go on in the launch file again, after the
+## night's. False if there's no launch file (the tests) or it couldn't be opened.
+static func back_to_launch() -> bool:
+	if _launch_path == "":
+		return false
+	var file := FileAccess.open(_launch_path, FileAccess.READ_WRITE)
+	if file == null:
+		return false
+	file.seek_end()
+	_lock.lock()
+	_file = file
+	_in_launch = true
+	_waiting = []
+	_lock.unlock()
+	return true
+
+
+## A bar's opening (Game.new_bar, open_bar): what's waiting for the night's file starts here, not
+## with the title screen's notes (they're in the launch file).
+static func bar_opening() -> void:
+	_lock.lock()
+	_waiting = []
+	_lock.unlock()
+
+
+## Where the launch file is ("" for none), and whether the notes are going into it now.
+static func launch_path() -> String:
+	return _launch_path
+
+
+static func in_launch() -> bool:
+	return _in_launch
+
+
+## The folder the files go in (made if it isn't there).
+static func _where() -> String:
+	var where := folder
+	if where == "":
+		where = "res://logs/debug/" if OS.has_feature("editor") else "user://logs/debug/"
+	DirAccess.make_dir_recursive_absolute(where)
+	return where
+
+
+static func _stamp() -> String:
+	return Time.get_datetime_string_from_system(false, true).replace(":", "").replace(" ", "_").left(15)
 
 
 ## Whether the command line asks for everything on the console (`-- --log-all`).

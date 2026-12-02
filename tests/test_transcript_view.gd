@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 
 const TranscriptView = preload("res://scripts/ui/transcript_view.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
+const Settings = preload("res://scripts/settings.gd")
 
 const TEST_SETTINGS := "user://test_transcript_settings.cfg"
 
@@ -11,14 +12,14 @@ var _used: Array = []
 
 
 func before_test() -> void:
-	Ambience.settings_path = TEST_SETTINGS
+	Settings.path = TEST_SETTINGS
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 	_used = []
 
 
 func after_test() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
-	Ambience.settings_path = "user://settings.cfg"
+	Settings.path = "user://settings.cfg"
 
 
 func _view() -> TranscriptView:

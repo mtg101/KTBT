@@ -18,11 +18,11 @@ const NightSounds = preload("res://scripts/sound/night_sounds.gd")
 const TvSounds = preload("res://scripts/sound/tv_sounds.gd")
 const Synth = preload("res://scripts/sound/synth.gd")
 const SoundFiles = preload("res://scripts/sound/sound_files.gd")
+const Settings = preload("res://scripts/settings.gd")
 
-## Test hooks: false makes no sound at all (nothing is made or played); and where the
-## Sound on/off setting is kept.
+## Test hook: false makes no sound at all (nothing is made or played). The Sound settings are
+## kept with the rest (settings.gd).
 static var make_sound := true
-static var settings_path := "user://settings.cfg"
 
 const RATE := 22050
 const LOOP_SECONDS := 6.0
@@ -91,109 +91,72 @@ var _open := false  # the night's running (the passers-by)
 func _ready() -> void:
 	enabled = load_enabled()
 	volume = load_volume()
-	effects_enabled = bool(_setting("effects", "on", true))
-	effects_volume = clampf(float(_setting("effects", "volume", 0.8)), 0.0, 1.0)
+	effects_enabled = load_effects_enabled()
+	effects_volume = load_effects_volume()
 	if not make_sound:
 		return
-	AudioServer.set_bus_mute(_bus(), not enabled)
-	AudioServer.set_bus_volume_db(_bus(), linear_to_db(maxf(volume, 0.001)))
-	_apply_effects()
+	apply_sound(enabled, volume)
+	apply_effects(effects_enabled, effects_volume)
 	_build()
 
 
 func _enter_tree() -> void:
 	current = self
+	Settings.listen(_setting_changed)
 
 
 func _exit_tree() -> void:
+	Settings.unlisten(_setting_changed)
 	if current == self:
 		current = null
 	if make_sound:
 		AudioServer.set_bus_volume_db(Cues.under_bus(), 0.0)  # (never left ducked)
 
 
-## The Effects toggle: on or off, remembered for next time.
-func set_effects_enabled(on: bool) -> void:
-	effects_enabled = on
-	_apply_effects()
-	_remember("effects", "on", on)
-	DebugLog.say("Sound", "Effects %s" % ("on" if on else "off"))
-
-
-## The Effects slider (0 to 1), remembered for next time.
-func set_effects_volume(level: float) -> void:
-	effects_volume = clampf(level, 0.0, 1.0)
-	_apply_effects()
-	_remember("effects", "volume", effects_volume)
+## A sound setting changed (settings.gd: the Options, on any screen, set the buses themselves:
+## ui/options_menu.gd): what this tent knows of it kept up to date (a cue not heard says why).
+func _setting_changed(key: String, value: Variant) -> void:
+	match key:
+		"sound/on":
+			enabled = bool(value)
+		"sound/volume":
+			volume = clampf(float(value), 0.0, 1.0)
+		"effects/on":
+			effects_enabled = bool(value)
+		"effects/volume":
+			effects_volume = clampf(float(value), 0.0, 1.0)
 
 
 static func load_effects_enabled() -> bool:
-	return bool(_setting("effects", "on", true))
+	return Settings.flag("effects/on")
 
 
 static func load_effects_volume() -> float:
-	return clampf(float(_setting("effects", "volume", 0.8)), 0.0, 1.0)
-
-
-static func _setting(section: String, key: String, otherwise: Variant) -> Variant:
-	var settings := ConfigFile.new()
-	if settings.load(settings_path) != OK:
-		return otherwise
-	return settings.get_value(section, key, otherwise)
-
-
-static func _remember(section: String, key: String, value: Variant) -> void:
-	var settings := ConfigFile.new()
-	settings.load(settings_path)  # keep anything else in there
-	settings.set_value(section, key, value)
-	settings.save(settings_path)
-
-
-func _apply_effects() -> void:
-	if not make_sound:
-		return
-	AudioServer.set_bus_mute(_effects_bus(), not effects_enabled or effects_volume <= 0.0)
-	AudioServer.set_bus_volume_db(_effects_bus(), linear_to_db(maxf(effects_volume, 0.001)))
-
-
-## The Sound toggle: on or off, remembered for next time.
-func set_enabled(on: bool) -> void:
-	enabled = on
-	if make_sound:
-		AudioServer.set_bus_mute(_bus(), not on)
-	save_enabled(on)
-
-
-## The volume slider (0 to 1), remembered for next time.
-func set_volume(level: float) -> void:
-	volume = clampf(level, 0.0, 1.0)
-	if make_sound:
-		AudioServer.set_bus_volume_db(_bus(), linear_to_db(maxf(volume, 0.001)))
-	var settings := ConfigFile.new()
-	settings.load(settings_path)
-	settings.set_value("sound", "volume", volume)
-	settings.save(settings_path)
+	return Settings.level("effects/volume")
 
 
 static func load_volume() -> float:
-	var settings := ConfigFile.new()
-	if settings.load(settings_path) != OK:
-		return 0.8
-	return clampf(float(settings.get_value("sound", "volume", 0.8)), 0.0, 1.0)
+	return Settings.level("sound/volume")
 
 
 static func load_enabled() -> bool:
-	var settings := ConfigFile.new()
-	if settings.load(settings_path) != OK:
-		return true  # on by default
-	return bool(settings.get_value("sound", "on", true))
+	return Settings.flag("sound/on")
 
 
-static func save_enabled(on: bool) -> void:
-	var settings := ConfigFile.new()
-	settings.load(settings_path)  # keep anything else in there
-	settings.set_value("sound", "on", on)
-	settings.save(settings_path)
+## The tent's bus (the Sound tick box and slider): muted, or at its level.
+static func apply_sound(on: bool, level: float) -> void:
+	if not make_sound:
+		return
+	AudioServer.set_bus_mute(_bus(), not on)
+	AudioServer.set_bus_volume_db(_bus(), linear_to_db(maxf(level, 0.001)))
+
+
+## The Effects bus (its tick box and slider): muted (off, or all the way down), or at its level.
+static func apply_effects(on: bool, level: float) -> void:
+	if not make_sound:
+		return
+	AudioServer.set_bus_mute(_effects_bus(), not on or level <= 0.0)
+	AudioServer.set_bus_volume_db(_effects_bus(), linear_to_db(maxf(level, 0.001)))
 
 
 ## What's going on in the scene: "weather" (a NightRules.weather_kind), "people" at the counter,

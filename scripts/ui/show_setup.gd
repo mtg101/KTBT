@@ -9,8 +9,8 @@ extends Control
 ## the camera's red, the PD can choose another or have three more taken); space beside them for
 ## more of the show's setup (later stages: left empty); and the call sheet on the right, the show
 ## at a glance as it'll start (only what's there to choose or know so far).
-## Nothing's running while it's open, and the bar waits for it. "Start the show" (Enter) or Esc
-## closes it with what's picked.
+## Nothing's running while it's open, and the bar waits for it. "Start the show" (Enter) closes
+## it with what's picked (Esc is the game's menu, on every screen).
 
 const Ladder = preload("res://scripts/rules/ladder.gd")
 const Text = preload("res://scripts/rules/text.gd")
@@ -407,6 +407,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
-	if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER or key.keycode == KEY_ESCAPE:
+	if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:  # (Esc is the menu's, on every screen: ui/game_menu.gd)
 		done()
 		get_viewport().set_input_as_handled()

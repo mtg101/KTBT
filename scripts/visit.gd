@@ -21,6 +21,9 @@ extends Control
 
 const Ai = preload("res://scripts/ai/ai.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
+const Settings = preload("res://scripts/settings.gd")
+const OptionsMenu = preload("res://scripts/ui/options_menu.gd")
+const GameMenu = preload("res://scripts/ui/game_menu.gd")
 const TentView = preload("res://scripts/bar/tent_view.gd")
 const PeopleView = preload("res://scripts/bar/people_view.gd")
 const Street = preload("res://scripts/bar/street.gd")
@@ -86,7 +89,6 @@ const SeasonPage = preload("res://scripts/ui/season_page.gd")
 const ShowSetup = preload("res://scripts/ui/show_setup.gd")
 const Talk = preload("res://scripts/rules/talk.gd")
 const Text = preload("res://scripts/rules/text.gd")
-const SoundTest = preload("res://scripts/ui/sound_test.gd")
 const SoundFiles = preload("res://scripts/sound/sound_files.gd")
 const Art = preload("res://scripts/ui/art.gd")
 const PeopleArt = preload("res://scripts/ui/people_art.gd")
@@ -496,17 +498,16 @@ var _try_again: Button  # only shown if the owner couldn't be invented
 var _leave_button: Button
 var _menu_buttons: VBoxContainer  # in the menu's Commands: Resume, closing the bar (then the crew's row, and Quit)
 var _menu_dim: ColorRect  # the screen dimmed behind the menu (a click on it closes the menu)
-var _sound_test: SoundTest  # Menu → Testing → Sound test… (made the first time it's opened)
+var _menu: GameMenu  # the menu (Esc), the same on every screen: ui/game_menu.gd
 var _testing_menu: VBoxContainer  # the menu's Testing section: a button for each test tool
 var _quit_button: Button  # the menu's Quit game
 var _exit_dialog: ConfirmationDialog  # "The bar's still open": close up first, quit now, or keep playing
 var _quit_after_closing := false  # close up first, then quit: once tonight's written up
-const MENU_WIDTH := 600.0
 const MENU_BUTTON_HEIGHT := 44.0  # the menu's commands, a stack of wide buttons as in most games' Esc menus
-const MENU_LABEL_WIDTH := 170.0  # an option's name, so their sliders line up
 var _ratings_result := {}  # the top bar's numbers, as last worked out (for the side panel's The show)
 var _time_speed := NightRules.time_speed(0)  # how fast game time is running now (eases to the target)
 var _reading_toggle: CheckBox
+var _options: OptionsMenu  # the menu's Screen and Sound groups (ui/options_menu.gd)
 var _stats_text: RichTextLabel
 var _stats_tabs: HFlowContainer  # the left panel's tabs (bar/stats_panel.gd)
 var _stats_sections: HFlowContainer  # ...and under them, on the Stats tab, a button for each section of the stats, and All
@@ -653,7 +654,7 @@ func _open_saved_bar() -> void:
 		if _closed():
 			_owner_working = false
 			return
-		_end_loading()
+		await _end_loading()
 		await _air_episode(recap)
 	else:
 		_end_loading()
@@ -751,9 +752,19 @@ func _step_done(step: String) -> void:
 	DebugLog.say("Opening", "%s took %.1fs" % [step, took])
 
 
-func _end_loading() -> void:
-	if _loading == null or not _loading.visible:
+## The loading screen goes: with the bar open (on_air), its light flips to ON AIR, with a bell,
+## for about a second first (LoadingScreen.on_air_hold); after a failure (on_air false), straight away.
+func _end_loading(on_air := true) -> void:
+	if _loading == null or not _loading.visible or _loading.on_air:
 		return
+	if on_air:
+		_loading.go_on_air()
+		_ambience.cue("tv_bell", 1.0, 0.0, "on air")  # (a boxing bell's ding-ding: we're on, under Effects)
+		DebugLog.say("Loading", "ON AIR: the light flips from standby as the loading screen goes (after %.1fs)" % (Time.get_ticks_msec() / 1000.0 - _loading_opened))
+		if LoadingScreen.on_air_hold > 0.0:
+			await get_tree().create_timer(LoadingScreen.on_air_hold).timeout
+			if not is_inside_tree() or not _loading.visible:
+				return
 	_before_night["loading_seconds"] = Time.get_ticks_msec() / 1000.0 - _loading_opened
 	_ambience.stop_opening()
 	if not _ambience.opening.is_empty():
@@ -771,6 +782,7 @@ func _start_loading() -> void:
 	_loading_opened = Time.get_ticks_msec() / 1000.0
 	_loading.modulate.a = 1.0
 	_loading.visible = true
+	_loading.standby()  # (not on air again till it opens)
 
 
 ## Ollama couldn't be reached partway through, so the AI switched to canned replies.
@@ -815,7 +827,7 @@ func _invent_owner() -> void:
 	if result.is_empty():
 		_narrate("Couldn't invent the owner: %s" % _ai.last_error)
 		_try_again.visible = true
-		_end_loading()  # so the player can see why, and try again
+		_end_loading(false)  # so the player can see why, and try again (not on air)
 		_owner_working = false
 		return
 	_step_done("owner")
@@ -859,7 +871,7 @@ func _invent_owner() -> void:
 	_step_done("channel")
 	if _closed():
 		return
-	_end_loading()
+	await _end_loading()
 	if Hooks.recaps:
 		_before_night["recap_by"] = "game"  # (a series opener's always the game's)
 		await _play_recap(Story.series_opener(_recap_facts()), true)  # a new series: its first episode
@@ -1440,6 +1452,7 @@ func _start_night() -> void:
 	_clear_shoot()  # (last night's shoot gone from the summary page)
 	_stats.sound["background"] = {}
 	Game.quiet_counts = _stats.sound["background"]  # (and the window behind another, quiet: Game.quiet_check)
+	Settings.counts = _stats.settings  # (and the Options changed: settings.gd)
 	if Game.autoplay != null:  # (the batch's summary says tonight's under way, and since when)
 		Game.autoplay.night_started(_night_number)
 		Game.autoplay.save_summary(str(Game.bar.get("name", "")), str(Game.bar.get("id", "bar")))
@@ -3724,8 +3737,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_transcript_view.search.grab_focus()
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		_options_button.button_pressed = not _options_button.button_pressed  # (the menu)
 
 
 ## The panels under the tent, half each: on the left the transcript and the side panel's tabs
@@ -7659,122 +7670,26 @@ func _build_ui() -> void:
 	_minutes_graph.shown.connect(func(): _stats.top_bar_hovered("graph") if _stats != null else null)
 	bar.add_child(_minutes_graph)
 
-	# The menu (Esc, or the top bar's one button) drops down over the tent: the diary, closing
-	# the bar, the ladder's rules, and the settings, so they don't crowd the top bar (see
-	# _build_options_panel; more settings will go there).
-	var opts := _build_options_panel()
-	var screen := _menu_group(opts, "Screen")
-	var sound := _menu_group(opts, "Sound")
-
-	_reading_toggle = CheckBox.new()
-	_reading_toggle.name = "ReadingToggle"
-	_reading_toggle.text = "Reading pauses"
-	_reading_toggle.button_pressed = false  # Off while we try the bar without them.
-	_reading_toggle.tooltip_text = Text.tip("Wait after each line so there's time to read it. Off: lines come as fast as the AI writes them.")
-	screen.add_child(_reading_toggle)
-
-	_bubbles_toggle = CheckBox.new()
-	_bubbles_toggle.name = "BubblesToggle"
-	_bubbles_toggle.text = "Bubbles"
-	_bubbles_toggle.button_pressed = true
-	_bubbles_toggle.tooltip_text = Text.tip("Speech bubbles over whoever's talking, with a line to who they're talking to.")
-	screen.add_child(_bubbles_toggle)
-
-	_captions_toggle = CheckBox.new()
-	_captions_toggle.name = "CaptionsToggle"
-	_captions_toggle.text = "Captions"
-	_captions_toggle.button_pressed = true
-	_captions_toggle.tooltip_text = Text.tip("Korean TV-style captions when something noteworthy happens.")
-	screen.add_child(_captions_toggle)
-
-	_sound_toggle = CheckBox.new()
-	_sound_toggle.name = "SoundToggle"
-	_sound_toggle.text = "Sound"
-	_sound_toggle.button_pressed = _ambience.enabled  # on unless it was turned off last time
-	_sound_toggle.tooltip_text = Text.tip("The tent's background sound: the street, the weather, the stove and the counter.")
-	_sound_toggle.toggled.connect(_ambience.set_enabled)
-	var sound_row := HBoxContainer.new()
-	sound_row.add_theme_constant_override("separation", 12)
-	sound.add_child(sound_row)
-	_sound_toggle.custom_minimum_size = Vector2(MENU_LABEL_WIDTH, 0)
-	sound_row.add_child(_sound_toggle)
-	var volume := HSlider.new()
-	volume.name = "SoundVolume"
-	volume.min_value = 0.0
-	volume.max_value = 1.0
-	volume.step = 0.05
-	volume.value = _ambience.volume
-	volume.custom_minimum_size = Vector2(120, 0)
-	volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	volume.tooltip_text = Text.tip("How loud the background sound is.")
-	volume.value_changed.connect(_ambience.set_volume)
-	volume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sound_row.add_child(volume)
-	var effects_row := HBoxContainer.new()
-	effects_row.add_theme_constant_override("separation", 12)
-	sound.add_child(effects_row)
-	var effects_toggle := CheckBox.new()
-	effects_toggle.name = "EffectsToggle"
-	effects_toggle.text = "Effects"
-	effects_toggle.button_pressed = _ambience.effects_enabled  # on unless it was turned off last time
-	effects_toggle.tooltip_text = Text.tip("The show's sounds: the TV captions' and reactions' stings, the PD's cards and the desk's clicks.")
-	effects_toggle.toggled.connect(_ambience.set_effects_enabled)
-	effects_toggle.custom_minimum_size = Vector2(MENU_LABEL_WIDTH, 0)
-	effects_row.add_child(effects_toggle)
-	var effects := HSlider.new()
-	effects.name = "EffectsVolume"
-	effects.min_value = 0.0
-	effects.max_value = 1.0
-	effects.step = 0.05
-	effects.value = _ambience.effects_volume
-	effects.custom_minimum_size = Vector2(120, 0)
-	effects.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	effects.tooltip_text = Text.tip("How loud the show's sounds are (the tent and the music dip under them).")
-	effects.value_changed.connect(_ambience.set_effects_volume)
-	effects.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	effects_row.add_child(effects)
-	var music_row := HBoxContainer.new()
-	music_row.add_theme_constant_override("separation", 12)
-	sound.add_child(music_row)
-	_music_toggle = CheckBox.new()
-	_music_toggle.name = "MusicToggle"
-	_music_toggle.text = "Music"
-	_music_toggle.button_pressed = _music.enabled  # on unless it was turned off last time
-	_music_toggle.tooltip_text = Text.tip("Arirang, now and then through the night.")
-	_music_toggle.toggled.connect(_music.set_enabled)
-	_music_toggle.custom_minimum_size = Vector2(MENU_LABEL_WIDTH, 0)
-	music_row.add_child(_music_toggle)
-	var music := HSlider.new()
-	music.name = "MusicVolume"
-	music.min_value = 0.0
-	music.max_value = 1.0
-	music.step = 0.05
-	music.value = _music.volume
-	music.custom_minimum_size = Vector2(120, 0)
-	music.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	music.tooltip_text = Text.tip("Arirang, now and then through the night (all the way down for none).")
-	music.value_changed.connect(_music.set_volume)
-	music.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	music_row.add_child(music)
-	var background_toggle := CheckBox.new()  # (every sound quiet while the window's behind another: Game.quiet_check)
-	background_toggle.name = "BackgroundQuietToggle"
-	background_toggle.text = "Quiet in the background"
-	background_toggle.button_pressed = Game.quiet_in_background  # on unless it was turned off last time
-	background_toggle.tooltip_text = Text.tip("Every sound goes quiet while you're in another window (watching something while the faces are made after closing), and comes back as soon as you click back in.")
-	background_toggle.toggled.connect(Game.set_quiet_in_background)
-	sound.add_child(background_toggle)
-
-	var sound_test_button := Button.new()  # every sound by group, to listen to (ui/sound_test.gd)
-	sound_test_button.name = "SoundTestButton"
-	sound_test_button.text = "Sound test…"
-	sound_test_button.tooltip_text = Text.tip("Every sound in the game by group, each with a play button and what it's for: listen to them all in a minute.")
-	sound_test_button.custom_minimum_size = Vector2(0, MENU_BUTTON_HEIGHT)
-	sound_test_button.pressed.connect(_open_sound_test)
-	_testing_menu.get_node("TestTools").add_child(sound_test_button)  # (the menu's Testing section)
-
-	# Godot's default tick boxes are dark: on this background an empty one disappears.
-	for toggle in [_reading_toggle, _sound_toggle, effects_toggle, _music_toggle, background_toggle, _bubbles_toggle, _captions_toggle]:
-		Ktv.light_ticks(toggle)
+	# The menu (Esc, or its own button top right), the same on every screen (ui/game_menu.gd): over
+	# everything, Resume, then the bar's own Commands (closing the bar, the crew's row: only once the
+	# bar's open), Quit game, the Options and Testing. It keeps itself last, for the clicks.
+	_menu = GameMenu.new()
+	_menu.build(SCREEN, "while the bar opens")
+	add_child(_menu)
+	_menu.open_changed.connect(_on_menu_open_changed)
+	_menu.quit_pressed.connect(_ask_before_quitting.bind("menu"))
+	_menu.sound_test_used.connect(func(sound: String): _stats.record_sound_test(sound) if _stats != null else null)
+	_menu_buttons = _menu.buttons
+	_quit_button = _menu.quit_button
+	_testing_menu = _menu.testing
+	_menu_dim = _menu.dim
+	_options_panel = _menu.panel
+	_options = _menu.options  # (the Screen and Sound groups: ui/options_menu.gd)
+	_reading_toggle = _options.reading
+	_bubbles_toggle = _options.bubbles
+	_captions_toggle = _options.captions
+	_sound_toggle = _options.sound
+	_music_toggle = _options.music
 
 	_try_again = Button.new()
 	_try_again.name = "TryAgainButton"
@@ -7794,14 +7709,12 @@ func _build_ui() -> void:
 	_leave_button.pressed.connect(_on_leave_pressed)
 	_menu_buttons.add_child(_leave_button)
 
-	_options_button = Button.new()
-	_options_button.name = "OptionsButton"
-	_options_button.text = "☰ Menu (Esc)"
-	_options_button.tooltip_text = Text.tip("The menu: closing the bar, letting the crew run it, quitting the game, and the options (speech bubbles, TV captions, reading pauses, sound, music).")
-	_options_button.toggle_mode = true
-	_options_button.custom_minimum_size = Vector2(140, 40)
-	_options_button.toggled.connect(_on_menu_toggled)
-	bar.add_child(_options_button)
+	var menu_room := Control.new()  # (where the menu's own button sits, over the top bar: ui/game_menu.gd)
+	menu_room.name = "MenuButtonRoom"
+	menu_room.custom_minimum_size = Vector2(GameMenu.BUTTON_SIZE.x, 40)
+	menu_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(menu_room)
+	_options_button = _menu.button
 
 	# "Let the crew run it" (autoplay in the game): a badge on the top bar while they are, and its
 	# row at the top of the menu (crew_controls.gd).
@@ -7991,143 +7904,25 @@ func _badge(colour: Color) -> StyleBoxTexture:
 	return PixelFrame.style([colour, colour.darkened(0.35), colour.lightened(0.15), colour.darkened(0.12)], Vector2(9, 6))  # (in pixels: pixel_frame.gd)
 
 
-## The menu (Esc, or the top bar's button), as most games' Esc menus: the screen dims, and a
-## window in the middle has the Commands (Resume, Close the bar, the crew's row, Quit game) as a
-## stack of wide buttons, then the Options in groups (see _build_ui). The night carries on behind
-## it. (The diary and the show are in the side panel's tabs.) Returns the Options column.
-func _build_options_panel() -> VBoxContainer:
-	_menu_dim = ColorRect.new()
-	_menu_dim.name = "MenuDim"
-	_menu_dim.color = Color(0, 0, 0, 0.55)
-	_menu_dim.size = SCREEN
-	_menu_dim.z_index = 19  # (under the menu, over everything else)
-	_menu_dim.visible = false
-	_menu_dim.mouse_filter = Control.MOUSE_FILTER_STOP  # (a click outside the menu closes it, and doesn't reach the tent)
-	_menu_dim.gui_input.connect(func(event):
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_options_button.button_pressed = false)
-	add_child(_menu_dim)
-	_options_panel = _panel(Vector2((SCREEN.x - MENU_WIDTH) / 2, 60), Vector2(MENU_WIDTH, 0))
-	_options_panel.name = "OptionsPanel"
-	_options_panel.z_index = 20  # over the tent, the bubbles and the captions
-	_options_panel.visible = false
-	_options_panel.add_theme_stylebox_override("panel", PixelFrame.style([Ktv.PANEL, ACCENT, PixelFrame.PANEL[2], PixelFrame.PANEL[3]]))  # (its edge in the accent: it's over the tent)
-	add_child(_options_panel)
-	# Clicks go to whatever's last in the tree, whatever's drawn on top: the dim and the panel are
-	# built before the tent and the other panels, so they're moved to the end once they're all in.
-	(func():
-		move_child(_menu_dim, get_child_count() - 1)
-		move_child(_options_panel, get_child_count() - 1)).call_deferred()
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
-	_options_panel.add_child(column)
-	var heading := Label.new()
-	heading.text = "Menu"
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	heading.add_theme_font_size_override("font_size", 26)
-	heading.add_theme_color_override("font_color", ACCENT)
-	column.add_child(heading)
-	var commands := _menu_section(column, "Commands")
-	commands.name = "Commands"
-	_menu_buttons = VBoxContainer.new()  # Resume, then closing the bar (added in _build_ui)
-	_menu_buttons.name = "MenuButtons"
-	_menu_buttons.add_theme_constant_override("separation", 8)
-	commands.add_child(_menu_buttons)
-	var resume := Button.new()
-	resume.name = "MenuClose"
-	resume.text = "Resume (Esc)"
-	resume.custom_minimum_size = Vector2(0, MENU_BUTTON_HEIGHT)
-	resume.tooltip_text = Text.tip("Back to the bar. (The night carries on while the menu's up.)")
-	resume.pressed.connect(func(): _options_button.button_pressed = false)
-	_menu_buttons.add_child(resume)
-	_quit_button = Button.new()  # (after the crew's row: crew_controls.gd puts it second)
-	_quit_button.name = "QuitButton"
-	_quit_button.text = "Quit game"
-	_quit_button.custom_minimum_size = Vector2(0, MENU_BUTTON_HEIGHT)
-	_quit_button.tooltip_text = Text.tip("Saves and quits. If the bar's open, it asks first: close up and write up tonight, then quit, or quit now (tonight won't count).")
-	_quit_button.pressed.connect(func():
-		_options_button.button_pressed = false
-		_ask_before_quitting("menu"))
-	commands.add_child(_quit_button)
-	var options := _menu_section(column, "⚙ Options")
-	options.name = "Options"
-	# Testing: tools for trying one part of the game on its own (the Sound test first; more as
-	# they're needed), a section of their own rather than a button in Sound's corner (29 Nov).
-	_testing_menu = _menu_section(column, "🧪 Testing")
-	_testing_menu.name = "Testing"
-	var about_testing := Label.new()
-	about_testing.text = "Try one part of the game on its own."
-	about_testing.add_theme_font_size_override("font_size", 15)
-	about_testing.add_theme_color_override("font_color", Ktv.MUTED)
-	_testing_menu.add_child(about_testing)
-	var tools := HFlowContainer.new()
-	tools.name = "TestTools"
-	tools.add_theme_constant_override("h_separation", 8)
-	_testing_menu.add_child(tools)
-	return options
-
-
-## A section of the menu: its heading in the accent, a rule under it, and a column for what's in it.
-func _menu_section(column: VBoxContainer, title: String) -> VBoxContainer:
-	var heading := Label.new()
-	heading.text = title
-	heading.add_theme_font_size_override("font_size", 20)
-	heading.add_theme_color_override("font_color", ACCENT)
-	column.add_child(heading)
-	var rule := ColorRect.new()
-	rule.color = ACCENT.darkened(0.3)
-	rule.custom_minimum_size = Vector2(0, 2)
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(rule)
-	var section := VBoxContainer.new()
-	section.add_theme_constant_override("separation", 10)
-	column.add_child(section)
-	return section
-
-
-## A group of options under the Options heading (Screen, Sound), in a lighter, smaller heading.
-func _menu_group(options: VBoxContainer, title: String) -> VBoxContainer:
-	var heading := Label.new()
-	heading.text = title
-	heading.add_theme_font_size_override("font_size", 16)
-	heading.add_theme_color_override("font_color", Ktv.PANEL.lightened(0.6))
-	options.add_child(heading)
-	var group := VBoxContainer.new()
-	group.name = title + "Options"
-	group.add_theme_constant_override("separation", 6)
-	options.add_child(group)
-	return group
-
-
-## Menu → Testing → Sound test…: every sound by group, over the menu (ui/sound_test.gd).
-func _open_sound_test() -> void:
-	if _sound_test == null:
-		_sound_test = SoundTest.new()
-		_sound_test.z_index = 21  # (over the menu)
-		_sound_test.played.connect(func(sound: String): _stats.record_sound_test(sound))
-		add_child(_sound_test)
-	move_child(_sound_test, get_child_count() - 1)  # (last in the tree, so it gets the clicks)
-	_sound_test.visible = true
-	_sound_test.reset_size()
-	_sound_test.position = ((SCREEN - _sound_test.size) / 2).round()
-	_stats.record_sound_test()
-	DebugLog.say("Menu", "The sound test opened")
-
-
-## The menu opens (Esc, or the top bar's button) or closes: in the middle of the screen, with
-## the screen dimmed behind it.
-func _on_menu_toggled(on: bool) -> void:
-	_options_panel.visible = on
-	_menu_dim.visible = on
-	if not on and _sound_test != null and _sound_test.visible:  # (closing the menu closes the sound test too)
-		_sound_test.stop_sound()
-		_sound_test.visible = false
-	if on:
-		_update_crew()  # (whether the crew can take over now)
-		_options_panel.reset_size()
-		_options_panel.position = ((SCREEN - _options_panel.size) / 2).round()
+## The menu opened or closed (its button, Esc, Resume, a click outside): as it opens, the bar's
+## own Commands only once the bar's open (not while it opens: the loading screen's up), and counted.
+func _on_menu_open_changed(on: bool) -> void:
+	if not on:
+		return
+	_update_crew()  # (whether the crew can take over now)
+	var open := _bar_open()
+	if not open:
+		_leave_button.visible = false
+	if _crew != null and _crew.row != null:
+		_crew.row.visible = open
+	_menu.where = "in the bar" if open else "while the bar opens"
+	if _stats != null:
 		_stats.record_esc_menu()
-		DebugLog.say("Menu", "The Esc menu opened")
+
+
+## Whether the bar's open: not while it opens, its loading screen up.
+func _bar_open() -> bool:
+	return _loading == null or not _loading.visible
 
 
 func _panel(pos: Vector2, panel_size: Vector2) -> PanelContainer:

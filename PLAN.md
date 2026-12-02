@@ -6,7 +6,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Still to fix
 
-- **Quiet in the background, after a launch behind another window:** it starts quiet, as it should, but bringing the window to the front the first time leaves it quiet; clicking away and back brings the sound (user, 2 Dec, after the second quick fix). Nothing in the logs to say why: the notes only start once a bar opens (`logs/debug/`), so the title screen's focus signals go nowhere, and `godot.log` has no Sound lines. First, log them from launch (Game's notes before any bar: into `godot.log`, or a launch file in `logs/debug/`), then look at which focus signal the first time in front does or doesn't send (perhaps none when it's brought forward from the taskbar, or one that arrives before Game hears it).
+- **Quiet in the background, after a launch behind another window:** it starts quiet, as it should, but bringing the window to the front the first time leaves it quiet; clicking away and back brings the sound (user, 2 Dec, after the second quick fix). From the notes from launch (`logs/debug/<when>_launch.txt`), with the Sound options in the menu on the title screen (its button top right, or Esc) to try it there, look at which focus signal the first time in front does or doesn't send (perhaps none when it's brought forward from the taskbar, or one that arrives before Game hears it).
 
 ### Finishing the basic PD controls
 
@@ -51,6 +51,11 @@ Parked from Next stages on 2 Dec while the user decides what's next. From Claude
 
 How we work on KTBT between the chat (planning, art, checking) and Claude Code (building), which share nothing but this repo.
 
+- **Working inside VScode?:**
+  - currently I'm using Claude Desktop for both CoWork and Code (and flipping between them)
+  - obvious I could do Claude Code from within VScode...
+  - but what about CoWork/chat?
+  - if everything was in VScode, each project I work on could have it local Claude without me having to find the right project/chat in Desktop Claude each time
 - **The time from a hook in Claude Code, not typed:**
   - a hook (or the status line) puts the UK time on each reply or each step, so the stamps can't drift the way typed ones did in the chat
   - then CLAUDE.md's "`[HH:MM]` from `date`" rule and the Code project's instruction about it go
@@ -68,7 +73,8 @@ How we work on KTBT between the chat (planning, art, checking) and Claude Code (
 - **crew are running it:**
   - hover: would be good in the new top-bar hover card style
   - quit in crew mode just quits: need a confirmation to stop accidentally quitting a long running test
-
+- **pics of people often have 'dotted outlines':**
+  - think this might be the placeholder ones hot the generated? but I haven't looked into it
 - **Creating a bar - more visuals:**
   - it is going to take time to create bars, no matter how efficient we are
   - so let's make it more interesting while we wait
@@ -77,8 +83,6 @@ How we work on KTBT between the chat (planning, art, checking) and Claude Code (
 - **Older saves kept up to date** (in `scripts/save/save_upgrades.gd`): upgrade by the save's `version` (`save_store.gd`'s VERSION has been 1 since the start, and nothing reads it) rather than by what's missing. And fill in whatever a new feature needs: a bar from before the cat still has none (`visit.gd`: "bars saved before cats have none, for now").
 - **Weather that changes:** 
   - one weather at 6pm today; it could change during the night (rain setting in after midnight), the sound and visuals fading across.
-- **No options in opening screen:**
-  - not all make sense maybe, but the sound controls certainly want to be accessible from there
 - **Videos:**
   - if we can take pics... why not a video clip?
   - can be social media or the TV show using it
@@ -114,7 +118,17 @@ How we work on KTBT between the chat (planning, art, checking) and Claude Code (
   - **AI voices:** a local text-to-speech service beside Ollama, on the CPU so it doesn't fight the LLM: **Kokoro** (82M, Apache-2.0, good quality) or **Piper** (fast, GPL-3.0 engine, voices with their own licences). Check first how they say Korean names and words.
     - if we're going to the bother of AI voices, we should also try adding accents here
     - while dialog is in ENglish (as that's all I speak) having Korean accents would be good for the feel of the game
-
+- more local AI
+  - Speech-to-text (Whisper, faster-whisper or whisper.cpp). The player could talk to NPCs out loud. It handles Korean as well as English, so it pairs well with the voice plan. It also helps with testing, because you can transcribe your own playthroughs.
+  - Embedding models (small sentence-transformers, e.g. bge or e5 multilingual). These give NPCs long-term memory: store past conversations as vectors and pull up the relevant ones. A regular could then mention "that thing you told me last week" without you stuffing the whole history into the LLM's context. They're tiny and fast on a CPU.
+  - Small classifiers for emotion or sentiment. Tag each NPC line with a mood so you can drive portrait expressions, music shifts or relationship stats. Your LLM can do this too, but a dedicated small model is much faster and gives the same answer every time.
+  - Portrait animation (LivePortrait, SadTalker-style lip sync). Takes your ComfyUI portraits and makes them blink, nod or lip-sync to the TTS audio. Baking a few loops ahead of time is more practical than doing it live.
+  - Music and ambience (Stable Audio Open, MusicGen). Generate rain on the tarp, street noise and soju-clink loops, or short mood stingers. Again, generate them ahead of time rather than during play.
+  - Vision-language models (Qwen-VL, LLaVA via Ollama). These look at your generated images and check them: right number of fingers, no stray text or logos, matches the character sheet. That helps your "nothing private or branded" rule and could log a pass/fail per asset.
+  - Translation (NLLB, or just your LLM). Useful for the Korean-on-hover explanations, though a Korean morphological analyser like Kiwi isn't AI-heavy and is more reliable for breaking words down.
+  - Claude says: If I had to pick two, it'd be embeddings for NPC memory and a vision model for asset QA. Both are cheap to run and fill real gaps rather than adding features for their own sake.
+    - I say yes to embeddings, not sure about asset quality (but elsewhere I noticed face outlines are bad sometimes so maybe)
+    - have yet to think about the other options
 
 
 ### Pretending to release it

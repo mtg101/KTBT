@@ -12,8 +12,8 @@ extends Control
 ## - right, On air: the title card as it'll air, a line on what the cut's made of, and, before the
 ##   night's opened, tonight's hours (영업시간: NightRules' limits, the bar's usual picked); space
 ##   below for booking a guest (a later stage).
-## Nothing's running while it's open, so there's no timer. "Cut it" (Enter) airs it; Esc leaves it
-## to the writers. What the PD used (filters, ticks from the strip or the list) is kept for the stats.
+## Nothing's running while it's open, so there's no timer. "Cut it" (Enter) airs it; Leave it to
+## the writers leaves it (Esc is the game's menu, on every screen). What the PD used (filters, ticks from the strip or the list) is kept for the stats.
 
 const Story = preload("res://scripts/rules/story.gd")
 const Text = preload("res://scripts/rules/text.gd")
@@ -472,7 +472,7 @@ func _add_bottom() -> void:
 	buttons.position = Vector2(1180, 998)
 	buttons.size = Vector2(700, 52)
 	add_child(buttons)
-	var leave := _button("WritersHaveIt", "Leave it to the writers  (Esc)", leave_it)
+	var leave := _button("WritersHaveIt", "Leave it to the writers", leave_it)
 	var plain := Ktv.pill(Color(0, 0, 0, 0), 4, 1, 22, false)
 	plain.border_color = Color(Ktv.MUTED, 0.6)
 	leave.add_theme_stylebox_override("normal", plain)
@@ -949,7 +949,7 @@ func cut() -> void:
 	_finish(chosen)
 
 
-## Esc: the writers' cut, as if the PD had never stepped in.
+## Leave it to the writers: their cut, as if the PD had never stepped in.
 func leave_it() -> void:
 	if not _done:
 		_finish({})
@@ -967,8 +967,5 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
-		cut()
-		get_viewport().set_input_as_handled()
-	elif key.keycode == KEY_ESCAPE:
-		leave_it()
+		cut()  # (Esc is the menu's, on every screen: ui/game_menu.gd; Leave it to the writers is its button)
 		get_viewport().set_input_as_handled()

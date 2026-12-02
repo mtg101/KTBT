@@ -82,6 +82,17 @@ func _wait_until(condition: Callable, timeout_ms := TIMEOUT_MS) -> bool:
 ## the game's viewport, which picks what's under the mouse just as it does for a real click
 ## (so a panel over the button still gets in the way). Layouts settle first: a button that's
 ## only just appeared may not be in its place yet.
+## Esc pressed as the keyboard would: through the window's input, so whatever would take it first
+## (a focused box, a screen's own keys) gets the chance.
+func _esc() -> void:
+	var key := InputEventKey.new()
+	key.keycode = KEY_ESCAPE
+	key.physical_keycode = KEY_ESCAPE
+	key.pressed = true
+	get_tree().root.push_input(key)
+	await get_tree().process_frame
+
+
 ## (Not gdUnit's simulate_mouse_*: they move the real mouse pointer, which grabs it while
 ## the tests run, and in headless runs on Windows the clicks never arrive at all.)
 func _click(_runner: GdUnitSceneRunner, button: BaseButton) -> void:

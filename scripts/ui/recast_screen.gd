@@ -3,8 +3,8 @@ extends Control
 ## free between nights: the regulars along the top with their faces as they are now; the PD clicks
 ## one, three new casting photos are taken (visit.gd shows them here as they come, show_state),
 ## and clicking a photo makes it their face (framed, and on their button). Leaving without
-## clicking one keeps the face they have. Full screen over the summary page; "Done" (Enter or
-## Esc) closes it, once no photos are being taken.
+## clicking one keeps the face they have. Full screen over the summary page; "Done" (Enter; Esc is the
+## game's menu) closes it, once no photos are being taken.
 
 const Text = preload("res://scripts/rules/text.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
@@ -197,6 +197,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
-	if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER or key.keycode == KEY_ESCAPE:
+	if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:  # (Esc is the menu's, on every screen: ui/game_menu.gd)
 		done()
 		get_viewport().set_input_as_handled()

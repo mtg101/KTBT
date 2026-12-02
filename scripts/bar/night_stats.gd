@@ -100,6 +100,7 @@ var crew_run := {}
 ## "compact" (as it is: set as the night opens, then as it's changed)}.
 var transcript_use := {}
 var esc_menu := 0  # times the Esc menu was opened tonight
+var settings := {}  # the Options changed tonight (settings.gd counts): setting's name -> times
 ## The top bar tonight (visit.gd _update_clock_label, _show_minutes): "moment", "graph" and "ratings"
 ## (times the hover cards were opened: the middle line's, the minute line's, the ratings'), "opened_the_show"
 ## (the 시청률 clicked, opening the side panel's The show), "icons" (each weather icon shown
@@ -645,7 +646,17 @@ func esc_menu_text() -> String:
 		names.sort_custom(func(x, y): return int(heard[x]) > int(heard[y]) or (int(heard[x]) == int(heard[y]) and str(x) < str(y)))
 		tried = " · sound test opened %d, played %d%s" % [int(sound_test["opened"]), total,
 			(" (" + ", ".join(PackedStringArray(names.map(func(each): return "%s %d" % [each, int(heard[each])]))) + ")") if total > 0 else ""]
-	return "Esc menu opened %d%s%s" % [esc_menu, quit, tried]
+	return "Esc menu opened %d%s%s%s" % [esc_menu, quit, tried, settings_text(settings)]
+
+
+## The Options changed tonight, for the Esc menu's line: " · options changed: Bubbles 1, Sound volume 2"
+## ("" for none).
+static func settings_text(changed: Dictionary) -> String:
+	if changed.is_empty():
+		return ""
+	var names := changed.keys()
+	names.sort()
+	return " · options changed: " + ", ".join(PackedStringArray(names.map(func(each): return "%s %d" % [each, int(changed[each])])))
 
 
 ## Someone a card had just happened to, turned to first.
@@ -1747,7 +1758,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", ""), "hours": story.get("hours", {}).duplicate()},
 		"pocha_life": {"rituals": rituals.duplicate(), "table_games": table_games(), "double_takes": [int(hints_given.get("stunned", 0)), int(hints_taken.get("stunned", 0))],
 			"hwaiting_chorus": int(event_counts.get("cheered_on", 0)), "first_snow": int(event_counts.get("first_snow", 0)) > 0},
-		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "top_bar": top_bar.duplicate(true), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "sound_test": sound_test.duplicate(true)},
+		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true)}, "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "top_bar": top_bar.duplicate(true), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "sound_test": sound_test.duplicate(true), "settings": settings.duplicate()},
 			"noticed_camera": [int(hints_given.get("camera", 0)), int(hints_taken.get("camera", 0))]},
 		"menu": {"chosen_by": story.get("menu_by", ""), "its_own": story.get("menu_own", []), "board_opened": menu_opened,
 			"signatures": signature_orders(), "signatures_by": story.get("signatures_by", ""), "change": story.get("menu_change", {})},

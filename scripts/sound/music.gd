@@ -15,6 +15,7 @@ extends Node
 const Tunes = preload("res://scripts/sound/tunes.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 const SoundFiles = preload("res://scripts/sound/sound_files.gd")
+const Settings = preload("res://scripts/settings.gd")
 
 const BUS := "Music"
 const RATE := 22050
@@ -69,6 +70,7 @@ static var _making: Dictionary = {}
 func _ready() -> void:
 	volume = load_volume()
 	enabled = load_enabled()
+	Settings.listen(_setting_changed)  # (the Options, on any screen)
 	if not Ambience.make_sound:
 		return
 	_bus()
@@ -86,45 +88,41 @@ func _ready() -> void:
 	make_ahead(Tunes.TUNES.keys())  # (the PD's desk picks from them all: made now, never when first picked)
 
 
-## The Music slider (0 is off), remembered for next time.
-func set_volume(level: float) -> void:
-	volume = clampf(level, 0.0, 1.0)
-	_apply_volume()
-	var settings := ConfigFile.new()
-	settings.load(Ambience.settings_path)
-	settings.set_value("music", "volume", volume)
-	settings.save(Ambience.settings_path)
+func _exit_tree() -> void:
+	Settings.unlisten(_setting_changed)
 
 
-## The Music tick box: on or off (the volume's kept for when it's back on), remembered.
-func set_enabled(on: bool) -> void:
-	enabled = on
+## A Music setting changed (settings.gd: the Options, on any screen, set the bus themselves:
+## ui/options_menu.gd): kept up to date here too.
+func _setting_changed(key: String, value: Variant) -> void:
+	if key == "music/on":
+		enabled = bool(value)
+	elif key == "music/volume":
+		volume = clampf(float(value), 0.0, 1.0)
+	else:
+		return
 	_apply_volume()
-	var settings := ConfigFile.new()
-	settings.load(Ambience.settings_path)
-	settings.set_value("music", "on", on)
-	settings.save(Ambience.settings_path)
 
 
 static func load_enabled() -> bool:
-	var settings := ConfigFile.new()
-	if settings.load(Ambience.settings_path) != OK:
-		return true  # on by default
-	return bool(settings.get_value("music", "on", true))
+	return Settings.flag("music/on")
 
 
 static func load_volume() -> float:
-	var settings := ConfigFile.new()
-	if settings.load(Ambience.settings_path) != OK:
-		return 0.5
-	return clampf(float(settings.get_value("music", "volume", 0.5)), 0.0, 1.0)
+	return Settings.level("music/volume")
+
+
+## The Music bus (its tick box and slider): muted (off, or all the way down), or at its level, a
+## little under the tent.
+static func apply_bus(on: bool, level: float) -> void:
+	if not Ambience.make_sound:
+		return
+	AudioServer.set_bus_mute(_bus(), not on or level <= 0.0)
+	AudioServer.set_bus_volume_db(_bus(), linear_to_db(maxf(level, 0.001)) - 12.0)
 
 
 func _apply_volume() -> void:
-	if not Ambience.make_sound:
-		return
-	AudioServer.set_bus_mute(_bus(), not enabled or volume <= 0.0)
-	AudioServer.set_bus_volume_db(_bus(), linear_to_db(maxf(volume, 0.001)) - 12.0)
+	apply_bus(enabled, volume)
 
 
 func _process(delta: float) -> void:

@@ -13,6 +13,9 @@ const Autoplay = preload("res://scripts/autoplay.gd")
 const Ratings = preload("res://scripts/rules/ratings.gd")
 const ShowSeasons = preload("res://scripts/rules/show_seasons.gd")
 const Ladder = preload("res://scripts/rules/ladder.gd")
+const RecapScreen = preload("res://scripts/ui/recap_screen.gd")
+const EditSuite = preload("res://scripts/ui/edit_suite.gd")
+const ShowSetup = preload("res://scripts/ui/show_setup.gd")
 const Captions = preload("res://scripts/rules/captions.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
 const Viewers = preload("res://scripts/rules/viewers.gd")
@@ -508,6 +511,39 @@ func test_a_night_on_the_online_video_channel_adds_to_its_subscribers() -> void:
 	assert_int(int(SaveStore.load_bar(str(Game.bar["id"]))["show"]["subscribers"])).is_equal(total)  # (saved)
 
 
+func test_the_menu_button_and_esc_open_it_over_the_screens_before_the_night() -> void:
+	Hooks.run_clock = false
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	var menu := runner.find_child("OptionsPanel") as Control
+	var button := runner.find_child("OptionsButton") as Button
+	var setup := ShowSetup.new()  # setting up a new show, the edit suite (stepping in), "Previously on…": each over the loading screen
+	var suite := EditSuite.new()
+	for screen: Control in [setup, suite, RecapScreen.new()]:
+		scene._loading.visible = true
+		scene.add_child(screen)
+		if screen == setup:
+			setup.open({"rung": Ladder.FIRST})
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_int(scene._menu.get_index()).override_failure_message("the menu isn't last over %s" % screen.name).is_equal(scene.get_child_count() - 1)
+		await _esc()  # Esc opens it (the screen leaves Esc to it)
+		assert_bool(menu.visible).override_failure_message("Esc didn't open it over %s" % screen.name).is_true()
+		assert_bool(is_instance_valid(screen) and screen.is_inside_tree()).override_failure_message("Esc closed %s" % screen.name).is_true()
+		assert_int(menu.z_index).is_greater(screen.z_index)  # (drawn over it)
+		assert_float(menu.size.x).is_equal(600.0)
+		assert_bool((runner.find_child("LeaveButton") as Control).visible).is_false()  # (cut down: the bar's opening)
+		await _esc()
+		assert_bool(menu.visible).is_false()
+		await _click(runner, button)  # its button, over the screen, opens and closes it too
+		assert_bool(menu.visible).override_failure_message("the button didn't open it over %s" % screen.name).is_true()
+		await _click(runner, button)
+		assert_bool(menu.visible).is_false()
+		scene.remove_child(screen)
+		screen.queue_free()
+	scene._loading.visible = false
+
+
 func test_the_side_panel_has_the_show_and_the_diary_and_the_esc_menu_the_options() -> void:
 	Hooks.run_clock = false
 	var runner := await _open_bar()
@@ -519,11 +555,12 @@ func test_the_side_panel_has_the_show_and_the_diary_and_the_esc_menu_the_options
 	assert_bool(menu.is_ancestor_of(runner.find_child("SoundToggle", true, false))).is_true()
 	assert_object(runner.find_child("MenuTabs", true, false)).is_null()
 	assert_str((runner.find_child("OptionsButton") as Button).text).contains("Menu (Esc)")
-	var esc := InputEventKey.new()
-	esc.keycode = KEY_ESCAPE
-	esc.pressed = true
-	scene._unhandled_input(esc)
+	var button := runner.find_child("OptionsButton") as Button  # the menu's own button, top right, as the top bar's was
+	assert_vector(button.get_global_rect().position).is_equal(Vector2(1756, 10))
+	await _esc()
 	assert_bool(menu.visible).is_true()
+	assert_float(menu.size.x).is_equal(600.0)  # (its own width, never the screen's)
+	assert_bool(button.button_pressed).is_true()
 	# As other games' Esc menus: the screen dimmed, the menu in the middle, Commands (Resume,
 	# Close the bar, the crew's row, Quit game, in that order) then the Options in groups.
 	var dim := runner.find_child("MenuDim") as Control
@@ -538,15 +575,32 @@ func test_the_side_panel_has_the_show_and_the_diary_and_the_esc_menu_the_options
 	assert_bool(runner.find_child("ScreenOptions", true, false).is_ancestor_of(runner.find_child("BubblesToggle", true, false))).is_true()
 	assert_bool(runner.find_child("SoundOptions", true, false).is_ancestor_of(runner.find_child("MusicToggle", true, false))).is_true()
 	assert_int(scene._stats.esc_menu).is_equal(1)  # (counted)
-	scene._unhandled_input(esc)  # Esc again: closed
+	await _esc()  # Esc again: closed
 	assert_bool(menu.visible).is_false()
 	assert_bool(dim.visible).is_false()
-	scene._unhandled_input(esc)
+	await _esc()
 	var outside := InputEventMouseButton.new()  # a click outside the menu closes it too
 	outside.button_index = MOUSE_BUTTON_LEFT
 	outside.pressed = true
 	dim.gui_input.emit(outside)
 	assert_bool(menu.visible).is_false()
+	# While a bar opens (its loading screen up), the menu's cut down as on the title screen: nothing
+	# about the bar (closing it, the crew) until it's open.
+	scene._loading.visible = true
+	await _esc()
+	assert_bool(menu.visible).is_true()
+	assert_float(menu.size.x).is_equal(600.0)
+	assert_bool((runner.find_child("LeaveButton") as Control).visible).is_false()
+	assert_bool((runner.find_child("CrewRow") as Control).visible).is_false()
+	assert_bool((runner.find_child("QuitButton") as Control).visible).is_true()
+	assert_bool((runner.find_child("SoundTestButton") as Control).visible).is_true()
+	await _esc()
+	assert_bool(menu.visible).is_false()
+	scene._loading.visible = false  # open: all of it
+	await _esc()
+	assert_bool((runner.find_child("LeaveButton") as Control).visible).is_true()
+	assert_bool((runner.find_child("CrewRow") as Control).visible).is_true()
+	await _esc()
 	# The top bar's numbers: a hover card saying where a click goes, and a click opens the side
 	# panel's The show, its tab flashing so it's plain where it went.
 	scene._update_ratings()

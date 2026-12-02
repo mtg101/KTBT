@@ -14,6 +14,7 @@ const SaveStore = preload("res://scripts/save/save_store.gd")
 const NightStats = preload("res://scripts/bar/night_stats.gd")
 const Menu = preload("res://scripts/rules/menu.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
+const Settings = preload("res://scripts/settings.gd")
 
 # --- Time and chance ----------------------------------------------------------------------
 ## >= 0 scales every pause and the clock (0.01 runs a visit in a blink).
@@ -173,7 +174,10 @@ static func for_tests(saves: String, stats: String, transcripts: String) -> void
 	Ai.simulate_unreachable = false
 	Ai.canned_think_seconds = 0.0
 	Ambience.make_sound = false
-	Ambience.settings_path = "user://test_settings.cfg"
+	Settings.path = "user://test_settings.cfg"
+	LoadingScreen.on_air_hold = 0.0  # (no second's wait each time a bar opens)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))  # (each test from a first launch's settings)
+	Settings.counts = {}
 
 
 ## Everything back to how the game runs normally.
@@ -229,4 +233,6 @@ static func restore() -> void:
 	Ai.simulate_unreachable = false
 	Ai.canned_think_seconds = 0.0
 	Ambience.make_sound = true
-	Ambience.settings_path = "user://settings.cfg"
+	Settings.path = "user://settings.cfg"
+	Settings.counts = {}
+	LoadingScreen.on_air_hold = 1.0

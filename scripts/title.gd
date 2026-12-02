@@ -1,5 +1,7 @@
 extends Control
-## The title screen: start a new bar, or open one you've played before.
+## The title screen: start a new bar, or open one you've played before. The menu (Esc, or its
+## button top right) is the game's own (ui/game_menu.gd), cut down to what applies before a bar's
+## open: Resume, Quit game, the Options and Testing.
 
 const Text = preload("res://scripts/rules/text.gd")
 const SaveStore = preload("res://scripts/save/save_store.gd")
@@ -7,6 +9,8 @@ const ShowSeasons = preload("res://scripts/rules/show_seasons.gd")
 const Ladder = preload("res://scripts/rules/ladder.gd")
 const Menu = preload("res://scripts/rules/menu.gd")
 const DiaryBook = preload("res://scripts/ui/diary_book.gd")
+const DebugLog = preload("res://scripts/debug_log.gd")
+const GameMenu = preload("res://scripts/ui/game_menu.gd")
 
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const ACCENT := Ktv.ORANGE
@@ -14,6 +18,7 @@ const MUTED := Ktv.MUTED
 const PANEL := Ktv.PANEL
 
 var _list: VBoxContainer
+var _menu: GameMenu
 ## The bar whose Delete button has been clicked once ("Sure?"), and when, so a second click
 ## soon after deletes it. One stray click never loses a bar.
 var _confirming := ""
@@ -26,6 +31,8 @@ func _ready() -> void:
 	Game.warm_up_ai()  # (so the bar's first reply doesn't wait for Ollama to load the model)
 	_build_ui()
 	_fill_list()
+	var saved := SaveStore.list_bars().size()
+	DebugLog.say("Title", "the title screen: %d %s saved" % [saved, "bar" if saved == 1 else "bars"])
 	if Game.autoplay != null and not Game.autoplay.begun:  # (a batch of nights: straight in, once the screen's up)
 		Game.autoplay.begun = true
 		_start_autoplay.call_deferred()
@@ -55,6 +62,7 @@ func _process(delta: float) -> void:
 
 
 func _on_diary_pressed(bar: Dictionary) -> void:
+	DebugLog.say("Title", "the diary of %s opened" % str(bar.get("id", "")))
 	var book := DiaryBook.new()
 	add_child(book)
 	book.open(bar.get("diary", []), "%s's diary" % bar.get("owner", {}).get("name", ""), -1, str(bar.get("id", "")))
@@ -63,6 +71,7 @@ func _on_diary_pressed(bar: Dictionary) -> void:
 func _on_delete_pressed(id: String) -> void:
 	if _confirming == id:
 		SaveStore.delete_bar(id)
+		DebugLog.say("Title", "deleted %s" % id)
 		_confirming = ""
 	else:
 		_confirming = id
@@ -228,3 +237,11 @@ func _build_ui() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 10)
 	scroll.add_child(_list)
+
+	# The menu (Esc, or its button top right), over the card, keeping itself last for the clicks.
+	_menu = GameMenu.new()
+	_menu.build(LoadingScreen.SIZE, "on the title screen")
+	_menu.quit_pressed.connect(func():
+		DebugLog.say("Menu", "Quit game, from the title screen")
+		Game.quit())
+	add_child(_menu)

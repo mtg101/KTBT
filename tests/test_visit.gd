@@ -3,6 +3,9 @@ extends "res://tests/support/bar_test.gd"
 ## simulated mouse input, and check what happens. The AI is offline mode (the canned AI),
 ## sometimes with scripted replies, so these run without Ollama, quickly and repeatably.
 
+const Settings = preload("res://scripts/settings.gd")
+const OptionsMenu = preload("res://scripts/ui/options_menu.gd")
+const GameMenu = preload("res://scripts/ui/game_menu.gd")
 const PixelFont = preload("res://scripts/ui/pixel_font.gd")
 const Bonds = preload("res://scripts/rules/bonds.gd")
 const Memories = preload("res://scripts/rules/memories.gd")
@@ -2113,7 +2116,7 @@ func test_a_customer_with_no_umbrella_runs_in() -> void:
 
 
 func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Ambience.settings_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
 	Game.quiet_in_background = BackgroundQuiet.load_enabled()  # (as the game starts: Game read it when the tests began)
 	var runner := await _open_bar()
 	var toggle := runner.find_child("SoundToggle") as CheckBox
@@ -2148,6 +2151,9 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	assert_bool(BackgroundQuiet.at_launch("Windows", -1)).is_false()  # launched with no focus signal yet: quiet from the start (PLAN.md 29 Nov)
 	assert_bool(BackgroundQuiet.at_launch("Windows", 1)).is_true()
 	assert_bool(BackgroundQuiet.at_launch("headless", -1)).is_true()  # (the tests and a batch)
+	assert_str(BackgroundQuiet.launch_display("", true, "X11")).is_equal("headless")  # the tests with a display (GitHub's): headless, so in front
+	assert_str(BackgroundQuiet.launch_display("Windows", true, "X11")).is_equal("Windows")  # (a test's own launch)
+	assert_str(BackgroundQuiet.launch_display("", false, "Windows")).is_equal("Windows")
 	Game._front_at_launch()
 	assert_bool(Game.in_front).is_true()
 	assert_bool(Game.quiet_now).is_false()
@@ -2178,9 +2184,81 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	scene._options_button.button_pressed = true  # (closing the menu closes it too)
 	scene._options_button.button_pressed = false
 	assert_bool(sound_test.visible).is_false()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Ambience.settings_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
 	Game.quiet_in_background = true  # (back to how it starts)
 	Game.in_front = true
+
+
+func test_the_loading_screens_light_is_standby_before_air_and_on_air_as_the_bar_opens() -> void:
+	var button := Rect2(GameMenu.BUTTON_AT, GameMenu.BUTTON_SIZE)  # (the menu's button, top right)
+	for backdrop in [true, false]:  # the title's backdrop, and the loading screen
+		var screen: LoadingScreen = auto_free(LoadingScreen.new())
+		screen.backdrop = backdrop
+		add_child(screen)
+		var light := screen.find_child("OnAir", true, false) as Control
+		assert_str((screen.find_child("OnAirText", true, false) as Label).text).is_equal("● 방송 준비중 · STANDBY")  # before air: amber, blinking
+		assert_bool(screen.on_air).is_false()
+		assert_str(light.tooltip_text).contains("bangsong junbijung")  # (its Korean on hover: it takes the mouse for that)
+		assert_int(light.mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)
+		assert_bool(light.get_global_rect().intersects(button)).override_failure_message("the light's under the menu's button").is_false()
+		assert_float(light.get_global_rect().position.x).is_less(400.0)  # (by the channel bug, top left)
+	var runner := await _open_bar()  # as the bar opens: ON AIR, then gone with the screen
+	var scene = runner.scene()
+	assert_bool(scene._loading.on_air).is_true()
+	assert_str((runner.find_child("OnAirText", true, false) as Label).text).is_equal("● ON AIR")
+	assert_bool(await _wait_until(func(): return not scene._loading.visible)).is_true()
+	scene._start_loading()  # (back to it, trying again: standby again)
+	assert_bool(scene._loading.on_air).is_false()
+
+
+func test_an_options_change_with_no_tent_open_is_heard_in_the_next_bar() -> void:
+	var options := OptionsMenu.new()  # the Options on their own (ui/options_menu.gd), as on the title screen
+	var column: VBoxContainer = auto_free(VBoxContainer.new())
+	add_child(column)  # (a slider only says it's moved in the tree)
+	options.build(column, 170.0)
+	assert_object(column.find_child("ScreenOptions", true, false)).is_not_null()
+	assert_bool((column.find_child("SoundOptions", true, false) as Node).is_ancestor_of(options.music_volume)).is_true()
+	assert_object(Ambience.current).is_null()  # (no tent)
+	options.sound.button_pressed = false
+	options.effects_volume.value = 0.4
+	options.music.button_pressed = false
+	options.bubbles.button_pressed = false
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	assert_bool(scene._ambience.enabled).is_false()  # the next bar's tent hears it
+	assert_float(scene._ambience.effects_volume).is_equal_approx(0.4, 0.001)
+	assert_bool(Game.music.enabled).is_false()
+	assert_bool((runner.find_child("SoundToggle") as CheckBox).button_pressed).is_false()
+	assert_bool((runner.find_child("BubblesToggle") as CheckBox).button_pressed).is_false()
+	OptionsMenu.change("sound/on", true)  # and with the tent open, a change from the Options anywhere is picked up
+	OptionsMenu.change("music/on", true)
+	assert_bool(scene._ambience.enabled).is_true()
+	assert_bool(Game.music.enabled).is_true()
+
+
+func test_the_screen_options_are_remembered_for_the_next_bar_and_counted() -> void:
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	var bubbles := runner.find_child("BubblesToggle") as CheckBox
+	var captions := runner.find_child("CaptionsToggle") as CheckBox
+	var reading := runner.find_child("ReadingToggle") as CheckBox
+	assert_bool(bubbles.button_pressed).is_true()  # a first launch's
+	assert_bool(captions.button_pressed).is_true()
+	assert_bool(reading.button_pressed).is_false()
+	bubbles.button_pressed = false
+	captions.button_pressed = false
+	reading.button_pressed = true
+	(runner.find_child("SoundVolume") as HSlider).value = 0.3  # (a slider moved by the wheel or the keys: noted at once)
+	assert_bool(Settings.flag("screen/bubbles")).is_false()  # remembered for everyone on this PC
+	assert_bool(Settings.flag("screen/reading_pauses")).is_true()
+	assert_dict(scene._stats.settings).is_equal({"Bubbles": 1, "Captions": 1, "Reading pauses": 1, "Sound volume": 1})  # counted tonight
+	assert_str(scene._stats.esc_menu_text()).contains(" · options changed: Bubbles 1, Captions 1, Reading pauses 1, Sound volume 1")
+	Game.bar = {}  # another bar: as they were left
+	var next := await _open_bar()
+	assert_bool((next.find_child("BubblesToggle") as CheckBox).button_pressed).is_false()
+	assert_bool((next.find_child("CaptionsToggle") as CheckBox).button_pressed).is_false()
+	assert_bool((next.find_child("ReadingToggle") as CheckBox).button_pressed).is_true()
+	assert_float((next.find_child("SoundVolume") as HSlider).value).is_equal_approx(0.3, 0.001)
 
 
 ## Quiet in the background with the window in front (2 Dec): decided by the focus signals, a
@@ -2188,7 +2266,7 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 ## after a focus-out). A launch with a focus-in before Game's setup has sound; one with no signal
 ## yet is quiet till it's clicked or focused.
 func test_quiet_in_the_background_follows_the_window_in_front() -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Ambience.settings_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
 	Game.quiet_in_background = true
 	Hooks.display_name = "Windows"  # (a launch with a window: the tests are headless)
 	Hooks.window_front = 0  # the window saying behind, a step late...
@@ -2223,7 +2301,7 @@ func test_quiet_in_the_background_follows_the_window_in_front() -> void:
 	assert_bool(Game.in_front).is_true()
 	assert_bool(Game.quiet_now).is_false()
 	assert_str(BackgroundQuiet.front_note(true, "focus in", false)).is_equal("In front (focus in); the window says behind")  # (the notes show the window's answer beside)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Ambience.settings_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
 	Hooks.window_front = -1
 	Hooks.display_name = ""
 	Game._focus_seen = -1

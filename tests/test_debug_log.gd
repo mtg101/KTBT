@@ -13,9 +13,14 @@ func before_test() -> void:
 	DebugLog.printed = []
 	DebugLog._file = null  # (no night's file open yet: notes wait for it)
 	DebugLog._waiting = []
+	DebugLog._launch_path = ""
+	DebugLog._in_launch = false
 
 
 func after_test() -> void:
+	DebugLog._file = null
+	DebugLog._launch_path = ""  # (the tests have no launch file)
+	DebugLog._in_launch = false
 	DebugLog.folder = ""
 	DebugLog.everything_to_console = false
 	DebugLog.printed = []
@@ -60,3 +65,34 @@ func test_it_knows_what_the_game_was_last_doing() -> void:
 	DebugLog.done("ComfyUI (/prompt, request 4)")
 	DebugLog.done("the AI (order, call 12)")
 	assert_str(DebugLog.doing_text()).not_contains("waiting on")
+
+
+func test_notes_from_launch_go_in_the_launch_file_until_a_night_and_again_back_at_the_title() -> void:
+	DebugLog.say("Sound", "Behind (at launch); the window says behind")  # (before the launch file: kept for it)
+	var launch := DebugLog.start_launch()
+	assert_str(launch).ends_with("_launch.txt")
+	assert_bool(DebugLog.in_launch()).is_true()
+	DebugLog.say("Title", "the title screen: 2 bars saved")
+	DebugLog.bar_opening()  # (the night's file starts with the bar's first notes, not the title's)
+	DebugLog.say("Loading", "the bar's owner")
+	var night := DebugLog.start_night("golmok-1", 1)
+	assert_bool(DebugLog.in_launch()).is_false()
+	DebugLog.say("Light", "6:00pm")
+	var launched := FileAccess.get_file_as_string(launch)
+	assert_str(launched).contains("Sound: Behind (at launch)").contains("Title: the title screen").contains("Loading: the bar's owner")
+	assert_str(launched).contains("Debug log: the night's notes go on in " + night.get_file()).not_contains("Light: 6:00pm")
+	var tonight := FileAccess.get_file_as_string(night)
+	assert_str(tonight).contains("Loading: the bar's owner").contains("Light: 6:00pm").not_contains("Title: the title screen")
+	assert_bool(DebugLog.back_to_launch()).is_true()  # back at the title: the launch file again, after what was there
+	DebugLog.say("Title", "the title screen: 3 bars saved")
+	launched = FileAccess.get_file_as_string(launch)
+	assert_str(launched).contains("Title: the title screen: 2 bars").contains("Title: the title screen: 3 bars")
+	assert_bool(FileAccess.get_file_as_string(night).contains("3 bars")).is_false()
+	DebugLog._launch_path = ""  # with none (the tests): nothing to go back to
+	assert_bool(DebugLog.back_to_launch()).is_false()
+
+
+func test_the_launch_is_noted_and_the_tests_have_no_launch_file() -> void:
+	assert_bool(Game.running_tests()).is_true()
+	assert_str(Game.launch_note("Windows", "Windows", PackedStringArray())).starts_with("KTBT started on Windows (display Windows), Godot ").ends_with("; arguments: none")
+	assert_str(Game.launch_note("Linux", "headless", PackedStringArray(["--autoplay=3"]))).ends_with("arguments: --autoplay=3")
