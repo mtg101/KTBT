@@ -2,6 +2,14 @@
 
 A running record of what we've done on KTBT and why, newest first. What's coming next is in [PLAN.md](PLAN.md), and AI quirks are in [LLM-TUNING.md](LLM-TUNING.md).
 
+## 2 December 2026
+
+- **PLAN: PD controls Stage 1 ready for Claude Code.** The user's happy with the mockups. Stage 1 now says what to build from them, for each screen: what goes where, the mockups' "coming later" boxes left as empty space in the game, the game's own look and real faces, the nodes' names kept for the tests and the autopilot PD, and what's counted and logged. Only the layout in this stage. Docs only; still 1056 tests.
+- **The mockups in the repo.** The canvas the chat drew them on opens only in the user's account, so its link can't go in the docs, and Code had nothing to build from. Now `docs/mockups/` has each screen as a plain HTML page (the canvas's markup, no canvas needed) and a 1920 x 1080 picture, with a `.gdignore` so Godot doesn't import them. PLAN's Stage 1 points there, README lists the folder (and its Next up is the PD controls), and START-HERE says how mockups work. Docs only; still 1056 tests.
+- **PLAN: PD controls Stage 1, the screens mocked up.** The user chose a picture first. The chat drew both screens at 1920 x 1080 in the game's colours: the edit bay (편집실) in three columns, Previously on… shown as the cut's three slots, a timeline of the night and the scenes with their kind and faces; the production meeting (방송 준비) with the rungs side by side and a call sheet. Spaces are marked for what comes in later stages. Waiting on the user's view. Docs only; still 1056 tests.
+- **PLAN: finishing the basic PD controls next.** The user's choice for Next stages. Its Future ideas items become six stages: the two PD screens laid out properly first (a production meeting and an edit bay, not a list), then more of the show's setup, pins and the edit paying off on the night, the next-episode teaser, booking a guest, and the camera deciding what airs, last. Each stage adds what the autopilot PD needs, and an autoplay batch checks them at the end. Stage 1 has two questions for the user. Docs only; still 1056 tests.
+- **PLAN: stages 4-8 and Ways of working parked.** The rest of the 30 Nov run's stages (fewer AI lines thrown away, the autoplay batch to check stages 1-4, ratings that mean something, the owner's the bottleneck, smaller things) move from Next stages to Future ideas, with their baselines, while the user decides what's next. Ways of working (the time hook, more GitHub) moves there too, so Next stages is empty for now. Docs only; still 1056 tests.
+
 ## 1 December 2026
 
 - **A new script's `.uid` made with it.** Stage 3c's `test_opening_hours.gd.uid` only appeared when the user ran the tests; START-HERE's gotchas now say to run Godot's import after adding a script, so its `.uid` comes with the change. Docs only; still 1056 tests.

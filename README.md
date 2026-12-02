@@ -20,7 +20,7 @@ Night after night, the bar fills with characters who fit the hour: salarymen fle
 
 **How we work:** every change ships with tests, stats and docs (the definition of done is in [ARCHITECTURE.md](ARCHITECTURE.md)). A new chat with Claude starts from [START-HERE.md](START-HERE.md): the map, the gotchas and how to work, in two pages. Claude Code loads it through [CLAUDE.md](CLAUDE.md), which adds what's different there.
 
-**Next up:** the sound catch-up's done (its last piece: music under "Previously on…", a tune for each style); next, the end of the night's faces hogging the PC and the stuttery start, then a round of autoplays and playing to appraise the nights, then older saves kept up to date and the PD's screens: see [PLAN.md](PLAN.md).
+**Next up:** finishing the basic PD controls, starting with the PD's two screens laid out as an edit bay and a production meeting (mockups in `docs/mockups/`): see [PLAN.md](PLAN.md).
 
 ### What's in it so far
 
@@ -107,6 +107,7 @@ The bar runs itself; you play its PD. Talking to customers yourself comes later.
 | `scripts/title.gd` | Title screen logic |
 | `scripts/watchdog.gd` | The freeze watchdog: a thread of its own noting when the game hasn't moved for 10 seconds (with what it was last doing) and when it's back |
 | `scripts/visit.gd` | The bar's night: new or saved bar, the clock and its loop, arrivals, what the owner does next, orders, asking the AI for each line, stays, bills, the night summary and autosave, putting the parts in `scripts/bar/` together |
+| `docs/mockups/` | Mockups of screens still to be built: each a plain HTML page and a picture of it (PLAN says which stage each is for; `.gdignore` keeps Godot from importing them) |
 | `tests/` | GdUnit4 tests (with a shared base in `tests/support/`): rules, menu, prompts, offline mode, saves, stats, and click-through visits, bars and nights (see [TESTS.md](TESTS.md)) |
 | `.github/workflows/tests.yml` | Runs all the tests on GitHub on every push |
 | `addons/gdUnit4/` | The GdUnit4 test framework (v6.2.0) |

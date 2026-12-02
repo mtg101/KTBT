@@ -4,9 +4,31 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-### Fixing what the 30 Nov run showed, stage by stage
+### Finishing the basic PD controls
 
-From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 customers, 14,400 AI calls). Each stage has its baseline from that run, so the next batch can show whether it worked. One stage per chat.
+The PD's two screens first, as most of the rest goes on them; then the choices that make the PD matter on the night; the biggest last. One stage per chat; each adds what the autopilot PD needs to use it in a batch (`bar/autopilot.gd`), so a batch can try it.
+
+- **Stage 1: the PD's two screens laid out properly.** The show's setup (`ui/show_setup.gd`) and stepping in (`ui/edit_suite.gd`) are a scrolling list of everything added so far. Build them to the mockups the user agreed (2 Dec): `docs/mockups/edit-bay.html` and `production-meeting.html`, with a `.png` of each (1920 x 1080). Only the layout in this stage: the new choices come in their own stages.
+  - **the edit bay (편집실):** three columns. Left, the title and the cliffhanger, each its own panel. Middle, Previously on…: the cut's three slots at the top (what's ticked, in the order it plays, with its time, faces and words), a strip of the night from opening to closing with a dot for each scene (pins red, moments mint, posts yellow), filters by kind (all, pins, big moments, posts, comments, with their counts), then the scene list (time, a tag for its kind in place of the emoji, faces, words; ticked rows lit). Right, "On air": the title card as it'll air (EP tag, the title in Korean and English, the cliffhanger), a line on what the cut is made of; tonight's hours (영업시간) when the night's not open; space below for booking a guest (Stage 5). Cut it and Leave it to the writers along the bottom.
+  - **the production meeting (방송 준비):** the three rungs side by side as a ladder, each a panel (its name, its word and units, what it means; the game's pick marked); the casting photos (the picked one in the camera's red) with Three more; space beside them for Stage 2's choices and booking a guest; a call sheet on the right, the show at a glance (the bar, the owner, where it starts, a season's episodes, the casting photos and the regulars' as they come). Start the show along the bottom.
+  - the mockups' dashed "coming later" boxes are for the user only: in the game, leave their space, with nothing in it (and no call sheet row for a choice that isn't there yet, like behind the camera).
+  - the game's own look, not the mockup's: `Ktv`'s colours and fonts (the mockup's fonts are stand-ins), real faces (the diary's kept faces, the casting photos), Korean explained on hover as now. Fits 1920 x 1080 without scrolling on a usual night; a long night's scene list scrolls inside its panel.
+  - keep the nodes' names the tests and the autopilot PD use (`CutIt`, `WritersHaveIt`, `Scene%d`, `Rung_%s`, `CastingPhoto_%d`, `SetupDone`, and the rest), so stepping in still works in a batch.
+  - counted and logged: which filters the PD used and whether they ticked from the strip or the list (the stats' PD section, and a note when the suite closes).
+- **Stage 2: more of the show's setup.** Choosing more than the rung: the niece or nephew, the season's length, the content setting, perhaps the owner's kind or the bar's look (good for sandbox play, and makes testing a feature easier).
+- **Stage 3: pins and the edit paying off on the night.** A pinned line a small bump on the ratings and a "clip"; at 3am a one-click choice of the editors' cut or yours, before the full suite the next day. First, so the PD's choices count (the parked Stage 6, ratings that mean something, then has something to tune).
+- **Stage 4: the next-episode teaser.** (다음 회 예고) At 3am, a teaser cut from tonight (the writers' or the PD's pick of moments, a line of the AI's over it), now and then a bait teaser (낚시 예고) that misleads on purpose; the next night's "Previously on…" pays it off or owns up to the troll. After Stage 3, as it sits in the same 3am choice.
+- **Stage 5: booking a guest.** (섭외, 특별출연) Before the night (on the step-in screen, and a new bar's setup), the PD asks someone to come: a regular they'd like back, or a made-up celebrity cameo in disguise. Their turning up is a game fact; never a real person.
+- **Stage 6: the camera deciding what airs, and leads.** A big moment the camera's on gets the full caption, TV box and bump; off camera it still happens, "caught on the B-cam", a little smaller (doing nothing stays fine). Leads on the desk: things worth watching, from what the game already knows (a card in play, a regular's thread, a pair hitting it off, last night's cliffhanger due), as hints for the camera and the cards. **Viewer requests:** the live chat (on the phone stream) or the comments and board (higher up) ask for things during the night ("show the cat!!", "ask her about the ring"), as leads to follow or ignore, never goals; one followed gets the viewers' cheer in the 3am comments. Last: the biggest, and may want splitting (the camera; leads; viewer requests).
+- **Then:** an autoplay batch to check them all, and the parked stages 4-8 (Future ideas) looked at again, Stage 6's ratings especially.
+
+
+## Future ideas and improvements
+
+
+### The 30 Nov run's stages 4-8, parked
+
+Parked from Next stages on 2 Dec while the user decides what's next. From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 customers, 14,400 AI calls); each keeps its baseline from that run, so the next batch can show whether it worked. One stage per chat.
 
 - **Stage 4: fewer AI lines thrown away** (baseline: 6.7% rejected, 963 of 14,439; 39 given up on). The checks are working (a rejection costs a retry, about a second), so this is about the prompts; read LLM-TUNING.md's entries first, as some of these already have a prompt rule the model ignores:
   - said too often (214): mostly "you look like you've…" (41), "a long day" (24), "try to eat" (20); the prompt already warns once a phrase is in three lines (LLM-TUNING, "Saying the same thing all night"), so warn sooner, or list the model's known stock openers from the start of the night
@@ -19,7 +41,7 @@ From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 
   - five of the bonuses fire almost every night (cards taken up, the peak minute, a full house, regulars back: 46 of 46; big moments 43), so 7-16% is mostly big moments and luck, and what the PD does barely moves it
   - every season was 대박, on the phone and on network TV alike: the bar for a hit rising with each channel, and the bonuses scaled by how well it went, not on or off
   - ratings go down too: it's cosy and you can't 'die', but it's not all upward; higher levels are harder (easy to go from phone to streamer, harder to get on TV, much easier to fail on TV than streaming)
-  - this stage tunes what's there; the PD's choices counting for more comes later, with Pins and the edit paying off on the night and the camera deciding what airs (Future ideas: finish up PD controls)
+  - this stage tunes what's there; the PD's choices counting for more comes later, with Pins and the edit paying off on the night and the camera deciding what airs (Next stages: Finishing the basic PD controls)
 - **Stage 7: the owner's the bottleneck:**
   - a customer waits 6.8 minutes on average to be greeted (longest 32) and 11 for a first drink (longest 35); the owner's waiting on lines 41% of the night, and 16 of 20 greetings are quick ones
   - to look at: pouring and greeting not waiting on a line, a helper (a part-timer?) when it's busy, or bringing forward "Greeted and ordering together, sometimes" (Future ideas: Customers coming in together), one welcome for a pair
@@ -44,9 +66,6 @@ How we work on KTBT between the chat (planning, art, checking) and Claude Code (
   - **releases:** the release files built and kept on GitHub (ties in with Pretending to release it: how do we make the release files?)
 
 
-## Future ideas and improvements
-
-
 ### Richer play
 
 - **crew are running it:**
@@ -59,16 +78,10 @@ How we work on KTBT between the chat (planning, art, checking) and Claude Code (
   - eg show info of what's created "the owner is ajjuma lee eu-yong", "here's what regular kim jo-hyun looks like"
   - plus other tropey sayings and popups
 - **Older saves kept up to date** (in `scripts/save/save_upgrades.gd`): upgrade by the save's `version` (`save_store.gd`'s VERSION has been 1 since the start, and nothing reads it) rather than by what's missing. And fill in whatever a new feature needs: a bar from before the cat still has none (`visit.gd`: "bars saved before cats have none, for now").
-- **finish up PD controls**
-  - **PD's setup & stepping in screens** Both are just a list of stuff now
-    - **A better layout for both:** laid out as an edit bay and a production meeting rather than a list, the choices grouped, what's picked at a glance.
-    - **More of the show's setup:** choosing more than the rung: the niece or nephew, the season's length, the content setting, perhaps the owner's kind or the bar's look (good for sandbox play, and makes testing a feature easier).
-    - **Booking a guest (섭외, 특별출연):** before the night (on the step-in screen, and a new bar's setup), the PD asks someone to come: a regular they'd like back, or a made-up celebrity cameo in disguise. Their turning up is a game fact; never a real person.
-    - **Pins and the edit paying off on the night:** a pinned line a small bump on the ratings and a "clip"; at 3am a one-click choice of the editors' cut or yours, before the full suite the next day.
-    - **The next-episode teaser (다음 회 예고):** at 3am, a teaser cut from tonight (the writers' or the PD's pick of moments, a line of the AI's over it), now and then a bait teaser (낚시 예고) that misleads on purpose; the next night's "Previously on…" pays it off or owns up to the troll.
-  - **PD: the camera deciding what airs, and leads.** A big moment the camera's on gets the full caption, TV box and bump; off camera it still happens, "caught on the B-cam", a little smaller (doing nothing stays fine). Leads on the desk: things worth watching, from what the game already knows (a card in play, a regular's thread, a pair hitting it off, last night's cliffhanger due), as hints for the camera and the cards. **Viewer requests:** the live chat (on the phone stream) or the comments and board (higher up) ask for things during the night ("show the cat!!", "ask her about the ring"), as leads to follow or ignore, never goals; one followed gets the viewers' cheer in the 3am comments.
 - **Weather that changes:** 
   - one weather at 6pm today; it could change during the night (rain setting in after midnight), the sound and visuals fading across.
+- **No options in opening screen:**
+  - not all make sense maybe, but the sound controls certainly want to be accessible from there
 - **Videos:**
   - if we can take pics... why not a video clip?
   - can be social media or the TV show using it
@@ -99,6 +112,8 @@ How we work on KTBT between the chat (planning, art, checking) and Claude Code (
 - **Voices:** characters speak their lines, a setting choosing **off**, **babble**, **system voices** or **AI voices**; the game picks each voice from facts it owns (gender, age, mood).
   - **Babble (first):** Animal Crossing-style syllables per word, pitched and paced per character (deeper and slower for an old ajusshi, quicker when nervous), from a few CC0 sounds. No AI, runs anywhere.
   - **System voices:** Godot's built-in text-to-speech with Windows' voices: robotic, but no setup; a quick test of whether speech adds anything, and a fallback.
+    - babble used when the game doesn't wait for 'reading pauses'
+    - real voices for when there are pauses (and they dictate the pause - so you get to hear every line)
   - **AI voices:** a local text-to-speech service beside Ollama, on the CPU so it doesn't fight the LLM: **Kokoro** (82M, Apache-2.0, good quality) or **Piper** (fast, GPL-3.0 engine, voices with their own licences). Check first how they say Korean names and words.
     - if we're going to the bother of AI voices, we should also try adding accents here
     - while dialog is in ENglish (as that's all I speak) having Korean accents would be good for the feel of the game
