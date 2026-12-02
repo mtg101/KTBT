@@ -2301,10 +2301,24 @@ func test_quiet_in_the_background_follows_the_window_in_front() -> void:
 	assert_bool(Game.in_front).is_true()
 	assert_bool(Game.quiet_now).is_false()
 	assert_str(BackgroundQuiet.front_note(true, "focus in", false)).is_equal("In front (focus in); the window says behind")  # (the notes show the window's answer beside)
+	Game._focus_seen = -1  # a launch behind another window again (2 Dec)...
+	Game._front_at_launch()
+	assert_bool(Game.quiet_now).is_true()
+	Game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)  # ...the first click on it sends a late focus-out: in front, sound on
+	assert_bool(Game.in_front).is_true()
+	assert_bool(Game.quiet_now).is_false()
+	Game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)  # (only the first: a focus-out after that is behind)
+	assert_bool(Game.quiet_now).is_true()
+	Game._focus_seen = -1  # (and only while nothing's settled it since launch: a click first, then a focus-out is behind)
+	Game._front_at_launch()
+	Game._input(click)
+	Game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	assert_bool(Game.quiet_now).is_true()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
 	Hooks.window_front = -1
 	Hooks.display_name = ""
 	Game._focus_seen = -1
+	Game._launch_unsure = false
 	Game.in_front = true
 
 

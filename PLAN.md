@@ -4,10 +4,6 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-### Still to fix
-
-- **Quiet in the background, after a launch behind another window:** it starts quiet, as it should, but bringing the window to the front the first time leaves it quiet; clicking away and back brings the sound (user, 2 Dec, after the second quick fix). From the notes from launch (`logs/debug/<when>_launch.txt`), with the Sound options in the menu on the title screen (its button top right, or Esc) to try it there, look at which focus signal the first time in front does or doesn't send (perhaps none when it's brought forward from the taskbar, or one that arrives before Game hears it).
-
 ### Finishing the basic PD controls
 
 The PD's two screens came first (Stage 1, done 2 Dec: DEVLOG), as most of the rest goes on them; then the choices that make the PD matter on the night; the biggest last. One stage per chat; each adds what the autopilot PD needs to use it in a batch (`bar/autopilot.gd`), so a batch can try it.
@@ -60,10 +56,10 @@ How we work on KTBT. From 2 Dec the user's trying Claude Code for everything (be
   - a hook (or the status line) puts the UK time on each reply or each step, so the stamps can't drift the way typed ones did in the chat
   - then CLAUDE.md's "`[HH:MM]` from `date`" rule and the Code project's instruction about it go
   - a small job for Code: it can set the hook up and test it itself
-- **More GitHub for Claude Code, once the user's used to how it works:** it reads GitHub through `gh` (the tests' runs, a failure's log), and CLAUDE.md says it never changes anything there. Each of these would loosen that rule a little, one at a time:
+- **More GitHub for Claude Code, once the user's used to how it works:** it reads GitHub through `gh` (the tests' runs, a failure's log) and, since 2 Dec, commits and syncs `main` when the user says to; CLAUDE.md says it changes nothing else there. Each of these would loosen that rule a little, one at a time:
   - **issues:** Code (or the chat, through the files) writes up a bug from a batch or a playtest as a GitHub issue, with the log lines, and works from one later. To decide: issues or PLAN.md as the one list of what's left (two lists drift)
-  - **pull requests:** Code puts each change on a branch as a pull request; GitHub runs the tests on it before anything's merged, and the user reads the diff and merges on GitHub, in place of committing from VS Code
-  - **a habit for now, no new access:** after each push, ask Code to check that push's run on GitHub and fix what failed (it reads the log; the user still commits the fix)
+  - **pull requests:** Code puts each change on a branch as a pull request; GitHub runs the tests on it before anything's merged, and the user reads the diff and merges on GitHub, in place of committing straight to `main`
+  - **a habit for now, no new access:** after each push, ask Code to check that push's run on GitHub and fix what failed (it reads the log, and commits the fix when the user says to)
   - **cloud threads from the repo:** Code working on GitHub's copy in the cloud while the PC's off: docs, rules and the tests (offline and headless, as GitHub's own run does), but never the Windows Godot, ComfyUI or Ollama
   - **releases:** the release files built and kept on GitHub (ties in with Pretending to release it: how do we make the release files?)
 

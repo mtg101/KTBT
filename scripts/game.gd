@@ -59,6 +59,7 @@ var quiet_counts := {}
 var _quiet_since := 0
 var _window_said := -1  # (what the window last said about being in front, 1 or 0: logged when it changes)
 var _focus_seen := -1  # (the last focus signal, 1 in or 0 out, kept from before setup too: -1 for none yet)
+var _launch_unsure := false  # (quiet from a launch with no focus signal, and nothing since: BackgroundQuiet.late_focus_out)
 
 
 func _ready() -> void:
@@ -71,6 +72,8 @@ func _ready() -> void:
 	watchdog.start()
 	quiet_in_background = BackgroundQuiet.load_enabled()
 	Settings.listen(_setting_changed)  # (Quiet in the background, changed from any screen's Options)
+	get_tree().root.focus_entered.connect(_window_focus_note.bind(true))  # (the window's own focus signals, only noted beside the app's)
+	get_tree().root.focus_exited.connect(_window_focus_note.bind(false))
 	DebugLog.say("Settings", "at launch, from %s: %s" % [ProjectSettings.globalize_path(Settings.path), Settings.summary()])
 	autoplay = Autoplay.from_args(OS.get_cmdline_user_args())
 	if autoplay != null:
@@ -240,7 +243,10 @@ func _notification(what: int) -> void:
 			DebugLog.say("Autoplay", "the window was closed: the batch stops here")
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_focus_seen = 0
-		_set_front(false, "focus out")
+		if BackgroundQuiet.late_focus_out(_launch_unsure, in_front):  # (2 Dec: the first click on a window launched behind sends this)
+			_set_front(true, "focus out, the first after a quiet launch: the window coming forward")
+		else:
+			_set_front(false, "focus out")
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		_focus_seen = 1
 		_set_front(true, "focus in")
@@ -266,6 +272,7 @@ func _window_in_front() -> bool:
 ## window itself says beside it (so a wrong answer from the window shows in the notes), then
 ## quiet_check.
 func _set_front(front: bool, why: String) -> void:
+	_launch_unsure = false  # (anything after launch settles it: only the launch itself sets it again)
 	var says := _window_in_front()
 	if front != in_front or int(says) != _window_said:
 		DebugLog.say("Sound", BackgroundQuiet.front_note(front, why, says))
@@ -283,6 +290,14 @@ func _front_at_launch() -> void:
 	var display := BackgroundQuiet.launch_display(Hooks.display_name, running_tests(), DisplayServer.get_name())
 	in_front = not BackgroundQuiet.at_launch(display, _focus_seen)  # (so the launch is always noted)
 	_set_front(BackgroundQuiet.at_launch(display, _focus_seen), "at launch" if _focus_seen < 0 else "at launch, from the focus signal before it")
+	_launch_unsure = not in_front and _focus_seen < 0
+
+
+## The window's own focus signals (the root window's focus_entered and focus_exited), noted beside
+## the app's to see which tells the truth after a launch behind another window (2 Dec); not used
+## to decide.
+func _window_focus_note(entered: bool) -> void:
+	DebugLog.say("Sound", "the window's own focus %s (the game thinks %s)" % ["in" if entered else "out", "in front" if in_front else "behind"])
 
 
 ## The Sound menu's "Quiet in the background" tick box: remembered (noted and counted: settings.gd),

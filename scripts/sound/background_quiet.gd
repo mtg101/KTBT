@@ -34,6 +34,16 @@ static func launch_display(hooked: String, tests: bool, real: String) -> String:
 	return "headless" if tests else real
 
 
+## Whether a focus-out means the window's coming forward: the first signal after a launch that was
+## quiet for want of one (unsure), while still thought behind. Windows gives the window focus for a
+## moment as it opens, before Game's listening, so its focus-in is never heard, and the first click
+## that brings it forward sends that focus-out, late (user, 2 Dec: the first click left it quiet,
+## and only clicking away and back brought the sound; every launch file starts "Behind (focus out);
+## the window says in front").
+static func late_focus_out(unsure: bool, in_front: bool) -> bool:
+	return unsure and not in_front
+
+
 ## Whether the game should be quiet now: the tick box on, the window behind another, and not a
 ## batch of autoplay (which mutes everything itself, and is left to).
 static func wanted(enabled: bool, in_front: bool, batch: bool) -> bool:
