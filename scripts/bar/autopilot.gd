@@ -22,6 +22,9 @@ const MOST_PINS := 5  # (a fourth drops the oldest: a couple of those happen too
 const SPIN_CHANCE := 0.6  # an edit offered: a spin picked (otherwise the AI's goes out)
 const STEP_IN_CHANCE := 0.6  # the next day: steps in to cut the episode
 const SCENES_CHANCE := 0.5  # ... and chooses the scenes (the recap's rewritten from them)
+const STRIP_CHANCE := 0.5  # ... ticking them from the night's strip (or else the list)
+const FILTER_CHANCE := 0.3  # ... showing one kind of scene first (a filter)
+const FILTERS := ["pin", "moment", "post", "comment"]
 const MUSIC_EVERY := 45.0  # game minutes between thoughts about the BGM (from FIRST_CARD to GIVE_UP_AT)
 const MUSIC_CHANCE := 0.35  # ... that it puts a tune under what's happening
 const SFX_EVERY := 30.0  # game minutes between thoughts about the soundboard (from FIRST_CARD to GIVE_UP_AT)
@@ -200,7 +203,8 @@ func steps_in() -> bool:
 
 ## In the edit suite: what to pick. titles: how many the writers drafted (0: none to pick
 ## from); options: the cliffhangers the night can answer; scenes: how many could be ticked.
-## {"title": k or -1 (leave it), "cliffhanger": k (0: the writers', then the game's), "scenes": [k...]}.
+## {"title": k or -1 (leave it), "cliffhanger": k (0: the writers', then the game's), "scenes": [k...],
+## "from": "strip" or "list" (where it ticks them), "filter": a kind of scene to show first, or ""}.
 ## Never its own words (a player's own title or teaser can't be checked against the night).
 func cut_choices(titles: int, options: int, scenes: int) -> Dictionary:
 	var chosen := {"title": dice.randi_range(0, titles - 1) if titles > 0 else -1, "cliffhanger": dice.randi_range(0, options), "scenes": []}
@@ -208,5 +212,7 @@ func cut_choices(titles: int, options: int, scenes: int) -> Dictionary:
 		var all: Array = range(scenes)
 		for _k in mini(dice.randi_range(1, 3), scenes):
 			chosen["scenes"].append(all.pop_at(dice.randi_range(0, all.size() - 1)))
-	counts["cut"] = {"title": chosen["title"], "cliffhanger": chosen["cliffhanger"], "scenes": chosen["scenes"].size()}
+	chosen["from"] = "strip" if dice.randf() < STRIP_CHANCE else "list"
+	chosen["filter"] = FILTERS[dice.randi_range(0, FILTERS.size() - 1)] if scenes > 0 and dice.randf() < FILTER_CHANCE else ""
+	counts["cut"] = {"title": chosen["title"], "cliffhanger": chosen["cliffhanger"], "scenes": chosen["scenes"].size(), "from": chosen["from"], "filter": chosen["filter"]}
 	return chosen

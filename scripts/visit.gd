@@ -268,6 +268,7 @@ var _casting_pick := -1  # which of them is the owner's face
 var _casting_rounds := 0
 var _faces_story := {}  # what happened, for the night's stats (_before_night["faces"])
 var _casting_regulars := false  # the regulars' photos being taken now (the bar, and the next night, wait)
+var _regulars_shot := [0, 0]  # ...how many done, of how many (for the setup screen's call sheet)
 var _recast: Control  # RecastScreen, while the PD's recasting a regular's face (3am)
 var _recast_button: Button
 var _recast_photos: Array = []  # the regular's three: [{"seed", "picture", "split", "score"}]
@@ -887,6 +888,7 @@ func _name_bar() -> void:
 	Game.bar["first_day"] = randi() % NightRules.DAYS.size()
 	Game.save()
 	_show_bar_name()
+	_tell_setup_casting()  # (its name on the setup screen's call sheet)
 	_narrate("The sign over the tarp reads %s (%s)." % [named["name"], named["meaning"]])
 
 
@@ -1898,9 +1900,12 @@ func _autopilot_cuts(suite: EditSuite, titles: int, options: int, scenes: int) -
 	if int(chosen["title"]) >= 0:
 		suite.pick_title(int(chosen["title"]))
 	suite.pick_cliffhanger(int(chosen["cliffhanger"]))
+	if str(chosen.get("filter", "")) != "" and not suite.show_only(str(chosen["filter"])):
+		chosen["filter"] = ""  # (none of that kind last night)
 	for k in chosen["scenes"]:
-		suite.tick_scene(int(k))
-	_autopilot_did("cuts the episode: title %d, cliffhanger %d, %d scenes ticked" % [int(chosen["title"]), int(chosen["cliffhanger"]), chosen["scenes"].size()])
+		suite.tick_scene(int(k), true, str(chosen.get("from", "list")))
+	_autopilot_did("cuts the episode: title %d, cliffhanger %d, %d scenes ticked%s%s" % [int(chosen["title"]), int(chosen["cliffhanger"]), chosen["scenes"].size(),
+		(" from the %s" % chosen.get("from", "list")) if not chosen["scenes"].is_empty() else "", (", showing %s" % chosen["filter"]) if str(chosen.get("filter", "")) != "" else ""])
 	suite.cut()
 	if is_instance_valid(suite) and not suite.is_queued_for_deletion():
 		suite.leave_it()
@@ -2749,6 +2754,8 @@ func _cut_episode() -> Dictionary:
 	if _autopilot != null:
 		_autopilot_cuts.call_deferred(suite, entry.get("titles", []).size(), Story.cliffhanger_options(entry.get("facts", {})).size(), offered.size())
 	var cut: Dictionary = await suite.finished
+	var used: Dictionary = suite.used() if is_instance_valid(suite) else {}  # (the filters, and ticks from the strip or the list)
+	DebugLog.say("Edit", "the edit suite closes (%s): %s" % ["cut" if not cut.is_empty() else "left to the writers", NightStats.edit_use_text(used)])
 	var base := _writers_recap
 	var rewrite := {}
 	if cut.has("scenes"):  # (the PD's scenes: the recap's rewritten from them, with the show going on meanwhile)
@@ -2778,7 +2785,7 @@ func _cut_episode() -> Dictionary:
 	var noted := {"stepped_in": _step_in_when, "title_by": str(cut.get("title_by", "writers")), "cliffhanger_by": str(cut.get("cliffhanger_by", "writers")),
 		"scenes_by": str(cut.get("scenes_by", "writers")), "rewrite": rewrite, "hours": NightRules.hours_text(cut["hours"]) if cut.has("hours") else "",
 		"own_teaser": bool(cut.get("own_teaser", false)), "left_to_writers": not cut.has("title_by"), "title": Story.title_text(airing.get("title", {})),
-		"scene_faces": scene_faces}
+		"scene_faces": scene_faces, "used": used}
 	if _night_open:
 		_stats.story["edit"] = noted
 	else:
@@ -6039,7 +6046,8 @@ func _tell_setup_casting() -> void:
 	var status := "shooting" if _casting else ("ready" if not faces.is_empty() else ("none" if not _faces_story.is_empty() else "waiting"))
 	_setup_screen.show_casting({"status": status, "why": str(_faces_story.get("why", "")), "faces": faces, "pick": _casting_pick,
 		"can_reshoot": _comfy_open and not _casting and not _casting_regulars, "owner": _owner_display() if not _owner.is_empty() else "the owner",
-		"regulars": "Now the regulars' photos (the game picks theirs: you can recast them at 3am)..." if _casting_regulars else ""})
+		"regulars": "Now the regulars' photos (the game picks theirs: you can recast them at 3am)..." if _casting_regulars else "",
+		"bar": str(Game.bar.get("name", "")), "regulars_done": int(_regulars_shot[0]), "regulars_of": int(_regulars_shot[1])})
 
 
 ## A new seed for a round of casting photos (three in a row from it).
@@ -6082,12 +6090,15 @@ func _regulars_without_faces() -> Array:
 ## "library", "left" (still to do), "names"}.
 func _cast_regulars(people: Array) -> Dictionary:
 	_casting_regulars = true
+	_regulars_shot = [0, mini(people.size(), REGULARS_A_GAP)]
 	_tell_setup_casting()
 	var story := {"own": 0, "library": 0, "left": maxi(0, people.size() - REGULARS_A_GAP), "names": []}
 	for regular in people.slice(0, REGULARS_A_GAP):
 		if _closed() or _maker == null or _put_off or _maker.ended != "":
 			break
 		var got := await _shoot_regular(regular)
+		_regulars_shot[0] = int(_regulars_shot[0]) + 1
+		_tell_setup_casting()
 		if got == "later":  # (put off part-way: they wait for the next gap, nothing marked)
 			break
 		story[got] = int(story.get(got, 0)) + 1

@@ -123,8 +123,12 @@ func test_the_suite_lists_posts_and_comments_with_their_korean_on_hover() -> voi
 	suite.open("season 1, episode 4", [{"hangul": "", "english": "Salt and Overtime"}], "Will she?", [], Story.scene_options(FACTS, [POST], BOARD), {})
 	var post := suite.find_child("Scene2", true, false) as CheckBox
 	var comment := suite.find_child("Scene3", true, false) as CheckBox
-	assert_str(post.text).starts_with("10:30pm · 📱 ji-ho_eats on 달밤 Dalbam")
-	assert_str(comment.text).starts_with("3am · 💬 night_owl")
+	assert_str((suite.find_child("SceneTime2", true, false) as Label).text).is_equal("10:30pm")
+	assert_str((suite.find_child("SceneTag2", true, false) as Label).text).is_equal("POST")  # (a tag for its kind)
+	assert_str((suite.find_child("SceneWords2", true, false) as Label).text).starts_with("ji-ho_eats on 달밤 Dalbam")
+	assert_str((suite.find_child("SceneTime3", true, false) as Label).text).is_equal("3am")
+	assert_str((suite.find_child("SceneTag3", true, false) as Label).text).is_equal("COMMENT")
+	assert_str((suite.find_child("SceneWords3", true, false) as Label).tooltip_text).contains("실시간 채팅")  # (the words' Korean on hover too)
 	assert_str(post.tooltip_text).contains("달밤").contains("고양이")
 	assert_str(comment.tooltip_text).contains("실시간 채팅").contains("ㅋㅋㅋ")
 	suite.tick_scene(0, false)

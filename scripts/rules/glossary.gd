@@ -271,6 +271,9 @@ static func _hangul_known(run: String) -> String:
 			for key in [hangul, hangul.replace("(", "").replace(")", ""), hangul.get_slice("(", 0)]:
 				if key != "" and not _known_hangul.has(_bare(key)):
 					_known_hangul[_bare(key)] = str(source[1])
+		for key in Hangul.TITLE_WORDS:  # (an episode title's words: its hover in the edit bay and the diary)
+			if not _known_hangul.has(_bare(str(key))):
+				_known_hangul[_bare(str(key))] = "%s %s" % [key, Hangul.TITLE_WORDS[key]]
 	return str(_known_hangul.get(bare, ""))
 
 

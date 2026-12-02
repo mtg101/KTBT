@@ -186,9 +186,17 @@ def shard_folder(k, skip_imports):
     return target, copied, own
 
 
-def latest_results(report_dir):
+def latest_results(report_dir, since=0.0):
+    """The newest results.xml GdUnit wrote in report_dir, or None. since: only one written after
+    this (time.time()): an older one is an earlier run's, and reading it called a run whose
+    scripts didn't compile PASSED (2 Dec)."""
     reports = sorted(report_dir.glob("report_*/results.xml"), key=lambda p: int(p.parent.name.split("_")[1]))
+    reports = [p for p in reports if p.stat().st_mtime >= since]
     return reports[-1] if reports else None
+
+
+# What a shard's output says when a script didn't load: the run can't be trusted, whatever its results say.
+SCRIPT_TROUBLE = re.compile(r"SCRIPT ERROR: (?:Parse|Compile) Error[^\n]*|Script errors were detected[^\n]*")
 
 
 def read_results(path):
@@ -269,7 +277,12 @@ def main():
     cases, broken = [], []
     for r in runs:
         r["log"].close()
-        found = latest_results(r["gdunit"])
+        output = r["out"].read_text(encoding="utf-8", errors="replace")
+        trouble = SCRIPT_TROUBLE.findall(re.sub(r"\x1b\[[0-9;]*m", "", output))
+        if trouble:
+            where = re.findall(r"at: GDScript::reload \((res://[^)]+)\)", output)
+            broken.append("shard %d: a script didn't compile (%s%s): see %s" % (r["k"], trouble[0].strip(), (", " + where[0]) if where else "", r["out"]))
+        found = latest_results(r["gdunit"], started)
         if found is None:
             broken.append("shard %d wrote no results (exit %s): see %s" % (r["k"], r["proc"].returncode, r["out"]))
             continue

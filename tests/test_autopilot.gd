@@ -83,6 +83,8 @@ func test_the_cut_picks_from_whats_there_and_never_writes_its_own() -> void:
 		for scene in scenes:
 			assert_int(int(scene)).is_between(0, 4)
 			assert_int(scenes.count(scene)).is_equal(1)
+		assert_bool(["strip", "list"].has(str(chosen["from"]))).is_true()  # (ticked from the night's strip or the list)
+		assert_bool(["", "pin", "moment", "post", "comment"].has(str(chosen["filter"]))).is_true()
 	assert_int(int(pilot.cut_choices(0, 0, 0)["title"])).is_equal(-1)  # (no titles drafted: it leaves the title)
 
 

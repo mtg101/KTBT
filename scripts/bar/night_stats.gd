@@ -441,6 +441,13 @@ func worn_out(most: int = 5) -> Array:
 	return keys.slice(0, most)
 
 
+## What the PD used in the edit suite (EditSuite.used): "ticked from the strip 2, the list 1 ·
+## filters pin 1 · post 1" ("filters none").
+static func edit_use_text(used: Dictionary) -> String:
+	var filters: Dictionary = used.get("filters", {})
+	return "ticked from the strip %d, the list %d · filters %s" % [int(used.get("strip", 0)), int(used.get("list", 0)), counts_text(filters) if not filters.is_empty() else "none"]
+
+
 ## "soju 5 · somaek 2", most first. limit: how many (0: all).
 static func counts_text(counts: Dictionary, limit: int = 0) -> String:
 	var keys := counts.keys()
@@ -1177,6 +1184,7 @@ func panel_text(seated: int, cooking: int) -> String:
 		int(cut["rewrite"].get("scenes", 0)), cut["rewrite"].get("seconds", 0), cut["rewrite"].get("kept", "?"),
 		(", online: %s" % cut["rewrite"]["online"]) if str(cut["rewrite"].get("online", "")) != "" else ""]) if not cut.get("rewrite", {}).is_empty() else " · scenes the writers'")
 		+ ((" · scenes with faces %d/%d" % [int(cut["scene_faces"][0]), int(cut["scene_faces"][1])]) if cut.has("scene_faces") else "")
+		+ ((" · " + edit_use_text(cut["used"])) if cut.has("used") else "")
 		if not cut.is_empty() and not bool(cut.get("left_to_writers", false))
 		else ("stepped in, then left it to the writers" if not cut.is_empty() else "the writers' cut")))
 	lines.append("Pinned: %d%s · kept %d%s%s" % [pins_made, (" (%d dropped, a fourth pushing out the oldest)" % pins_dropped) if pins_dropped > 0 else "", pinned.size(),
