@@ -5,7 +5,11 @@ extends RefCounted
 ## bar rather than start a new one (to test regulars over many nights), and `--hours=21-24` for
 ## every night's opening hours (open-close on the clock, 24 = midnight: NightRules.parse_hours; a
 ## night to check the faces after closing in a third of the time; a bad one is said in the log
-## and the batch isn't started); or in the game, from the
+## and the batch isn't started). To fit a batch to what it's checking (START-HERE's "Autoplay
+## batches"): `--faces=off` (no faces made, so no ComfyUI), `--ai=canned` (the canned AI: instant,
+## for the game's own rules and screens, not the writing), `--quick-screens` ("Previously on…",
+## the teaser and the summary page between nights played quicker) and `--why="..."` (what the
+## batch is for, at the top of its summary); a bad --faces or --ai, as a bad --hours. Or in the game, from the
 ## menu: "Let the crew run it", for so many nights, on the bar that's open (visit.gd, the crew:
 ## the PD's desk and the next night are the crew's, the controls that would upset the run
 ## locked, and a Stop that either finishes tonight or hands the night over there and then).
@@ -30,6 +34,13 @@ const ERRORS_KEPT := 10
 ## Started in the game: how many nights it offers (the command line's as many as it likes).
 const MENU_NIGHTS := 5
 const MOST_NIGHTS := 30
+## --quick-screens: the TV screens between the night's parts ("Previously on…", the teaser) play
+## this much faster, and the summary page stays up QUICK_PAUSE seconds.
+const QUICK_SCREENS := 4.0
+const QUICK_PAUSE := 2.0
+## What --faces and --ai take, and the AI setting each one stands in for (ai_settings.gd).
+const FACES_OPTIONS := {"off": "off"}
+const AI_OPTIONS := {"canned": "canned"}
 
 ## Where the summaries go (tests set their own): beside the night logs, in autoplay/.
 static var folder := ""
@@ -37,6 +48,10 @@ static var folder := ""
 var nights := 0  # how many to play
 var bar_id := ""  # the bar to carry on ("": a new one, autoplay's own)
 var hours := {}  # every night's opening hours ({"open", "close"}: --hours), {}: the bar's own
+var faces := ""  # --faces: the faces setting for the batch ("off"), "": the PC's own (ai_settings.cfg)
+var ai := ""  # --ai: the AI backend for the batch ("canned"), "": the PC's own
+var quick_screens := false  # --quick-screens
+var why := ""  # --why: what the batch is for
 var begun := false  # the title screen's opened the bar
 var played: Array = []  # each night: {"night", "minutes", "customers", "offline", "rejected", "gave_up", "errors", "ratings" (-1: none), "season" ("": none)}
 var stop_reason := ""  # why it stopped early ("" if it didn't)
@@ -89,7 +104,6 @@ func _init(how_many: int = 0, carry_on: String = "") -> void:
 	_last_msec = Time.get_ticks_msec()
 
 
-## The batch the command line asks for, or null for an ordinary game.
 ## What's wrong with the command line's --hours, or "" (none, or they'll do).
 static func hours_problem(args: PackedStringArray) -> String:
 	for arg in args:
@@ -98,11 +112,26 @@ static func hours_problem(args: PackedStringArray) -> String:
 	return ""
 
 
-## A bad --hours: said in the log, and no batch (the game quits: see Game._ready).
+## What's wrong with the command line's batch options (--hours, --faces, --ai), or "".
+static func args_problem(args: PackedStringArray) -> String:
+	var problem := hours_problem(args)
+	if problem != "":
+		return problem
+	for arg in args:
+		if arg.begins_with("--faces=") and not FACES_OPTIONS.has(arg.trim_prefix("--faces=")):
+			return "--faces takes %s, not \"%s\"" % [" or ".join(PackedStringArray(FACES_OPTIONS.keys())), arg.trim_prefix("--faces=")]
+		if arg.begins_with("--ai=") and not AI_OPTIONS.has(arg.trim_prefix("--ai=")):
+			return "--ai takes %s, not \"%s\"" % [" or ".join(PackedStringArray(AI_OPTIONS.keys())), arg.trim_prefix("--ai=")]
+	return ""
+
+
+## The batch the command line asks for, or null for an ordinary game.
+## A bad option (args_problem): said in the log, and no batch (the game quits: see Game._ready).
 static func from_args(args: PackedStringArray) -> Variant:
 	var how_many := 0
 	var carry_on := ""
 	var hours_text := ""
+	var options := {}
 	for arg in args:
 		if arg.begins_with("--autoplay="):
 			how_many = maxi(int(arg.trim_prefix("--autoplay=")), 0)
@@ -110,18 +139,62 @@ static func from_args(args: PackedStringArray) -> Variant:
 			carry_on = arg.trim_prefix("--autoplay-bar=")
 		elif arg.begins_with("--hours="):
 			hours_text = arg.trim_prefix("--hours=")
+		elif arg.begins_with("--faces="):
+			options["faces"] = arg.trim_prefix("--faces=")
+		elif arg.begins_with("--ai="):
+			options["ai"] = arg.trim_prefix("--ai=")
+		elif arg == "--quick-screens":
+			options["quick"] = true
+		elif arg.begins_with("--why="):
+			options["why"] = arg.trim_prefix("--why=").strip_edges().trim_prefix("\"").trim_suffix("\"")
 	if how_many <= 0:
 		return null
-	var run_hours := {}
-	if hours_text != "":
-		run_hours = NightRules.parse_hours(hours_text)
-		if run_hours.has("problem"):
-			DebugLog.say("Autoplay", "Not started: %s." % str(run_hours["problem"]))
-			return null
+	var problem := args_problem(args)
+	if problem != "":
+		DebugLog.say("Autoplay", "Not started: %s." % problem)
+		return null
 	var batch = new(how_many, carry_on)
 	batch.from_command_line = true
-	batch.hours = run_hours
+	if hours_text != "":
+		batch.hours = NightRules.parse_hours(hours_text)
+	batch.faces = str(options.get("faces", ""))
+	batch.ai = str(options.get("ai", ""))
+	batch.quick_screens = bool(options.get("quick", false))
+	batch.why = str(options.get("why", ""))
+	if batch.quick_screens:
+		batch.pause_seconds = QUICK_PAUSE
 	return batch
+
+
+## The AI settings the batch's options stand in for (merged over the PC's own: AiSettings.override),
+## so the settings file is never touched. {} when it has none.
+func settings_override() -> Dictionary:
+	var settings := {}
+	if faces != "":
+		settings["faces"] = FACES_OPTIONS[faces]
+	if ai != "":
+		settings["backend"] = AI_OPTIONS[ai]
+	return settings
+
+
+## How much faster the TV screens between the night's parts play (--quick-screens), as a time
+## scale's divisor: 1.0 as usual.
+func screen_speed() -> float:
+	return QUICK_SCREENS if quick_screens else 1.0
+
+
+## The options chosen, in a few words ("" for none): the summary and the log.
+func options_text() -> String:
+	var parts := PackedStringArray()
+	if not hours.is_empty():
+		parts.append("hours %s" % NightRules.hours_text(hours))
+	if faces != "":
+		parts.append("faces %s" % faces)
+	if ai != "":
+		parts.append("%s AI" % ai)
+	if quick_screens:
+		parts.append("quick screens")
+	return ", ".join(parts)
 
 
 ## Started in the game (the menu's "Let the crew run it"), on the bar that's open.
@@ -187,6 +260,10 @@ func progress_text() -> String:
 func summary_text(bar_name: String) -> String:
 	var lines := ["KTBT autoplay: %s" % bar_name, "Started %s, from %s. %d of %d nights played%s." % [_started, started_from(), played.size(), nights,
 		"" if stop_reason == "" and not finished() else (", stopped early: %s (at %s)" % [stop_reason, stopped_at] if stop_reason != "" else ", all done")]]
+	if why != "":
+		lines.append("Why: %s" % (why.trim_suffix(".") + "."))
+	if options_text() != "":
+		lines.append("Options: %s." % options_text())
 	if not hours.is_empty():
 		lines.append("Every night's hours: %s (--hours)." % NightRules.hours_text(hours))
 	if not under_way.is_empty():

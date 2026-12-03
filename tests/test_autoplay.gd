@@ -3,6 +3,7 @@ extends GdUnitTestSuite
 ## batch played through is in test_night.gd).
 
 const Autoplay = preload("res://scripts/autoplay.gd")
+const NightRules = preload("res://scripts/rules/night_rules.gd")
 
 const TEST_FOLDER := "user://test_autoplay/"
 
@@ -24,6 +25,33 @@ func test_the_command_line_starts_a_batch() -> void:
 	batch = Autoplay.from_args(PackedStringArray(["--autoplay-bar=daegongne-17", "--autoplay=3"]))
 	assert_int(batch.nights).is_equal(3)
 	assert_str(batch.bar_id).is_equal("daegongne-17")
+
+
+func test_the_command_line_fits_the_batch_to_what_it_checks() -> void:
+	Autoplay.folder = TEST_FOLDER
+	var plain = Autoplay.from_args(PackedStringArray(["--autoplay=2"]))
+	assert_dict(plain.settings_override()).is_empty()  # (the PC's own AI settings)
+	assert_float(plain.screen_speed()).is_equal(1.0)
+	assert_float(plain.pause_seconds).is_equal(Autoplay.PAUSE_SECONDS)
+	assert_str(plain.options_text()).is_empty()
+	assert_str(plain.summary_text("Saeun Pocha")).not_contains("Options:").not_contains("Why:")
+	var fitted = Autoplay.from_args(PackedStringArray(["--autoplay=3", "--hours=21-24", "--faces=off", "--ai=canned", "--quick-screens", "--why=\"PD controls Stages 1-6\""]))
+	assert_dict(fitted.settings_override()).is_equal({"faces": "off", "backend": "canned"})
+	assert_float(fitted.screen_speed()).is_equal(Autoplay.QUICK_SCREENS)
+	assert_float(fitted.pause_seconds).is_equal(Autoplay.QUICK_PAUSE)
+	assert_str(fitted.why).is_equal("PD controls Stages 1-6")
+	var text: String = fitted.summary_text("Saeun Pocha")
+	assert_str(text).contains("Why: PD controls Stages 1-6.").contains("Options: hours %s, faces off, canned AI, quick screens." % NightRules.hours_text(fitted.hours))
+	assert_bool(text.find("Why:") < text.find("Options:")).is_true()
+
+
+func test_a_bad_batch_option_starts_nothing() -> void:
+	assert_str(Autoplay.args_problem(PackedStringArray(["--autoplay=3", "--faces=off", "--ai=canned"]))).is_empty()
+	assert_str(Autoplay.args_problem(PackedStringArray(["--autoplay=3", "--faces=on"]))).contains("--faces takes off")
+	assert_str(Autoplay.args_problem(PackedStringArray(["--autoplay=3", "--ai=claude"]))).contains("--ai takes canned")
+	assert_str(Autoplay.args_problem(PackedStringArray(["--autoplay=3", "--hours=9-10"]))).is_not_empty()  # (a bad --hours, as before)
+	assert_object(Autoplay.from_args(PackedStringArray(["--autoplay=3", "--faces=on"]))).is_null()
+	assert_object(Autoplay.from_args(PackedStringArray(["--autoplay=3", "--ai=claude"]))).is_null()
 
 
 func test_it_stops_after_its_nights_or_when_told_why() -> void:

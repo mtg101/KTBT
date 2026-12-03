@@ -136,10 +136,16 @@ function StartBatch($arguments) {
 		$hoursWrong = HoursProblem $hours
 		if ($hoursWrong -ne '') { return ToolText $hoursWrong $true }
 	}
+	$facesOff = ($null -ne $arguments -and $arguments.faces_off -eq $true)
+	$canned = ($null -ne $arguments -and $arguments.canned_ai -eq $true)
+	$quick = ($null -ne $arguments -and $arguments.quick_screens -eq $true)
+	$why = ''
+	if ($null -ne $arguments -and $null -ne $arguments.why) { $why = ([string]$arguments.why) -replace '["\r\n]', ' ' }
+	if ($why.Length -gt 200) { return ToolText 'why is a few words: 200 characters at most.' $true }
 	if ($null -ne (RunningBatch)) { return ToolText 'A batch is already running: check on it, or stop it first.' $true }
 	$godot = GodotPath
 	if ($null -eq $godot) { return ToolText "Can't find Godot: put the full path of its .exe on one line in tools\godot_path.txt." $true }
-	if (-not (OllamaAnswers)) { return ToolText "Ollama isn't answering at localhost:11434: start it on the PC first (the nights would only be offline ones)." $true }
+	if (-not $canned -and -not (OllamaAnswers)) { return ToolText "Ollama isn't answering at localhost:11434: start it on the PC first (the nights would only be offline ones)." $true }
 	$listed = @(Pending).Count
 	$freed = StopComfy  # (the GPU's Ollama's while the nights play)
 	$forgot = ''
@@ -148,11 +154,19 @@ function StartBatch($arguments) {
 	$godotArgs = @('--path', "`"$Root`"", '--audio-driver', 'Dummy', '--', "--autoplay=$nights")  # (no sound: Windows' audio driver only adds errors)
 	if ($bar -ne '') { $godotArgs += "--autoplay-bar=$bar" }
 	if ($hours -ne '') { $godotArgs += "--hours=$hours" }
+	if ($facesOff) { $godotArgs += '--faces=off' }
+	if ($canned) { $godotArgs += '--ai=canned' }
+	if ($quick) { $godotArgs += '--quick-screens' }
+	if ($why.Trim() -ne '') { $godotArgs += "`"--why=$($why.Trim())`"" }
 	Start-Process -FilePath $godot -ArgumentList $godotArgs -WorkingDirectory $Root | Out-Null
 	Note "started $nights nights"
 	$which = 'in a bar of its own'
 	if ($bar -ne '') { $which = "carrying on bar $bar" }
 	if ($hours -ne '') { $which += ", open $hours each night" }
+	if ($facesOff) { $which += ', no faces' }
+	if ($canned) { $which += ', the canned AI' }
+	if ($quick) { $which += ', quick screens' }
+	if ($why.Trim() -ne '') { $which += " (for: $($why.Trim()))" }
 	if ($freed) { $which += ' (ComfyUI stopped first, to free the GPU)' }
 	return ToolText ("Started: $nights nights, $which. A night takes about 4 minutes (longer with Reading pauses on); the summary in logs\autoplay is written after every night." + $forgot)
 }
@@ -474,7 +488,11 @@ $Tools = @(
 		inputSchema = [ordered]@{ type = 'object'; properties = [ordered]@{
 			nights = [ordered]@{ type = 'integer'; minimum = 1; maximum = $MostNights; description = 'How many nights (default 10).' }
 			bar_id = [ordered]@{ type = 'string'; description = "Optional: a saved bar's id, to carry it on rather than start a new one." }
-			hours = [ordered]@{ type = 'string'; description = "Optional: every night's opening hours, open-close on the clock (24 = midnight), like 21-24 for 9pm to midnight: a third of the night, the rush and the faces after closing. Opens 17 to 21, closes 24 to 5, at least 3 hours. Default: the bar's own (6pm to 3am)." } } } },
+			hours = [ordered]@{ type = 'string'; description = "Optional: every night's opening hours, open-close on the clock (24 = midnight), like 21-24 for 9pm to midnight: a third of the night, the rush and the faces after closing. Opens 17 to 21, closes 24 to 5, at least 3 hours. Default: the bar's own (6pm to 3am)." }
+			faces_off = [ordered]@{ type = 'boolean'; description = 'Optional: no faces made after closing (no ComfyUI), for this batch only. Use unless the faces are what is being checked.' }
+			canned_ai = [ordered]@{ type = 'boolean'; description = "Optional: the canned AI instead of Ollama, instant: for checking the game's own rules and screens, never the AI's writing. Ollama needn't be running." }
+			quick_screens = [ordered]@{ type = 'boolean'; description = 'Optional: "Previously on...", the teaser and the summary page between nights play quicker.' }
+			why = [ordered]@{ type = 'string'; description = 'Optional: what the batch is checking, in a few words; it heads the summary.' } } } },
 	[ordered]@{ name = 'autoplay_status'; description = "Whether a batch is running, whether Ollama's answering, and the newest batch summary."
 		inputSchema = [ordered]@{ type = 'object'; properties = [ordered]@{} } },
 	[ordered]@{ name = 'stop_autoplay'; description = 'Stop the running batch.'

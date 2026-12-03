@@ -11,6 +11,7 @@ const SaveStore = preload("res://scripts/save/save_store.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 const Autoplay = preload("res://scripts/autoplay.gd")
 const Ai = preload("res://scripts/ai/ai.gd")
+const AiSettings = preload("res://scripts/ai/ai_settings.gd")
 const BackgroundQuiet = preload("res://scripts/sound/background_quiet.gd")
 const ErrorNotes = preload("res://scripts/error_notes.gd")
 const Watchdog = preload("res://scripts/watchdog.gd")
@@ -83,10 +84,12 @@ func _ready() -> void:
 	if autoplay != null:
 		OS.add_logger(autoplay.errors)  # (the batch counts the errors, for its summary)
 		AudioServer.set_bus_mute(0, true)  # (nobody's listening)
-		DebugLog.say("Autoplay", "%d nights." % autoplay.nights)
+		AiSettings.override.merge(autoplay.settings_override(), true)  # (--faces, --ai: for this run only, the settings file untouched)
+		DebugLog.say("Autoplay", "%d nights%s%s." % [autoplay.nights, (" (%s)" % autoplay.options_text()) if autoplay.options_text() != "" else "",
+			(": %s" % autoplay.why) if autoplay.why != "" else ""])
 		autoplay.write_running()  # (so the phone helper can see it's going)
-	elif Autoplay.hours_problem(OS.get_cmdline_user_args()) != "":  # (a batch asked for with bad --hours: not started, and nothing left open)
-		DebugLog.say("Autoplay", "Quitting: %s" % Autoplay.hours_problem(OS.get_cmdline_user_args()))
+	elif Autoplay.args_problem(OS.get_cmdline_user_args()) != "":  # (a batch asked for with a bad --hours, --faces or --ai: not started, and nothing left open)
+		DebugLog.say("Autoplay", "Quitting: %s" % Autoplay.args_problem(OS.get_cmdline_user_args()))
 		get_tree().quit.call_deferred(1)
 		return
 	_front_at_launch()

@@ -2467,7 +2467,7 @@ func _play_next_time() -> void:
 		with["face"] = _clip_face(str(clip["speaker"]))
 		shown.append(with)
 	var screen := NextTimeScreen.new()
-	screen.time_scale = Hooks.next_time_scale if Hooks.next_time_scale >= 0.0 else _scaled(1.0)
+	screen.time_scale = Hooks.next_time_scale if Hooks.next_time_scale >= 0.0 else _scaled(1.0) / _screen_speed()
 	screen.sting = func(sound: String): _ambience.cue(sound, 1.0, 0.0, "Next time")
 	add_child(screen)
 	_next_time_screen = screen
@@ -3369,7 +3369,7 @@ func _play_recap(recap: Dictionary, opener: bool) -> void:
 	var cliff: Dictionary = recap.get("cliffhanger", {})
 	_cliffhanger = {} if opener or str(cliff.get("kind", "other")) == "other" else {"kind": cliff["kind"], "who": cliff.get("who", []), "teaser": str(recap.get("teaser", "")), "answered": false}
 	var screen := RecapScreen.new()
-	screen.time_scale = _scaled(1.0)
+	screen.time_scale = _scaled(1.0) / _screen_speed()
 	screen.sting = func(sound: String): _recap_sting(sound, opener)
 	add_child(screen)
 	_recap_screen = screen
@@ -6193,6 +6193,12 @@ func _scaled(seconds: float) -> float:
 	if Hooks.pause_scale_override >= 0.0:
 		return seconds * Hooks.pause_scale_override
 	return seconds
+
+
+## How much faster the TV screens between the night's parts play ("Previously on…", the teaser):
+## a batch's --quick-screens (Autoplay.screen_speed), else 1.0.
+func _screen_speed() -> float:
+	return Game.autoplay.screen_speed() if Game.autoplay != null else 1.0
 
 
 # --- Small helpers -----------------------------------------------------------
