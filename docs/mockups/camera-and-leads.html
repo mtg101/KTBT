@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KTBT mockup: the camera deciding what airs, leads and viewer requests</title>
+<!-- A layout mockup for PLAN's PD controls Stage 6, drawn in Claude Code (2 Dec 2026). Sample bar, people and lines are made up; grey boxes stand for people and faces. Hover Korean for its meaning, and the leads for why they're there. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&amp;family=Noto+Sans+KR:wght@400;700&amp;display=swap">
+<style>
+body{margin:0;background:#14132a}
+.px{font-family:Silkscreen,'Noto Sans KR',sans-serif}
+.panel{position:absolute;background:#22203a;border:1px solid #3a3760;border-radius:6px;box-sizing:border-box}
+.person{position:absolute;width:96px;height:216px;top:156px;border-radius:6px 6px 2px 2px;background:#3c2a5c;border:1px solid #5a4a80;box-sizing:border-box}
+.stool{position:absolute;top:330px;width:70px;height:42px;background:#6a4630;border-radius:3px}
+.tag{position:absolute;font-size:13px;color:#d8d5ee;text-align:center;width:96px;top:376px}
+.vf{position:absolute;border:3px solid #ff4f6d;border-radius:4px}
+.note{position:absolute;background:#fff4e0;color:#14132a;font-size:13px;line-height:1.35;padding:6px 9px;border-radius:4px;box-shadow:0 2px 0 rgba(0,0,0,.35);max-width:300px}
+.num{display:inline-block;background:#ff7eb6;color:#14132a;font-family:Silkscreen,sans-serif;font-size:12px;border-radius:50%;width:18px;height:18px;text-align:center;line-height:18px;margin-right:5px}
+.card{background:#2b2848;border-radius:4px;padding:8px 10px;color:#d8d5ee;font-size:15px;display:flex;flex-direction:column;gap:3px;border-left:5px solid #e8833a}
+.card small{color:#a9a6c2;font-size:12px}
+.lead{display:flex;align-items:center;gap:7px;background:#2b2848;border:1px solid #4a4770;border-radius:4px;padding:3px 9px;font-size:14px;color:#d8d5ee;white-space:nowrap;cursor:pointer}
+.lead:hover{border-color:#ff7eb6;color:#fff4e0}
+.lead .k{font-family:Silkscreen,sans-serif;font-size:10px;padding:1px 5px;border-radius:3px;color:#14132a}
+.line{font-size:15px;color:#d8d5ee;line-height:1.45}
+.line b{color:#7ee8c8}
+</style>
+</head>
+<body>
+<div style="position:relative;width:1920px;height:1080px;overflow:hidden;background:#14132a;font-family:'Noto Sans KR',system-ui,sans-serif;color:#fff4e0">
+
+<!-- The tent: night sky, the tarp, the counter -->
+<div style="position:absolute;left:0;top:0;width:1920px;height:521px;background:linear-gradient(#1a1840,#3c2a5c)"></div>
+<div style="position:absolute;left:300px;top:60px;width:1500px;height:70px;background:#e8833a;border-radius:4px 4px 30px 30px;opacity:.92"></div>
+<div style="position:absolute;left:300px;top:372px;width:1500px;height:14px;background:#7a5236"></div>
+<div style="position:absolute;left:330px;top:96px;font-size:22px;color:#14132a;font-weight:700"><span title="포장마차 (pojangmacha): a tent bar">포장마차</span> · Haneul Pocha</div>
+
+<!-- the owner, behind the counter -->
+<div class="person" style="left:150px;background:#4a3a2a;border-color:#7a6040"></div>
+<div class="tag" style="left:150px">Mrs Park</div>
+
+<!-- the five stools -->
+<div class="stool" style="left:435px"></div><div class="stool" style="left:725px"></div><div class="stool" style="left:1015px"></div><div class="stool" style="left:1305px"></div><div class="stool" style="left:1595px"></div>
+<div class="person" style="left:422px"></div><div class="tag" style="left:422px">Ji-ho</div>
+<div class="person" style="left:712px"></div><div class="tag" style="left:712px">Min-su</div>
+<div class="person" style="left:1002px"></div><div class="tag" style="left:1002px">Do-yun</div>
+<div class="person" style="left:1292px"></div><div class="tag" style="left:1292px">Seo-yeon</div>
+
+<!-- the viewfinder: the camera's on Do-yun -->
+<div class="vf" style="left:994px;top:146px;width:106px;height:226px"></div>
+<div class="px" style="position:absolute;right:28px;top:16px;font-size:18px;color:#ff4f6d">● REC · Do-yun</div>
+
+<!-- B-cam: Ji-ho's big moment, the camera elsewhere: same caption, ~70%, a B-CAM tag, no face box, no zoom -->
+<div style="position:absolute;left:380px;top:150px;background:#fff4e0;color:#14132a;border:3px solid #ff7eb6;border-radius:8px;padding:5px 12px 6px;transform:rotate(-3deg);box-shadow:0 3px 0 rgba(0,0,0,.4)">
+  <div class="px" style="position:absolute;right:-10px;top:-12px;background:#14132a;color:#a9a6c2;border:1px solid #a9a6c2;font-size:10px;padding:1px 5px;border-radius:3px;transform:rotate(3deg)" title="Caught on the B-cam: it happened off camera, so it airs a little smaller (a smaller bump too)">B-CAM</div>
+  <div style="font-size:24px;font-weight:700"><span title="헐 (heol): what?!, disbelief">헐</span> 😳</div>
+  <div style="font-size:13px">She did NOT just say that</div>
+</div>
+<div class="note" style="left:300px;top:20px"><span class="num">1</span>Ji-ho's big moment, the camera on Do-yun: <b>caught on the B-cam</b>. The same caption about 70% the size, a small B-CAM tag, no TV face box, never the night's zoom; its bump x0.8.</div>
+
+<!-- full: what it would have been on camera (for comparison) -->
+<div style="position:absolute;left:1430px;top:150px;display:flex;gap:10px;align-items:flex-start;opacity:.95">
+  <div style="width:84px;height:104px;background:#3c2a5c;border:3px solid #fff4e0;border-radius:4px"></div>
+  <div style="background:#fff4e0;color:#14132a;border:4px solid #ff7eb6;border-radius:10px;padding:7px 16px 9px;transform:rotate(2deg);box-shadow:0 4px 0 rgba(0,0,0,.4)">
+    <div style="font-size:34px;font-weight:700"><span title="헐 (heol): what?!, disbelief">헐</span> 😳</div>
+    <div style="font-size:17px">She did NOT just say that</div>
+  </div>
+</div>
+<div class="note" style="left:1430px;top:290px;max-width:330px"><span class="num">2</span>The same moment with the camera on her: the full caption, the TV face box and the bump x1.3, as today. Camera on nobody (the wide shot): full too, bump x1.0, so doing nothing stays fine.</div>
+
+<!-- the transcript, left -->
+<div class="panel" style="left:24px;top:533px;width:924px;height:523px;padding:14px 18px">
+  <div class="px" style="font-size:14px;color:#a9a6c2;margin-bottom:8px">TRANSCRIPT · HERE NOW · THE SHOW · DIARY · STATS</div>
+  <div class="line"><b>Ji-ho:</b> You kept it? All this time?</div>
+  <div class="line"><b>Min-su:</b> It was in a drawer. I forgot about it, honestly.</div>
+  <div class="line" style="color:#a9a6c2;font-style:italic">The camera follows Do-yun.</div>
+  <div class="line"><b style="color:#ffd27f">Mrs Park:</b> Another bottle, Do-yun-ssi?</div>
+  <div class="line"><b>Do-yun:</b> Just one more. It's been that kind of week.</div>
+  <div class="line"><b>Ji-ho:</b> You forgot about a RING?</div>
+  <div class="line" style="color:#a9a6c2;font-style:italic">Caught on the B-cam: Ji-ho, «She did NOT just say that».</div>
+</div>
+
+<!-- the PD's desk, right -->
+<div class="panel" style="left:972px;top:533px;width:924px;height:523px;padding:10px 14px;display:flex;flex-direction:column;gap:6px">
+  <!-- the status strip, as today -->
+  <div style="font-size:16px;white-space:nowrap;height:26px;line-height:26px"><b class="px" style="color:#e8833a">PD</b>&nbsp; <span style="color:#ff4f6d">● REC</span> Do-yun &nbsp;<span style="color:#a9a6c2">·</span>&nbsp; <b style="color:#e8833a">PLANTS</b> <span style="color:#a9a6c2">5 to play · next 10:40pm</span></div>
+  <!-- NEW: the leads -->
+  <div style="display:flex;align-items:center;gap:8px;height:30px;overflow:hidden">
+    <b class="px" style="color:#e8833a;font-size:14px" title="Leads: things worth watching tonight, from what's going on at the counter (and what the viewers are asking for). Hints, never goals: follow one or don't.">LEADS</b>
+    <div class="lead" title="Ji-ho and Min-su have hit it off (friendlier all night). Click: the camera follows Ji-ho."><span class="k" style="background:#ff7eb6">PAIR</span>Ji-ho &amp; Min-su hitting it off</div>
+    <div class="lead" title="Last episode's cliffhanger: «Will Seo-yeon tell him?» Tonight can answer it. Click: the camera follows Seo-yeon."><span class="k" style="background:#ffd27f">CLIFFHANGER</span>Seo-yeon: will she tell him?</div>
+    <div class="lead" style="border-color:#e0413a;background:#1e1222" title="실시간 채팅 (live chat): soju_aunty asked for this. Follow it within 20 minutes (the camera, or a card on them) and the viewers cheer at 3am. Click: the camera follows Min-su."><span class="k" style="background:#e0413a;color:#fff4e0">● LIVE</span><span style="color:#a9a6c2">soju_aunty:</span> ask him about the ring!!</div>
+  </div>
+  <div class="note" style="position:relative;max-width:none;margin:-2px 0 2px"><span class="num">3</span><b>Leads</b>: up to three, from what the game knows (a card in play, a regular's thread, a pair hitting it off, last night's cliffhanger due), every 15 game minutes; the hover says why, a click turns the camera on them. <span class="num">4</span>A <b>viewer request</b> is a lead in the viewers' words: 실시간 채팅 (live chat) on the phone, comments higher up; one an hour or so; followed in 20 minutes, the requester cheers in the 3am comments.</div>
+  <!-- tonight's cards, as today -->
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px 8px;flex-grow:1">
+    <div class="card">The ex walks past<small>for Do-yun (the camera's on him)</small></div>
+    <div class="card" style="border-color:#7ee8c8">A round on the house<small>for the counter</small></div>
+    <div class="card" style="border-color:#ff7eb6">Cue card: first love<small>for Do-yun and Seo-yeon</small></div>
+    <div class="card" style="border-color:#ffd27f">Write-in: a text arrives<small>for Do-yun</small></div>
+    <div class="card" style="border-color:#7ee8c8">Rain<small>the tent's</small></div>
+    <div class="card" style="color:#a9a6c2;border-color:#4a4770">✓ Played: 2</div>
+  </div>
+  <!-- the pins and the soundboard, the BGM: as today -->
+  <div style="display:flex;gap:10px;height:72px">
+    <div style="flex:1;background:#2b2848;border-radius:4px;padding:6px 10px;font-size:13px;color:#a9a6c2">Pinned 1/3<br><span style="color:#d8d5ee">Ji-ho: You forgot about a RING?</span><br>—</div>
+    <div style="flex:1;background:#2b2848;border-radius:4px;padding:6px 10px;font-size:13px;color:#a9a6c2">SOUNDBOARD · 🥁 📯 😂 🔔</div>
+  </div>
+  <div style="height:30px;background:#2b2848;border-radius:4px;padding:5px 10px;font-size:13px;color:#a9a6c2;box-sizing:border-box">BGM · cosy · tense · sad · silly</div>
+</div>
+
+</div>
+</body>
+</html>

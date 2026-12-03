@@ -86,9 +86,13 @@ func reaction_shown() -> void:
 ## "stood_in" the plain one for a missing mood face), [] for none; zoom: the caption and its
 ## faces big over the whole window instead, dimmed behind. Whoever's face is on it gets the
 ## edit's clipart stuck to them on stage too (_stick_clipart); kind: the caption's ("" for an AI
-## reaction, which has only its mood).
-func pop(words: Dictionary, icon: String, colour: String, sound: String, emergency: bool, about: Variant, spot: Vector2, hold: float, faces: Array = [], zoom := false, kind := "") -> void:
-	transcript.call("[center][b][color=#%s]%s[/color][/b][/center]\n\n" % [colour, ("[TV] %s %s" % [words["hangul"], words["english"]]).replace("[", "[lb]")])
+## reaction, which has only its mood); b_cam: caught on the B-cam (the camera on someone else):
+## smaller, tagged, and never a face or a zoom.
+func pop(words: Dictionary, icon: String, colour: String, sound: String, emergency: bool, about: Variant, spot: Vector2, hold: float, faces: Array = [], zoom := false, kind := "", b_cam := false) -> void:
+	transcript.call("[center][b][color=#%s]%s[/color][/b][/center]\n\n" % [colour, ("[%s] %s %s" % ["B-CAM" if b_cam else "TV", words["hangul"], words["english"]]).replace("[", "[lb]")])
+	if b_cam:
+		faces = []
+		zoom = false
 	if is_instance_valid(shown):
 		shown.name = "OldCaption"  # (so it's never mistaken for the new one while it goes)
 		shown.queue_free()
@@ -118,6 +122,8 @@ func pop(words: Dictionary, icon: String, colour: String, sound: String, emergen
 		caption.at = Vector2(screen.x / 2, screen.y * 0.78)
 		shown_zoom = _zoom_behind(hold)
 	caption.setup(words, icon, Color(colour), face, caption.at.x >= (screen.x if zoom else stage_width) / 2)  # (the face on the side nearer the middle)
+	if b_cam:
+		caption.mark_b_cam()
 	(shown_zoom if zoom else layer).add_child(caption)
 	caption.pop(hold)
 	shown = caption

@@ -121,6 +121,7 @@ const Snapshots = preload("res://scripts/bar/snapshots.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
 const SocialFeed = preload("res://scripts/ui/social_feed.gd")
 const Viewers = preload("res://scripts/rules/viewers.gd")
+const Leads = preload("res://scripts/rules/leads.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const SetupChoices = preload("res://scripts/rules/setup_choices.gd")
 const ContentSetting = preload("res://scripts/rules/content_setting.gd")
@@ -509,6 +510,12 @@ var _setup_ai: Array = []  # the AI's answers while a night's being got ready (t
 var _getting_ready := true  # the bar's opening, or the next night's being got ready (not yet open)
 ## Its cliffhanger (Story.CLIFFHANGERS): {"kind", "who", "teaser", "answered"}, if tonight can answer it.
 var _cliffhanger := {}
+var _leads: Array = []  # tonight's leads on the desk (rules/leads.gd: {"kind", "who", "words", "why"})
+var _leads_next := 0.0  # game minutes: when to look for leads again
+var _request := {}  # a viewer's request up on the desk (Leads.request), {} for none
+var _request_next := 0.0  # game minutes: when the next comes
+var _requests_followed: Array = []  # tonight's requests followed (for the 3am comments' cheer)
+var _lead_dice := RandomNumberGenerator.new()  # the leads' and requests' own (they never shift the night's rolls)
 var _summary: PanelContainer
 
 # UI
@@ -1588,7 +1595,14 @@ func _start_night() -> void:
 	_minutes.open = float(_hours["open"])
 	_minutes.close = float(_hours["close"])
 	_events.happened.connect(_minute_bump)
+	_events.happened.connect(_watch_request)
 	_tick_minutes()
+	_leads = []
+	_request = {}
+	_requests_followed = []
+	_leads_next = float(_hours["open"])
+	_lead_dice.seed = hash("%s night %d leads" % [Game.bar.get("id", ""), _night_number])
+	_request_next = Leads.first_request(float(_hours["open"]), _lead_dice)
 	if not is_equal_approx(_busier, 1.0):
 		DebugLog.say("Ratings", "night %d is %d%% %s, from the last few nights' ratings" % [_night_number, roundi(absf(_busier - 1.0) * 100.0), "busier" if _busier > 1.0 else "quieter"])
 	if not _cliffhanger.is_empty():
@@ -1693,6 +1707,7 @@ func _process(delta: float) -> void:
 		_update_clock_label()
 		_tick_minutes()
 		_deal_tick()
+		_lead_tick()
 		_regulars_arrive()
 		_star_arrives()
 		_star_found_out()
@@ -2002,9 +2017,17 @@ func _autopilot_tick() -> void:
 	var move := _autopilot.camera_due(_clock, _guests.size(), _camera.following != null)
 	match str(move.get("do", "")):
 		"follow":
-			var who: Guest = _guests[int(move["who"])]
-			if _camera.following != who:
-				_camera_on(who)
+			var lead := _autopilot.lead_pick(_leads.size(), not _request.is_empty())
+			if lead == -1:
+				_autopilot_did("follows the viewers' request: «%s»" % _request["text"])
+				_follow_lead(str(_request["who"]), true)
+			elif lead >= 0 and str(_leads[lead]["who"]) != "":
+				_autopilot_did("follows a lead: %s" % _leads[lead]["words"])
+				_follow_lead(str(_leads[lead]["who"]), false)
+			else:
+				var who: Guest = _guests[int(move["who"])]
+				if _camera.following != who:
+					_camera_on(who)
 		"stop":
 			_camera_off("pd")
 	var tune := _autopilot.music_due(_clock, _music.over_tune != "")
@@ -2202,6 +2225,16 @@ func _on_camera_named(who: String) -> bool:
 	return _camera.on_owner and not _owner.is_empty() and (who == str(_owner["name"]) or who == _owner_label())
 
 
+## How a moment about someone's shot: "camera" (the camera's on them), "wide" (on nobody: the
+## wide shot, as it always was) or "b_cam" (on someone else: caught on the B-cam, smaller).
+func _shot_of(who: String) -> String:
+	if _on_camera_named(who):
+		return "camera"
+	if _camera == null or (_camera.following == null and not _camera.on_owner and not _camera.on_cat):
+		return "wide"
+	return "b_cam"
+
+
 ## Something's aired (a night event): its bump on the line, if it's one that gets one.
 func _minute_bump(kind: String, facts: Dictionary, _about: Variant, _spot: Vector2) -> void:
 	if _clock > _close_at() or not _night_ratings.is_empty():
@@ -2210,7 +2243,8 @@ func _minute_bump(kind: String, facts: Dictionary, _about: Variant, _spot: Vecto
 	match kind:
 		"big_moment":
 			var said_by := str(facts.get("who", ""))
-			one = _minutes.add("moment", _clock, "%s's big moment" % _minute_name(said_by), _on_camera_named(said_by), int(facts.get("size", 0)))
+			var shot := str(facts.get("shot", _shot_of(said_by)))
+			one = _minutes.add("moment", _clock, "%s's big moment" % _minute_name(said_by), shot == "camera", int(facts.get("size", 0)), "", shot == "b_cam")
 		"cat_stole":
 			one = _minutes.add("cat_stole", _clock, "the cat's theft", _camera.on_cat or _on_camera_named(str(facts.get("name", ""))))
 		"first_snow":
@@ -2227,6 +2261,8 @@ func _minute_bump(kind: String, facts: Dictionary, _about: Variant, _spot: Vecto
 		"became_regular":
 			var newcomer := str(facts.get("name", ""))
 			one = _minutes.add("new_regular", _clock, "%s becoming a regular" % _minute_name(newcomer), _on_camera_named(newcomer))
+		"request_followed":
+			one = _minutes.add("request", _clock, "the viewers' request, followed")
 		"sat_down":
 			if int(facts.get("seated", 0)) >= NightRules.SEATS:
 				one = _minutes.add("full_house", _clock, "a full house", false, 0, "full_house")
@@ -2683,6 +2719,8 @@ func _viewers_comment(entry: Dictionary) -> void:
 	var taken: Array = plants.keys().filter(func(card): return int(plants[card][2]) > 0)
 	var info := {"rung": str(ratings.get("rung", _rung())), "score": float(ratings.get("rating", 0.0)), "record": bool(ratings.get("record", false)),
 		"owner": str(_owner.get("name", "")), "cat": str(_cat.get("name", "")), "taken_cards": taken, "clip": PinCut.best(entry.get("clips", []))}
+	if not _requests_followed.is_empty():  # (the first followed tonight: whoever asked cheers)
+		info["request"] = {"viewer": str(_requests_followed[0]["viewer"]), "who": str(_requests_followed[0]["who"]), "cheer": Leads.cheer(_requests_followed[0], dice)}
 	var board := Viewers.pick(_events.timeline, info, dice)
 	var still_in := {}
 	for guest in _guests:
@@ -5852,9 +5890,10 @@ func _air_moment(k: int, spins: Array, reply: Dictionary, lines: Array, names: A
 	var who := str(reply["who"])
 	var theirs: Array = lines.filter(func(e): return str(e.get("speaker", "")) == who)
 	var words := Captions.reaction_words(mood, caption, roll)
+	var shot := _shot_of(who)  # (the camera on them, on nobody, or on someone else: the B-cam)
 	# (its size, and the Hangul it aired with: for 3am's end card, Keepsakes.biggest_moment)
 	_event("big_moment", {"who": who, "mood": mood, "ai_mood": str(spins[0]["mood"]), "edited": k > 0, "caption": caption, "topic": str(reply.get("topic", "")),
-		"said": str(theirs[-1]["text"]) if not theirs.is_empty() else "", "size": clampi(int(reply.get("size", 0)), 0, 5), "hangul": str(words.get("hangul", ""))})  # (its caption's popped here, below: the AI's words)
+		"said": str(theirs[-1]["text"]) if not theirs.is_empty() else "", "size": clampi(int(reply.get("size", 0)), 0, 5), "hangul": str(words.get("hangul", "")), "shot": shot})  # (its caption's popped here, below: the AI's words)
 	var about: Variant = _owner_node  # (untyped: someone's node may be gone by now)
 	if who != str(_owner["name"]):
 		var guest: Guest = _guest_named(who)
@@ -5868,6 +5907,11 @@ func _air_moment(k: int, spins: Array, reply: Dictionary, lines: Array, names: A
 		_people_view.pose(about, mood)  # (laughing, slumped, jolted, a nod, a fidget)
 		_stats.poses += 1
 	var data: Dictionary = Captions.REACTIONS[mood]
+	if shot == "b_cam":  # (smaller, tagged, no face box or zoom: the camera was on someone else)
+		_narrate("Caught on the B-cam: %s, «%s»." % [Names.given_name(who), caption])
+		DebugLog.say("Camera", "%s's big moment caught on the B-cam (the camera on %s)" % [who, _camera_name(_camera.following if _camera.following != null else ("owner" if _camera.on_owner else "cat"))])
+		_captions_part.pop(words, str(data["icon"]), str(data["colour"]), str(data["sound"]), false, about, Vector2(-1, -1), Captions.REACTION_SECONDS, [], false, "", true)
+		return
 	var face := _tv_face(who, mood)
 	var zoom := not face.is_empty() and not _zoomed_tonight  # (the night's first big moment: over the whole window)
 	if face.is_empty():
@@ -7339,6 +7383,129 @@ func _update_desk() -> void:
 		_pd.refresh()
 
 
+# --- Leads and viewer requests (rules/leads.gd) --------------------------------------------------
+
+## Every Leads.EVERY game minutes: tonight's leads looked for again, and a viewer's request now
+## and then (one at a time; one not followed in time is let go). On the desk, noted, counted.
+func _lead_tick() -> void:
+	if _pd == null or not _night_open or _stats == null or _clock > _close_at():
+		return
+	if Leads.lapsed(_request, _clock):
+		DebugLog.say("Leads", "a request let go: " + Leads.log_text(_request))
+		_stats.requests["let_go"] = int(_stats.requests.get("let_go", 0)) + 1
+		_request = {}
+		_show_leads()
+	if _clock >= _request_next and _request.is_empty() and not _last_orders:
+		_request_next = Leads.next_request(_clock, _lead_dice)
+		var extra := {"cat": str(_cat.get("name", "")), "owner": str(_owner.get("name", "")),
+			"eating": _guests.filter(func(g): return not g.served.is_empty()).map(func(g): return str(g.customer["name"]))}
+		_request = Leads.request(_leads, extra, _rung(), _clock, _lead_dice)
+		if not _request.is_empty():
+			_stats.requests["made"] = int(_stats.requests.get("made", 0)) + 1
+			DebugLog.say("Leads", "a viewer asks: " + Leads.log_text(_request))
+			_show("[i][color=#%s](%s %s: %s «%s»)[/color][/i]\n\n" % [MUTED.to_html(false), _request["hangul"], _request["english"], _request["viewer"], _esc(str(_request["text"]))])
+			_show_leads()
+	if _clock < _leads_next:
+		return
+	_leads_next = _clock + Leads.EVERY
+	var before := _leads.map(func(l): return str(l["words"]))
+	_leads = Leads.gather(_lead_facts(), Leads.MOST - (0 if _request.is_empty() else 1))
+	for lead in _leads:
+		if not before.has(str(lead["words"])):
+			_stats.leads[lead["kind"]] = int(_stats.leads.get(lead["kind"], 0)) + 1
+			DebugLog.say("Leads", "a lead: " + Leads.log_text(lead))
+	_show_leads()
+
+
+## What the leads come from, as Leads.gather wants it.
+func _lead_facts() -> Dictionary:
+	var here: Array = _guests.map(func(g): return str(g.customer["name"]))
+	var cards: Array = []
+	for played in _events.of_kind("plant_played"):
+		var named := str(played.get("name", ""))
+		if here.has(named) and _clock - float(played.get("at", 0.0)) <= Leads.EVERY * 2 and not cards.any(func(c): return c["who"] == named):
+			cards.append({"who": named, "card": str(Plants.CARDS.get(str(played.get("card", "")), {}).get("title", "a card"))})
+	var friendlier := _events.of_kind("friendlier")
+	var pairs: Array = []
+	for chat in _chats:
+		for i in chat.people.size():
+			for j in range(i + 1, chat.people.size()):
+				var a = chat.people[i]
+				var b = chat.people[j]
+				var a_name := str(a.customer["name"])
+				var b_name := str(b.customer["name"])
+				var why := ""
+				if friendlier.any(func(f): return [str(f.get("a", "")), str(f.get("b", ""))].has(a_name) and [str(f.get("a", "")), str(f.get("b", ""))].has(b_name)):
+					why = "%s and %s got friendlier tonight, and they're still chatting." % [Names.given_name(a_name), Names.given_name(b_name)]
+				elif Friendliness.are_close(Game.bar, a, b):
+					why = "%s and %s are close, and chatting again." % [Names.given_name(a_name), Names.given_name(b_name)]
+				elif not Friendliness.friend_record(Game.bar, a, b).is_empty():
+					why = "%s and %s have met here before, and they're chatting again." % [Names.given_name(a_name), Names.given_name(b_name)]
+				if why != "":
+					pairs.append({"a": a_name, "b": b_name, "why": why})
+	var threads: Array = []
+	for guest in _guests:
+		var thread := Memories.open_thread(guest.customer.get("regular", {}))
+		if not thread.is_empty():
+			threads.append({"who": str(guest.customer["name"]), "text": str(thread["text"])})
+	return {"here": here, "cliffhanger": {} if _cliffhanger.is_empty() or bool(_cliffhanger.get("answered", false)) else _cliffhanger,
+		"cards": cards, "pairs": pairs, "threads": threads}
+
+
+## The desk's leads row brought up to date (the request, if one's up, first).
+func _show_leads() -> void:
+	if _pd != null:
+		_pd.leads = _leads.duplicate(true)
+		_pd.request = _request.duplicate()
+		_pd.refresh()
+
+
+## A lead (or the request) clicked on the desk: the camera follows whoever it's about ("cat",
+## "owner", or a name), unless it already is.
+func _follow_lead(who: String, from_request: bool) -> void:
+	_stats.leads["clicked" if not from_request else "request_clicked"] = int(_stats.leads.get("clicked" if not from_request else "request_clicked", 0)) + 1
+	DebugLog.say("Leads", "the PD follows a %s: %s" % ["request" if from_request else "lead", who])
+	if who == "cat":
+		if not _cat.is_empty() and not _camera.on_cat:
+			_camera_on(null)
+	elif who == "owner":
+		if not _camera.on_owner:
+			_camera_on_owner()
+	else:
+		var guest: Guest = _guest_named(who)
+		if guest != null and not _camera.is_on(guest):
+			_camera_on(guest)
+
+
+## Whoever the camera's on, as a request names them: a name, "cat", "owner", or "".
+func _camera_on_whom() -> String:
+	if _camera == null:
+		return ""
+	if _camera.on_cat:
+		return "cat"
+	if _camera.on_owner:
+		return "owner"
+	return str(_camera.following.customer["name"]) if _camera.following != null else ""
+
+
+## The night's events, watched for the request being followed: the camera turning to whoever
+## it's about, or a card played on them, in time (Leads.followed). Followed: its bump, and the
+## viewers' cheer at 3am.
+func _watch_request(kind: String, facts: Dictionary, _about: Variant, _spot: Vector2) -> void:
+	if _request.is_empty() or not (kind == "camera_on" or kind == "plant_played"):
+		return
+	var carded: Array = [str(facts.get("name", ""))] if kind == "plant_played" else []
+	if not Leads.followed(_request, _camera_on_whom() if kind == "camera_on" else "", carded, _clock):
+		return
+	var done := _request
+	_request = {}
+	_requests_followed.append(done)
+	_stats.requests["followed"] = int(_stats.requests.get("followed", 0)) + 1
+	DebugLog.say("Leads", "a request followed: " + Leads.log_text(done))
+	_event("request_followed", {"viewer": str(done["viewer"]), "about": str(done["about"]), "who": str(done["who"]), "text": str(done["text"])})
+	_show_leads.call_deferred()
+
+
 # --- The PD's plant cards -------------------------------------------------------------------
 
 ## What the deal needs to know about tonight (see Plants.dealable).
@@ -7984,6 +8151,7 @@ func _build_ui() -> void:
 	_pd.airs = _air_moment
 	_pd.camera = _camera
 	_pd.link = _on_transcript_link  # (a pinned line clicked on the desk: let it go)
+	_pd.follow = _follow_lead  # (a lead clicked on the desk: the camera follows them)
 	var bg := ColorRect.new()
 	bg.color = Ktv.BACKGROUND
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)

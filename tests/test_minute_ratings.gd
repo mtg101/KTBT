@@ -45,6 +45,18 @@ func test_the_camera_on_them_makes_a_bigger_bump() -> void:
 	assert_float(float(MinuteRatings.bump("nothing_much", OPEN, "")["height"])).is_equal(0.0)
 
 
+func test_a_moment_caught_on_the_b_cam_makes_a_smaller_bump() -> void:
+	var wide := MinuteRatings.bump("moment", OPEN, "Ji-ho's big moment", false, 3)
+	var b_cam := MinuteRatings.bump("moment", OPEN, "Ji-ho's big moment", false, 3, true)
+	assert_float(float(b_cam["height"])).is_equal_approx(float(wide["height"]) * MinuteRatings.B_CAM, 0.01)
+	assert_bool(bool(b_cam["b_cam"])).is_true()
+	assert_bool(bool(wide["b_cam"])).is_false()
+	assert_str(MinuteRatings.log_text(b_cam, 2.0)).contains("(on the B-cam)")
+	var line := MinuteLine.new()
+	line.add("moment", OPEN, "Ji-ho's big moment", false, 3, "", true)
+	assert_int(int(line.counts()["b_cam"])).is_equal(1)
+
+
 func test_the_peak_is_the_biggest_bump_and_counts_a_little() -> void:
 	var line := MinuteLine.new()
 	line.tick(OPEN, 1.5)

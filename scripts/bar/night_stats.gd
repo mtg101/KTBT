@@ -15,6 +15,7 @@ const PortraitMaker = preload("res://scripts/ai/portrait_maker.gd")
 const TonightSoFar = preload("res://scripts/rules/tonight_so_far.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 const Watchdog = preload("res://scripts/watchdog.gd")
+const Leads = preload("res://scripts/rules/leads.gd")
 
 ## Where the logs go: "" for the default (the project's logs/stats/ when playing from the
 ## editor, beside the transcripts, so a night's log can be read and checked; otherwise stats/
@@ -185,6 +186,9 @@ var reactions_asked := 0  # times the AI was asked "was that a big moment?"
 var reactions_shown := {}  # mood -> how many shown
 var moments_from := {}  # "light", "deep" or "other" talk (its topic: Talk.LIGHT_TOPICS) -> the AI's mood for each big moment it made -> how many
 var reactions_none := 0  # ...answered "nothing special"
+var leads := {}  # the desk's leads tonight: kind -> how many came up, and "clicked" / "request_clicked" (rules/leads.gd)
+var requests := {}  # the viewers' requests: "made", "followed", "let_go"
+var moment_shots := {}  # how each big moment was shot: "camera" (on them), "wide" (on nobody), "b_cam" (caught on the B-cam)
 var reaction_sizes := {}  # ...how big the AI called each moment ("1" to "5"), to tune the bar for a caption
 var reactions_dropped := 0  # ...answered with something that failed the checks
 var reactions_put_off := 0  # ...put off, because someone was waiting for the owner (asked once she's free)
@@ -340,6 +344,8 @@ func record_event(kind: String, facts: Dictionary, _about: Variant = null, _spot
 		"big_moment":
 			var mood := str(facts.get("mood", ""))
 			reactions_shown[mood] = int(reactions_shown.get(mood, 0)) + 1
+			var shot := str(facts.get("shot", "wide"))
+			moment_shots[shot] = int(moment_shots.get(shot, 0)) + 1
 			var talk := "light" if str(facts.get("topic", "")) in Talk.LIGHT_TOPICS else ("deep" if str(facts.get("topic", "")) in Talk.DEEP_TOPICS else "other")
 			var by_mood: Dictionary = moments_from.get(talk, {})
 			by_mood[str(facts.get("ai_mood", mood))] = int(by_mood.get(str(facts.get("ai_mood", mood)), 0)) + 1
@@ -1223,6 +1229,9 @@ func panel_text(seated: int, cooking: int) -> String:
 	lines.append(soundboard_text(sound.get("soundboard", {}), [int(hints_given.get("crew_sound", 0)), int(hints_taken.get("crew_sound", 0))]))
 	lines.append(minute_ratings_text())
 	var follows := camera_follows()
+	lines.append("Leads: %s · Requests: asked %d · followed %d · let go %d" % [" · ".join(PackedStringArray(Leads.KINDS.keys().map(func(k): return "%s %d" % [k, int(leads.get(k, 0))]))) + " · clicked %d (requests %d)" % [int(leads.get("clicked", 0)), int(leads.get("request_clicked", 0))],
+		int(requests.get("made", 0)), int(requests.get("followed", 0)), int(requests.get("let_go", 0))])
+	lines.append("Big moments shot: on camera %d · wide %d · on the B-cam %d" % [int(moment_shots.get("camera", 0)), int(moment_shots.get("wide", 0)), int(moment_shots.get("b_cam", 0))])
 	lines.append("Camera: %s" % ("followed %d · %s" % [follows.size(), " · ".join(PackedStringArray(follows.map(func(f): return "%s %s" % [f["name"], ("%d min" % int(f["minutes"])) if int(f["minutes"]) >= 0 else "(still on)"])))] if not follows.is_empty() else "not used tonight"))
 	lines.append("Lines on camera %d of %d (%d%%) · noticed the camera %d/%d" % [camera_lines_on, camera_lines, percent(camera_lines_on, camera_lines),
 		int(hints_taken.get("camera", 0)), int(hints_given.get("camera", 0))])
@@ -1812,7 +1821,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", ""), "hours": story.get("hours", {}).duplicate()},
 		"pocha_life": {"rituals": rituals.duplicate(), "table_games": table_games(), "double_takes": [int(hints_given.get("stunned", 0)), int(hints_taken.get("stunned", 0))],
 			"hwaiting_chorus": int(event_counts.get("cheered_on", 0)), "first_snow": int(event_counts.get("first_snow", 0)) > 0},
-		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true), "bumps": pin_bumps.duplicate(), "cut": night_cut.duplicate(), "clips": clips.duplicate(true)}, "next_time": next_time.duplicate(true), "teaser_paid": teaser_paid.duplicate(), "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "top_bar": top_bar.duplicate(true), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "sound_test": sound_test.duplicate(true), "settings": settings.duplicate()},
+		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true), "bumps": pin_bumps.duplicate(), "cut": night_cut.duplicate(), "clips": clips.duplicate(true)}, "next_time": next_time.duplicate(true), "teaser_paid": teaser_paid.duplicate(), "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "moment_shots": moment_shots.duplicate(), "leads": leads.duplicate(), "requests": requests.duplicate(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "top_bar": top_bar.duplicate(true), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "sound_test": sound_test.duplicate(true), "settings": settings.duplicate()},
 			"noticed_camera": [int(hints_given.get("camera", 0)), int(hints_taken.get("camera", 0))]},
 		"menu": {"chosen_by": story.get("menu_by", ""), "its_own": story.get("menu_own", []), "board_opened": menu_opened,
 			"signatures": signature_orders(), "signatures_by": story.get("signatures_by", ""), "change": story.get("menu_change", {})},

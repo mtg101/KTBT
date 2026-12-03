@@ -11,6 +11,7 @@ const INK := Ktv.INK
 const HANGUL_SIZE := 50
 const ENGLISH_SIZE := 24
 const ICON_SIZE := 44
+const B_CAM_SCALE := 0.7  # caught on the B-cam: the same caption, this much the size
 
 var time_scale := 1.0  # tests run it in a blink
 var at := Vector2.ZERO  # where it goes: the middle of its bottom edge (stage coordinates)
@@ -19,6 +20,7 @@ var _box: VBoxContainer
 var _row: HBoxContainer
 var _placed := false
 var sticker: FaceSticker  # its face, if it has one
+var shrink := 1.0  # its size once popped (B_CAM_SCALE for one caught on the B-cam)
 
 
 ## face: its face (set up, not yet in the tree), or null; face_first: on the left of the words.
@@ -63,6 +65,17 @@ func setup(words: Dictionary, icon: String, colour: Color, face: FaceSticker = n
 	_place()
 
 
+## Caught on the B-cam (the camera on someone else): a small "B-CAM" tag over the words, and the
+## whole caption smaller (call after setup).
+func mark_b_cam() -> void:
+	shrink = B_CAM_SCALE
+	var tag := _label("B-CAM", 18, Ktv.MUTED, 5)
+	tag.name = "BCam"
+	_box.add_child(tag)
+	_box.move_child(tag, 0)
+	_place()
+
+
 ## Centred over the spot, kept on the stage (sizes are only known once it's laid out).
 func _place() -> void:
 	size = _row.get_combined_minimum_size()
@@ -82,9 +95,9 @@ func pop(hold_seconds: float) -> void:
 	modulate.a = 0.0
 	var tween := create_tween()
 	tween.tween_property(self, "modulate:a", 1.0, 0.08 * time_scale)
-	tween.parallel().tween_property(self, "scale", Vector2.ONE, 0.32 * time_scale).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(self, "scale", Vector2(1.04, 1.04), 0.5 * time_scale).set_trans(Tween.TRANS_SINE)  # a little throb
-	tween.tween_property(self, "scale", Vector2.ONE, 0.5 * time_scale).set_trans(Tween.TRANS_SINE)
+	tween.parallel().tween_property(self, "scale", Vector2.ONE * shrink, 0.32 * time_scale).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "scale", Vector2(1.04, 1.04) * shrink, 0.5 * time_scale).set_trans(Tween.TRANS_SINE)  # a little throb
+	tween.tween_property(self, "scale", Vector2.ONE * shrink, 0.5 * time_scale).set_trans(Tween.TRANS_SINE)
 	tween.tween_interval(maxf(0.0, hold_seconds - 1.3) * time_scale)
 	tween.tween_property(self, "modulate:a", 0.0, 0.4 * time_scale)
 	tween.tween_callback(queue_free)

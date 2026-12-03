@@ -21,6 +21,8 @@ const GIVE_UP_AT := 27 * 60  # and not after closing
 const CAMERA_EVERY := 40.0  # game minutes between thoughts about the camera
 const CAMERA_CHANCE := 0.6  # ... that it does something (follows someone, or stops)
 const STOP_CHANCE := 0.3  # ... that it's to stop, if it's following someone
+const REQUEST_CHANCE := 0.6  # a camera move to follow someone: the viewers' request, if one's up...
+const LEAD_CHANCE := 0.4  # ... or else one of the desk's leads (rules/leads.gd), if there are any
 const PIN_CHANCE := 0.05  # each line said: kept for the episode
 const MOST_PINS := 5  # (a fourth drops the oldest: a couple of those happen too)
 const SPIN_CHANCE := 0.6  # an edit offered: a spin picked (otherwise the AI's goes out)
@@ -67,6 +69,7 @@ var dice := RandomNumberGenerator.new()
 var schedule: Array = []  # tonight's cards and when to play them: [{"card", "at"}], soonest first
 var music_dice := RandomNumberGenerator.new()  # the BGM picks' own (so they never shift the cards' or the camera's)
 var music_next := float(FIRST_CARD)  # game minutes: when it next thinks about the BGM
+var lead_dice := RandomNumberGenerator.new()  # the leads' own (so following one never shifts the camera's other rolls)
 var sfx_dice := RandomNumberGenerator.new()  # the soundboard's own (so it never shifts the cards', the camera's or the BGM's)
 var setup_dice := RandomNumberGenerator.new()  # the production meeting's own (so its picks never shift the night's)
 var teaser_dice := RandomNumberGenerator.new()  # the next-episode teaser's own (so its flips never shift the night's)
@@ -75,7 +78,7 @@ var sfx_next := float(FIRST_CARD)  # game minutes: when it next thinks about the
 var camera_next := 0.0  # game minutes: when it next thinks about the camera
 ## What it's done tonight, for the stats: how many cards played, camera moves, pins, spins
 ## picked, and whether it stepped in (and how) the next day.
-var counts := {"cards": 0, "camera": 0, "pins": 0, "spins": 0, "music": 0, "sfx": 0, "stepped_in": "", "cut": {}}
+var counts := {"cards": 0, "camera": 0, "pins": 0, "spins": 0, "music": 0, "sfx": 0, "leads": 0, "stepped_in": "", "cut": {}}
 
 
 ## seed_text: the bar and night ("bar-1 night 3"), for its own dice.
@@ -83,6 +86,7 @@ func _init(seed_text: String = "") -> void:
 	dice.seed = hash("autopilot " + seed_text)
 	music_dice.seed = hash("autopilot music " + seed_text)
 	sfx_dice.seed = hash("autopilot sfx " + seed_text)
+	lead_dice.seed = hash("autopilot leads " + seed_text)
 	setup_dice.seed = hash("autopilot setup " + seed_text)
 	teaser_dice.seed = hash("autopilot teaser " + seed_text)
 	booking_dice.seed = hash("autopilot booking " + seed_text)
@@ -168,6 +172,18 @@ func camera_due(minutes: float, people: int, following: bool) -> Dictionary:
 		return {}
 	counts["camera"] = int(counts["camera"]) + 1
 	return {"do": "follow", "who": dice.randi_range(0, people - 1)}
+
+
+## A camera move to follow someone: the viewers' request (-1), one of the desk's leads (its
+## number), or anyone (-2, camera_due's pick). leads: how many; request_up: whether one is.
+func lead_pick(leads: int, request_up: bool) -> int:
+	if request_up and lead_dice.randf() < REQUEST_CHANCE:
+		counts["leads"] = int(counts.get("leads", 0)) + 1
+		return -1
+	if leads > 0 and lead_dice.randf() < LEAD_CHANCE:
+		counts["leads"] = int(counts.get("leads", 0)) + 1
+		return lead_dice.randi_range(0, leads - 1)
+	return -2
 
 
 ## Now and then (every MUSIC_EVERY game minutes, at MUSIC_CHANCE): a tune to put under what's

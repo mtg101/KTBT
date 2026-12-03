@@ -1,0 +1,159 @@
+extends RefCounted
+## Leads: things worth watching tonight, on the PD's desk, from what the game already knows
+## (last episode's cliffhanger due, a card of the PD's playing out, a pair hitting it off, a
+## regular's thread), as hints for the camera and the cards; never goals. And the viewers'
+## requests: the live chat (on the phone stream) or the comments and board (higher up) asking
+## for something now and then ("show the cat!!"), a lead in the viewers' words, in the game's own
+## words (no AI); one followed (the camera, or a card, on them soon after) gets the viewers'
+## cheer in the 3am comments. The tent's scene gathers the facts, shows them and follows them.
+## (Part of the game's rules: pure functions and the tables they use, with any dice rolls
+## passed in, so they can be tested on their own. See ARCHITECTURE.md.)
+
+const Names = preload("res://scripts/rules/names.gd")
+const Text = preload("res://scripts/rules/text.gd")
+const Viewers = preload("res://scripts/rules/viewers.gd")
+
+const MOST := 3  # leads on the desk at once (a viewer request among them)
+const EVERY := 15.0  # game minutes between looks for leads
+const WORDS_MOST := 34  # a lead's words, cut short: one line on the desk
+const THREAD_MOST := 40  # a thread's words in a lead's hover
+
+## Each kind of lead: its tag on the desk, the tag's colour, and what it is (on the LEADS hover).
+## Their order is the desk's: the cliffhanger first.
+const KINDS := {
+	"cliffhanger": {"tag": "CLIFFHANGER", "colour": "ffd27f"},
+	"card": {"tag": "CARD", "colour": "e8833a"},
+	"pair": {"tag": "PAIR", "colour": "ff7eb6"},
+	"thread": {"tag": "THREAD", "colour": "7ee8c8"},
+}
+const MEANS := "Leads: things worth watching tonight, from what's going on at the counter (and what the viewers are asking for). Hints, never goals: follow one with the camera (click it), or don't."
+
+## The viewers' requests: the first not before this long after opening, then about one an hour;
+## followed within FOLLOW_MINUTES (the camera on them, or a card played on them), or let go.
+const REQUEST_FIRST := 45.0
+const REQUEST_EVERY := 60.0
+const REQUEST_SPREAD := 15.0  # (each a little earlier or later, so they don't come on the hour)
+const FOLLOW_MINUTES := 20.0
+
+## A request's words, by what it's about ({who}, {other}, {owner}, {cat}: given names). Korean
+## only from Viewers.KOREAN (each explained on hover).
+const ASKS := {
+	"cat": ["show the cat!!", "where's {cat}?? i need the cat", "more {cat} pls ㅋㅋㅋ"],
+	"owner": ["more of {owner} pls", "camera on {owner}!! the real star"],
+	"pair": ["{who} and {other}!! show them", "are {who} and {other} a thing?? camera pls"],
+	"thread": ["ask {who} how it went!!", "{who} said something last time... ask!!"],
+	"cliffhanger": ["{who}!!! last time's cliffhanger", "is it happening?? watch {who}"],
+	"food": ["what's {who} eating, it looks so good", "show {who}'s food pls 대박"],
+	"card": ["what's going on with {who}?? 헐", "{who}!! show us"],
+}
+## The 3am cheer from whoever asked, when it was followed.
+const CHEERS := ["they actually listened ㅋㅋㅋ", "the pd read my comment!! thank you", "asked for {who}, got {who}. best pd ever"]
+
+
+## Tonight's leads, at most MOST, one a person, in KINDS' order. facts:
+## "cliffhanger": {"kind", "who" (names), "teaser"} if last episode's is still to be answered ({}
+## if not); "cards": [{"who", "card" (its title)}] (a card playing out for someone);
+## "pairs": [{"a", "b", "why"}] (two at the counter hitting it off); "threads": [{"who", "text"}]
+## (a regular's thread, to ask about); "here": who's here (names). Each lead: {"kind", "who"
+## (whom a click follows: a name, "cat", or "" for nobody), "words", "why"}.
+static func gather(facts: Dictionary, most: int = MOST) -> Array:
+	var found: Array = []
+	var here: Array = facts.get("here", [])
+	var cliff: Dictionary = facts.get("cliffhanger", {})
+	if not cliff.is_empty():
+		var who: Array = cliff.get("who", []).filter(func(p): return here.has(str(p)))
+		var teaser := str(cliff.get("teaser", ""))
+		var why := "Last episode's cliffhanger%s: tonight can answer it." % ((": «%s»" % teaser) if teaser != "" else "")
+		if not who.is_empty():
+			var named := " & ".join(PackedStringArray(who.map(func(p): return Names.given_name(str(p)))))
+			found.append({"kind": "cliffhanger", "who": str(who[0]), "words": "%s: last time's cliffhanger" % named, "why": why})
+		elif str(cliff.get("kind", "")).begins_with("cat_"):
+			found.append({"kind": "cliffhanger", "who": "cat", "words": "the cat: last time's cliffhanger", "why": why})
+	for card in facts.get("cards", []):
+		found.append({"kind": "card", "who": str(card["who"]), "words": "%s: %s" % [Names.given_name(str(card["who"])), str(card["card"]).to_lower()],
+			"why": "Your card (%s) is playing out for %s: their next lines take it up." % [str(card["card"]), Names.given_name(str(card["who"]))]})
+	for pair in facts.get("pairs", []):
+		found.append({"kind": "pair", "who": str(pair["a"]), "other": str(pair["b"]),
+			"words": "%s & %s hitting it off" % [Names.given_name(str(pair["a"])), Names.given_name(str(pair["b"]))], "why": str(pair.get("why", ""))})
+	for thread in facts.get("threads", []):
+		found.append({"kind": "thread", "who": str(thread["who"]), "words": "%s: last time's news" % Names.given_name(str(thread["who"])),
+			"why": "Last time %s mentioned %s: the owner may ask how it went." % [Names.given_name(str(thread["who"])), Text.shorten(str(thread["text"]), THREAD_MOST)]})
+	var leads: Array = []
+	var seen := {}
+	for lead in found:
+		if leads.size() >= most:
+			break
+		if seen.has(lead["who"]) or (lead.has("other") and seen.has(lead["other"])):
+			continue
+		seen[lead["who"]] = true
+		if lead.has("other"):
+			seen[lead["other"]] = true
+		lead["words"] = Text.shorten(str(lead["words"]), WORDS_MOST)
+		leads.append(lead)
+	return leads
+
+
+## When the first request comes (game minutes): opening, plus REQUEST_FIRST, a little either way.
+static func first_request(open: float, dice: RandomNumberGenerator) -> float:
+	return open + REQUEST_FIRST + dice.randf_range(-REQUEST_SPREAD, REQUEST_SPREAD)
+
+
+## When the next comes after one at "at".
+static func next_request(at: float, dice: RandomNumberGenerator) -> float:
+	return at + REQUEST_EVERY + dice.randf_range(-REQUEST_SPREAD, REQUEST_SPREAD)
+
+
+## A viewer's request now, or {} if there's nothing to ask for. leads: tonight's (gather's);
+## extra: "cat" (its name, "" if none), "owner" (their name), "eating" (names with a dish in
+## front of them); rung: the show's (where they ask: Viewers.place_of); at: the clock.
+## {"viewer", "about", "who" (whom following it means: a name, "cat" or "owner"), "text", "place",
+## "hangul", "english" (where they're asking), "at"}.
+static func request(leads: Array, extra: Dictionary, rung: String, at: float, dice: RandomNumberGenerator) -> Dictionary:
+	var options: Array = []
+	for lead in leads:
+		if str(lead["who"]) != "" and str(lead["who"]) != "cat":
+			options.append({"about": str(lead["kind"]), "who": str(lead["who"]), "other": str(lead.get("other", ""))})
+	if str(extra.get("cat", "")) != "":
+		options.append({"about": "cat", "who": "cat"})
+	if str(extra.get("owner", "")) != "":
+		options.append({"about": "owner", "who": "owner"})
+	for eating in extra.get("eating", []):
+		options.append({"about": "food", "who": str(eating)})
+	if options.is_empty():
+		return {}
+	var picked: Dictionary = options[dice.randi() % options.size()]
+	var words: Array = ASKS[picked["about"]]
+	var text := str(words[dice.randi() % words.size()])
+	text = text.replace("{who}", Names.given_name(str(picked["who"]))).replace("{other}", Names.given_name(str(picked.get("other", "")))) \
+		.replace("{owner}", Names.given_name(str(extra.get("owner", "")))).replace("{cat}", str(extra.get("cat", "the cat")))
+	var place := Viewers.place_of(rung)
+	return {"viewer": str(Viewers.HANDLES[dice.randi() % Viewers.HANDLES.size()]), "about": str(picked["about"]), "who": str(picked["who"]),
+		"text": text, "place": str(place["place"]), "hangul": str(place["hangul"]), "english": str(place["english"]), "at": at}
+
+
+## Whether a request's been followed: the camera on whom it's about (camera_on: a name, "cat",
+## "owner" or ""), or a card played on them (carded: names), in time.
+static func followed(asked: Dictionary, camera_on: String, carded: Array, now: float) -> bool:
+	if asked.is_empty() or now - float(asked["at"]) > FOLLOW_MINUTES:
+		return false
+	var who := str(asked["who"])
+	return camera_on == who or carded.has(who)
+
+
+## Whether it's had its time (FOLLOW_MINUTES) without being followed: let go.
+static func lapsed(asked: Dictionary, now: float) -> bool:
+	return not asked.is_empty() and now - float(asked["at"]) > FOLLOW_MINUTES
+
+
+## The 3am cheer from the viewer who asked (a comment for Viewers.pick's board).
+static func cheer(asked: Dictionary, dice: RandomNumberGenerator) -> String:
+	var who := str(asked.get("who", ""))
+	var named := "the cat" if who == "cat" else ("the owner" if who == "owner" else Names.given_name(who))
+	return str(CHEERS[dice.randi() % CHEERS.size()]).replace("{who}", named)
+
+
+## A lead (or a request) for the notes: "pair: Ji-ho & Min-su hitting it off (Kim Ji-ho)".
+static func log_text(lead: Dictionary) -> String:
+	if lead.has("viewer"):
+		return "%s in the %s: «%s» (%s)" % [lead["viewer"], lead["english"], lead["text"], lead["who"]]
+	return "%s: %s (%s)" % [lead["kind"], lead["words"], lead["who"]]

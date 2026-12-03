@@ -97,6 +97,20 @@ func test_a_caption_with_faces_has_them_slapped_on_and_a_zoom_clears_the_talk() 
 	assert_dict(captions.night.stats.stings).is_equal({"beside": 1, "zoom": 1, "mood": 1, "stood_in": 1})
 
 
+func test_a_moment_caught_on_the_b_cam_is_smaller_tagged_and_faceless() -> void:
+	var captions := _captions()
+	var window: Control = auto_free(Control.new())
+	add_child(window)
+	captions.zoom_layer = window
+	captions.pop({"hangul": "충격!", "english": "SHE QUIT?!"}, "😱", "ff4f6d", "dun", false, null, Vector2(-1, -1), 3.6, [_face("Kim Ji-ho", "mood")], true, "", true)
+	assert_object(captions.shown_zoom).is_null()  # (never the zoom...)
+	assert_object(captions.shown.sticker).is_null()  # (...or a face)
+	assert_float(captions.shown.shrink).is_equal(Caption.B_CAM_SCALE)
+	assert_object(captions.shown.find_child("BCam", true, false)).is_not_null()
+	assert_str(str(_lines[-1])).contains("B-CAM")
+	assert_dict(captions.night.stats.stings).is_empty()
+
+
 func test_the_end_card_is_a_zoom_with_its_title() -> void:
 	var captions := _captions()
 	var window: Control = auto_free(Control.new())

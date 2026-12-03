@@ -62,7 +62,8 @@ const HAPPENED := {"ratings": "tonight's episode got {figure} ({band})",
 	"new_regular": "{who} is becoming a regular: the owner knew them, and their order",
 	"card": "something out of a drama happened to {who} at the counter",
 	"owner": "{owner}, the owner, running the tent and looking after everyone",
-	"clip": "the channel put out a clip of {who}'s line from tonight, and it's the most watched"}
+	"clip": "the channel put out a clip of {who}'s line from tonight, and it's the most watched",
+	"request": "this viewer asked the show, during the night, to follow {who}, and it did"}
 
 ## The game's own words, by what they're about (the figure's by its band, a moment's by its
 ## mood). {figure}: the night's, as the rung shows it; {cheer}: the rung's.
@@ -139,8 +140,10 @@ static func how_many(score: float) -> int:
 
 ## Tonight's comments: {"rung", "place", "crowd" (the count at the top), "figure", "comments":
 ## [{"viewer", "about", "who", "mood", "dish", "said", "likes", "text", "by"}]}. info: "rung",
-## "score", "record" (a new best), "owner", "cat", "taken_cards" (the PD's cards taken up). The
-## figure's always first, then the most worth commenting on, one each; the likes fade down the list.
+## "score", "record" (a new best), "owner", "cat", "taken_cards" (the PD's cards taken up),
+## "request" (a viewer's request the PD followed tonight: {"viewer", "who", "cheer"}, or {}). The
+## figure's always first, then the request's cheer from whoever asked, then the most worth
+## commenting on, one each; the likes fade down the list.
 static func pick(events: Array, info: Dictionary, dice: RandomNumberGenerator) -> Dictionary:
 	var rung := str(Ladder.rung(str(info.get("rung", Ladder.FIRST)))["id"])
 	var score := float(info.get("score", 0.0))
@@ -181,18 +184,25 @@ static func pick(events: Array, info: Dictionary, dice: RandomNumberGenerator) -
 			break
 		if not picked.any(func(p): return p["about"] == candidate["about"]):
 			picked.append(candidate)
+	var asked: Dictionary = info.get("request", {})
+	if not asked.is_empty() and HANDLES.has(str(asked.get("viewer", ""))):
+		var named := str(asked.get("who", ""))
+		picked.insert(1, {"about": "request", "who": "the cat" if named == "cat" else ("the owner" if named == "owner" else Names.given_name(named)),
+			"viewer": str(asked["viewer"]), "cheer": str(asked.get("cheer", ""))})
 	var data := place_of(rung)
 	var crowd := audience(score, rung)
 	var words := words_info(info)
 	var handles: Array = HANDLES.duplicate()
+	for candidate in picked:
+		handles.erase(str(candidate.get("viewer", "")))  # (whoever asked is themselves)
 	var comments: Array = []
 	for k in picked.size():
 		var candidate: Dictionary = picked[k]
-		var comment := {"viewer": str(handles.pop_at(dice.randi() % handles.size())), "about": str(candidate["about"]),
+		var comment := {"viewer": str(candidate["viewer"]) if candidate.has("viewer") else str(handles.pop_at(dice.randi() % handles.size())), "about": str(candidate["about"]),
 			"who": str(candidate.get("who", "")), "mood": str(candidate.get("mood", "")), "dish": str(candidate.get("dish", "")),
 			"said": str(candidate.get("said", "")), "by": "game",
 			"likes": maxi(int(roundf(crowd * float(data["per_like"]) * pow(LIKES_FADE, k) * (0.8 + 0.4 * dice.randf()))), 0)}
-		comment["text"] = stitched_words(comment, words, dice)
+		comment["text"] = str(candidate["cheer"]) if str(candidate.get("cheer", "")) != "" else stitched_words(comment, words, dice)
 		comments.append(comment)
 	return {"rung": rung, "place": str(data["place"]), "crowd": crowd_text(score, rung), "figure": figure(score, rung), "comments": comments}
 

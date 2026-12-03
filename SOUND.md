@@ -153,6 +153,7 @@ What each event in `bar/night_events.gd` sounds like in the tent itself (any cap
 | `table_game_offered` | 🔇 | — |
 | `cliffhanger_answered` | 🔇 | — |
 | `guest_revealed` | 🔇 (its caption's fanfare) | — |
+| `request_followed` | 🔇 (the minute line's bump chime) | maybe a little chat ping, the live chat cheering |
 | `bill_fight` | 🔇 | — |
 | `menu_changed` | 🔇 | chalk on the board (2) |
 | `saved_for_them` | 🔇 | a ladle in the pot (2) |

@@ -20,6 +20,7 @@ const Night = preload("res://scripts/bar/night.gd")
 const PdCamera = preload("res://scripts/bar/camera.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
+const Leads = preload("res://scripts/rules/leads.gd")
 const HoverButton = preload("res://scripts/ui/hover_button.gd")
 const HoverCard = preload("res://scripts/ui/hover_card.gd")
 
@@ -28,10 +29,13 @@ const KIND_COLOURS := {"event": Ktv.MINT, "write": Ktv.PINK, "sponsor": Ktv.YELL
 const KIND_STRIPES := {"event": "mint", "write": "pink", "sponsor": "yellow"}  # (... and their hover cards', HoverCard.STRIPES)
 const CARD_COLUMNS := 3  # the cards, three to a row
 const STRIP_HEIGHT := 26.0  # the status strip: one line
+const LEADS_HEIGHT := 20.0  # the leads under it: one smaller line (the worst-case desk has a few pixels to spare)
 const MAX_PINS := 3  # lines kept for the episode a night ("Previously on…" is three things): a fourth drops the oldest
 const PIN_MOST := 30  # (a pinned line on the desk, cut short: one line, so the desk doesn't jump as pins come and go)
 const CAMERA_MOST := 34  # (who the camera's on, cut short: one line)
 const RECUT_MOST := 40  # (the recut link, cut short: one line)
+const REQUEST_MOST := 36  # (a viewer's request, cut short: one line with the leads)
+const LIVE_RED := Color("e0413a")  # a request from the phone stream's live chat (as its board at 3am: ui/viewer_comments.gd)
 const STAY_LEFT := 20.0  # game minutes someone needs left for a card picked for them (a pair: both)
 const NEW_MINUTES := 30.0  # a card dealt later says "new" on the desk for this long (game minutes)
 ## What a PD is, on the desk's title's hover.
@@ -64,6 +68,8 @@ var writing_card := ""  # the write-in card being typed ("": none)
 var edit := {}  # the edit up on the desk: {"spins", "reply", "lines", "names", "roll"} ({}: none)
 var recut := ""  # "Step in: re-cut episode 28": while the PD still can (early in the night), a link on the desk
 var pins: Array = []  # lines the PD's kept for the episode, oldest first: {"id", "speaker", "text", "at"}
+var leads: Array = []  # tonight's leads (rules/leads.gd: {"kind", "who", "words", "why"}), the tent's to set
+var request := {}  # a viewer's request up now (Leads.request), {} for none
 
 # What the tent tells the desk, and does for it.
 var now: Callable  # () -> what the cards need to know right now (Plants.why_not)
@@ -75,11 +81,13 @@ var owner_called: Callable  # () -> the owner as the desk names them ("Kim Soon-
 var happens: Callable  # (card, text, aimed, what): a card's played, and the tent makes it happen
 var airs: Callable  # (k, spins, reply, lines, names, roll): the edit's spin k goes out
 var link: Callable  # (meta): a link clicked on the desk (a pinned line's "pin:N": let it go)
+var follow: Callable  # (who, from_request): a lead clicked on the desk: the camera follows "who" (a name, "cat", "owner")
 
 # On screen.
 var panel: PanelContainer  # the desk itself
 var root: VBoxContainer  # everything on it, top to bottom (never scrolled: fit() says whether it fits)
 var text: RichTextLabel  # the status strip: the camera, the recut link, the cards to play
+var leads_text: RichTextLabel  # under it, the leads: a viewer's request first, then up to three things worth watching
 var card_area: MarginContainer  # the cards, with the edit and the write-in over them
 var cards: GridContainer  # tonight's cards still to play, three to a row
 var played_chip: HoverButton  # ... the played ones, folded: "✓ Played: 2"
@@ -137,6 +145,20 @@ func build(desk: PanelContainer) -> void:
 	text.add_theme_font_size_override("bold_font_size", 16)
 	text.meta_clicked.connect(_on_link)
 	root.add_child(text)
+	leads_text = RichTextLabel.new()  # the leads: one line, the same as the strip
+	leads_text.name = "PdLeads"
+	leads_text.bbcode_enabled = true
+	leads_text.fit_content = false
+	leads_text.autowrap_mode = TextServer.AUTOWRAP_OFF
+	leads_text.scroll_active = false
+	leads_text.meta_underlined = false
+	leads_text.clip_contents = true
+	leads_text.custom_minimum_size = Vector2(0, LEADS_HEIGHT)
+	leads_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	leads_text.add_theme_font_size_override("normal_font_size", 14)
+	leads_text.add_theme_font_size_override("bold_font_size", 13)
+	leads_text.meta_clicked.connect(_on_link)
+	root.add_child(leads_text)
 	card_area = MarginContainer.new()  # the cards, and the edit and the write-in over them (a MarginContainer stacks its children)
 	card_area.name = "PdCardArea"
 	card_area.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -362,9 +384,23 @@ func _pin_pressed(k: int) -> void:
 		_on_link("pin:%d" % int(pins[k]["id"]))
 
 
-## A link clicked on the desk: the tent handles it (a pinned line's: let it go).
+## A link clicked on the desk: a lead's ("lead:N") or the request's ("request"), the camera
+## follows them; any other, the tent handles (a pinned line's: let it go).
 func _on_link(meta: Variant) -> void:
-	if link.is_valid() and not crew_running:
+	if crew_running:
+		return
+	var said := str(meta)
+	if said.begins_with("lead:") or said == "request":
+		var k := int(said.trim_prefix("lead:")) if said != "request" else -1
+		var lead: Dictionary = request
+		if k >= 0:
+			lead = {}
+			if k < leads.size():
+				lead = leads[k]
+		if not lead.is_empty() and follow.is_valid():
+			follow.call(str(lead["who"]), k < 0)
+		return
+	if link.is_valid():
 		link.call(meta)
 
 
@@ -397,6 +433,8 @@ func deal(seed_text: String, tonight: Dictionary, last: Array, hours: Dictionary
 	dealt_at = {}
 	why = {}
 	ahead = {}
+	leads = []
+	request = {}
 	played = []
 	picked = {}
 	card_what = {}
@@ -610,8 +648,37 @@ func refresh() -> void:
 	t += sep + "[color=#%s][b]%s[/b][/color] [color=#%s]%d to play%s[/color]" % [Ktv.ORANGE.to_html(false),
 		Text.hint("Plant cards: play one, and see what comes of it. More are dealt as the night goes on.", "PLANTS"), muted, waiting().size(), coming]
 	text.text = Glossary.explain_hangul(t)
+	_refresh_leads()
 	_refresh_pins()
 	_refresh_cards()
+
+
+## The leads' line: "LEADS", then the viewer's request (in the stream's style: a red ● LIVE on the
+## phone, 💬 higher up), then each lead with its kind's tag; each a link (the camera follows them),
+## its hover saying why. "nothing yet" when there are none.
+func _refresh_leads() -> void:
+	if leads_text == null:
+		return
+	var muted := Ktv.MUTED.to_html(false)
+	var t := "[color=#%s][b]%s[/b][/color]  " % [Ktv.ORANGE.to_html(false), Text.hint(Leads.MEANS, "LEADS")]
+	var parts: Array = []
+	if not request.is_empty():
+		var live := str(request["place"]) == "live"
+		var tag := "● LIVE" if live else "💬"
+		var tip := "%s (%s): %s asks for this. Follow it within %d minutes (the camera, or a card on them) and the viewers cheer at 3am. Click: the camera follows them." % [
+			request["hangul"], request["english"], request["viewer"], int(Leads.FOLLOW_MINUTES)]
+		parts.append("[url=request]%s[/url]" % Text.hint(tip, "[color=#%s][b]%s[/b][/color] [color=#%s]%s:[/color] %s" % [LIVE_RED.to_html(false), tag, muted, _esc(str(request["viewer"])),
+			_esc(Text.shorten(str(request["text"]), REQUEST_MOST))]))
+	for k in leads.size():
+		var lead: Dictionary = leads[k]
+		var kind: Dictionary = Leads.KINDS.get(str(lead["kind"]), {"tag": "LEAD", "colour": muted})
+		var click := " Click: the camera follows them." if str(lead["who"]) != "" else ""
+		parts.append("[url=lead:%d]%s[/url]" % [k, Text.hint(str(lead["why"]) + click, "[color=#%s][b]%s[/b][/color] %s" % [kind["colour"], kind["tag"], _esc(str(lead["words"]))])])
+	if parts.is_empty():
+		t += "[color=#%s]nothing yet: they come as the night does[/color]" % muted
+	else:
+		t += ("  [color=#%s]·[/color]  " % muted).join(PackedStringArray(parts))
+	leads_text.text = Glossary.explain_hangul(t)
 
 
 ## The pins: "Pinned 1/3", then a row each (empty or not), the full line on its hover.

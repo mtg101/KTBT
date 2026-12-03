@@ -1,0 +1,129 @@
+extends GdUnitTestSuite
+## Tests for scripts/rules/leads.gd: the PD's leads (from last episode's cliffhanger, a card
+## playing out, a pair hitting it off, a regular's thread; one a person, three at most) and the
+## viewers' requests (when they come, what they ask in the stream's place, followed in time or let
+## go, the 3am cheer), every request's words passing the viewers' check and their Korean explained.
+
+const Leads = preload("res://scripts/rules/leads.gd")
+const Viewers = preload("res://scripts/rules/viewers.gd")
+const NightRules = preload("res://scripts/rules/night_rules.gd")
+const Glossary = preload("res://scripts/rules/glossary.gd")
+
+const OPEN := float(NightRules.OPEN_MINUTES)
+
+
+func _dice(seed_value := 7) -> RandomNumberGenerator:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_value
+	return dice
+
+
+func _facts() -> Dictionary:
+	return {"here": ["Kim Ji-ho", "Lee Min-su", "Choi Do-yun", "Han Seo-yeon"],
+		"cliffhanger": {"kind": "comes_back", "who": ["Han Seo-yeon"], "teaser": "Will Seo-yeon come back?"},
+		"cards": [{"who": "Choi Do-yun", "card": "The ex walks past"}],
+		"pairs": [{"a": "Kim Ji-ho", "b": "Lee Min-su", "why": "Ji-ho and Min-su got friendlier tonight."}],
+		"threads": [{"who": "Han Seo-yeon", "text": "a job interview on Friday"}, {"who": "Lee Min-su", "text": "moving house next week"}]}
+
+
+func test_leads_come_from_what_the_game_knows_one_a_person_three_at_most() -> void:
+	var leads := Leads.gather(_facts())
+	assert_array(leads.map(func(l): return l["kind"])).is_equal(["cliffhanger", "card", "pair"])
+	assert_str(str(leads[0]["who"])).is_equal("Han Seo-yeon")
+	assert_str(str(leads[0]["words"])).is_equal("Seo-yeon: last time's cliffhanger")
+	assert_str(str(leads[0]["why"])).contains("Will Seo-yeon come back?")
+	assert_str(str(leads[1]["words"])).is_equal("Do-yun: the ex walks past")
+	assert_str(str(leads[2]["words"])).is_equal("Ji-ho & Min-su hitting it off")
+	# Room for more: the threads, but never someone who's already got one (Seo-yeon, Min-su).
+	assert_int(Leads.gather(_facts(), 6).size()).is_equal(3)
+	var no_cliff := _facts()
+	no_cliff["cliffhanger"] = {}
+	no_cliff["pairs"] = []
+	var threads := Leads.gather(no_cliff)
+	assert_array(threads.map(func(l): return l["kind"])).is_equal(["card", "thread", "thread"])
+	assert_str(str(threads[1]["why"])).contains("a job interview on Friday")
+	# Fewer when a viewer's request is up (it takes a place).
+	assert_int(Leads.gather(_facts(), Leads.MOST - 1).size()).is_equal(2)
+	# A cliffhanger whose people aren't here is no lead; the cat's is the cat's.
+	var gone := _facts()
+	gone["here"] = ["Kim Ji-ho"]
+	assert_bool(Leads.gather(gone).any(func(l): return l["kind"] == "cliffhanger")).is_false()
+	gone["cliffhanger"] = {"kind": "cat_strikes", "who": [], "teaser": "Will the cat steal again?"}
+	assert_str(str(Leads.gather(gone)[0]["who"])).is_equal("cat")
+	assert_array(Leads.gather({})).is_empty()
+	for lead in Leads.gather(_facts(), 6):
+		assert_int(str(lead["words"]).length()).is_less_equal(Leads.WORDS_MOST)
+
+
+func test_requests_come_about_once_an_hour_from_the_leads_the_cat_the_owner_and_the_food() -> void:
+	var dice := _dice()
+	var first := Leads.first_request(OPEN, dice)
+	assert_float(first).is_between(OPEN + Leads.REQUEST_FIRST - Leads.REQUEST_SPREAD, OPEN + Leads.REQUEST_FIRST + Leads.REQUEST_SPREAD)
+	assert_float(Leads.next_request(first, dice) - first).is_between(Leads.REQUEST_EVERY - Leads.REQUEST_SPREAD, Leads.REQUEST_EVERY + Leads.REQUEST_SPREAD)
+	assert_dict(Leads.request([], {}, "phone", OPEN, dice)).is_empty()  # (nothing to ask for)
+	var leads := Leads.gather(_facts())
+	var abouts := {}
+	for seed_value in 60:
+		var asked := Leads.request(leads, {"cat": "Nabi", "owner": "Park Mi-sook", "eating": ["Kim Ji-ho"]}, "phone", OPEN + 60, _dice(seed_value))
+		abouts[asked["about"]] = true
+		assert_bool(Viewers.HANDLES.has(str(asked["viewer"]))).is_true()
+		assert_str(str(asked["place"])).is_equal("live")
+		assert_str(str(asked["hangul"])).is_equal("실시간 채팅")
+		assert_float(float(asked["at"])).is_equal(OPEN + 60)
+		assert_str(str(asked["text"])).not_contains("{")
+	assert_array(abouts.keys()).contains(["cat", "owner", "food", "pair", "card", "cliffhanger"])
+	# Higher up, the comments and the board.
+	assert_str(str(Leads.request(leads, {}, "video", OPEN, _dice())["place"])).is_equal("comments")
+	assert_str(str(Leads.request(leads, {}, "network", OPEN, _dice())["place"])).is_equal("board")
+
+
+func test_a_request_is_followed_with_the_camera_or_a_card_in_time_or_let_go() -> void:
+	var asked := {"viewer": "soju_aunty", "about": "cat", "who": "cat", "text": "show the cat!!", "english": "live chat", "at": OPEN + 60}
+	assert_bool(Leads.followed(asked, "cat", [], OPEN + 70)).is_true()
+	assert_bool(Leads.followed(asked, "Kim Ji-ho", [], OPEN + 70)).is_false()
+	assert_bool(Leads.followed(asked, "cat", [], OPEN + 60 + Leads.FOLLOW_MINUTES + 1)).is_false()  # (too late)
+	asked["who"] = "Kim Ji-ho"
+	assert_bool(Leads.followed(asked, "", ["Kim Ji-ho"], OPEN + 65)).is_true()  # (a card on them)
+	assert_bool(Leads.lapsed(asked, OPEN + 70)).is_false()
+	assert_bool(Leads.lapsed(asked, OPEN + 60 + Leads.FOLLOW_MINUTES + 1)).is_true()
+	assert_bool(Leads.lapsed({}, OPEN + 500)).is_false()
+	assert_bool(Leads.followed({}, "cat", [], OPEN)).is_false()
+	assert_str(Leads.log_text(asked)).contains("soju_aunty")
+
+
+func test_every_request_and_cheer_passes_the_viewers_check_and_explains_its_korean() -> void:
+	var known := ["Kim Ji-ho", "Lee Min-su", "Park Mi-sook", "Nabi"]
+	var facts := {"known": known, "figure": "4.2%", "served": []}
+	var named := {"{who}": "Ji-ho", "{other}": "Min-su", "{owner}": "Mi-sook", "{cat}": "Nabi"}
+	var all_words: Array = Leads.CHEERS.duplicate()
+	for about in Leads.ASKS:
+		all_words.append_array(Leads.ASKS[about])
+	for words in all_words:
+		var text := str(words)
+		for key in named:
+			text = text.replace(key, named[key])
+		var comment := {"viewer": "night_owl", "about": "request", "text": text}
+		assert_str(Viewers.check(comment, facts)).override_failure_message(text).is_empty()
+	# The cheer, from whoever asked, about whoever it was.
+	var cheer := Leads.cheer({"who": "cat"}, _dice())
+	assert_bool(Leads.CHEERS.any(func(c): return str(c).replace("{who}", "the cat") == cheer)).is_true()
+
+
+func test_the_3am_comments_have_the_cheer_from_whoever_asked() -> void:
+	var info := {"rung": "phone", "score": 5.0, "owner": "Park Mi-sook", "cat": "Nabi", "taken_cards": [],
+		"request": {"viewer": "soju_aunty", "who": "cat", "cheer": "they actually listened ㅋㅋㅋ"}}
+	var board := Viewers.pick([], info, _dice())
+	assert_str(str(board["comments"][1]["about"])).is_equal("request")
+	assert_str(str(board["comments"][1]["viewer"])).is_equal("soju_aunty")
+	assert_str(str(board["comments"][1]["text"])).is_equal("they actually listened ㅋㅋㅋ")
+	assert_int(board["comments"].filter(func(c): return c["viewer"] == "soju_aunty").size()).is_equal(1)  # (nobody else gets their handle)
+	assert_str(str(Viewers.ai_facts(board, info)["comments"][1]["happened"])).contains("follow the cat")
+	# None followed: no cheer.
+	info.erase("request")
+	assert_bool(Viewers.pick([], info, _dice())["comments"].any(func(c): return c["about"] == "request")).is_false()
+
+
+func test_the_leads_meaning_and_requests_korean_are_explained() -> void:
+	for word in ["실시간 채팅", "댓글", "시청자 게시판"]:
+		assert_str(Glossary.hangul_tip(word)).is_not_empty()
+	assert_str(Leads.MEANS).contains("never goals")

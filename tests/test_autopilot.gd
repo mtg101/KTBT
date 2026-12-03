@@ -96,3 +96,19 @@ func test_taking_over_part_way_through_a_night_plays_whats_left_from_now() -> vo
 		assert_float(float(planned["at"])).is_less(Autopilot.GIVE_UP_AT)
 	pilot.plan(["phone"], 26 * 60 + 30)  # (as late as 2:30am)
 	assert_float(float(pilot.schedule[0]["at"])).is_between(26 * 60 + 30, Autopilot.GIVE_UP_AT)
+
+
+func test_it_follows_the_viewers_request_or_a_lead_now_and_then() -> void:
+	var pilot := Autopilot.new("leads")
+	var picks := {}
+	for k in 200:
+		var pick := pilot.lead_pick(3, k % 2 == 0)
+		picks[pick] = int(picks.get(pick, 0)) + 1
+		assert_bool(pick >= -2 and pick <= 2).is_true()
+		if k % 2 == 1:
+			assert_int(pick).is_not_equal(-1)  # (no request up: never the request)
+	assert_int(int(picks.get(-1, 0))).is_greater(20)
+	assert_int(int(picks.get(-2, 0))).is_greater(20)
+	assert_int(int(picks.get(0, 0)) + int(picks.get(1, 0)) + int(picks.get(2, 0))).is_greater(20)
+	assert_int(int(pilot.counts["leads"])).is_equal(200 - int(picks.get(-2, 0)))
+	assert_int(Autopilot.new("none").lead_pick(0, false)).is_equal(-2)

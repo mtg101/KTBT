@@ -6,10 +6,9 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Finishing the basic PD controls
 
-The PD's two screens came first (Stage 1), then more of the show's setup (Stage 2), then the pins and the edit paying off on the night (Stage 3), then the next-episode teaser (Stage 4), then booking a guest (Stage 5), all done 2 Dec (DEVLOG), as most of the rest goes on them; then the choices that make the PD matter on the night; the biggest last. One stage per chat; each adds what the autopilot PD needs to use it in a batch (`bar/autopilot.gd`), so a batch can try it.
+The PD's two screens came first (Stage 1), then more of the show's setup (Stage 2), then the pins and the edit paying off on the night (Stage 3), then the next-episode teaser (Stage 4), then booking a guest (Stage 5), then the camera deciding what airs, leads and viewer requests (Stage 6), all done 2 Dec (DEVLOG). One stage per chat; each adds what the autopilot PD needs to use it in a batch (`bar/autopilot.gd`), so a batch can try it.
 
-- **Stage 6: the camera deciding what airs, and leads.** A big moment the camera's on gets the full caption, TV box and bump; off camera it still happens, "caught on the B-cam", a little smaller (doing nothing stays fine). Leads on the desk: things worth watching, from what the game already knows (a card in play, a regular's thread, a pair hitting it off, last night's cliffhanger due), as hints for the camera and the cards. **Viewer requests:** the live chat (on the phone stream) or the comments and board (higher up) ask for things during the night ("show the cat!!", "ask her about the ring"), as leads to follow or ignore, never goals; one followed gets the viewers' cheer in the 3am comments. Last: the biggest, and may want splitting (the camera; leads; viewer requests).
-- **Then:** an autoplay batch to check them all, and the parked stages 4-8 (Future ideas) looked at again, Stage 6's ratings especially.
+- **Then:** an autoplay batch to check them all
 
 
 
@@ -69,6 +68,11 @@ How we work on KTBT. From 2 Dec the user's trying Claude Code for everything (be
 
 ### Richer play
 
+- **write-in card more obvious:**
+  - yes they are colour coded, but write-in require an extra step
+  - maybe just [...] text added?
+- **review what's LLM generated and what's not:**
+  - eg for now the viewer requests are written by the game, but having them LLM too would be better
 - **crew are running it:**
   - hover: would be good in the new top-bar hover card style
   - quit in crew mode just quits: need a confirmation to stop accidentally quitting a long running test

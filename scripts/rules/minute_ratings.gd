@@ -16,9 +16,10 @@ const NightRules = preload("res://scripts/rules/night_rules.gd")
 
 ## How big a bump each kind of thing that airs gives (in the score's points), before the camera.
 const BUMPS := {"moment": 1.0, "card": 0.8, "cat_stole": 0.7, "first_snow": 1.0, "full_house": 0.5, "table_game": 0.5,
-	"cheered_on": 0.6, "cliffhanger": 1.0, "cameo": 1.0, "new_regular": 0.5, "pin": 0.6, "pin_small": 0.2}  # (a line the PD pinned: rules/pin_cut.gd)
+	"cheered_on": 0.6, "cliffhanger": 1.0, "cameo": 1.0, "new_regular": 0.5, "pin": 0.6, "pin_small": 0.2, "request": 0.4}  # (a line the PD pinned: rules/pin_cut.gd; a viewer's request followed: rules/leads.gd)
 const MOMENT_PER_SIZE := 0.2  # a big moment's bump grows with its size (3 is ordinary: 4 is 1.2, 5 is 1.4)
 const ON_CAMERA := 1.3  # the camera on whoever it's about: a bigger bump
+const B_CAM := 0.8  # the camera on someone else: caught on the B-cam, a smaller bump (on nobody, the wide shot: as it is)
 const HALF_LIFE := 6.0  # game minutes for a bump to fade to half
 const FADED := 0.02  # a bump under this much is gone
 const PEAK_SHARE := 0.5  # the peak minute's bump, as a part of the 3am score...
@@ -28,14 +29,17 @@ const VIEWS_WORD := "분당 조회수"  # off it
 
 
 ## A bump: kind (BUMPS), at (the clock), words (what it was: "Ji-hoon's big moment"), whether
-## the camera was on whoever it's about, and for a moment its size.
-static func bump(kind: String, at: float, words: String, on_camera: bool = false, size: int = 0) -> Dictionary:
+## the camera was on whoever it's about, for a moment its size, and whether it was caught on the
+## B-cam (the camera on someone else).
+static func bump(kind: String, at: float, words: String, on_camera: bool = false, size: int = 0, b_cam: bool = false) -> Dictionary:
 	var height := float(BUMPS.get(kind, 0.0))
 	if kind == "moment" and size > 3:
 		height += MOMENT_PER_SIZE * (size - 3)
 	if on_camera:
 		height *= ON_CAMERA
-	return {"kind": kind, "at": at, "words": words, "camera": on_camera, "height": snappedf(height, 0.01)}
+	elif b_cam:
+		height *= B_CAM
+	return {"kind": kind, "at": at, "words": words, "camera": on_camera, "b_cam": b_cam and not on_camera, "height": snappedf(height, 0.01)}
 
 
 ## What's left of a bump at this time (0 before it, and once it's faded).
@@ -130,7 +134,7 @@ static func word(rung: String) -> String:
 
 ## A bump, for the log: "bump +1.3 Ji-hoon's big moment (on camera) at 11:42pm, the line at 6.1".
 static func log_text(one: Dictionary, now: float) -> String:
-	return "bump +%.2f %s%s at %s, the line at %.2f" % [float(one["height"]), one["words"], " (on camera)" if bool(one["camera"]) else "",
+	return "bump +%.2f %s%s at %s, the line at %.2f" % [float(one["height"]), one["words"], " (on camera)" if bool(one["camera"]) else (" (on the B-cam)" if bool(one.get("b_cam", false)) else ""),
 		NightRules.clock_text(int(one["at"])), now]
 
 

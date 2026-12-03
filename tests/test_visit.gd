@@ -27,6 +27,7 @@ const AiSettings = preload("res://scripts/ai/ai_settings.gd")
 const CannedAi = preload("res://scripts/ai/canned_ai.gd")
 const BarLook = preload("res://scripts/rules/bar_look.gd")
 const Captions = preload("res://scripts/rules/captions.gd")
+const Leads = preload("res://scripts/rules/leads.gd")
 const PeopleArt = preload("res://scripts/ui/people_art.gd")
 const CatRules = preload("res://scripts/rules/cat_rules.gd")
 const Looks = preload("res://scripts/rules/looks.gd")
@@ -595,7 +596,7 @@ func test_the_panels_under_the_tent() -> void:
 	assert_float(desk.position.x + desk.size.x).is_less_equal(Visit.SCREEN.x)
 	assert_float(float(strip.get_content_width())).override_failure_message("the strip's too long for one line: %s" % strip.get_parsed_text()).is_less_equal(strip.size.x)
 	assert_float(float(scene._stats.desk.get("needs", 0.0))).is_greater(0.0)  # (noted, and in the stats)
-	assert_str(scene._stats.desk_text()).contains("Desk: fits")
+	assert_str(scene._stats.desk_text()).override_failure_message(scene._stats.desk_text() + " " + str(scene._stats.desk)).contains("Desk: fits")
 	scene._pd.air_edit(0)
 	scene._pd.close_writing()
 	Hooks.write_ins_offline = false
@@ -2742,6 +2743,85 @@ func test_big_moments_and_captions_have_their_faces_slapped_on() -> void:
 	assert_int(int(scene._stats.stings.get("zoom", 0))).is_equal(1)
 	assert_int(int(scene._stats.stings.get("beside", 0))).is_greater_equal(2)  # (and any routine caption about someone, as the night goes on)
 	assert_str(scene._stats.panel_text(0, 0)).contains("Faces on captions: beside")
+
+
+func test_the_camera_decides_how_a_big_moment_airs() -> void:
+	Hooks.caption_pacing = false
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	Hooks.stay_minutes_override = 600
+	_crowd(scene, 2)
+	assert_bool(await _wait_until(func(): return scene._guests.size() == 2)).is_true()
+	var one = scene._guests[0]
+	var other = scene._guests[1]
+	var who := str(one.customer["name"])
+	var owner_name := str(Game.bar["owner"]["name"])
+	var lines := [{"speaker": who, "text": "I quit my job today."}, {"speaker": owner_name, "text": "You did what?"}]
+	# The wide shot (the camera on nobody): in full, as ever.
+	assert_str(scene._shot_of(who)).is_equal("wide")
+	# The camera on someone else: caught on the B-cam, smaller, no face, a smaller bump.
+	scene._camera_on(other)
+	assert_str(scene._shot_of(who)).is_equal("b_cam")
+	scene._air_moment(0, [{"mood": "shock", "caption": "THEY QUIT?!"}], {"who": who, "topic": "", "size": 3}, lines, [who, owner_name], 0.0)
+	assert_str(str(scene._events.of_kind("big_moment")[-1]["shot"])).is_equal("b_cam")
+	assert_object(scene._captions_part.shown_zoom).is_null()
+	assert_object(scene._captions_part.shown.sticker).is_null()
+	assert_object(scene._captions_part.shown.find_child("BCam", true, false)).is_not_null()
+	assert_bool(bool(scene._minutes.bumps[-1]["b_cam"])).is_true()
+	assert_str(_transcript(runner)).contains("Caught on the B-cam")
+	# The camera on them: the full caption, their face, the bigger bump.
+	scene._camera_on(one)
+	assert_str(scene._shot_of(who)).is_equal("camera")
+	scene._air_moment(0, [{"mood": "sad", "caption": "OH NO"}], {"who": who, "topic": "", "size": 3}, lines, [who, owner_name], 0.0)
+	assert_str(str(scene._events.of_kind("big_moment")[-1]["shot"])).is_equal("camera")
+	assert_object(scene._captions_part.shown.sticker).is_not_null()
+	assert_bool(bool(scene._minutes.bumps[-1]["camera"])).is_true()
+	assert_dict(scene._stats.moment_shots).is_equal({"b_cam": 1, "camera": 1})
+	assert_str(scene._stats.panel_text(0, 0)).contains("on the B-cam 1")
+
+
+func test_leads_and_a_viewers_request_on_the_desk_and_following_them() -> void:
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	Hooks.stay_minutes_override = 600
+	_crowd(scene, 2)
+	assert_bool(await _wait_until(func(): return scene._guests.size() == 2)).is_true()
+	var one = scene._guests[0]
+	var who := str(one.customer["name"])
+	# A card played on them: a lead, on the desk, its hover saying why.
+	scene._request_next = 99999.0
+	scene._event("plant_played", {"card": "rain", "name": who})
+	scene._leads_next = 0.0
+	scene._lead_tick()
+	var lead: Dictionary = scene._leads.filter(func(l): return l["kind"] == "card")[0]
+	assert_str(str(lead["who"])).is_equal(who)
+	var shown: String = scene._pd.leads_text.get_parsed_text()
+	assert_str(shown).starts_with("LEADS")
+	assert_str(shown).contains(Names.given_name(who))
+	assert_int(int(scene._stats.leads.get("card", 0))).is_equal(1)
+	# Clicked: the camera follows them.
+	scene._pd._on_link("lead:%d" % scene._leads.find(lead))
+	assert_bool(scene._camera.is_on(one)).is_true()
+	# A viewer asks for them: on the desk; following it is the viewers' cheer (and a bump).
+	scene._camera_off("pd")
+	scene._request = {"viewer": "soju_aunty", "about": "food", "who": who, "text": "show their food pls", "place": "live", "hangul": "실시간 채팅",
+		"english": "live chat", "at": scene._clock}
+	scene._show_leads()
+	assert_str(scene._pd.leads_text.get_parsed_text()).contains("soju_aunty")
+	scene._pd._on_link("request")
+	assert_bool(scene._camera.is_on(one)).is_true()
+	assert_int(scene._events.of_kind("request_followed").size()).is_equal(1)
+	assert_dict(scene._request).is_empty()
+	assert_int(scene._requests_followed.size()).is_equal(1)
+	assert_int(int(scene._stats.requests.get("followed", 0))).is_equal(1)
+	assert_bool(scene._minutes.bumps.any(func(b): return b["kind"] == "request")).is_true()
+	assert_str(scene._stats.panel_text(0, 0)).contains("followed 1")
+	# One not followed in time is let go.
+	scene._request = {"viewer": "night_owl", "about": "cat", "who": "cat", "text": "show the cat!!", "place": "live", "hangul": "실시간 채팅",
+		"english": "live chat", "at": scene._clock - Leads.FOLLOW_MINUTES - 1}
+	scene._lead_tick()
+	assert_dict(scene._request).is_empty()
+	assert_int(int(scene._stats.requests.get("let_go", 0))).is_equal(1)
 
 
 func test_a_reaction_check_waits_for_the_owner_instead_of_being_lost() -> void:

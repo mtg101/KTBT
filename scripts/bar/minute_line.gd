@@ -16,12 +16,12 @@ var close := float(NightRules.CLOSE_MINUTES)  # ...to closing
 
 ## Something aired: its bump (MinuteRatings.bump's), unless it's one that only counts once
 ## (key) and has. Returns the bump, or {} if it didn't.
-func add(kind: String, at: float, words: String, on_camera: bool = false, size: int = 0, key: String = "") -> Dictionary:
+func add(kind: String, at: float, words: String, on_camera: bool = false, size: int = 0, key: String = "", b_cam: bool = false) -> Dictionary:
 	if key != "":
 		if once.has(key):
 			return {}
 		once[key] = true
-	var one := MinuteRatings.bump(kind, at, words, on_camera, size)
+	var one := MinuteRatings.bump(kind, at, words, on_camera, size, b_cam)
 	if float(one["height"]) <= 0.0:
 		return {}
 	bumps.append(one)
@@ -52,11 +52,13 @@ func peak() -> Dictionary:
 
 
 ## For the stats: {"peak" (its sample), "peak_words", "points", "bumps" (kind -> how many),
-## "on_camera" (of them), "highest" (the line's highest)}.
+## "on_camera" (of them), "b_cam" (of them, caught on the B-cam), "highest" (the line's highest)}.
 func counts() -> Dictionary:
 	var kinds := {}
 	var on := 0
+	var b_cam := 0
 	for one in bumps:
+		b_cam += 1 if bool(one.get("b_cam", false)) else 0
 		kinds[one["kind"]] = int(kinds.get(one["kind"], 0)) + 1
 		on += 1 if bool(one["camera"]) else 0
 	var highest := 0.0
@@ -64,4 +66,4 @@ func counts() -> Dictionary:
 		highest = maxf(highest, float(one["level"]))
 	var top := peak()
 	return {"peak": top.duplicate(), "peak_words": MinuteRatings.peak_words(top), "points": MinuteRatings.peak_points(top),
-		"bumps": kinds, "on_camera": on, "highest": snappedf(highest, 0.01)}
+		"bumps": kinds, "on_camera": on, "b_cam": b_cam, "highest": snappedf(highest, 0.01)}
