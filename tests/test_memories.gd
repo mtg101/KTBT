@@ -176,8 +176,12 @@ func test_two_regulars_closing_memory_is_checked() -> void:
 func test_only_something_coming_up_is_a_thread() -> void:
 	for kept in ["a job interview on Monday", "her sister's wedding next month", "moving house", "a dentist appointment on Friday", "exam tomorrow", "a week off"]:
 		assert_bool(Memories.is_a_thread(kept)).override_failure_message(kept).is_true()
-	# 19 Nov: what the AI offered that isn't.
-	for dropped in ["friend's stories to share", "heading home to think about her troubles", "daughter's exams are over", "still looking for a new job", "research project", ""]:
+	# 3 Dec: real ones the words turned down in a real-AI batch.
+	for kept in ["Visiting his family's farm in Jeju", "TV show appearance"]:
+		assert_bool(Memories.is_a_thread(kept)).override_failure_message(kept).is_true()
+	# 19 Nov: what the AI offered that isn't (and 3 Dec, two kept from the logs, already past).
+	for dropped in ["friend's stories to share", "heading home to think about her troubles", "daughter's exams are over", "still looking for a new job", "research project", "",
+			"retirement party was cancelled", "Oh Hyun-jin had a job interview this morning"]:
 		assert_bool(Memories.is_a_thread(dropped)).override_failure_message(dropped).is_false()
 	var regular := {}
 	Memories.add_thread(regular, "research project", 3)

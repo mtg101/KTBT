@@ -329,9 +329,14 @@ const THREAD_ASKS := 2  # visits the owner's had it on their mind without hearin
 ## "daughter's exams are over", "still looking for a new job").
 const THREAD_EVENTS := ["interview", "date", "wedding", "exam", "exams", "test", "trip", "moving", "move", "appointment", "check", "surgery", "operation",
 	"hospital", "birthday", "audition", "deadline", "presentation", "match", "concert", "results", "funeral", "graduation", "holiday", "visit", "flight",
-	"launch", "opening", "competition", "tournament", "recital", "hearing", "scan", "meeting", "party", "anniversary", "week", "off", "start", "starts", "starting", "leaving", "trial"]
+	"launch", "opening", "competition", "tournament", "recital", "hearing", "scan", "meeting", "party", "anniversary", "week", "off", "start", "starts", "starting", "leaving", "trial",
+	# 3 Dec: the words turned down two of five in a real-AI batch, both real ("Visiting his family's
+	# farm in Jeju", "TV show appearance"): word forms, not meaning (embeddings were weighed, and
+	# can't tell "an interview tomorrow" from "had an interview this morning", which is a thread's
+	# whole question), so the forms and kinds the AI uses for what's coming up.
+	"visiting", "visits", "appearance", "show", "performance", "gig", "shift", "class", "reunion", "interviews", "meetings", "appointments", "auditions", "shoot", "festival", "ceremony"]
 const THREAD_WHEN := ["tomorrow", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "weekend", "next", "soon", "month", "coming", "upcoming"]
-const THREAD_NOT := ["over", "finished", "done", "still", "went", "ongoing", "tonight", "home", "already", "used"]
+const THREAD_NOT := ["over", "finished", "done", "still", "went", "ongoing", "tonight", "home", "already", "used", "cancelled", "had"]  # ("had", "cancelled": 3 Dec, kept from the logs, already past)
 
 
 ## Whether something's a thread worth asking about next time (see THREAD_EVENTS).

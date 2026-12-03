@@ -9082,6 +9082,13 @@ func _facts_the_same(news: Dictionary) -> Array:
 	return same
 
 
+## Something the AI said was coming up for someone that the words didn't take as a thread
+## (Memories.is_a_thread): counted and noted, to see what the words miss.
+func _thread_turned_down(who: String, coming: String) -> void:
+	_stats.threads["turned_down"] = int(_stats.threads.get("turned_down", 0)) + 1
+	DebugLog.say("Threads", "%s's \"%s\" not kept as something coming up (by its words)" % [who, coming])
+
+
 ## A fact reworded tonight (Memories.learn_fact's "reworded"): counted.
 func _count_reworded(fact: Dictionary) -> void:
 	if int(fact.get("reworded", 0)) == _night_number:
@@ -9376,6 +9383,8 @@ func _after_visit(guest: Guest) -> void:
 		if changed["thread_opened"]:
 			_stats.threads["opened"] = int(_stats.threads.get("opened", 0)) + 1
 			DebugLog.say("Threads", "%s has something coming up: %s" % [guest.customer["name"], memory["coming_up"]])
+		elif str(memory.get("coming_up", "")) != "":
+			_thread_turned_down(str(guest.customer["name"]), str(memory["coming_up"]))
 	_stats.threads["dropped"] = int(_stats.threads.get("dropped", 0)) + Memories.drop_stale(regular, _night_number)
 	# Names, once they've been said (the full name, or the given name).
 	if _name_said(str(guest.customer["name"]), said):
@@ -9456,6 +9465,10 @@ func _regulars_remember_each_other() -> void:
 		for opened in changed["threads"]:
 			_stats.threads["between"] = int(_stats.threads.get("between", 0)) + 1
 			DebugLog.say("Threads", "%s has something coming up (said in a chat): %s" % [opened[0]["name"], opened[1]])
+		for side in [["first", a], ["second", b]]:
+			var coming := str(memory.get(side[0] + "_coming_up", ""))
+			if coming != "" and not Memories.is_a_thread(coming):
+				_thread_turned_down(str(side[1]["name"]), coming)
 	Game.save()
 
 

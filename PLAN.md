@@ -6,17 +6,16 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Regulars who remember: what's left (the user's pick, 3 Dec)
 
-The memory book, the picking (by words, and by meaning with embeddings), callbacks, the same moment not kept twice, and facts (the same in other words keeping who heard it, three "other" facts) are in (DEVLOG, 3 Dec; how it works in CONCEPT's Regulars who remember). The user's order: the features first, one at a time, then the checks together, so one batch checks them all.
+The memory book, the picking (by words, and by meaning with embeddings), callbacks, the same moment not kept twice, facts (the same in other words keeping who heard it, three "other" facts) and threads (the words widened, not by meaning: DEVLOG) are in (DEVLOG, 3 Dec; how it works in CONCEPT's Regulars who remember). The user's order: the features first, one at a time, then the checks together, so one batch checks them all.
 
 **The features:**
 
-1. **Threads spotted by meaning.** A thread is something coming up (an interview, a wedding, moving house) the owner asks about next time; now spotted by a fixed list of words, so "my sister's big day" or "my driving test" can be missed. By meaning: close to "something coming up soon". Measure first which threads the words miss.
-2. **Picking again later in the visit (only if needed).** Moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Only if the check's batch shows the picks stale by the time the talk gets there.
+1. **Picking again later in the visit (only if needed).** Moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Only if the check's batch shows the picks stale by the time the talk gets there.
 
 **Then the checks, from batches after the features are in:**
 
-3. **The callback line checked again:** the 0.38 meaning line came from 34 callbacks read by hand; read the batch's (the notes say each one's score, and the ones turned down) and move it if real ones are being turned down or wrong ones still count. The same batch shows the new features at work (the Moments line's "the same again" and "too alike to offer", and the facts and threads counts), and gives the parked ratings check its logs (below) if it's a long real-AI run.
-4. **Picking by words against by meaning:** a second batch with `embed_model=""` to see what embeddings add, callbacks counted by the word alone in that one, so compare the moments picked, not the callbacks.
+2. **The callback line checked again:** the 0.38 meaning line came from 34 callbacks read by hand; read the batch's (the notes say each one's score, and the ones turned down) and move it if real ones are being turned down or wrong ones still count. The same batch shows the new features at work (the Moments line's "the same again" and "too alike to offer", and the facts and threads counts), and gives the parked ratings check its logs (below) if it's a long real-AI run.
+3. **Picking by words against by meaning:** a second batch with `embed_model=""` to see what embeddings add, callbacks counted by the word alone in that one, so compare the moments picked, not the callbacks.
 
 ## Future ideas and improvements
 
@@ -24,6 +23,7 @@ The memory book, the picking (by words, and by meaning with embeddings), callbac
 (none currently)
 
 #### Potential issues
+- **The graphics driver losing the screen (3 Dec, 19:34):** mid-batch the whole screen went black, no windows showing, and Godot crashed (Vulkan's `VK_ERROR_SURFACE_LOST_KHR`, then the device lost, in the NVIDIA driver); the user's seen it before, and thinks it's the graphics card's driver, not the game. The bar's save was fine up to the last finished night. If it keeps happening: a newer NVIDIA driver, or a batch with `--rendering-driver opengl3` to see if it's Vulkan's.
 - **floor over big popups?:**
   - when theres a big popups that goes outside the bar area on the screen
   - does a line from the floor show over the popup?
@@ -36,7 +36,7 @@ The memory book, the picking (by words, and by meaning with embeddings), callbac
 
 ### Stage 6's ratings check, parked
 
-Stage 6 (ratings that mean something) is built (DEVLOG, 3 Dec). Parked by the user on 3 Dec: no batch just for this; read the ratings from the logs of whichever long real-AI run comes next. The weights were set by re-scoring one real-AI season (10 nights, one bar). To see: an average about 6 to 6.5%, a hit (10%+) about one night in seven to ten, and a crew season off the phone stream in one (the views just over the 1,000 it needs, so a so-so season won't).
+Stage 6 (ratings that mean something) is built (DEVLOG, 3 Dec). A first reading, from 8 real-AI nights run for threads (3 Dec, nights 21 to 28 of Jeong-hee-ne Pocha): 7.2, 8.5, 8.7, 6.7, 7.1, 8.0, 7.8 and 5.3%, an average of 7.4%, over the 6.5% aimed for, no hit; season 3 went up to the video channel (8.8%), season 4 stayed (7.1%). Too few to move the weights on; one more long run will say. Parked by the user on 3 Dec: no batch just for this; read the ratings from the logs of whichever long real-AI run comes next. The weights were set by re-scoring one real-AI season (10 nights, one bar). To see: an average about 6 to 6.5%, a hit (10%+) about one night in seven to ten, and a crew season off the phone stream in one (the views just over the 1,000 it needs, so a so-so season won't).
 
 ### The 30 Nov run's stages 4-8, parked
 

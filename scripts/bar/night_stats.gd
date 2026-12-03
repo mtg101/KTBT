@@ -175,7 +175,7 @@ var memories_failed := 0
 ## Moments.by_meaning), "not_by_meaning" (a shared word, but not close enough in meaning), "again" (the
 ## same as one kept, refreshed: Moments.same_as), "too_alike" (left out of tonight's picks as the same story), "embed_failed"
 var moment_counts := {}
-var threads := {}  # something coming up a regular mentioned: "opened", "asked", "closed", "dropped" (and "between": mentioned to another regular) -> times
+var threads := {}  # something coming up a regular mentioned: "opened", "asked", "closed", "dropped", "turned_down" (the words didn't take it as one) (and "between": mentioned to another regular) -> times
 var who_you_know := 0  # lines given who the speaker knows here (from their side) or what they've said about themselves
 var pair_memories := {}
 var closeness := {}
@@ -563,10 +563,10 @@ func memory_text() -> String:
 	var levels := " · ".join(PackedStringArray(["acquaintance", "friendly", "close", "old friend"].filter(func(l): return bonds.has(l)).map(func(l): return "%s %d" % [l, int(bonds[l])])))
 	var learned := " · ".join(PackedStringArray(facts_learned.keys().map(func(k): return "%s %d" % [k, int(facts_learned[k])])))
 	var heard := " · ".join(PackedStringArray(facts_heard.keys().map(func(k): return "%s %d" % [k, int(facts_heard[k])])))
-	return "Bonds: %s · lines told who they know here %d · regulars remembered each other %d%s · facts learned: %s%s · things coming up: opened %d (and %d to another regular), asked about %d, heard how it went %d, dropped %d · contradictions caught %d · %s" % [
+	return "Bonds: %s · lines told who they know here %d · regulars remembered each other %d%s · facts learned: %s%s · things coming up: opened %d (and %d to another regular), asked about %d, heard how it went %d, dropped %d, turned down %d · contradictions caught %d · %s" % [
 		levels if levels != "" else "none", who_you_know, int(pair_memories.get("saved", 0)), (" (failed %d)" % int(pair_memories["failed"])) if pair_memories.has("failed") else "",
 		learned if learned != "" else "none", ((" (heard by %s)" % heard) if heard != "" else "") + ((", %d of them the same fact reworded" % facts_reworded) if facts_reworded > 0 else ""),
-		int(threads.get("opened", 0)), int(threads.get("between", 0)), int(threads.get("asked", 0)), int(threads.get("closed", 0)), int(threads.get("dropped", 0)),
+		int(threads.get("opened", 0)), int(threads.get("between", 0)), int(threads.get("asked", 0)), int(threads.get("closed", 0)), int(threads.get("dropped", 0)), int(threads.get("turned_down", 0)),
 		int(rejections.get("contradicts what they've said", 0)), moments_text()]
 
 
