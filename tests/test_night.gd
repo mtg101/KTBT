@@ -201,6 +201,7 @@ func test_the_pds_pins_pay_off_on_the_night() -> void:
 	Hooks.cut_seconds = 60.0  # (held open: the test clicks it)
 	var runner := await _open_bar()
 	var scene = runner.scene()
+	Hooks.run_clock = false  # (held while the lines come and are pinned: on GitHub's slower machine the night reached 3am first, and a pin after closing has no bump)
 	scene._arrive(scene._clock)
 	assert_bool(await _wait_until(func(): return scene._said.size() >= 2)).is_true()
 	scene._card_lines.append({"who": str(scene._said[0]["speaker"]), "text": str(scene._said[0]["text"])})  # (as if it took up a card: worth keeping)
@@ -211,6 +212,7 @@ func test_the_pds_pins_pay_off_on_the_night() -> void:
 	scene._on_transcript_link("pin:0")  # (let go and pinned again: no second bump)
 	scene._on_transcript_link("pin:0")
 	assert_int(scene._stats.pin_bumps.size()).is_equal(2)
+	Hooks.run_clock = true  # (and now the rest of the night, to 3am)
 	# 3am: the choice, the writers' picked to start with; the PD clicks theirs.
 	assert_bool(await _wait_until(func(): return runner.find_child("CutChoice", true, false) != null, NIGHT_TIMEOUT_MS)).is_true()
 	var choice = runner.find_child("CutChoice", true, false)

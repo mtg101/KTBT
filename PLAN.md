@@ -48,13 +48,10 @@ Parked from Next stages on 2 Dec while the user decides what's next. From Claude
 
 ### Ways of working
 
-How we work on KTBT. From 2 Dec the user's trying Claude Code for everything (before, the chat planned, drew and checked and Code built: DEVLOG has how).
+How we work on KTBT. Claude Code does everything: planning, mockups, art, checking and building (before, the chat planned, drew and checked and Code built: DEVLOG has how).
 
-- **Code for everything: does it stick?** Still to see:
-  - mockups without the chat's design canvas: Code writes the HTML page and its picture in `docs/mockups/`; good enough to react to?
-  - checking in from the phone, which the chat could do
-  - if it sticks: START-HERE's chat-only parts (the Linux VM, the tests in two halves, `device_bash`, SendUserMessage, the time tool) come out, and CLAUDE.md's "What's different" shrinks with them
-  - Code inside VS Code (the extension) rather than Claude Desktop, so each project has its own Claude without finding the right project in Desktop
+- **The chat's leftovers out of the docs:** START-HERE's chat-only parts (the Linux VM, the tests in two halves, `device_bash`, SendUserMessage, the time tool) come out, and CLAUDE.md's "What's different" shrinks with them
+- **Code inside VS Code** (the extension) rather than Claude Desktop, so each project has its own Claude without finding the right project in Desktop
 - **The time from a hook in Claude Code, not typed:**
   - a hook (or the status line) puts the UK time on each reply or each step, so the stamps can't drift the way typed ones did in the chat
   - then CLAUDE.md's "`[HH:MM]` from `date`" rule and the Code project's instruction about it go
