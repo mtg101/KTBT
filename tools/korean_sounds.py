@@ -72,11 +72,13 @@ def syllables(word):
     return parse(0) if word else None
 
 
-def sounds(word):
-    """A Korean word's sounds (IPA), stress on the first syllable; None if it doesn't read as Korean."""
+def sounds(word, stress="first"):
+    """A Korean word's sounds (IPA), stress on the first syllable; None if it doesn't read as Korean.
+    stress (to try by ear): "first", "even" (every syllable a light stress, as Korean's said evenly), "none"."""
     key = word.lower()
     if key in OVERRIDES:
-        return OVERRIDES[key]
+        said = OVERRIDES[key]
+        return said if stress == "first" else _restress(said, stress)
     parts = []
     for part in key.split("-"):
         found = syllables(part)
@@ -92,9 +94,19 @@ def sounds(word):
             c = CODAS[coda]
             if c in ("k", "t", "p") and i + 1 < len(found) and found[i + 1][0] in ("n", "m"):
                 c = {"k": "ŋ", "t": "n", "p": "m"}[c]  # (nasalised before n and m)
-            said.append(o + ("ˈ" if i == 0 and not parts else "") + VOWELS[vowel] + c)
+            mark = {"first": "ˈ" if i == 0 and not parts else "", "even": "ˌ", "none": ""}[stress]
+            said.append(o + mark + VOWELS[vowel] + c)
         parts.append("".join(said))
     return "".join(parts)  # (the stress mark before the first vowel, where espeak puts it)
+
+
+def _restress(said, stress):
+    """An override's sounds with its stress changed: "none" takes the marks out; "even" puts a light
+    one before each vowel (a run of vowel letters)."""
+    bare = said.replace("ˈ", "").replace("ˌ", "")
+    if stress == "none":
+        return bare
+    return re.sub(r"([aeiouɑɛɪʊʌɔæə][ːɪʊ]?)", r"ˌ\1", bare)
 
 
 def korean_words(project):

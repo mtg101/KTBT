@@ -67,8 +67,10 @@ var stings := {}
 ## (sound/music.gd counts: "over" tune -> times, "moods" mood -> times, "not_heard",
 ## "cut_short", "unknown"); "background": the window behind another and every sound quiet
 ## (Game.quiet_counts: "times", "seconds"); "voices": the babble (sound/babble.gd counts: "lines",
-## "syllables", "cut", "on camera", "the wide shot", "murmured", "voices").
-var sound := {"music": {}, "voices": {}}
+## "syllables", "cut", "on camera", "the wide shot", "murmured", "voices"); "spoken": the AI voices
+## (sound/spoken.gd counts: "voiced", "seconds", "made", "made_ms", "waited", "waited_ms", "late",
+## "failed", "start_ms", "on camera", "the wide shot", "off camera", "off": why there were none).
+var sound := {"music": {}, "voices": {}, "spoken": {}}
 ## The edit's clipart stuck to people on stage (rules/clipart.gd, ui/clipart_sticker.gd): each
 ## clipart -> how many captions it went on; "missing": one picked whose art wasn't there.
 var clipart := {}
@@ -1657,7 +1659,7 @@ func sound_text() -> String:
 		int(sound.get("ducked", 0)), int(sound.get("cut", 0)), int(sound.get("delayed", 0)), dropped_all,
 		(" (%s)" % ", ".join(PackedStringArray(dropped.keys().map(func(why): return "%s %d" % [{"busy": "a bigger one playing", "repeat": "the same again", "gap": "too many at once"}.get(why, why), int(dropped[why])])))) if dropped_all > 0 else "",
 		silent_all, (" (%s)" % ", ".join(PackedStringArray(silent.slice(0, 6).map(func(kind): return "%s %d" % [kind, int(event_counts[kind])])))) if silent_all > 0 else ""] + ((" · power cuts in silence %d" % int(sound["power_cut"])) if int(sound.get("power_cut", 0)) > 0 else "")
-	return said + sound_files_text(sound.get("files", {})) + card_sounds_text(sound) + voices_text(sound.get("voices", {})) + music_text(sound.get("music", {})) + background_text(sound.get("background", {}))
+	return said + sound_files_text(sound.get("files", {})) + card_sounds_text(sound) + voices_text(sound.get("voices", {})) + spoken_text(sound.get("spoken", {})) + music_text(sound.get("music", {})) + background_text(sound.get("background", {}))
 
 
 ## The Sound line's part on the voices (sound/babble.gd's counts), "" for none: " · voices: 12
@@ -1667,6 +1669,25 @@ static func voices_text(voices: Dictionary) -> String:
 		return ""
 	return " · voices: %d people, %d lines babbled (on camera %d, the wide shot %d, murmured %d), %d syllables, %d cut short" % [int(voices.get("voices", 0)),
 		int(voices["lines"]), int(voices.get("on camera", 0)), int(voices.get("the wide shot", 0)), int(voices.get("murmured", 0)), int(voices.get("syllables", 0)), int(voices.get("cut", 0))]
+
+
+## The Sound line's part on the AI voices (sound/spoken.gd's counts), "" when they weren't
+## wanted: " · AI voices: 40 lines said (on camera 12, the wide shot 8, off camera 20), 180s of
+## speech, made in 2.8s a line on average... (0.4s a line waited for, 2 too late: babbled)", or
+## " · AI voices: none (why)".
+static func spoken_text(spoken: Dictionary) -> String:
+	if spoken.has("off") and int(spoken.get("voiced", 0)) == 0:
+		return " · AI voices: none (%s)" % str(spoken["off"])
+	if int(spoken.get("voiced", 0)) == 0 and int(spoken.get("late", 0)) == 0:
+		return ""
+	var made := maxi(int(spoken.get("made", 0)), 1)
+	return " · AI voices: %d lines said (on camera %d, the wide shot %d, off camera %d), %.0fs of speech, %.1fs to make a line on average%s%s%s%s" % [
+		int(spoken.get("voiced", 0)), int(spoken.get("on camera", 0)), int(spoken.get("the wide shot", 0)), int(spoken.get("off camera", 0)),
+		float(spoken.get("seconds", 0.0)), int(spoken.get("made_ms", 0)) / 1000.0 / made,
+		(", %d waited for (%.1fs each)" % [int(spoken["waited"]), int(spoken.get("waited_ms", 0)) / 1000.0 / int(spoken["waited"])]) if int(spoken.get("waited", 0)) > 0 else "",
+		(", %d too late (babbled)" % int(spoken["late"])) if int(spoken.get("late", 0)) > 0 else "",
+		(", %d failed" % int(spoken["failed"])) if int(spoken.get("failed", 0)) > 0 else "",
+		(", Kokoro started in %.1fs" % (int(spoken["start_ms"]) / 1000.0)) if spoken.has("start_ms") else ""]
 
 
 ## The Sound line's part on the game going quiet while its window was behind another (Game's

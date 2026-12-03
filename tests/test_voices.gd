@@ -1,8 +1,9 @@
 extends GdUnitTestSuite
-## Tests for scripts/rules/voices.gd, scripts/sound/voice_sounds.gd and scripts/sound/babble.gd
-## (voices stage 1, babble): each person's voice from their facts, tonight's mood and drink on
-## it, a line's syllables from its words, how loud the camera says, the syllables' sounds, and
-## the babble played and counted.
+## Tests for scripts/rules/voices.gd, scripts/sound/voice_sounds.gd, scripts/sound/babble.gd and
+## scripts/sound/spoken.gd: each person's voice from their facts, tonight's mood and drink on it,
+## a line's syllables from its words, how loud the camera says, the syllables' sounds, the babble
+## played and counted; and the AI voices (Kokoro, faked here): each person's blend and speed, how
+## loud, and lines asked for, made, played, dropped and counted.
 
 const Voices = preload("res://scripts/rules/voices.gd")
 const VoiceSounds = preload("res://scripts/sound/voice_sounds.gd")
@@ -10,6 +11,12 @@ const Babble = preload("res://scripts/sound/babble.gd")
 const SoundList = preload("res://scripts/sound/sound_list.gd")
 const Synth = preload("res://scripts/sound/synth.gd")
 const NightStats = preload("res://scripts/bar/night_stats.gd")
+const Spoken = preload("res://scripts/sound/spoken.gd")
+const Hooks = preload("res://scripts/test_hooks.gd")
+
+
+func after_test() -> void:
+	Hooks.fake_voice = -1.0  # (Kokoro faked by a test: not for the next)
 
 
 ## Gender and age set the pitch; the speech style the pace and loudness; their roll a little of
@@ -138,3 +145,107 @@ func test_a_line_is_babbled_and_counted() -> void:
 	babble.counts["voices"] = 2
 	assert_str(NightStats.voices_text(babble.counts)).contains("voices: 2 people, 4 lines babbled (on camera 2, the wide shot 1, murmured 1)")
 	assert_str(NightStats.voices_text({})).is_empty()
+
+
+## Each person's AI voice: a blend of two of Kokoro's from their gender and age (anyone else one
+## of each), the shares adding to 1, the same every time for the same roll, a soft style leaning
+## on a breathier voice; kept in their voice (Voices.of), so a regular's is kept with them.
+func test_an_ai_voice_from_who_they_are() -> void:
+	var woman := Voices.spoken({"gender": "woman", "age": 28}, 0.37)
+	assert_dict(woman).is_equal(Voices.spoken({"gender": "woman", "age": 28}, 0.37))
+	assert_int(woman.size()).is_equal(2)
+	assert_float(woman.values().reduce(func(a, b): return a + b, 0.0)).is_equal_approx(1.0, 0.011)
+	for each in woman:
+		assert_bool(Voices.SPOKEN["woman"]["young"].has(each)).is_true()
+	var old_man := Voices.spoken({"gender": "man", "age": 66}, 0.81)
+	for each in old_man:
+		assert_bool(Voices.SPOKEN["man"]["old"].has(each)).is_true()
+	var other := Voices.spoken({"gender": "nonbinary", "age": 30}, 0.5)
+	assert_bool(other.keys().any(func(v): return str(v).begins_with("af_"))).is_true()
+	assert_bool(other.keys().any(func(v): return str(v).begins_with("am_"))).is_true()
+	assert_bool(Voices.spoken({"gender": "woman", "age": 30, "speech_style": "shy, quiet"}, 0.5).has(Voices.SPOKEN_SOFT["woman"])).is_true()
+	# Different rolls, different people (most of the time).
+	var blends := {}
+	for k in 20:
+		blends[str(Voices.spoken({"gender": "man", "age": 35}, k / 20.0))] = true
+	assert_int(blends.size()).is_greater(6)
+	assert_dict(Voices.of({"gender": "woman", "age": 28}, 0.37)["blend"]).is_equal(woman)
+
+
+## The AI voice's speed: the babble's pace tonight (style, age, mood, drink) against ordinary talk,
+## within SPOKEN_SPEED; its loudness: as the babble's, but off camera turned down, never a murmur.
+func test_an_ai_voices_speed_and_loudness() -> void:
+	var voice := Voices.of({"gender": "woman", "age": 30}, 0.5)
+	assert_float(Voices.spoken_speed(voice)).is_equal_approx(1.0, 0.07)
+	assert_float(Voices.spoken_speed(Voices.tonight(voice, "exhausted", 6))).is_less(Voices.spoken_speed(voice))
+	assert_float(Voices.spoken_speed({"pace": 99.0})).is_equal(Voices.SPOKEN_SPEED[1])
+	assert_float(Voices.spoken_speed({"pace": 1.0})).is_equal(Voices.SPOKEN_SPEED[0])
+	assert_float(Voices.spoken_db(true, false, true)).is_equal(Voices.ON_CAMERA_DB)
+	assert_float(Voices.spoken_db(false, false, false)).is_equal(Voices.WIDE_DB)
+	assert_float(Voices.spoken_db(false, false, true)).is_equal(Voices.SPOKEN_OFF_CAMERA_DB)
+	assert_float(Voices.SPOKEN_OFF_CAMERA_DB).is_greater(Voices.MURMUR_DB)
+
+
+## The AI voices' player with Kokoro faked (Hooks.fake_voice: silent lines, made at once): started,
+## a line asked for once and made, played (counted by how it was heard, the speaker speaking till
+## it ends, a new line of theirs cutting the last), one given up on dropped; nothing played isn't.
+func test_ai_voice_lines_are_made_played_and_counted() -> void:
+	Hooks.fake_voice = 0.3
+	var spoken: Node = auto_free(Spoken.new())
+	add_child(spoken)
+	await spoken.start()
+	assert_str(spoken.state).is_equal("ready")
+	spoken.ask("owner:1", [["en", "Sit, sit."]], {"af_heart": 1.0}, 1.0)
+	spoken.ask("owner:1", [["en", "Sit, sit."]], {"af_heart": 1.0}, 1.0)  # (asked again: once)
+	assert_bool(spoken.made("owner:1")).is_true()
+	assert_int(int(spoken.counts["made"])).is_equal(1)
+	assert_float(spoken.play("owner", "owner:1", 0.0, "on camera")).is_equal_approx(0.3, 0.01)
+	assert_bool(spoken.speaking("owner")).is_true()
+	assert_array(spoken.speakers()).is_equal(["owner"])
+	assert_float(spoken.seconds_left()).is_greater(0.1)
+	assert_float(spoken.play("owner", "owner:1", 0.0, "on camera")).is_equal(0.0)  # (played once: gone)
+	spoken.ask("ji-ho:2", [["en", "Soju!"]], {}, 1.0)
+	spoken.drop("ji-ho:2")  # (given up on: babbled instead)
+	assert_bool(spoken.asked("ji-ho:2")).is_false()
+	assert_float(spoken.play("ji-ho", "ji-ho:2", 0.0, "off camera")).is_equal(0.0)
+	var since := Time.get_ticks_msec()
+	while spoken.speaking("owner") and Time.get_ticks_msec() - since < 2000:  # (by the clock: a test's timers needn't keep it)
+		await get_tree().process_frame
+	assert_bool(spoken.speaking("owner")).is_false()
+	assert_float(spoken.seconds_left()).is_less_equal(0.0)
+	assert_int(int(spoken.counts["voiced"])).is_equal(1)
+	assert_int(int(spoken.counts["on camera"])).is_equal(1)
+	assert_str(NightStats.spoken_text(spoken.counts)).contains("AI voices: 1 lines said (on camera 1, the wide shot 0, off camera 0)")
+	assert_str(NightStats.spoken_text({"off": "headless"})).is_equal(" · AI voices: none (headless)")
+	assert_str(NightStats.spoken_text({})).is_empty()
+
+
+## Kokoro started headless: never (babble, said why); the service's answers read (its samples into a
+## sound, its headers); the batch file that starts it (its Python, the game's process to watch);
+## lines made in turn, one wanted now first.
+func test_the_ai_voices_service() -> void:
+	var spoken: Node = auto_free(Spoken.new())
+	add_child(spoken)
+	await spoken.start()
+	assert_str(spoken.state).is_equal("failed")
+	assert_str(spoken.last_error).is_equal("headless")
+	spoken.ask("owner:1", [["en", "Hi."]], {}, 1.0)
+	assert_bool(spoken.asked("owner:1")).is_false()  # (not ready: nothing asked)
+	var wav: AudioStreamWAV = Spoken.stream_of(PackedByteArray([0, 0, 255, 127]), 24000)
+	assert_int(wav.mix_rate).is_equal(24000)
+	assert_int(wav.format).is_equal(AudioStreamWAV.FORMAT_16_BITS)
+	assert_float(Spoken.silence(0.5).get_length()).is_equal_approx(0.5, 0.01)
+	assert_str(Spoken.header(PackedStringArray(["Content-Type: x", "X-Sample-Rate: 24000"]), "X-Sample-Rate")).is_equal("24000")
+	assert_str(Spoken.header(PackedStringArray(["Content-Type: x"]), "X-Took-Ms")).is_equal("")
+	var line := Spoken.start_line("C:/Kokoro", "C:/KTBT/tools/kokoro_server.py", 4321, "C:/KTBT/logs/")
+	assert_str(line).contains("\"C:\\Kokoro\\python\\python.exe\" \"C:\\KTBT\\tools\\kokoro_server.py\" --kokoro \"C:\\Kokoro\"")
+	assert_str(line).contains("--parent 4321")
+	assert_str(line).contains("kokoro_errors.log")
+	# Lines made in turn, one wanted now (a welcome at the door) first (3 Dec: at the back, it was late).
+	spoken.state = "ready"
+	spoken.set("_making", true)  # (one being made: the rest wait in the queue)
+	spoken.ask("a:1", [["en", "First."]], {}, 1.0)
+	spoken.ask("b:2", [["en", "Second."]], {}, 1.0)
+	spoken.ask("door:3", [["en", "Welcome!"]], {}, 1.0, true)
+	assert_array((spoken.get("_queue") as Array).map(func(job): return job[0])).is_equal(["door:3", "a:1", "b:2"])
+	spoken.state = "off"

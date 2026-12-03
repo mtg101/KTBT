@@ -477,6 +477,19 @@ func _count_played(sound: String, heard: bool) -> void:
 		counts["muted"] = int(counts.get("muted", 0)) + 1
 
 
+## The tent and the music dipped under something said (an AI voice, sound/spoken.gd: visit.gd),
+## depth dB for seconds (real), as a sting dips them (the deeper of the two while both are on).
+func duck_under(seconds: float, depth: float) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	_duck_depth = maxf(depth, _duck_depth if now < _duck_until + Cues.DUCK_RELEASE else 0.0)
+	_duck_until = maxf(_duck_until, now + seconds)
+
+
+## How far down the tent and the music are now (dB, 0 or below): a sting's dip or a voice's.
+func ducked_db() -> float:
+	return Cues.duck_db(Time.get_ticks_msec() / 1000.0, _duck_until, _duck_depth)
+
+
 func _count(what: String, sound: String) -> void:
 	if not counts.has(what):
 		counts[what] = {}

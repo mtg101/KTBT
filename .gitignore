@@ -32,3 +32,6 @@ __pycache__/
 # Scores read for the tunes (someone else's engraving; only the notes are used, in sound/tunes.gd)
 /music/*.pdf
 /music/*.mid
+
+# This PC's own path to Kokoro (the AI voices: TOOLCHAIN.md 6c)
+/tools/kokoro_path.txt

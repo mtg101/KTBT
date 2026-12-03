@@ -8,8 +8,9 @@ extends RefCounted
 ## and the batch isn't started). To fit a batch to what it's checking (START-HERE's "Autoplay
 ## batches"): `--faces=off` (no faces made, so no ComfyUI), `--ai=canned` (the canned AI: instant,
 ## for the game's own rules and screens, not the writing), `--quick-screens` ("Previously on…",
-## the teaser and the summary page between nights played quicker) and `--why="..."` (what the
-## batch is for, at the top of its summary); a bad --faces or --ai, as a bad --hours. Or in the game, from the
+## the teaser and the summary page between nights played quicker), `--reading-pauses` (Reading
+## pauses on for the batch, so every line's said in an AI voice; the PC's own setting untouched)
+## and `--why="..."` (what the batch is for, at the top of its summary); a bad --faces or --ai, as a bad --hours. Or in the game, from the
 ## menu: "Let the crew run it", for so many nights, on the bar that's open (visit.gd, the crew:
 ## the PD's desk and the next night are the crew's, the controls that would upset the run
 ## locked, and a Stop that either finishes tonight or hands the night over there and then).
@@ -51,6 +52,7 @@ var hours := {}  # every night's opening hours ({"open", "close"}: --hours), {}:
 var faces := ""  # --faces: the faces setting for the batch ("off"), "": the PC's own (ai_settings.cfg)
 var ai := ""  # --ai: the AI backend for the batch ("canned"), "": the PC's own
 var quick_screens := false  # --quick-screens
+var reading_pauses := false  # --reading-pauses
 var why := ""  # --why: what the batch is for
 var begun := false  # the title screen's opened the bar
 var played: Array = []  # each night: {"night", "minutes", "customers", "offline", "rejected", "gave_up", "errors", "ratings" (-1: none), "season" ("": none)}
@@ -145,6 +147,8 @@ static func from_args(args: PackedStringArray) -> Variant:
 			options["ai"] = arg.trim_prefix("--ai=")
 		elif arg == "--quick-screens":
 			options["quick"] = true
+		elif arg == "--reading-pauses":
+			options["reading"] = true
 		elif arg.begins_with("--why="):
 			options["why"] = arg.trim_prefix("--why=").strip_edges().trim_prefix("\"").trim_suffix("\"")
 	if how_many <= 0:
@@ -160,6 +164,7 @@ static func from_args(args: PackedStringArray) -> Variant:
 	batch.faces = str(options.get("faces", ""))
 	batch.ai = str(options.get("ai", ""))
 	batch.quick_screens = bool(options.get("quick", false))
+	batch.reading_pauses = bool(options.get("reading", false))
 	batch.why = str(options.get("why", ""))
 	if batch.quick_screens:
 		batch.pause_seconds = QUICK_PAUSE
@@ -194,6 +199,8 @@ func options_text() -> String:
 		parts.append("%s AI" % ai)
 	if quick_screens:
 		parts.append("quick screens")
+	if reading_pauses:
+		parts.append("reading pauses (AI voices)")
 	return ", ".join(parts)
 
 

@@ -2404,6 +2404,32 @@ func test_lines_show_in_speech_bubbles_with_who_they_are_to() -> void:
 	assert_bool(scene._voices.has("owner")).is_true()
 	assert_bool(Game.bar["owner"].get("voice", {}).is_empty()).is_false()  # (the owner's kept for good)
 	assert_str(scene._stats.sound_text()).contains("lines babbled")
+	assert_int(int(scene._stats.sound["spoken"].get("voiced", 0))).is_equal(0)  # (Reading pauses off: babble, no AI voices)
+	_time_up(scene)
+	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
+
+
+## With Reading pauses on, every line's said in an AI voice (Kokoro, faked: silent lines), counted
+## by how the camera heard it; the speaker's AI voice kept with their voice (the owner's for good);
+## and the next line waits till one's said.
+func test_with_reading_pauses_on_every_line_is_said() -> void:
+	Hooks.fake_voice = 0.2
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	scene._reading_toggle.button_pressed = true
+	_crowd(scene, 1)
+	assert_bool(await _wait_until(func(): return int(scene._stats.sound["spoken"].get("voiced", 0)) >= 2)).override_failure_message("no line said aloud").is_true()
+	assert_str(scene._spoken.state).is_equal("ready")
+	var spoken: Dictionary = scene._stats.sound["spoken"]
+	assert_int(int(spoken.get("on camera", 0)) + int(spoken.get("the wide shot", 0)) + int(spoken.get("off camera", 0))).is_equal(int(spoken["voiced"]))
+	assert_bool(Game.bar["owner"].get("voice", {}).has("blend")).is_true()
+	assert_str(scene._stats.sound_text()).contains("AI voices: ")
+	# A line said: the next waits till it's said (speech being slower than reading).
+	scene._spoken.ask("test:1", [["en", "Hello."]], {}, 1.0)
+	scene._spoken.play("test", "test:1", 0.0, "on camera")
+	scene._give_time_to_read("Hi.")
+	assert_int(scene._read_until - Time.get_ticks_msec()).is_greater(250)
+	scene._reading_toggle.button_pressed = false
 	_time_up(scene)
 	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
 

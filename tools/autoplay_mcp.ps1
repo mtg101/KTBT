@@ -139,6 +139,7 @@ function StartBatch($arguments) {
 	$facesOff = ($null -ne $arguments -and $arguments.faces_off -eq $true)
 	$canned = ($null -ne $arguments -and $arguments.canned_ai -eq $true)
 	$quick = ($null -ne $arguments -and $arguments.quick_screens -eq $true)
+	$reading = ($null -ne $arguments -and $arguments.reading_pauses -eq $true)
 	$why = ''
 	if ($null -ne $arguments -and $null -ne $arguments.why) { $why = ([string]$arguments.why) -replace '["\r\n]', ' ' }
 	if ($why.Length -gt 200) { return ToolText 'why is a few words: 200 characters at most.' $true }
@@ -157,6 +158,7 @@ function StartBatch($arguments) {
 	if ($facesOff) { $godotArgs += '--faces=off' }
 	if ($canned) { $godotArgs += '--ai=canned' }
 	if ($quick) { $godotArgs += '--quick-screens' }
+	if ($reading) { $godotArgs += '--reading-pauses' }
 	if ($why.Trim() -ne '') { $godotArgs += "`"--why=$($why.Trim())`"" }
 	Start-Process -FilePath $godot -ArgumentList $godotArgs -WorkingDirectory $Root | Out-Null
 	Note "started $nights nights"
@@ -492,6 +494,7 @@ $Tools = @(
 			faces_off = [ordered]@{ type = 'boolean'; description = 'Optional: no faces made after closing (no ComfyUI), for this batch only. Use unless the faces are what is being checked.' }
 			canned_ai = [ordered]@{ type = 'boolean'; description = "Optional: the canned AI instead of Ollama, instant: for checking the game's own rules and screens, never the AI's writing. Ollama needn't be running." }
 			quick_screens = [ordered]@{ type = 'boolean'; description = 'Optional: "Previously on...", the teaser and the summary page between nights play quicker.' }
+			reading_pauses = [ordered]@{ type = 'boolean'; description = "Optional: Reading pauses on, so every line is said by the AI voices (Kokoro, on the CPU, if it's set up): for checking the voices; the nights run slower." }
 			why = [ordered]@{ type = 'string'; description = 'Optional: what the batch is checking, in a few words; it heads the summary.' } } } },
 	[ordered]@{ name = 'autoplay_status'; description = "Whether a batch is running, whether Ollama's answering, and the newest batch summary."
 		inputSchema = [ordered]@{ type = 'object'; properties = [ordered]@{} } },

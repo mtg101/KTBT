@@ -35,13 +35,15 @@ func test_the_command_line_fits_the_batch_to_what_it_checks() -> void:
 	assert_float(plain.pause_seconds).is_equal(Autoplay.PAUSE_SECONDS)
 	assert_str(plain.options_text()).is_empty()
 	assert_str(plain.summary_text("Saeun Pocha")).not_contains("Options:").not_contains("Why:")
-	var fitted = Autoplay.from_args(PackedStringArray(["--autoplay=3", "--hours=21-24", "--faces=off", "--ai=canned", "--quick-screens", "--why=\"PD controls Stages 1-6\""]))
+	var fitted = Autoplay.from_args(PackedStringArray(["--autoplay=3", "--hours=21-24", "--faces=off", "--ai=canned", "--quick-screens", "--reading-pauses", "--why=\"PD controls Stages 1-6\""]))
 	assert_dict(fitted.settings_override()).is_equal({"faces": "off", "backend": "canned"})
 	assert_float(fitted.screen_speed()).is_equal(Autoplay.QUICK_SCREENS)
 	assert_float(fitted.pause_seconds).is_equal(Autoplay.QUICK_PAUSE)
 	assert_str(fitted.why).is_equal("PD controls Stages 1-6")
+	assert_bool(fitted.reading_pauses).is_true()
+	assert_bool(plain.reading_pauses).is_false()
 	var text: String = fitted.summary_text("Saeun Pocha")
-	assert_str(text).contains("Why: PD controls Stages 1-6.").contains("Options: hours %s, faces off, canned AI, quick screens." % NightRules.hours_text(fitted.hours))
+	assert_str(text).contains("Why: PD controls Stages 1-6.").contains("Options: hours %s, faces off, canned AI, quick screens, reading pauses (AI voices)." % NightRules.hours_text(fitted.hours))
 	assert_bool(text.find("Why:") < text.find("Options:")).is_true()
 
 
