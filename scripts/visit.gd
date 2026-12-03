@@ -9050,12 +9050,31 @@ func _callback_ignore() -> Array:
 
 
 ## Whether a line (by the guest, or the owner to them) brings back one of the moments: counted, noted
-## and kept as a night event (the ratings' "callback"); the moment rests for a few nights.
+## and kept as a night event (the ratings' "callback"); the moment rests for a few nights. A shared
+## telling word, and with embeddings its meaning close enough too (Moments.by_meaning): then the
+## line's vector is waited for here, never by the talk (the callers don't await this).
 func _check_callback(guest: Guest, text: String, by_owner: bool, moments: Array, on_camera: bool) -> void:
 	if moments.is_empty():
 		return
-	var moment := Moments.called_back(text, moments, _callback_ignore(), _night_number)  # (each moment once a night)
+	var candidates := Moments.callback_candidates(text, moments, _callback_ignore(), _night_number)  # (each moment once a night)
+	if candidates.is_empty():
+		return
+	var model := str(_ai.settings.get("embed_model", ""))
+	var line_vector := PackedFloat32Array()
+	if Moments.callback_meaning(model) >= 0.0 and candidates.any(func(m): return str(m.get("vector_model", "")) == model):
+		var vectors: Array = await _ai.embed([text], "query")
+		if _closed():
+			return
+		if not vectors.is_empty():
+			line_vector = vectors[0]
+	var found := Moments.by_meaning(line_vector, candidates, model)
+	var moment: Dictionary = found["moment"]
 	if moment.is_empty():
+		_stats.count_moment("not_by_meaning")
+		DebugLog.say("Memory", "not a callback, by meaning (%.2f, under %.2f): %s's \"%s\" and \"%s\"" % [float(found["score"]), Moments.callback_meaning(model),
+			str(_owner["name"]) if by_owner else str(guest.customer["name"]), Text.shorten(str(candidates[0]["text"]), 60), Text.shorten(text, 60)])
+		return
+	if int(moment.get("recalled", -1)) == _night_number:  # (another line brought it back while this one was checked)
 		return
 	Moments.brought_back(moment, _night_number)
 	var regular := _regular(str(guest.customer.get("regular_id", "")))  # (the same moment in their own book, rested too)
@@ -9069,7 +9088,10 @@ func _check_callback(guest: Guest, text: String, by_owner: bool, moments: Array,
 	if by_owner:
 		_stats.count_moment("by_owner")
 	var who := str(_owner["name"]) if by_owner else str(guest.customer["name"])
-	DebugLog.say("Memory", "a callback%s: %s brought back night %d's \"%s\" with \"%s\"" % [" on camera" if on_camera else "", who, int(moment["night"]), Text.shorten(str(moment["text"]), 80), Text.shorten(text, 80)])
+	if bool(found["by_meaning"]):
+		_stats.count_moment("callback_by_meaning")
+	DebugLog.say("Memory", "a callback%s%s: %s brought back night %d's \"%s\" with \"%s\"" % [" on camera" if on_camera else "",
+		(" (by meaning %.2f)" % float(found["score"])) if bool(found["by_meaning"]) else "", who, int(moment["night"]), Text.shorten(str(moment["text"]), 80), Text.shorten(text, 80)])
 	_event("callback", {"name": str(guest.customer["name"]), "by_owner": by_owner, "on_camera": on_camera, "night_from": int(moment["night"])}, guest.node)
 
 

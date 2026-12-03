@@ -5,6 +5,7 @@ extends GdUnitTestSuite
 ## after they've been brought up; a line spotted calling one back; vectors packed for the save.
 
 const Moments = preload("res://scripts/rules/moments.gd")
+const NightStats = preload("res://scripts/bar/night_stats.gd")
 
 const SAID := "my sister's wedding is in may and i have to give the speech. i'm dreading it. the soup was lovely."
 
@@ -119,6 +120,37 @@ func test_a_line_that_brings_a_moment_back_is_a_callback() -> void:
 	Moments.brought_back(moment, 5)
 	assert_dict(Moments.called_back("the speech went fine", [moment], [], 5)).is_empty()
 	assert_dict(Moments.called_back("the speech went fine", [moment], [], 8)).is_equal(moment)  # (another night's fine)
+
+
+## With embeddings, a shared word isn't enough: the line's meaning must come close to the moment's
+## (3 Dec batch: "surprised" brought a hangover drink back with a line about the lottery).
+func test_with_embeddings_a_callback_must_be_close_in_meaning_too() -> void:
+	var gemma := "embeddinggemma"
+	var drink := {"text": "The owner brought him a surprise hangover drink.", "night": 3, "vector": Moments.pack(PackedFloat32Array([1, 0])), "vector_model": gemma}
+	var exam := {"text": "He confided about his exam worries.", "night": 2, "vector": Moments.pack(PackedFloat32Array([0, 1])), "vector_model": gemma}
+	var offline := {"text": "His exam is on Friday.", "night": 1}  # (kept offline: no vector)
+	assert_array(Moments.callback_candidates("Your exam, how did it go? I was surprised.", [drink, exam, offline])).has_size(3)  # (each shares a word)
+	assert_float(Moments.callback_meaning("embeddinggemma:latest")).is_equal(Moments.CALLBACK_MEANING_BY_MODEL["embeddinggemma"])
+	assert_float(Moments.callback_meaning("nomic-embed-text")).is_less(0.0)  # (not measured: the word alone)
+	# Close to the exam: that one, by meaning.
+	var found := Moments.by_meaning(PackedFloat32Array([0.2, 0.98]), [drink, exam], gemma)
+	assert_dict(found["moment"]).is_equal(exam)
+	assert_bool(found["by_meaning"]).is_true()
+	# Close to neither (0.30 at best, under the line): not a callback.
+	found = Moments.by_meaning(PackedFloat32Array([0.3, -0.954]), [drink, exam], gemma)
+	assert_dict(found["moment"]).is_empty()
+	assert_float(float(found["score"])).is_less(Moments.callback_meaning(gemma))
+	# ...unless one couldn't be checked (no vector from this model): it goes by its word.
+	assert_dict(Moments.by_meaning(PackedFloat32Array([0.3, -0.954]), [drink, offline], gemma)["moment"]).is_equal(offline)
+	# No line vector (offline), or a model with no line measured: the word alone, as before.
+	assert_dict(Moments.by_meaning(PackedFloat32Array(), [drink, exam], gemma)["moment"]).is_equal(drink)
+	assert_bool(Moments.by_meaning(PackedFloat32Array([0.0, 1.0]), [drink], "nomic-embed-text")["by_meaning"]).is_false()
+	# Counted for the night's stats.
+	var stats := NightStats.new()
+	assert_str(stats.moments_text()).not_contains("callbacks by meaning")  # (none checked: nothing said)
+	stats.count_moment("callback_by_meaning", 3)
+	stats.count_moment("not_by_meaning", 2)
+	assert_str(stats.moments_text()).contains("callbacks by meaning 3, turned down 2")
 
 
 func test_tonights_picks_as_the_prompt_and_tonight_as_lines() -> void:

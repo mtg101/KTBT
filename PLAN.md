@@ -12,11 +12,10 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 The memory book, the picking (by words, and by meaning with embeddings) and callbacks are in (DEVLOG, 3 Dec; how it works in CONCEPT's Regulars who remember). Left:
 
-- **Questions from the batch check (3 Dec, Jin-sook Pocha nights 7 to 16; DEVLOG has the numbers):**
-  - **The callback check is loose:** of the 34, about 15 really bring the moment back, 4 are borderline and 15 don't. The wrong ones hang on an everyday word ("surprised" matched a line about the lottery to a hangover drink, "stuck", "group", the same order again). Recommend: the shared word stays, and embeddinggemma also checks the line's meaning against the moment's (over a line to be measured on these 34, now it's in): it's on already, quick, and a second check fixes the loose ones without missing the exam-style real ones the one-word rule was brought in for.
-- **Picking by words against by meaning:** one batch with `embed_model=""` to see what embeddings add, after the loose callbacks are settled so they're counted the same way in both.
+- **The callback line checked again:** the 0.38 meaning line came from 34 callbacks read by hand; read the next batch's (the notes say each one's score, and the ones turned down) and move it if real ones are being turned down or wrong ones still count.
+- **Picking by words against by meaning:** one batch with `embed_model=""` to see what embeddings add, callbacks counted by the word alone in that one, so compare the moments picked, not the callbacks.
 - **Picking again later in the visit:** moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Recommend: after the batch, if the picks look stale by the time the talk gets there.
-- **More jobs for embeddings** (each small, each a chance to learn more), now embeddinggemma can tell meanings apart better: a callback spotted by meaning rather than a shared word; a fact or moment that's the same as one already kept ("works at a hospital" and "she's a nurse") not kept twice; a thread spotted by meaning (close to "something coming up") rather than the fixed list of event words.
+- **More jobs for embeddings** (each small, each a chance to learn more), now embeddinggemma can tell meanings apart better: a fact or moment that's the same as one already kept ("works at a hospital" and "she's a nurse") not kept twice; a thread spotted by meaning (close to "something coming up") rather than the fixed list of event words.
 
 ### Issues
 (none currently)

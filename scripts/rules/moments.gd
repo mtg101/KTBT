@@ -45,6 +45,11 @@ const MEANING_FIT := 10.0  # ...or this times how far its meaning's closer than 
 const UNRELATED_BY_MODEL := {"embeddinggemma": 0.25, "nomic-embed-text": 0.5}
 const UNRELATED := 0.5
 const CALLBACK_WORDS := 1  # telling words a line must share with a moment to be a callback (see is_callback)
+## ...and, with this model's vectors, how close in meaning the line must come to the moment too
+## (by_meaning). Measured on the 3 Dec batch's 34 callbacks, read by hand: real ones 0.23 to 0.68
+## (0.42 on average), wrong ones 0.10 to 0.66 (0.34); over 0.38 kept 10 of 15 real and 2 of 15
+## wrong. A model not here goes by the word alone (its numbers spread differently: UNRELATED_BY_MODEL).
+const CALLBACK_MEANING_BY_MODEL := {"embeddinggemma": 0.38}
 ## Words said at the bar every night, which say nothing about a past one (with Text.ORDINARY_WORDS,
 ## and the names and menu the tent passes in).
 const EVERY_NIGHT := ["ajumma", "ajusshi", "imo", "samchon", "sajangnim", "owner", "tent", "night", "nights", "tonight", "rain", "raining", "cold",
@@ -197,12 +202,47 @@ static func is_callback(line: String, moment: Dictionary, ignore: Array = []) ->
 ## already brought back tonight (night) isn't again: it stayed on the list, and every later line
 ## with its word counted, up to 4 times a night (3 Dec batch).
 static func called_back(line: String, offered: Array, ignore: Array = [], night: int = -1) -> Dictionary:
-	for moment in offered:
-		if night >= 0 and int(moment.get("recalled", -1)) == night:
+	var found := callback_candidates(line, offered, ignore, night)
+	return {} if found.is_empty() else found[0]
+
+
+## Every offered moment a line shares a telling word with (is_callback), not brought back tonight
+## already: the ones its meaning's then checked against (by_meaning).
+static func callback_candidates(line: String, offered: Array, ignore: Array = [], night: int = -1) -> Array:
+	return offered.filter(func(moment): return not (night >= 0 and int(moment.get("recalled", -1)) == night) and is_callback(line, moment, ignore))
+
+
+## How close in meaning a callback must come with this model's vectors (CALLBACK_MEANING_BY_MODEL;
+## ":latest" ignored), or -1.0 for a model that goes by the word alone.
+static func callback_meaning(model: String) -> float:
+	return float(CALLBACK_MEANING_BY_MODEL.get(model.trim_suffix(":latest"), -1.0))
+
+
+## Which of the candidates (callback_candidates) the line really brings back, by meaning: the
+## closest with a vector from this model, if it's over callback_meaning. A candidate with no
+## vector from it (kept offline, or with another model) goes by its word, as does every one when
+## there's no line vector (offline, no model) or the model has no line measured.
+## {"moment" (or {}), "score" (the closest, -1.0 if none was checked), "by_meaning" (whether it was)}.
+static func by_meaning(line_vector: PackedFloat32Array, candidates: Array, model: String) -> Dictionary:
+	var line := callback_meaning(model)
+	if candidates.is_empty() or line_vector.is_empty() or line < 0.0:
+		return {"moment": {} if candidates.is_empty() else candidates[0], "score": -1.0, "by_meaning": false}
+	var best := {}
+	var best_score := -1.0
+	var unchecked := {}
+	for moment in candidates:
+		var vector := unpack(str(moment.get("vector", "")))
+		if str(moment.get("vector_model", "")) != model or vector.size() != line_vector.size():
+			if unchecked.is_empty():
+				unchecked = moment
 			continue
-		if is_callback(line, moment, ignore):
-			return moment
-	return {}
+		var close := cosine(line_vector, vector)
+		if close > best_score:
+			best_score = close
+			best = moment
+	if best_score >= line:
+		return {"moment": best, "score": best_score, "by_meaning": true}
+	return {"moment": unchecked, "score": best_score, "by_meaning": false}
 
 
 ## A moment brought up tonight: it rests for RESTING nights.
