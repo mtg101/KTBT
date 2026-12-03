@@ -4,20 +4,26 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-### Finishing the basic PD controls
-
-The PD's two screens came first (Stage 1), then more of the show's setup (Stage 2), then the pins and the edit paying off on the night (Stage 3), then the next-episode teaser (Stage 4), then booking a guest (Stage 5), then the camera deciding what airs, leads and viewer requests (Stage 6), all done 2 Dec (DEVLOG). One stage per chat; each adds what the autopilot PD needs to use it in a batch (`bar/autopilot.gd`), so a batch can try it.
-
-- **Then:** an autoplay batch to check them all
-
-
+(Nothing yet: the basic PD controls are done and checked, 3 Dec, DEVLOG; the user decides what's next.)
 
 
 ## Future ideas and improvements
 
 
 ### Issues
-(None open: the crew's two from 3 Dec are fixed, see DEVLOG.)
+- **floor over big popups?:**
+  - when theres a big popups that goes outside the bar area on the screen
+  - does a line from the floor show over the popup?
+  - i only saw it once, hard to tell
+
+### The 3 Dec batch's four, parked
+
+From the 10-night batch that checked the PD controls (3 Dec, Saeun Pocha, DEVLOG); parked by the user, who can live with them for now. Each with Claude's recommendation.
+
+- **Viewer requests go before anyone could follow them:** 20 game minutes is about 11 real seconds when the bar's full, 2 to 6 when it's quiet (the clock runs 2x and 6x then); 79 asked, 12 followed, 66 let go 3 to 12 seconds after they came up. Recommend: give a request 45 real seconds (not game minutes) and ask none while the bar's nearly empty, so a player has time to read it and click.
+- **A request about someone leaving can't be followed:** night 3 asked to see Hee-seo's food 12 seconds after she'd paid; the crew clicked it, the camera didn't turn and nothing said why. Recommend: never ask about someone who's paid or going, and a click that can't turn the camera isn't counted as following it.
+- **The leads are nearly all cards:** 62 card leads, 1 cliffhanger, 2 pairs, 0 threads in 10 nights. A cliffhanger comes true the moment its people walk in (nights 2, 3 and 7), so its lead never gets a look-in; a regular with news to ask about (Hee-seung, night 8) never showed, as cards come first and fill the two or three places. Recommend: one of each kind before a second card, and look for leads as someone sits down, not only every 15 minutes.
+- **The crew's cut never pays off:** it picks its own every night (three pins kept), but pins 5% of lines at random, so at most one is worth keeping: a tie with the writers' (0.8) on 5 nights, a loss (0.3) on 5. Recommend: the crew pins mostly lines worth keeping (a card taken up, a big moment's line, on camera) and sends its cut only when it beats the writers', so a batch shows a PD's cut paying off.
 
 ### The 30 Nov run's stages 4-8, parked
 
@@ -34,7 +40,7 @@ Parked from Next stages on 2 Dec while the user decides what's next. From Claude
   - five of the bonuses fire almost every night (cards taken up, the peak minute, a full house, regulars back: 46 of 46; big moments 43), so 7-16% is mostly big moments and luck, and what the PD does barely moves it
   - every season was 대박, on the phone and on network TV alike: the bar for a hit rising with each channel, and the bonuses scaled by how well it went, not on or off
   - ratings go down too: it's cosy and you can't 'die', but it's not all upward; higher levels are harder (easy to go from phone to streamer, harder to get on TV, much easier to fail on TV than streaming)
-  - this stage tunes what's there; the PD's choices counting for more comes later, with the camera deciding what airs (pins and the edit paying off on the night came first, 2 Dec) (Next stages: Finishing the basic PD controls)
+  - this stage tunes what's there; the PD's choices counting for more came with the basic PD controls (pins and the edit paying off on the night, the camera deciding what airs: done 2 Dec, DEVLOG)
 - **Stage 7: the owner's the bottleneck:**
   - a customer waits 6.8 minutes on average to be greeted (longest 32) and 11 for a first drink (longest 35); the owner's waiting on lines 41% of the night, and 16 of 20 greetings are quick ones
   - to look at: pouring and greeting not waiting on a line, a helper (a part-timer?) when it's busy, or bringing forward "Greeted and ordering together, sometimes" (Future ideas: Customers coming in together), one welcome for a pair
@@ -46,6 +52,10 @@ Parked from Next stages on 2 Dec while the user decides what's next. From Claude
 
 How we work on KTBT. Claude Code does everything: planning, mockups, art, checking and building (before, the chat planned, drew and checked and Code built: DEVLOG has how).
 
+- **autorun speedup:**
+  - When we autorun we should think about what's being tested and what options to use
+  - eg we don't need to run default night lengths: we can speed up with just doing 9-12
+  - also think about options for skipping image generation and other long tasks if we don't need to test those
 - **Code inside VS Code** (the extension) rather than Claude Desktop, so each project has its own Claude without finding the right project in Desktop
   - tried on other projects and it works
   - can popout so it can live in my desktop separately from VScode (so I can watch Netflix on the main screen :)
@@ -60,6 +70,9 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
   - **a habit for now, no new access:** after each push, ask Code to check that push's run on GitHub and fix what failed (it reads the log, and commits the fix when the user says to)
   - **cloud threads from the repo:** Code working on GitHub's copy in the cloud while the PC's off: docs, rules and the tests (offline and headless, as GitHub's own run does), but never the Windows Godot, ComfyUI or Ollama
   - **releases:** the release files built and kept on GitHub (ties in with Pretending to release it: how do we make the release files?)
+  - **More Claude things:**
+    - skills are an obvious one
+    - connectors? MCPs? others?
 
 ### Tech
 
