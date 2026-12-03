@@ -11,8 +11,8 @@ const Ladder = preload("res://scripts/rules/ladder.gd")
 const ShowSeasons = preload("res://scripts/rules/show_seasons.gd")
 
 ## Kinds of PD: [mean, spread] of a night's score. The autopilot's from its real nights, re-scored
-## for Stage 6 (3 Dec: 177 nights, 6.7 on average); the others around it.
-const PDS := {"quiet": [4.5, 2.0], "steady": [5.8, 2.0], "autopilot": [6.7, 2.0], "good": [8.0, 2.0], "great": [9.5, 2.0]}
+## for Stage 6 (3 Dec: 177 nights, 6.7 on average; then 6.5, from its real-AI season re-scored with the cards, the cut and the cliffhanger toned down); the others around it.
+const PDS := {"quiet": [4.5, 2.0], "steady": [5.8, 2.0], "autopilot": [6.5, 2.0], "good": [8.0, 2.0], "great": [9.5, 2.0]}
 const LOWEST := 0.8  # (Ratings.LOWEST: never quite nobody)
 
 

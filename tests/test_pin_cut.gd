@@ -57,7 +57,7 @@ func test_the_writers_cut_is_steady_and_yours_a_bet_on_your_pins() -> void:
 	assert_str(str(writers["by"])).is_equal("writers")
 	assert_float(float(writers["points"])).is_equal(PinCut.WRITERS)
 	var mine := PinCut.cut("pd", "click", pins)
-	assert_float(float(mine["points"])).is_equal_approx(2 * PinCut.WORTH_KEEPING + PinCut.ORDINARY, 0.01)
+	assert_float(float(mine["points"])).is_equal_approx(2 * PinCut.WORTH_KEEPING + PinCut.ORDINARY, 0.051)  # (to a tenth)
 	assert_float(float(mine["points"])).is_greater(PinCut.WRITERS)  # (two worth keeping beat the writers')
 	assert_str(str(mine["words"])).contains("your cut").contains("2 of 3")
 	var dull := PinCut.judged([RIDER], [], [])

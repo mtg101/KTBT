@@ -6,9 +6,9 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Stage 6: ratings that mean something (the user's pick, 3 Dec)
 
-Built (DEVLOG, 3 Dec): the user chose hits as news, the always-on parts toned down and the rest scaled, the ladder paced from the new spread, and a small carry-over. Left:
+Built (DEVLOG, 3 Dec): the user chose hits as news, the always-on parts toned down and the rest scaled, the ladder paced from the new spread, a small carry-over, and then the real AI's nights toned down. Left:
 
-- **A real-AI season:** 10 nights carrying on Jeong-hee-ne Pocha (`--autoplay-bar=jeong-hee-ne-pocha-1796317382 --hours=21-24 --faces=off --quick-screens --why="Stage 6 ratings, real AI"`), as the AI's big moments are most of a night's score (the targets were paced to the real AI's nights re-scored, average 6.7%; the canned season came to 4.3%). To see: an ordinary night about 5 to 6%, a hit about one in seven, the crew's season off the stream in one.
+- **Check with the next real-AI batch:** the weights were set by re-scoring one real-AI season (10 nights, one bar). To see in the next real-AI batch, whatever it's for: an average about 6 to 6.5%, a hit (10%+) about one night in seven to ten, and a crew season off the phone stream in one (the views just over the 1,000 it needs, so a so-so season won't).
 
 ## Future ideas and improvements
 

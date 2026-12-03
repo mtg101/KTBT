@@ -27,7 +27,7 @@ const MOMENT_FADE := 0.8
 ## Each mood beyond the first among them (a laugh and a tear beat three tears), up to a point.
 const MOOD_MIX := 0.6
 const MOOD_MIX_MOST := 1.8
-const CLIFFHANGER := 2.5  # last time's teaser came true: the audience was waiting for that
+const CLIFFHANGER := 2.0  # last time's teaser came true: the audience was waiting for that (from 2.5: 6 real-AI nights of 10)
 const REGULAR_IN := 0.15  # each regular back tonight (people follow their stories)...
 const REGULARS_MOST := 0.6
 const STORY_ON := 0.4  # ...and more for each whose story moved on tonight (a callback, a big moment, closer terms)
@@ -41,8 +41,8 @@ const FRIENDLIER_MOST := 1.2
 const CALLBACK := 0.8
 const CALLBACK_MORE := 0.3
 const CALLBACKS_MOST := 1.4
-const CARD_TAKEN_UP := 0.4  # a PD's card the people it happened to took up
-const CARDS_MOST := 1.2
+const CARD_TAKEN_UP := 0.2  # a PD's card the people it happened to took up (from 0.4: taken up every real-AI night)
+const CARDS_MOST := 0.6
 ## The night's happenings, once each a night.
 const HAPPENINGS := {"full_house": 0.3, "table_game": 0.5, "cat_stole": 0.4, "first_snow": 1.0, "cheered_on": 0.4, "guest_revealed": 1.0}
 const FULL_AGAIN := 0.1  # a full house: a little more each time it fills up again...

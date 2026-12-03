@@ -75,16 +75,16 @@ func test_ordinary_good_and_great_nights_land_where_they_should() -> void:
 	for k in 3:
 		good.append({"kind": "paid", "at": 1200 + k, "name": "Regular %d" % k, "regular": "r%d" % k})
 	assert_float(_rating(good)).is_between(6.0, 10.0)
-	# A hit needs more: the cliffhanger paying off and the PD's cards landing too.
+	# A hit needs more: the cliffhanger paying off, the PD's cards landing and the PD's own cut too.
 	var hit := good + [{"kind": "cliffhanger_answered", "at": 1250}, {"kind": "became_regular", "at": 1500}]
-	assert_float(_rating(hit, {"cards_taken_up": 2})).is_greater_equal(Ratings.HIT)
+	assert_float(_rating(hit, {"cards_taken_up": 2, "cut_points": 0.7})).is_greater_equal(Ratings.HIT)
 	# 20% is the stuff of legend: everything at once, after a good run, with the PD's cut, and luck too.
 	var everything := hit + [_moment("sweet"), _moment("shock"), _moment("funny"), _moment("sad"), {"kind": "became_regular", "at": 1600},
 		{"kind": "table_game", "at": 1400}, {"kind": "cat_stole", "at": 1450}, {"kind": "first_snow", "at": 1500}, {"kind": "cheered_on", "at": 1550},
-		{"kind": "callback", "at": 1560, "name": "Regular 2", "on_camera": false}]
+		{"kind": "callback", "at": 1560, "name": "Regular 2", "on_camera": false}, {"kind": "callback", "at": 1570, "name": "Regular 4", "on_camera": true}]
 	for k in 5:
 		everything.append({"kind": "paid", "at": 1300 + k, "name": "Regular %d" % (k + 3), "regular": "r%d" % (k + 3)})
-	var all_of_it := {"cards_taken_up": 3, "recent": [10.0, 10.0], "peak_points": 0.5, "cut_points": 1.2}
+	var all_of_it := {"cards_taken_up": 3, "recent": [10.0, 10.0], "peak_points": 0.5, "cut_points": 0.9}
 	assert_float(_rating(everything, all_of_it, 1.0)).is_greater_equal(Ratings.LEGEND)
 	assert_float(_rating(everything, all_of_it, 0.0)).is_less(Ratings.LEGEND)
 
@@ -142,8 +142,8 @@ func test_the_banners_and_word_explain_themselves() -> void:
 	var result := Ratings.score([_moment("funny"), {"kind": "cliffhanger_answered", "at": 1200}])
 	var hover := Ratings.hover(result)
 	assert_str(hover).contains("share of Korea's TV homes watching").contains("10% is a hit")
-	assert_str(hover).contains("+2.5  last time's cliffhanger came true").contains("+0.9  1 big moment")
-	assert_str(Ratings.log_text(result)).starts_with("%s (%s): +2.5 last time's cliffhanger came true, +0.9 1 big moment" % [Ratings.percent_text(float(result["rating"])), result["band"]])
+	assert_str(hover).contains("+2.0  last time's cliffhanger came true").contains("+0.9  1 big moment")
+	assert_str(Ratings.log_text(result)).starts_with("%s (%s): +2.0 last time's cliffhanger came true, +0.9 1 big moment" % [Ratings.percent_text(float(result["rating"])), result["band"]])
 
 
 func test_the_last_few_nights_ratings_nudge_how_busy_it_is() -> void:

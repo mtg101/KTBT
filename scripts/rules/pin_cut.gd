@@ -14,9 +14,9 @@ extends RefCounted
 const Ladder = preload("res://scripts/rules/ladder.gd")
 const Names = preload("res://scripts/rules/names.gd")
 
-const WRITERS := 0.8  # the writers' cut: steady, whatever was pinned
-const WORTH_KEEPING := 0.6  # your cut: each pin worth keeping (two beat the writers')...
-const ORDINARY := 0.1  # ...and each ordinary one
+const WRITERS := 0.4  # the writers' cut: steady, whatever was pinned (Stage 6's real-AI season: halved, with the rest, as the crew had it every night)
+const WORTH_KEEPING := 0.3  # your cut: each pin worth keeping (two beat the writers')...
+const ORDINARY := 0.05  # ...and each ordinary one
 const SECONDS := 10.0  # how long the choice waits before the writers' cut goes out
 
 ## Why a line's worth keeping, in words (for the hovers, the log and the stats).
