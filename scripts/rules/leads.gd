@@ -10,6 +10,7 @@ extends RefCounted
 ## passed in, so they can be tested on their own. See ARCHITECTURE.md.)
 
 const Names = preload("res://scripts/rules/names.gd")
+const NightRules = preload("res://scripts/rules/night_rules.gd")
 const Text = preload("res://scripts/rules/text.gd")
 const Viewers = preload("res://scripts/rules/viewers.gd")
 
@@ -27,7 +28,13 @@ const KINDS := {
 	"thread": {"tag": "THREAD", "colour": "7ee8c8"},
 	"callback": {"tag": "CALLBACK", "colour": "b8a4ff"},
 }
-const MEANS := "Leads: things worth watching tonight, from what's going on at the counter (and what the viewers are asking for). Hints, never goals: follow one with the camera (click it), or don't."
+## A cliffhanger lead with nobody here to follow (its people not in yet, or it's about nobody), by
+## its kind (Story.CLIFFHANGERS): something to watch for. It went up only with its people at the
+## counter, and the commonest kinds come true as they sit down, are about nobody, or have failed
+## once they're here: 0 cliffhanger leads in 20 nights, 3 Dec, though most came true.
+const WATCH_FOR := {"comes_back": "will {who} come back?", "stays_away": "will {who} stay away?",
+	"full_house": "every stool taken again?", "tears": "tears again?", "shock": "another shock?"}
+const MEANS :="Leads: things worth watching tonight, from what's going on at the counter (and what the viewers are asking for). Hints, never goals: follow one with the camera (click it), or don't."
 
 ## The viewers' requests: the first not before this long after opening, then about one an hour;
 ## followed within FOLLOW_SECONDS (the camera on them, or a card played on them), or let go.
@@ -64,7 +71,8 @@ const CHEERS := ["they actually listened ㅋㅋㅋ", "the pd read my comment!! t
 
 ## Tonight's leads, at most MOST, one a person, in KINDS' order. facts:
 ## "cliffhanger": {"kind", "who" (names), "teaser"} if last episode's is still to be answered ({}
-## if not); "cards": [{"who", "card" (its title)}] (a card playing out for someone);
+## if not; a lead from opening, worded to watch for when its people aren't here: WATCH_FOR); "seated":
+## how many are on the stools (for a full house); "cards": [{"who", "card" (its title)}] (a card playing out for someone);
 ## "pairs": [{"a", "b", "why"}] (two at the counter hitting it off); "threads": [{"who", "text"}]
 ## (a regular's thread, to ask about); "callbacks": [{"who", "text"}] (a regular with a big moment
 ## from past nights that may come up: rules/moments.gd); "here": who's here (names). Each lead:
@@ -78,11 +86,20 @@ static func gather(facts: Dictionary, most: int = MOST) -> Array:
 		var who: Array = cliff.get("who", []).filter(func(p): return here.has(str(p)))
 		var teaser := str(cliff.get("teaser", ""))
 		var why := "Last episode's cliffhanger%s: tonight can answer it." % ((": «%s»" % teaser) if teaser != "" else "")
-		if not who.is_empty():
+		var kind := str(cliff.get("kind", ""))
+		if kind == "stays_away" and not who.is_empty():
+			pass  # (they came: it won't come true tonight)
+		elif not who.is_empty():
 			var named := " & ".join(PackedStringArray(who.map(func(p): return Names.given_name(str(p)))))
 			found.append({"kind": "cliffhanger", "who": str(who[0]), "words": "%s: last time's cliffhanger" % named, "why": why})
-		elif str(cliff.get("kind", "")).begins_with("cat_"):
+		elif kind.begins_with("cat_"):
 			found.append({"kind": "cliffhanger", "who": "cat", "words": "the cat: last time's cliffhanger", "why": why})
+		else:  # (nobody here to follow yet, or it's about nobody: something to watch for, from opening)
+			var everyone := " & ".join(PackedStringArray(cliff.get("who", []).map(func(p): return Names.given_name(str(p)))))
+			var words := str(WATCH_FOR.get(kind, "waiting for {who}")).replace("{who}", everyone)
+			if kind == "full_house":
+				why += " %d of %d stools taken now." % [int(facts.get("seated", 0)), NightRules.SEATS]
+			found.append({"kind": "cliffhanger", "who": "", "words": words, "why": why})
 	for card in facts.get("cards", []):
 		found.append({"kind": "card", "who": str(card["who"]), "words": "%s: %s" % [Names.given_name(str(card["who"])), str(card["card"]).to_lower()],
 			"why": "Your card (%s) is playing out for %s: their next lines take it up." % [str(card["card"]), Names.given_name(str(card["who"]))]})

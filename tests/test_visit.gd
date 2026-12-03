@@ -3006,6 +3006,23 @@ func test_the_autopilot_pd_plays_a_card_when_its_due() -> void:
 	assert_float(float(scene._autopilot.schedule[0]["at"])).is_greater(scene._clock)
 
 
+## The crew pins a big moment's line as it happens, once (3 Dec: pinning at random, its cut never
+## beat the writers').
+func test_the_autopilot_pd_pins_a_big_moment() -> void:
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	scene._autopilot = Autopilot.new("a test night")
+	var k: int = scene._said_line("Kim Ji-ho", "I quit my job today. I'm opening a bakery.")
+	scene._event("big_moment", {"who": "Kim Ji-ho", "mood": "shock", "said": "I quit my job today. I'm opening a bakery."})
+	await await_idle_frame()
+	assert_bool(scene._pd.pins.any(func(p): return int(p["id"]) == k)).is_true()
+	assert_str(_transcript(runner)).contains("Autopilot PD pins Ji-ho's big moment")
+	# The same again (a second check of it) doesn't unpin it.
+	scene._event("big_moment", {"who": "Kim Ji-ho", "mood": "shock", "said": "I quit my job today. I'm opening a bakery."})
+	await await_idle_frame()
+	assert_bool(scene._pd.pins.any(func(p): return int(p["id"]) == k)).is_true()
+
+
 ## Someone's moment for a card: now, or waiting its turn ("" if neither).
 func _moment_for(guest: Variant, card: String) -> String:
 	if guest.plant_card == card and guest.plant_moment != "":

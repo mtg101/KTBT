@@ -31,13 +31,6 @@ The memory book, the picking (by words, and by meaning with embeddings) and call
   - And maybe it was before proper faces ad been made?
   - Need to find examples before we can fix...
 
-### The 3 Dec batch's two left, parked
-
-From the 10-night batch that checked the PD controls (3 Dec, Saeun Pocha, DEVLOG); parked by the user, who can live with them for now. Each with Claude's recommendation. (The viewer requests' two are done: DEVLOG, 3 Dec.)
-
-- **Cliffhanger leads never show:** 0 in both 3 Dec batches. A cliffhanger comes true the moment its people walk in, so its lead never gets a look-in. (The rest of this item is done: one lead of each kind comes before a second card, and leads are looked for as someone sits down; the regulars' batch had 23 card leads to 18 thread, 13 callback and 7 pair, against 62 cards and 0 threads.) Recommend: the cliffhanger's lead goes up as the first of its people sits down, before it can come true.
-- **The crew's cut never pays off:** it picks its own every night (three pins kept), but pins 5% of lines at random, so at most one is worth keeping: a tie with the writers' (0.8) on 5 nights, a loss (0.3) on 5. Recommend: the crew pins mostly lines worth keeping (a card taken up, a big moment's line, on camera) and sends its cut only when it beats the writers', so a batch shows a PD's cut paying off.
-
 ### The 30 Nov run's stages 4-8, parked
 
 Parked from Next stages on 2 Dec while the user decides what's next. From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 customers, 14,400 AI calls); each keeps its baseline from that run, so the next batch can show whether it worked. One stage per chat.

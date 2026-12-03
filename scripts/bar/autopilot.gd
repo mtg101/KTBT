@@ -23,7 +23,11 @@ const CAMERA_CHANCE := 0.6  # ... that it does something (follows someone, or st
 const STOP_CHANCE := 0.3  # ... that it's to stop, if it's following someone
 const REQUEST_CHANCE := 0.6  # a camera move to follow someone: the viewers' request, if one's up...
 const LEAD_CHANCE := 0.4  # ... or else one of the desk's leads (rules/leads.gd), if there are any
-const PIN_CHANCE := 0.05  # each line said: kept for the episode
+## Pins, as a PD would: lines worth keeping (rules/pin_cut.gd: on camera, or taking up a card)
+## now and then, a big moment's line always (pins_moment), an ordinary one hardly ever. It pinned
+## 5% of all lines at random, so at most one was worth keeping and its cut never paid (3 Dec).
+const PIN_WORTH_CHANCE := 0.4  # each line worth keeping: kept for the episode (0.12 pinned nothing in 3 short nights: 2 to 6 lines on camera a night)
+const PIN_ORDINARY_CHANCE := 0.01  # ...each ordinary one
 const MOST_PINS := 5  # (a fourth drops the oldest: a couple of those happen too)
 const SPIN_CHANCE := 0.6  # an edit offered: a spin picked (otherwise the AI's goes out)
 const STEP_IN_CHANCE := 0.6  # the next day: steps in to cut the episode
@@ -212,10 +216,17 @@ func sfx_due(minutes: float) -> String:
 	return str(SoundCues.SOUNDBOARD[sfx_dice.randi_range(0, SoundCues.SOUNDBOARD.size() - 1)])
 
 
-## A line's just been said: whether to pin it.
-func pins_it() -> bool:
-	if int(counts["pins"]) >= MOST_PINS or dice.randf() >= PIN_CHANCE:
+## A line's just been said: whether to pin it (worth: worth keeping, PinCut.worth_keeping).
+func pins_it(worth: bool = false) -> bool:
+	if int(counts["pins"]) >= MOST_PINS or dice.randf() >= (PIN_WORTH_CHANCE if worth else PIN_ORDINARY_CHANCE):
 		return false
+	counts["pins"] = int(counts["pins"]) + 1
+	return true
+
+
+## A big moment's line: always pinned, past MOST_PINS too (the desk keeps three, the oldest
+## dropping), as it's the best a cut can have. Counted.
+func pins_moment() -> bool:
 	counts["pins"] = int(counts["pins"]) + 1
 	return true
 

@@ -1638,6 +1638,7 @@ func _start_night() -> void:
 	_minutes.close = float(_hours["close"])
 	_events.happened.connect(_minute_bump)
 	_events.happened.connect(_watch_request)
+	_events.happened.connect(_crew_pins_moment)
 	_tick_minutes()
 	_leads = []
 	_request = {}
@@ -4059,7 +4060,7 @@ func _show(bbcode: String, pin: int = -1) -> void:
 func _said_line(speaker: String, text: String) -> int:
 	_said.append({"id": _said.size(), "speaker": speaker, "text": text, "at": int(_clock), "night": _night_number,
 		"on_camera": _night_open and _on_camera_named(speaker)})  # (a pin on a line said on camera is worth keeping: rules/pin_cut.gd)
-	if _autopilot != null and _night_open and _autopilot.pins_it():
+	if _autopilot != null and _night_open and _autopilot.pins_it(PinCut.worth_keeping(PinCut.why(_said[-1], [], _card_lines))):
 		_on_transcript_link.call_deferred("pin:%d" % (_said.size() - 1))  # (once it's on screen)
 	return _said.size() - 1
 
@@ -7505,7 +7506,7 @@ func _lead_facts() -> Dictionary:
 		var big: Array = guest.offered.filter(func(m): return int(m.get("weight", 1)) >= 2)
 		if not guest.called_back and not big.is_empty():
 			callbacks.append({"who": str(guest.customer["name"]), "text": str(big[0]["text"])})
-	return {"here": here, "cliffhanger": {} if _cliffhanger.is_empty() or bool(_cliffhanger.get("answered", false)) else _cliffhanger,
+	return {"here": here, "seated": _guests.size(), "cliffhanger": {} if _cliffhanger.is_empty() or bool(_cliffhanger.get("answered", false)) else _cliffhanger,
 		"cards": cards, "pairs": pairs, "threads": threads, "callbacks": callbacks}
 
 
@@ -7532,6 +7533,22 @@ func _follow_lead(who: String, from_request: bool) -> void:
 		var guest: Guest = _guest_named(who)
 		if guest != null and not _camera.is_on(guest):
 			_camera_on(guest)
+
+
+## The crew (the autopilot PD) pins a big moment's line as it happens (Autopilot.pins_moment), if
+## it's not pinned already: the best a cut can have.
+func _crew_pins_moment(kind: String, facts: Dictionary, _about: Variant, _spot: Vector2) -> void:
+	if kind != "big_moment" or _autopilot == null or _pd == null or not _night_open:
+		return
+	var who := str(facts.get("who", ""))
+	var said := str(facts.get("said", ""))
+	for k in range(_said.size() - 1, -1, -1):
+		var line: Dictionary = _said[k]
+		if str(line["speaker"]) == who and str(line["text"]) == said and int(line["night"]) == _night_number:
+			if not _pd.pins.any(func(p): return int(p["id"]) == k) and _autopilot.pins_moment():
+				_autopilot_did("pins %s's big moment: «%s»" % [Names.given_name(who), Text.shorten(said, 60)])
+				_on_transcript_link.call_deferred("pin:%d" % k)
+			return
 
 
 ## Whoever the camera's on, as a request names them: a name, "cat", "owner", or "".

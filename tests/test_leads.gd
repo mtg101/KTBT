@@ -8,6 +8,7 @@ const Leads = preload("res://scripts/rules/leads.gd")
 const Viewers = preload("res://scripts/rules/viewers.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
+const Story = preload("res://scripts/rules/story.gd")
 
 const OPEN := float(NightRules.OPEN_MINUTES)
 
@@ -44,15 +45,39 @@ func test_leads_come_from_what_the_game_knows_one_a_person_three_at_most() -> vo
 	assert_str(str(threads[1]["why"])).contains("a job interview on Friday")
 	# Fewer when a viewer's request is up (it takes a place).
 	assert_int(Leads.gather(_facts(), Leads.MOST - 1).size()).is_equal(2)
-	# A cliffhanger whose people aren't here is no lead; the cat's is the cat's.
+	# A cliffhanger whose people aren't here yet is still a lead, to watch for (nobody to follow);
+	# the cat's is the cat's.
 	var gone := _facts()
 	gone["here"] = ["Kim Ji-ho"]
-	assert_bool(Leads.gather(gone).any(func(l): return l["kind"] == "cliffhanger")).is_false()
+	var waiting: Dictionary = Leads.gather(gone)[0]
+	assert_str(str(waiting["kind"])).is_equal("cliffhanger")
+	assert_str(str(waiting["who"])).is_empty()
+	assert_str(str(waiting["words"])).is_equal("will Seo-yeon come back?")
 	gone["cliffhanger"] = {"kind": "cat_strikes", "who": [], "teaser": "Will the cat steal again?"}
 	assert_str(str(Leads.gather(gone)[0]["who"])).is_equal("cat")
 	assert_array(Leads.gather({})).is_empty()
 	for lead in Leads.gather(_facts(), 6):
 		assert_int(str(lead["words"]).length()).is_less_equal(Leads.WORDS_MOST)
+
+
+## Every kind of cliffhanger gets its lead before it can come true (3 Dec: 0 cliffhanger leads in
+## 20 nights, as comes_back comes true as they sit down, full_house is about nobody, and
+## stays_away had failed by the time its person was here to be a lead).
+func test_a_cliffhanger_is_a_lead_from_opening_whatever_its_kind() -> void:
+	var cliff := func(kind: String, who: Array) -> Dictionary:
+		return Leads.gather({"here": [], "seated": 3, "cliffhanger": {"kind": kind, "who": who, "teaser": "teaser"}})[0]
+	assert_str(str(cliff.call("comes_back", ["Han Seo-yeon"])["words"])).is_equal("will Seo-yeon come back?")
+	assert_str(str(cliff.call("stays_away", ["Han Seo-yeon"])["words"])).is_equal("will Seo-yeon stay away?")
+	var full: Dictionary = cliff.call("full_house", [])
+	assert_str(str(full["words"])).is_equal("every stool taken again?")
+	assert_str(str(full["why"])).contains("3 of %d stools" % NightRules.SEATS)
+	assert_str(str(cliff.call("tears", [])["words"])).is_equal("tears again?")
+	assert_str(str(cliff.call("closer", ["Kim Ji-ho", "Lee Min-su"])["words"])).is_equal("waiting for Ji-ho & Min-su")
+	for kind in Story.CLIFFHANGERS:
+		if kind != "other":
+			assert_bool(Leads.gather({"here": [], "cliffhanger": {"kind": kind, "who": ["Han Seo-yeon"], "teaser": ""}}).is_empty()) 				.override_failure_message("no lead for a %s cliffhanger" % kind).is_false()
+	# Staying away, but they came: it won't come true tonight, so no lead.
+	assert_array(Leads.gather({"here": ["Han Seo-yeon"], "cliffhanger": {"kind": "stays_away", "who": ["Han Seo-yeon"], "teaser": ""}})).is_empty()
 
 
 func test_requests_come_about_once_an_hour_from_the_leads_the_cat_the_owner_and_the_food() -> void:

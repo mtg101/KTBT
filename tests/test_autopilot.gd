@@ -61,10 +61,22 @@ func test_the_camera_pins_and_spins_now_and_then() -> void:
 				assert_int(int(move["who"])).is_between(0, 3)
 	assert_int(moves).is_between(5, 39)  # (now and then: not never, not every time)
 	assert_dict(pilot.camera_due(minutes + 1, 4, false)).is_empty()  # (not again so soon)
+	# Pins, as a PD would: lines worth keeping now and then, ordinary ones hardly ever, a big
+	# moment's always (3 Dec: at random, its cut never beat the writers').
+	var ordinary := 0
+	var choosy := Autopilot.new("pins")
+	for k in 100:
+		ordinary += 1 if choosy.pins_it(false) else 0
+	var worth := 0
+	for k in 100:
+		worth += 1 if Autopilot.new("pins %d" % k).pins_it(true) else 0
+	assert_int(ordinary).is_less(worth)
+	assert_int(worth).is_between(20, 60)  # (often, as a PD with three to fill would: not every one)
 	var pins := 0
 	for k in 1000:
-		pins += 1 if pilot.pins_it() else 0
+		pins += 1 if pilot.pins_it(true) else 0
 	assert_int(pins).is_equal(Autopilot.MOST_PINS)
+	assert_bool(pilot.pins_moment()).is_true()  # (past the most, too: the desk keeps three)
 	var spins: Array = []
 	for k in 50:
 		spins.append(pilot.spin_for(3))

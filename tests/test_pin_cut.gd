@@ -63,8 +63,13 @@ func test_the_writers_cut_is_steady_and_yours_a_bet_on_your_pins() -> void:
 	var dull := PinCut.judged([RIDER], [], [])
 	assert_float(float(PinCut.cut("pd", "click", dull)["points"])).is_less(PinCut.WRITERS)  # (an ordinary line: less)
 	assert_str(str(PinCut.cut("pd", "click", [])["by"])).is_equal("writers")  # (no pins: nothing of yours to cut)
-	assert_str(PinCut.crew_pick(pins)).is_equal("pd")
+	assert_str(PinCut.crew_pick(pins)).is_equal("pd")  # (it beats the writers')
 	assert_str(PinCut.crew_pick(dull)).is_equal("writers")
+	# The crew's own only when it beats the writers' (3 Dec: with two pins or more, a tie or a loss every night).
+	var one_good := PinCut.judged([pins[0], RIDER, RIDER], [], [])
+	one_good[0]["why"] = "moment"
+	assert_float(PinCut.yours(one_good)).is_equal_approx(PinCut.WRITERS, 0.01)  # (0.6 + 0.1 + 0.1: a tie)
+	assert_str(PinCut.crew_pick(one_good)).is_equal("writers")
 	assert_str(PinCut.log_text(mine)).contains("clicked").contains("Soo-ah (a big moment's line)")
 
 

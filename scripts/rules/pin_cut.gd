@@ -18,7 +18,6 @@ const WRITERS := 0.8  # the writers' cut: steady, whatever was pinned
 const WORTH_KEEPING := 0.6  # your cut: each pin worth keeping (two beat the writers')...
 const ORDINARY := 0.1  # ...and each ordinary one
 const SECONDS := 10.0  # how long the choice waits before the writers' cut goes out
-const CREW_AT := 2  # the autopilot PD picks its own cut with this many pins kept, or more
 
 ## Why a line's worth keeping, in words (for the hovers, the log and the stats).
 const WHY := {"moment": "a big moment's line", "card": "a line that took up one of your cards", "camera": "the camera was on them", "ordinary": "an ordinary line"}
@@ -86,9 +85,10 @@ static func cut(by: String, how: String, pins: Array) -> Dictionary:
 	return {"by": "pd" if mine else "writers", "how": how, "points": points, "words": words, "pins": pins.duplicate(true)}
 
 
-## The autopilot PD's pick: its own cut with CREW_AT pins kept or more.
+## The autopilot PD's pick: its own cut only when it beats the writers' (yours over WRITERS), as a
+## PD would; it sent its own with two pins or more, and tied or lost every night (3 Dec).
 static func crew_pick(pins: Array) -> String:
-	return "pd" if pins.size() >= CREW_AT else "writers"
+	return "pd" if yours(pins) > WRITERS else "writers"
 
 
 ## Tonight's clips, one a pin kept: [{"speaker", "text", "why", "views", "seconds", "best"}],
