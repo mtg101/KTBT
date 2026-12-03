@@ -4,18 +4,25 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-### Regulars who remember: what's left (the user's pick, 3 Dec)
+### Voices (the user's pick, 3 Dec)
 
-The memory book, the picking (by words, and by meaning with embeddings), callbacks, the same moment not kept twice, facts (the same in other words keeping who heard it, three "other" facts) and threads (the words widened, not by meaning: DEVLOG) are in (DEVLOG, 3 Dec; how it works in CONCEPT's Regulars who remember). The user's order: the features first, one at a time, then the checks together, so one batch checks them all.
+Characters speak their lines. A setting chooses **off**, **babble**, **system voices** or (later) **AI voices**, and each person's voice comes from facts the game owns: gender, age, personality, tonight's mood, and for a regular the same voice every visit. The user only speaks English, so the lines stay English; a Korean feel comes from the voices (an accent, if a model can do one) and the Korean words in the lines.
 
-**The features:**
+How lines work now, which shapes it: several chats run at once beside the owner's talk, each line pops up as a bubble over its speaker, and lines don't wait to be read unless "Reading pauses" is on. So everyone speaking aloud at once would be a din: **the camera decides what's heard**, as it decides what airs. The people on camera speak; everyone else is a murmur under the tent's sound.
 
-1. **Picking again later in the visit (only if needed).** Moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Only if the check's batch shows the picks stale by the time the talk gets there.
+**Stage 1: babble.** Animal Crossing-style syllables as each line comes up: a voice per person made in code from the sound kit (`synth.gd`, like every other sound; no files to licence), pitched and paced from their facts (deeper and slower for an old ajusshi, brighter for a student, quicker when nervous or drunk), its rhythm following the words (a pause at a comma, up at a question mark). On camera at full; off camera a quiet murmur, or nothing. Every line, offline too, on any PC. Checked by its numbers like any sound (pitch and pace per voice), counted ("lines babbled", per voice kind) and logged.
 
-**Then the checks, from batches after the features are in:**
+**Can several voices play at once?** (Checked 3 Dec, from Godot 4.7.2's own list of methods.) Babble: yes, as many as we like, each through Godot's mixer (its own volume, panned to where they sit, the tent ducking under it). AI voices: yes, the same (a line made into sound, played like any other); the limit is making them, not playing them. Godot's built-in text-to-speech: no, one at a time (one queue for the whole game: a new line waits or wipes it; one "speaking?", pause and stop), and it goes straight to Windows, past the mixer (no panning, its own volume only, nothing ducking under it).
 
-2. **The callback line checked again:** the 0.38 meaning line came from 34 callbacks read by hand; read the batch's (the notes say each one's score, and the ones turned down) and move it if real ones are being turned down or wrong ones still count. The same batch shows the new features at work (the Moments line's "the same again" and "too alike to offer", and the facts and threads counts), and gives the parked ratings check its logs (below) if it's a long real-AI run.
-3. **Picking by words against by meaning:** a second batch with `embed_model=""` to see what embeddings add, callbacks counted by the word alone in that one, so compare the moments picked, not the callbacks.
+**Stage 2: system voices.** Windows' own voices (robotic, but already on the PC): a quick, cheap taste of whether real speech adds anything. Each line said into a sound file by Windows (a small helper outside Godot, as Windows can save a voice to a file), then played by Godot like the babble: overlapping, panned, through the voices' slider, and the same road stage 4's AI voices take, so it's built once. Not Godot's built-in text-to-speech, for the reasons above. The voice picked from the PC's voices by gender, pitch and rate from age and mood. Only lines on camera are spoken; the rest babble. With Reading pauses on, a spoken line holds the next until it's finished (you hear every line); with them off, a line that's overtaken fades out. Off in tests and headless.
+
+**Stage 3: AI voices, tried first.** A morning's look before building: which local voice models run on this PC on the CPU (so they don't fight Ollama for the GPU), how fast, how they sound, what they cost in setup, their licences, how they say Korean names ("Jeong-hee", "Min-jae"), and whether any gives English a Korean accent. Kokoro (82M, Apache-2.0) and Piper (fast; GPL-3.0 engine, each voice its own licence) were the names noted; a model trained on Korean too (MeloTTS has one) may be the way to an accent. Samples saved for the user to listen to, and a recommendation.
+
+**Stage 4: AI voices, built** (if stage 3 finds one worth it). A small local voice service beside Ollama; each regular given a voice of their own, saved with them; a line's audio made while the AI writes the next one, so it's ready when the line comes up; falling back to system voices, then babble, when the service isn't there. Counted (lines voiced, seconds made, the wait) and logged.
+
+**Later, not in these stages:** mouths moving while someone speaks (a simple open-and-shut on their portrait first; lip-sync from the audio, LivePortrait-style, only if the voices earn it).
+
+**Decided (the user took Claude's recommendations, 3 Dec):** the camera's people heard at full, everyone else a quiet murmur (and real voices only on camera); babble first; a regular's voice kept for good, saved with them; the setting in the options menu beside Reading pauses, and voices with their own volume slider beside music and the tent's sounds, from stage 1 (a Voices bus everything spoken goes through).
 
 ## Future ideas and improvements
 
@@ -34,9 +41,14 @@ The memory book, the picking (by words, and by meaning with embeddings), callbac
   - And maybe it was before proper faces ad been made?
   - Need to find examples before we can fix...
 
-### Stage 6's ratings check, parked
+### Checks waiting on a long run, parked
 
-Stage 6 (ratings that mean something) is built (DEVLOG, 3 Dec). A first reading, from 8 real-AI nights run for threads (3 Dec, nights 21 to 28 of Jeong-hee-ne Pocha): 7.2, 8.5, 8.7, 6.7, 7.1, 8.0, 7.8 and 5.3%, an average of 7.4%, over the 6.5% aimed for, no hit; season 3 went up to the video channel (8.8%), season 4 stayed (7.1%). Too few to move the weights on; one more long run will say. Parked by the user on 3 Dec: no batch just for this; read the ratings from the logs of whichever long real-AI run comes next. The weights were set by re-scoring one real-AI season (10 nights, one bar). To see: an average about 6 to 6.5%, a hit (10%+) about one night in seven to ten, and a crew season off the phone stream in one (the views just over the 1,000 it needs, so a so-so season won't).
+Parked by the user on 3 Dec: no batch just for any one of these; when the user's ready, one long run (or two: the last needs embeddings off) checks them all, so fit it to them: real AI, carrying on a bar with regulars (Jeong-hee-ne Pocha has them), whole seasons for the ratings, `--faces=off --quick-screens`.
+
+- **Stage 6's ratings.** Stage 6 (ratings that mean something) is built (DEVLOG, 3 Dec). A first reading, from 8 real-AI nights run for threads (3 Dec, nights 21 to 28 of Jeong-hee-ne Pocha): 7.2, 8.5, 8.7, 6.7, 7.1, 8.0, 7.8 and 5.3%, an average of 7.4%, over the 6.5% aimed for, no hit; season 3 went up to the video channel (8.8%), season 4 stayed (7.1%). Too few to move the weights on; one more long run will say. The weights were set by re-scoring one real-AI season (10 nights, one bar). To see: an average about 6 to 6.5%, a hit (10%+) about one night in seven to ten, and a crew season off the phone stream in one (the views just over the 1,000 it needs, so a so-so season won't).
+- **The callback line (regulars who remember).** The 0.38 meaning line came from 34 callbacks read by hand; read the run's (the notes say each one's score, and the ones turned down) and move it if real ones are being turned down or wrong ones still count. The same run shows the 3 Dec memory work at work: the Moments line's "the same again" and "too alike to offer", facts "the same fact reworded", threads "turned down" (and their notes, for what the words still miss).
+- **Picking again later in the visit (regulars who remember, the last feature left; the memory book, picking, callbacks, the same moment not kept twice, facts and threads are in: DEVLOG, 3 Dec).** Moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Read from the run's notes whether the picks have gone stale by the time the talk gets there; only built if they have.
+- **Picking by words against by meaning (regulars who remember).** Its own run, with `embed_model=""`, to see what embeddings add; callbacks are counted by the word alone in that one, so compare the moments picked, not the callbacks.
 
 ### The 30 Nov run's stages 4-8, parked
 
@@ -81,11 +93,6 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
 
 ### Richer play
 
-- **Voices:** characters speak their lines, a setting choosing **off**, **babble**, **system voices** or **AI voices**; the game picks each voice from facts it owns (gender, age, mood).
-  - **Babble (first):** Animal Crossing-style syllables per word, pitched and paced per character (deeper and slower for an old ajusshi, quicker when nervous), from a few CC0 sounds. No AI, runs anywhere.
-  - **System voices:** Godot's built-in text-to-speech with Windows' voices: robotic, but no setup; a quick test of whether speech adds anything, and a fallback.
-    - babble used when the game doesn't wait for 'reading pauses'
-    - real voices for when there are pauses (and they dictate the pause - so you get to hear every line)
 - **Instant replay (리플레이):** a moment played again slowed and zoomed, "다시 보기" on screen, as variety shows do with a great reaction.
   - and the classic triple-mwoya moments
 - **Videos:**
@@ -127,10 +134,6 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
   - be able to popout chat or who's here or other info windows into their own windows you can resize
   - let's the PD set up their control desk how they like :)
 - **More local AI:**
-  - AI voices: 
-    - a local text-to-speech service beside Ollama, on the CPU so it doesn't fight the LLM: **Kokoro** (82M, Apache-2.0, good quality) or **Piper** (fast, GPL-3.0 engine, voices with their own licences). Check first how they say Korean names and words.
-    - if we're going to the bother of AI voices, we should also try adding accents here
-    - while dialog is in ENglish (as that's all I speak) having Korean accents would be good for the feel of the game
   - Speech-to-text (Whisper, faster-whisper or whisper.cpp). The player could talk to NPCs out loud. It handles Korean as well as English, so it pairs well with the voice plan. It also helps with testing, because you can transcribe your own playthroughs.
   - Small classifiers for emotion or sentiment. Tag each NPC line with a mood so you can drive portrait expressions, music shifts or relationship stats. Your LLM can do this too, but a dedicated small model is much faster and gives the same answer every time.
   - Portrait animation (LivePortrait, SadTalker-style lip sync). Takes your ComfyUI portraits and makes them blink, nod or lip-sync to the TTS audio. Baking a few loops ahead of time is more practical than doing it live.
