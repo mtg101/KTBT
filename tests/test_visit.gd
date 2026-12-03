@@ -2817,10 +2817,26 @@ func test_leads_and_a_viewers_request_on_the_desk_and_following_them() -> void:
 	assert_str(scene._stats.panel_text(0, 0)).contains("followed 1")
 	# One not followed in time is let go.
 	scene._request = {"viewer": "night_owl", "about": "cat", "who": "cat", "text": "show the cat!!", "place": "live", "hangul": "실시간 채팅",
-		"english": "live chat", "at": scene._clock - Leads.FOLLOW_MINUTES - 1}
+		"english": "live chat", "at": scene._clock, "waited": Leads.FOLLOW_SECONDS + 1.0}
 	scene._lead_tick()
 	assert_dict(scene._request).is_empty()
 	assert_int(int(scene._stats.requests.get("let_go", 0))).is_equal(1)
+	# One about someone paying up is let go at once, said why.
+	scene._request = {"viewer": "night_owl", "about": "food", "who": who, "text": "show their food pls", "place": "live", "hangul": "실시간 채팅",
+		"english": "live chat", "at": scene._clock, "waited": 0.0}
+	one.stay_left = 0.0
+	scene._lead_tick()
+	assert_dict(scene._request).is_empty()
+	assert_int(int(scene._stats.requests.get("gone", 0))).is_equal(1)
+	# The next one an hour or so after that one ended, not straight away (3 Dec: three in 72 seconds).
+	assert_float(scene._request_next).is_greater(scene._clock + Leads.REQUEST_EVERY - Leads.REQUEST_SPREAD - 1.0)
+	# Never about someone with little of their stay left (they'd go before it could be followed).
+	one.stay_left = Leads.ASK_STAY_LEFT - 1.0
+	for k in 10:
+		scene._request = {}
+		scene._request_next = 0.0
+		scene._lead_tick()
+		assert_str(str(scene._request.get("who", ""))).is_not_equal(who)
 
 
 func test_a_reaction_check_waits_for_the_owner_instead_of_being_lost() -> void:

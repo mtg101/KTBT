@@ -1726,6 +1726,8 @@ func _process(delta: float) -> void:
 	_time_speed = move_toward(_time_speed, NightRules.time_speed(_people_in()), delta * SPEED_CHANGE_RATE)
 	var minutes := delta * _time_speed / seconds_per_minute if seconds_per_minute > 0.0 else 60.0
 	_count_time(delta)
+	if not _request.is_empty():  # (a viewer's request: real seconds up, to read and click it: Leads.FOLLOW_SECONDS)
+		_request["waited"] = float(_request.get("waited", 0.0)) + delta
 	if _kitchen_part.cook(minutes):
 		_update_info()
 	# Everyone's stay runs down, even when tests hold the clock.
@@ -7426,14 +7428,21 @@ func _update_desk() -> void:
 func _lead_tick() -> void:
 	if _pd == null or not _night_open or _stats == null or _clock > _close_at():
 		return
-	if Leads.lapsed(_request, _clock):
-		DebugLog.say("Leads", "a request let go: " + Leads.log_text(_request))
+	var going := _going_names()
+	var here: Array = _guests.map(func(g): return str(g.customer["name"]))
+	if Leads.lapsed(_request) or Leads.gone(_request, here, going):
+		_request_next = Leads.next_request(_clock, _lead_dice)  # (the next an hour or so after this one ends, not straight away)
+		var why := "its time's up" if Leads.lapsed(_request) else "they're going"
+		DebugLog.say("Leads", "a request let go (%s): %s" % [why, Leads.log_text(_request)])
 		_stats.requests["let_go"] = int(_stats.requests.get("let_go", 0)) + 1
+		if why == "they're going":
+			_stats.requests["gone"] = int(_stats.requests.get("gone", 0)) + 1
 		_request = {}
 		_show_leads()
-	if _clock >= _request_next and _request.is_empty() and not _last_orders:
+	if _clock >= _request_next and _request.is_empty() and not _last_orders and Leads.can_ask(_people_in()):  # (none while it's nearly empty: it waits for people)
 		_request_next = Leads.next_request(_clock, _lead_dice)
 		var extra := {"cat": str(_cat.get("name", "")), "owner": str(_owner.get("name", "")),
+			"going": _guests.filter(func(g): return g.stay_left < Leads.ASK_STAY_LEFT).map(func(g): return str(g.customer["name"])),
 			"eating": _guests.filter(func(g): return not g.served.is_empty()).map(func(g): return str(g.customer["name"]))}
 		_request = Leads.request(_leads, extra, _rung(), _clock, _lead_dice)
 		if not _request.is_empty():
@@ -7451,6 +7460,12 @@ func _lead_tick() -> void:
 			_stats.leads[lead["kind"]] = int(_stats.leads.get(lead["kind"], 0)) + 1
 			DebugLog.say("Leads", "a lead: " + Leads.log_text(lead))
 	_show_leads()
+
+
+## Whoever's paying up or leaving (their stay's run out): never asked about, and a request about
+## them let go (Leads.gone).
+func _going_names() -> Array:
+	return _guests.filter(func(g): return g.time_up()).map(func(g): return str(g.customer["name"]))
 
 
 ## What the leads come from, as Leads.gather wants it.
@@ -7537,10 +7552,11 @@ func _watch_request(kind: String, facts: Dictionary, _about: Variant, _spot: Vec
 	if _request.is_empty() or not (kind == "camera_on" or kind == "plant_played"):
 		return
 	var carded: Array = [str(facts.get("name", ""))] if kind == "plant_played" else []
-	if not Leads.followed(_request, _camera_on_whom() if kind == "camera_on" else "", carded, _clock):
+	if not Leads.followed(_request, _camera_on_whom() if kind == "camera_on" else "", carded):
 		return
 	var done := _request
 	_request = {}
+	_request_next = Leads.next_request(_clock, _lead_dice)  # (the next an hour or so after this one)
 	_requests_followed.append(done)
 	_stats.requests["followed"] = int(_stats.requests.get("followed", 0)) + 1
 	DebugLog.say("Leads", "a request followed: " + Leads.log_text(done))

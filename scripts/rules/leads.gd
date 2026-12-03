@@ -30,11 +30,21 @@ const KINDS := {
 const MEANS := "Leads: things worth watching tonight, from what's going on at the counter (and what the viewers are asking for). Hints, never goals: follow one with the camera (click it), or don't."
 
 ## The viewers' requests: the first not before this long after opening, then about one an hour;
-## followed within FOLLOW_MINUTES (the camera on them, or a card played on them), or let go.
+## followed within FOLLOW_SECONDS (the camera on them, or a card played on them), or let go.
 const REQUEST_FIRST := 45.0
 const REQUEST_EVERY := 60.0
 const REQUEST_SPREAD := 15.0  # (each a little earlier or later, so they don't come on the hour)
-const FOLLOW_MINUTES := 20.0
+## Real seconds a request stays up (counted while the night runs, not paused): long enough to read
+## and click. It was 20 game minutes, which is 11 real seconds in a full bar and 2 to 6 in a quiet
+## one (the clock runs 2x and 6x then): 66 of 79 let go 3 to 12 seconds after they came up (3 Dec).
+const FOLLOW_SECONDS := 45.0
+## Fewest people in for a request to be asked: with fewer the clock runs fast (NightRules.TIME_SPEEDS)
+## and there's hardly anyone to show.
+const REQUEST_FEWEST := 2
+## Game minutes of their stay someone needs left to be asked about (a card needs PdDesk.STAY_LEFT,
+## 20; a request more, to be read first): 3 Dec, three asked about someone who started to go 4 to
+## 13 seconds later.
+const ASK_STAY_LEFT := 30.0
 
 ## A request's words, by what it's about ({who}, {other}, {owner}, {cat}: given names). Korean
 ## only from Viewers.KOREAN (each explained on hover).
@@ -121,20 +131,24 @@ static func next_request(at: float, dice: RandomNumberGenerator) -> float:
 
 ## A viewer's request now, or {} if there's nothing to ask for. leads: tonight's (gather's);
 ## extra: "cat" (its name, "" if none), "owner" (their name), "eating" (names with a dish in
-## front of them); rung: the show's (where they ask: Viewers.place_of); at: the clock.
+## front of them), "going" (names paying up, leaving or about to, under ASK_STAY_LEFT: never asked
+## about, as they can't be followed: 3 Dec, Hee-seo's food asked for 12 seconds after she'd paid); rung: the show's (where
+## they ask: Viewers.place_of); at: the clock.
 ## {"viewer", "about", "who" (whom following it means: a name, "cat" or "owner"), "text", "place",
-## "hangul", "english" (where they're asking), "at"}.
+## "hangul", "english" (where they're asking), "at", "waited" (real seconds up: FOLLOW_SECONDS)}.
 static func request(leads: Array, extra: Dictionary, rung: String, at: float, dice: RandomNumberGenerator) -> Dictionary:
+	var going: Array = extra.get("going", [])
 	var options: Array = []
 	for lead in leads:
-		if str(lead["who"]) != "" and str(lead["who"]) != "cat":
+		if str(lead["who"]) != "" and str(lead["who"]) != "cat" and not going.has(str(lead["who"])) and not going.has(str(lead.get("other", ""))):
 			options.append({"about": str(lead["kind"]), "who": str(lead["who"]), "other": str(lead.get("other", ""))})
 	if str(extra.get("cat", "")) != "":
 		options.append({"about": "cat", "who": "cat"})
 	if str(extra.get("owner", "")) != "":
 		options.append({"about": "owner", "who": "owner"})
 	for eating in extra.get("eating", []):
-		options.append({"about": "food", "who": str(eating)})
+		if not going.has(str(eating)):
+			options.append({"about": "food", "who": str(eating)})
 	if options.is_empty():
 		return {}
 	var picked: Dictionary = options[dice.randi() % options.size()]
@@ -144,21 +158,37 @@ static func request(leads: Array, extra: Dictionary, rung: String, at: float, di
 		.replace("{owner}", Names.given_name(str(extra.get("owner", "")))).replace("{cat}", str(extra.get("cat", "the cat")))
 	var place := Viewers.place_of(rung)
 	return {"viewer": str(Viewers.HANDLES[dice.randi() % Viewers.HANDLES.size()]), "about": str(picked["about"]), "who": str(picked["who"]),
-		"text": text, "place": str(place["place"]), "hangul": str(place["hangul"]), "english": str(place["english"]), "at": at}
+		"text": text, "place": str(place["place"]), "hangul": str(place["hangul"]), "english": str(place["english"]), "at": at, "waited": 0.0}
+
+
+## Whether a request can be asked now: enough people in (REQUEST_FEWEST).
+static func can_ask(people_in: int) -> bool:
+	return people_in >= REQUEST_FEWEST
 
 
 ## Whether a request's been followed: the camera on whom it's about (camera_on: a name, "cat",
-## "owner" or ""), or a card played on them (carded: names), in time.
-static func followed(asked: Dictionary, camera_on: String, carded: Array, now: float) -> bool:
-	if asked.is_empty() or now - float(asked["at"]) > FOLLOW_MINUTES:
+## "owner" or ""), or a card played on them (carded: names), in time (FOLLOW_SECONDS).
+static func followed(asked: Dictionary, camera_on: String, carded: Array) -> bool:
+	if asked.is_empty() or lapsed(asked):
 		return false
 	var who := str(asked["who"])
 	return camera_on == who or carded.has(who)
 
 
-## Whether it's had its time (FOLLOW_MINUTES) without being followed: let go.
-static func lapsed(asked: Dictionary, now: float) -> bool:
-	return not asked.is_empty() and now - float(asked["at"]) > FOLLOW_MINUTES
+## Whether it's had its time (FOLLOW_SECONDS, real) without being followed: let go.
+static func lapsed(asked: Dictionary) -> bool:
+	return not asked.is_empty() and float(asked.get("waited", 0.0)) > FOLLOW_SECONDS
+
+
+## Whether whoever it's about has gone, or is paying up (going: names), so it can't be followed:
+## let go at once. The cat and the owner never go.
+static func gone(asked: Dictionary, here: Array, going: Array) -> bool:
+	if asked.is_empty():
+		return false
+	var who := str(asked["who"])
+	if who == "cat" or who == "owner":
+		return false
+	return not here.has(who) or going.has(who)
 
 
 ## The 3am cheer from the viewer who asked (a comment for Viewers.pick's board).

@@ -661,8 +661,8 @@ func _refresh_leads() -> void:
 	if not request.is_empty():
 		var live := str(request["place"]) == "live"
 		var tag := "● LIVE" if live else "💬"
-		var tip := "%s (%s): %s asks for this. Follow it within %d minutes (the camera, or a card on them) and the viewers cheer at 3am. Click: the camera follows them." % [
-			request["hangul"], request["english"], request["viewer"], int(Leads.FOLLOW_MINUTES)]
+		var tip := "%s (%s): %s asks for this. Follow it within %d seconds (the camera, or a card on them) and the viewers cheer at 3am. Click: the camera follows them." % [
+			request["hangul"], request["english"], request["viewer"], int(Leads.FOLLOW_SECONDS)]
 		parts.append("[url=request]%s[/url]" % Text.hint(tip, "[color=#%s][b]%s[/b][/color] [color=#%s]%s:[/color] %s" % [LIVE_RED.to_html(false), tag, muted, _esc(str(request["viewer"])),
 			_esc(Text.shorten(str(request["text"]), REQUEST_MOST))]))
 	for k in leads.size():

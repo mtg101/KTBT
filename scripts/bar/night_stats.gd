@@ -192,7 +192,7 @@ var reactions_shown := {}  # mood -> how many shown
 var moments_from := {}  # "light", "deep" or "other" talk (its topic: Talk.LIGHT_TOPICS) -> the AI's mood for each big moment it made -> how many
 var reactions_none := 0  # ...answered "nothing special"
 var leads := {}  # the desk's leads tonight: kind -> how many came up, and "clicked" / "request_clicked" (rules/leads.gd)
-var requests := {}  # the viewers' requests: "made", "followed", "let_go"
+var requests := {}  # the viewers' requests: "made", "followed", "let_go" (and "gone": of those, as whoever it was about went)
 var moment_shots := {}  # how each big moment was shot: "camera" (on them), "wide" (on nobody), "b_cam" (caught on the B-cam)
 var reaction_sizes := {}  # ...how big the AI called each moment ("1" to "5"), to tune the bar for a caption
 var reactions_dropped := 0  # ...answered with something that failed the checks
@@ -1255,8 +1255,8 @@ func panel_text(seated: int, cooking: int) -> String:
 	lines.append(soundboard_text(sound.get("soundboard", {}), [int(hints_given.get("crew_sound", 0)), int(hints_taken.get("crew_sound", 0))]))
 	lines.append(minute_ratings_text())
 	var follows := camera_follows()
-	lines.append("Leads: %s · Requests: asked %d · followed %d · let go %d" % [" · ".join(PackedStringArray(Leads.KINDS.keys().map(func(k): return "%s %d" % [k, int(leads.get(k, 0))]))) + " · clicked %d (requests %d)" % [int(leads.get("clicked", 0)), int(leads.get("request_clicked", 0))],
-		int(requests.get("made", 0)), int(requests.get("followed", 0)), int(requests.get("let_go", 0))])
+	lines.append("Leads: %s · Requests: asked %d · followed %d · let go %d (%d as they went)" % [" · ".join(PackedStringArray(Leads.KINDS.keys().map(func(k): return "%s %d" % [k, int(leads.get(k, 0))]))) + " · clicked %d (requests %d)" % [int(leads.get("clicked", 0)), int(leads.get("request_clicked", 0))],
+		int(requests.get("made", 0)), int(requests.get("followed", 0)), int(requests.get("let_go", 0)), int(requests.get("gone", 0))])
 	lines.append("Big moments shot: on camera %d · wide %d · on the B-cam %d" % [int(moment_shots.get("camera", 0)), int(moment_shots.get("wide", 0)), int(moment_shots.get("b_cam", 0))])
 	lines.append("Camera: %s" % ("followed %d · %s" % [follows.size(), " · ".join(PackedStringArray(follows.map(func(f): return "%s %s" % [f["name"], ("%d min" % int(f["minutes"])) if int(f["minutes"]) >= 0 else "(still on)"])))] if not follows.is_empty() else "not used tonight"))
 	lines.append("Lines on camera %d of %d (%d%%) · noticed the camera %d/%d" % [camera_lines_on, camera_lines, percent(camera_lines_on, camera_lines),

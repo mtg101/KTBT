@@ -78,17 +78,40 @@ func test_requests_come_about_once_an_hour_from_the_leads_the_cat_the_owner_and_
 
 
 func test_a_request_is_followed_with_the_camera_or_a_card_in_time_or_let_go() -> void:
-	var asked := {"viewer": "soju_aunty", "about": "cat", "who": "cat", "text": "show the cat!!", "english": "live chat", "at": OPEN + 60}
-	assert_bool(Leads.followed(asked, "cat", [], OPEN + 70)).is_true()
-	assert_bool(Leads.followed(asked, "Kim Ji-ho", [], OPEN + 70)).is_false()
-	assert_bool(Leads.followed(asked, "cat", [], OPEN + 60 + Leads.FOLLOW_MINUTES + 1)).is_false()  # (too late)
+	var asked := {"viewer": "soju_aunty", "about": "cat", "who": "cat", "text": "show the cat!!", "english": "live chat", "at": OPEN + 60, "waited": 10.0}
+	assert_bool(Leads.followed(asked, "cat", [])).is_true()
+	assert_bool(Leads.followed(asked, "Kim Ji-ho", [])).is_false()
 	asked["who"] = "Kim Ji-ho"
-	assert_bool(Leads.followed(asked, "", ["Kim Ji-ho"], OPEN + 65)).is_true()  # (a card on them)
-	assert_bool(Leads.lapsed(asked, OPEN + 70)).is_false()
-	assert_bool(Leads.lapsed(asked, OPEN + 60 + Leads.FOLLOW_MINUTES + 1)).is_true()
-	assert_bool(Leads.lapsed({}, OPEN + 500)).is_false()
-	assert_bool(Leads.followed({}, "cat", [], OPEN)).is_false()
+	assert_bool(Leads.followed(asked, "", ["Kim Ji-ho"])).is_true()  # (a card on them)
+	assert_bool(Leads.lapsed(asked)).is_false()
+	# Real seconds, long enough to read and click (3 Dec: 20 game minutes was 2 to 11 seconds).
+	assert_float(Leads.FOLLOW_SECONDS).is_greater_equal(30.0)
+	asked["waited"] = Leads.FOLLOW_SECONDS + 1.0
+	assert_bool(Leads.lapsed(asked)).is_true()
+	assert_bool(Leads.followed(asked, "", ["Kim Ji-ho"])).is_false()  # (too late)
+	assert_bool(Leads.lapsed({})).is_false()
+	assert_bool(Leads.followed({}, "cat", [])).is_false()
 	assert_str(Leads.log_text(asked)).contains("soju_aunty")
+
+
+## Never about someone paying up or leaving, and let go if they go (3 Dec: Hee-seo's food asked
+## for 12 seconds after she'd paid); none while the bar's nearly empty.
+func test_a_request_is_never_about_someone_going_nor_asked_in_an_empty_bar() -> void:
+	var leads := Leads.gather(_facts())
+	for seed_value in 60:
+		var asked := Leads.request(leads, {"eating": ["Kim Ji-ho"], "going": ["Kim Ji-ho"]}, "phone", OPEN + 60, _dice(seed_value))
+		if not asked.is_empty():
+			assert_str(str(asked["who"])).is_not_equal("Kim Ji-ho")
+			assert_str(str(asked["text"])).not_contains("Ji-ho")
+			assert_float(float(asked["waited"])).is_equal(0.0)
+	var about := {"who": "Kim Ji-ho"}
+	assert_bool(Leads.gone(about, ["Kim Ji-ho", "Lee Min-su"], [])).is_false()
+	assert_bool(Leads.gone(about, ["Kim Ji-ho", "Lee Min-su"], ["Kim Ji-ho"])).is_true()  # (paying up)
+	assert_bool(Leads.gone(about, ["Lee Min-su"], [])).is_true()  # (gone)
+	assert_bool(Leads.gone({"who": "cat"}, [], [])).is_false()  # (the cat and the owner never go)
+	assert_bool(Leads.gone({}, [], [])).is_false()
+	assert_bool(Leads.can_ask(Leads.REQUEST_FEWEST - 1)).is_false()
+	assert_bool(Leads.can_ask(Leads.REQUEST_FEWEST)).is_true()
 
 
 func test_every_request_and_cheer_passes_the_viewers_check_and_explains_its_korean() -> void:

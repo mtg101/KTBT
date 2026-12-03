@@ -4,7 +4,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-(Nothing yet: the user decides what's next. Regulars who remember's batch check is first in Future ideas.)
+(Nothing yet: the user decides what's next.)
 
 ## Future ideas and improvements
 
@@ -31,13 +31,11 @@ The memory book, the picking (by words, and by meaning with embeddings) and call
   - And maybe it was before proper faces ad been made?
   - Need to find examples before we can fix...
 
-### The 3 Dec batch's four, parked
+### The 3 Dec batch's two left, parked
 
-From the 10-night batch that checked the PD controls (3 Dec, Saeun Pocha, DEVLOG); parked by the user, who can live with them for now. Each with Claude's recommendation.
+From the 10-night batch that checked the PD controls (3 Dec, Saeun Pocha, DEVLOG); parked by the user, who can live with them for now. Each with Claude's recommendation. (The viewer requests' two are done: DEVLOG, 3 Dec.)
 
-- **Viewer requests go before anyone could follow them:** 20 game minutes is about 11 real seconds when the bar's full, 2 to 6 when it's quiet (the clock runs 2x and 6x then); 79 asked, 12 followed, 66 let go 3 to 12 seconds after they came up. Recommend: give a request 45 real seconds (not game minutes) and ask none while the bar's nearly empty, so a player has time to read it and click.
-- **A request about someone leaving can't be followed:** night 3 asked to see Hee-seo's food 12 seconds after she'd paid; the crew clicked it, the camera didn't turn and nothing said why. Recommend: never ask about someone who's paid or going, and a click that can't turn the camera isn't counted as following it.
-- **The leads are nearly all cards:** 62 card leads, 1 cliffhanger, 2 pairs, 0 threads in 10 nights. A cliffhanger comes true the moment its people walk in (nights 2, 3 and 7), so its lead never gets a look-in; a regular with news to ask about (Hee-seung, night 8) never showed, as cards come first and fill the two or three places. Recommend: one of each kind before a second card, and look for leads as someone sits down, not only every 15 minutes.
+- **Cliffhanger leads never show:** 0 in both 3 Dec batches. A cliffhanger comes true the moment its people walk in, so its lead never gets a look-in. (The rest of this item is done: one lead of each kind comes before a second card, and leads are looked for as someone sits down; the regulars' batch had 23 card leads to 18 thread, 13 callback and 7 pair, against 62 cards and 0 threads.) Recommend: the cliffhanger's lead goes up as the first of its people sits down, before it can come true.
 - **The crew's cut never pays off:** it picks its own every night (three pins kept), but pins 5% of lines at random, so at most one is worth keeping: a tie with the writers' (0.8) on 5 nights, a loss (0.3) on 5. Recommend: the crew pins mostly lines worth keeping (a card taken up, a big moment's line, on camera) and sends its cut only when it beats the writers', so a batch shows a PD's cut paying off.
 
 ### The 30 Nov run's stages 4-8, parked
@@ -74,15 +72,17 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
   - **a habit for now, no new access:** after each push, ask Code to check that push's run on GitHub and fix what failed (it reads the log, and commits the fix when the user says to)
   - **cloud threads from the repo:** Code working on GitHub's copy in the cloud while the PC's off: docs, rules and the tests (offline and headless, as GitHub's own run does), but never the Windows Godot, ComfyUI or Ollama
   - **releases:** the release files built and kept on GitHub (ties in with Pretending to release it: how do we make the release files?)
-  - **More Claude things:**
-    - skills are an obvious one
-    - connectors? MCPs? others?
+- **More Claude things:**
+  - skills are an obvious one
+  - connectors? MCPs? others?
 
 ### Tech
 
 - **Refactor check:**
   - We've been tower-of-Babeling this for a while
   - let's review code structure and see if we should refactor anything
+- **review what's LLM generated and what's not:**
+  - eg for now the viewer requests are written by the game, but having them LLM too would be better
 
 ### Richer play
 
@@ -100,8 +100,6 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
   - The transcript moves really fast, so if you want to pin a line you always have to scroll up and find it
   - No idea yet how to fix this... but it's a good QOL thing to fix
   - With reading pauses on it's probably fine...
-- **review what's LLM generated and what's not:**
-  - eg for now the viewer requests are written by the game, but having them LLM too would be better
 - **Creating a bar - more visuals:**
   - it is going to take time to create bars, no matter how efficient we are
   - so let's make it more interesting while we wait
