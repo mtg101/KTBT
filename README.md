@@ -20,7 +20,7 @@ Night after night, the bar fills with characters who fit the hour: salarymen fle
 
 **How we work:** every change ships with tests, stats and docs (the definition of done is in [ARCHITECTURE.md](ARCHITECTURE.md)). A new chat with Claude starts from [START-HERE.md](START-HERE.md): the map, the gotchas and how to work, in two pages. Claude Code loads it through [CLAUDE.md](CLAUDE.md), which adds what's different there.
 
-**Next up:** real voices with Reading pauses on: the people on camera spoken by Kokoro, a local voice model on the CPU, tried first and then built (babble stays with Reading pauses off): see [PLAN.md](PLAN.md).
+**Next up:** real voices with Reading pauses on: every line spoken by Kokoro, a local voice model on the CPU, tried first and then built (babble stays with Reading pauses off): see [PLAN.md](PLAN.md).
 
 ### What's in it so far
 
