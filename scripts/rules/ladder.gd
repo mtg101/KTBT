@@ -6,19 +6,21 @@ extends RefCounted
 ## targets in those units, as platforms really work, never the score: a season averaging 1,000
 ## views a night gets the stream its own online video channel; 10,000 subscribers by a season's
 ## end gets the channel picked up by network TV (subscribers come and go, episode by episode),
-## and ending two seasons under 1,000 drops it back to the stream; on TV a season averaging 10% is a hit, and two averaging
-## under 5% drop the show back to the channel. Rungs change the numbers, never the
+## and ending two seasons under 1,000 drops it back to the stream; on TV a season averaging 9% is a hit, and two averaging
+## under 6% drop the show back to the channel. Rungs change the numbers, never the
 ## PD's tools. No real platform, channel or show is ever named.
 ## (Part of the game's rules: pure functions and the tables they use. See ARCHITECTURE.md.)
 
 const Ratings = preload("res://scripts/rules/ratings.gd")
 const Hangul = preload("res://scripts/rules/hangul.gd")
 
-## Paced so a great season moves the show up in one and a good one in two: a good night's score
-## is about 9 (the autopilot PD's average), a great one 12. On the stream 120 views a point (a
-## good season averages about 1,100 a night: just enough; a so-so one doesn't); on the channel 150
-## new subscribers a point, less 300 unsubscribes an episode (a good season nets about 8,400, a
-## great one 12,000).
+## Paced (Stage 6, 3 Dec) to the scores as they are now: an ordinary night about 5 to 6, the
+## autopilot PD's real-AI nights about 6.7, a good PD's 8, a great one's 9.5. Easy to leave the
+## stream, harder to get on TV, much easier to fail on TV than online. On the stream 160 views a
+## point (a season averaging 6.3 makes 1,000 a night: the crew's goes up in one, a so-so one
+## doesn't); on the channel 150 new subscribers a point, less 400 unsubscribes an episode (the
+## crew's season nets about 4,800, so three to TV; a good PD's 6,400, two); on TV a season of 9
+## is a hit, and one under 6 a warning, two in a row down.
 ## The rungs, lowest first, with how the score shows in their units (views per point of the
 ## score, likes and new subscribers as shares of the views) and their targets: up_views (a
 ## season's average views a night to move up), up_subscribers (the total by a season's end),
@@ -28,15 +30,15 @@ const Hangul = preload("res://scripts/rules/hangul.gd")
 ## bonuses).
 const RUNGS := [
 	{"id": "phone", "name": "a phone stream", "short": "phone stream", "the": "the stream", "word": "조회수", "english": "views", "percent": false,
-		"views_per_point": 120.0, "likes": 0.08, "subscribers": 0.0, "up_views": 1000,
+		"views_per_point": 160.0, "likes": 0.08, "subscribers": 0.0, "up_views": 1000,
 		"bands": ["a quiet night on the stream", "a good night for views", "the views are climbing", "going viral!", "everyone's sharing it"],
 		"about": "The show's a phone stream for now: each night's episode goes up on a short-video app, and its views and likes are how it's doing."},
 	{"id": "video", "name": "an online video channel", "short": "online video channel", "the": "the channel", "word": "구독자", "english": "subscribers", "percent": false,
-		"views_per_point": 1200.0, "likes": 0.0, "subscribers": 1.0 / 8.0, "unsubscribes": 300, "up_subscribers": 10000, "down_subscribers": 1000,
+		"views_per_point": 1200.0, "likes": 0.0, "subscribers": 1.0 / 8.0, "unsubscribes": 400, "up_subscribers": 10000, "down_subscribers": 1000,
 		"bands": ["a quiet episode for the channel", "a good episode", "lots of new subscribers", "trending!", "the most watched video of the week"],
 		"about": "The show has its own online video channel: its subscribers, won and lost with each episode (and each episode's views), are how it's doing."},
 	{"id": "network", "name": "network TV", "short": "network TV", "the": "the network", "word": "시청률", "english": "ratings", "percent": true,
-		"hit_at": 10.0, "down_below": 5.0,
+		"hit_at": 9.0, "down_below": 6.0,
 		"about": "The show's on network TV, a late-night show on one of the big channels: the top. A few percent is an ordinary night, 10% a hit."},
 ]
 const EPISODES := 8  # a season's (ShowSeasons.EPISODES is this)
@@ -229,19 +231,20 @@ static func progress(id: String, ratings: Array, total: int) -> String:
 
 ## How far the season's got towards moving on (0 to 1, past 1 when it's there), in the rung's
 ## own terms (as progress says it): the views a night against up_views, the subscribers against
-## up_subscribers, the average against a hit; -1 with nothing aired (and nothing to count).
+## up_subscribers, the average against a hit; -1 with nothing aired (and nothing to count). A full
+## bar at most (3 Dec: averaging 10% against a 9% hit drew it 111% full).
 static func progress_fraction(id: String, ratings: Array, total: int) -> float:
 	var data := rung(id)
 	if data.has("up_subscribers"):
-		return float(total) / float(data["up_subscribers"])
+		return minf(float(total) / float(data["up_subscribers"]), 1.0)
 	if ratings.is_empty():
 		return -1.0
 	if data.has("up_views"):
-		return float(average_views(ratings, id)) / float(data["up_views"])
+		return minf(float(average_views(ratings, id)) / float(data["up_views"]), 1.0)
 	var sum := 0.0
 	for each in ratings:
 		sum += float(each)
-	return sum / ratings.size() / float(data["hit_at"])
+	return minf(sum / ratings.size() / float(data["hit_at"]), 1.0)
 
 
 ## The 시청률 card's note: a click opens the side panel's The show tab (29 Nov: "Click for the

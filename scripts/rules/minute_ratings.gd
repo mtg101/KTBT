@@ -22,8 +22,8 @@ const ON_CAMERA := 1.3  # the camera on whoever it's about: a bigger bump
 const B_CAM := 0.8  # the camera on someone else: caught on the B-cam, a smaller bump (on nobody, the wide shot: as it is)
 const HALF_LIFE := 6.0  # game minutes for a bump to fade to half
 const FADED := 0.02  # a bump under this much is gone
-const PEAK_SHARE := 0.5  # the peak minute's bump, as a part of the 3am score...
-const PEAK_MOST := 1.0  # ...up to this much
+const PEAK_SHARE := 0.25  # the peak minute's bump, as a part of the 3am score (Stage 6: halved, as it came 79% of nights)...
+const PEAK_MOST := 0.5  # ...up to this much
 const WORD := "분당 시청률"  # on TV
 const VIEWS_WORD := "분당 조회수"  # off it
 

@@ -14,18 +14,24 @@ extends RefCounted
 
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 
-const BASE := 1.5  # every episode airs to someone
+## Stage 6 (3 Dec): 177 rated nights averaged 8.6%, 36% of them hits, as four parts came almost
+## every night whatever happened (a full house, cards taken up, the peak minute, regulars back:
+## about 3.7 points). Those are smaller now, and the rest counts how well it went: an ordinary
+## night about 5 to 6%, a hit about one in six, earned.
+const BASE := 1.0  # every episode airs to someone
 const LOWEST := 0.8  # and never quite nobody
 
 ## Each big moment (a TV reaction shown) is worth a little less than the one before.
-const MOMENT := 1.2
+const MOMENT := 0.9  # (Stage 6: from 1.2, with the mood mix and the peak minute, for a hit about one night in seven)
 const MOMENT_FADE := 0.8
 ## Each mood beyond the first among them (a laugh and a tear beat three tears), up to a point.
-const MOOD_MIX := 0.8
-const MOOD_MIX_MOST := 2.4
+const MOOD_MIX := 0.6
+const MOOD_MIX_MOST := 1.8
 const CLIFFHANGER := 2.5  # last time's teaser came true: the audience was waiting for that
-const REGULAR_IN := 0.3  # each regular back tonight (people follow their stories)
-const REGULARS_MOST := 1.5
+const REGULAR_IN := 0.15  # each regular back tonight (people follow their stories)...
+const REGULARS_MOST := 0.6
+const STORY_ON := 0.4  # ...and more for each whose story moved on tonight (a callback, a big moment, closer terms)
+const STORIES_MOST := 1.2
 const NEW_REGULAR := 0.8  # someone looks like becoming a regular
 const NEW_REGULARS_MOST := 1.6
 const FRIENDLIER := 0.6  # two people on closer terms
@@ -35,11 +41,20 @@ const FRIENDLIER_MOST := 1.2
 const CALLBACK := 0.8
 const CALLBACK_MORE := 0.3
 const CALLBACKS_MOST := 1.4
-const CARD_TAKEN_UP := 0.5  # a PD's card the people it happened to took up
-const CARDS_MOST := 1.5
+const CARD_TAKEN_UP := 0.4  # a PD's card the people it happened to took up
+const CARDS_MOST := 1.2
 ## The night's happenings, once each a night.
-const HAPPENINGS := {"full_house": 0.6, "table_game": 0.5, "cat_stole": 0.4, "first_snow": 1.0, "cheered_on": 0.4, "guest_revealed": 1.0}
+const HAPPENINGS := {"full_house": 0.3, "table_game": 0.5, "cat_stole": 0.4, "first_snow": 1.0, "cheered_on": 0.4, "guest_revealed": 1.0}
+const FULL_AGAIN := 0.1  # a full house: a little more each time it fills up again...
+const FULL_MOST := 0.5  # ...to this
 const LUCK := 1.6  # from -0.8 to +0.8: some nights the other channels have the football
+## The audience carries over: each night starts from part of the last CARRY_NIGHTS nights' ratings
+## (how far their average is from CARRY_MIDDLE, an ordinary night, times CARRY_SHARE), at most
+## CARRY_MOST either way: a run of good nights builds an audience, a dull run loses it.
+const CARRY_NIGHTS := 2
+const CARRY_MIDDLE := 5.5
+const CARRY_SHARE := 0.25
+const CARRY_MOST := 1.0
 
 ## Where a rating sits: [below this, its words]. 20% and over is legendary.
 const BANDS := [[4.5, "a quiet night for the show"], [8.0, "a good episode"], [10.0, "nearly double digits"], [20.0, "double digits: a hit!"]]
@@ -66,7 +81,8 @@ const NUDGE_MOST := 0.1
 ## "cards_taken_up", how many of the PD's cards were taken up; "peak_points" and "peak_words",
 ## the minute-by-minute ratings' peak, MinuteRatings.peak_points; "cut_points" and "cut_words",
 ## how tonight went out, PinCut.cut; "teaser_points" and "teaser_words", last time's teaser,
-## NextTime.points: less than nothing for baiting again). roll: 0 to 1, the luck.
+## NextTime.points: less than nothing for baiting again; "recent", the last nights' ratings, oldest
+## first, for the audience carried over: carry). roll: 0 to 1, the luck.
 ## Returns {"rating" (a percent, one decimal place), "parts": [[what, points]...] (biggest
 ## first, for the hover and the log), "band" (its words)}.
 static func score(events: Array, context: Dictionary = {}, roll: float = 0.5) -> Dictionary:
@@ -77,12 +93,15 @@ static func score(events: Array, context: Dictionary = {}, roll: float = 0.5) ->
 	var friendlier := 0
 	var cliffhanger := false
 	var callbacks := 0
+	var fills := 0
+	var moved_on := {}  # (who did something a story's made of tonight: a callback, a big moment, closer terms)
 	var happened: Array = []
 	for event in events:
 		var kind := str(event.get("kind", ""))
 		match kind:
 			"big_moment":
 				moments += 1
+				moved_on[str(event.get("who", ""))] = true
 				var mood := str(event.get("mood", ""))  # (as aired: the PD's spin is what the audience saw)
 				if mood != "" and not moods.has(mood):
 					moods.append(mood)
@@ -94,14 +113,19 @@ static func score(events: Array, context: Dictionary = {}, roll: float = 0.5) ->
 				new_regulars += 1
 			"friendlier":
 				friendlier += 1
+				moved_on[str(event.get("a", ""))] = true
+				moved_on[str(event.get("b", ""))] = true
 			"cliffhanger_answered":
 				cliffhanger = true
 			"callback":
+				moved_on[str(event.get("name", ""))] = true
 				if bool(event.get("on_camera", false)):
 					callbacks += 1
 			"sat_down":
-				if int(event.get("seated", 0)) >= NightRules.SEATS and not happened.has("full_house"):
-					happened.append("full_house")
+				if int(event.get("seated", 0)) >= NightRules.SEATS:
+					fills += 1
+					if not happened.has("full_house"):
+						happened.append("full_house")
 			_:
 				if HAPPENINGS.has(kind) and not happened.has(kind):
 					happened.append(kind)
@@ -113,18 +137,26 @@ static func score(events: Array, context: Dictionary = {}, roll: float = 0.5) ->
 	_add(parts, "a mix of %d moods" % moods.size(), minf(maxf(moods.size() - 1, 0) * MOOD_MIX, MOOD_MIX_MOST))
 	_add(parts, "last time's cliffhanger came true", CLIFFHANGER if cliffhanger else 0.0)
 	_add(parts, "%d %s back" % [regulars.size(), "regular" if regulars.size() == 1 else "regulars"], minf(regulars.size() * REGULAR_IN, REGULARS_MOST))
+	var stories: int = regulars.filter(func(r): return moved_on.has(r)).size()
+	_add(parts, "%d %s story moving on" % [stories, "regular's" if stories == 1 else "regulars'"], minf(stories * STORY_ON, STORIES_MOST))
 	_add(parts, "%d new %s" % [new_regulars, "regular" if new_regulars == 1 else "regulars"], minf(new_regulars * NEW_REGULAR, NEW_REGULARS_MOST))
 	_add(parts, "%d %s from past nights, on camera" % [callbacks, "callback" if callbacks == 1 else "callbacks"], minf(CALLBACK + (callbacks - 1) * CALLBACK_MORE, CALLBACKS_MOST) if callbacks > 0 else 0.0)
 	_add(parts, "%d on closer terms" % friendlier, minf(friendlier * FRIENDLIER, FRIENDLIER_MOST))
 	var cards := int(context.get("cards_taken_up", 0))
 	_add(parts, "%d of the PD's cards taken up" % cards, minf(cards * CARD_TAKEN_UP, CARDS_MOST))
 	for kind in happened:
-		_add(parts, HAPPENING_WORDS[kind], HAPPENINGS[kind])
+		var points: float = HAPPENINGS[kind]
+		if kind == "full_house":
+			points = minf(points + (fills - 1) * FULL_AGAIN, FULL_MOST)
+		_add(parts, HAPPENING_WORDS[kind] + ((" (full %d times)" % fills) if kind == "full_house" and fills > 1 else ""), points)
 	_add(parts, str(context.get("peak_words", "the peak minute")), float(context.get("peak_points", 0.0)))  # (the minute-by-minute ratings' peak: rules/minute_ratings.gd)
 	_add(parts, str(context.get("cut_words", "the cut")), float(context.get("cut_points", 0.0)))  # (how tonight went out: the writers' cut or the PD's, rules/pin_cut.gd)
 	var teaser := float(context.get("teaser_points", 0.0))  # (last time's teaser, rules/next_time.gd: the one part that can cost)
 	if teaser != 0.0:
 		parts.append([str(context.get("teaser_words", "last time's teaser")), snappedf(teaser, 0.1)])
+	var carried := carry(context.get("recent", []))  # (the one part, with the teaser, that can cost)
+	if carried != 0.0:
+		parts.append(["last nights' audience" if carried > 0.0 else "an audience drifting away", carried])
 	parts.sort_custom(func(a, b): return float(a[1]) > float(b[1]))
 	var luck := (clampf(roll, 0.0, 1.0) - 0.5) * LUCK
 	var total := BASE + luck
@@ -142,6 +174,18 @@ const HAPPENING_WORDS := {"full_house": "a full house", "table_game": "a drinkin
 static func _add(parts: Array, what: String, points: float) -> void:
 	if points > 0.0:
 		parts.append([what, snappedf(points, 0.1)])
+
+
+## The audience carried over from the last nights' ratings (oldest first; only the last
+## CARRY_NIGHTS count): -CARRY_MOST to +CARRY_MOST, 0 with none yet.
+static func carry(recent: Array) -> float:
+	var last := recent.slice(maxi(recent.size() - CARRY_NIGHTS, 0))
+	if last.is_empty():
+		return 0.0
+	var total := 0.0
+	for rating in last:
+		total += float(rating)
+	return snappedf(clampf((total / last.size() - CARRY_MIDDLE) * CARRY_SHARE, -CARRY_MOST, CARRY_MOST), 0.1)
 
 
 ## Its words: "a good episode".

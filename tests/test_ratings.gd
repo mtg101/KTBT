@@ -45,10 +45,10 @@ func test_the_cliffhanger_regulars_and_happenings_add_to_it() -> void:
 		regulars.append({"kind": "paid", "at": 1200 + k, "name": "Regular %d" % k, "regular": "r%d" % k})
 	assert_float(_rating(regulars.slice(0, 2) + regulars.slice(0, 2))).is_equal_approx(plain + 2 * Ratings.REGULAR_IN, 0.01)
 	assert_float(_rating(regulars)).is_equal_approx(plain + Ratings.REGULARS_MOST, 0.01)
-	# A full house, a game and the first snow: once each a night.
+	# A full house (a little more as it fills again), a game and the first snow: once each a night.
 	var happenings := [{"kind": "sat_down", "at": 1300, "seated": NightRules.SEATS}, {"kind": "sat_down", "at": 1310, "seated": NightRules.SEATS},
 		{"kind": "table_game", "at": 1400, "game": "baskin"}, {"kind": "table_game", "at": 1420, "game": "baskin"}, {"kind": "first_snow", "at": 1500}]
-	assert_float(_rating(happenings)).is_equal_approx(plain + Ratings.HAPPENINGS["full_house"] + Ratings.HAPPENINGS["table_game"] + Ratings.HAPPENINGS["first_snow"], 0.01)
+	assert_float(_rating(happenings)).is_equal_approx(plain + Ratings.HAPPENINGS["full_house"] + Ratings.FULL_AGAIN + Ratings.HAPPENINGS["table_game"] + Ratings.HAPPENINGS["first_snow"], 0.01)
 	# The PD's cards taken up.
 	assert_float(_rating([], {"cards_taken_up": 2})).is_equal_approx(plain + 2 * Ratings.CARD_TAKEN_UP, 0.01)
 	# Where it came from, biggest first, then the luck.
@@ -70,7 +70,7 @@ func test_ordinary_good_and_great_nights_land_where_they_should() -> void:
 	var ordinary := [_moment("funny"), _moment("funny"), {"kind": "paid", "at": 1200, "name": "Park Seo-yeon", "regular": "r1"}]
 	assert_float(_rating(ordinary)).is_between(2.0, 6.0)
 	# A good one: four moments in three moods, three regulars, two getting friendlier, a full house.
-	var good := [_moment("funny"), _moment("sad"), _moment("warm"), _moment("funny"), {"kind": "friendlier", "at": 1300}, {"kind": "friendlier", "at": 1400},
+	var good := [_moment("funny"), _moment("sad"), _moment("warm"), _moment("funny"), {"kind": "friendlier", "at": 1300, "a": "Regular 0", "b": "Regular 1"}, {"kind": "friendlier", "at": 1400},
 		{"kind": "sat_down", "at": 1300, "seated": NightRules.SEATS}]
 	for k in 3:
 		good.append({"kind": "paid", "at": 1200 + k, "name": "Regular %d" % k, "regular": "r%d" % k})
@@ -78,13 +78,45 @@ func test_ordinary_good_and_great_nights_land_where_they_should() -> void:
 	# A hit needs more: the cliffhanger paying off and the PD's cards landing too.
 	var hit := good + [{"kind": "cliffhanger_answered", "at": 1250}, {"kind": "became_regular", "at": 1500}]
 	assert_float(_rating(hit, {"cards_taken_up": 2})).is_greater_equal(Ratings.HIT)
-	# 20% is the stuff of legend: everything at once, and luck too.
+	# 20% is the stuff of legend: everything at once, after a good run, with the PD's cut, and luck too.
 	var everything := hit + [_moment("sweet"), _moment("shock"), _moment("funny"), _moment("sad"), {"kind": "became_regular", "at": 1600},
-		{"kind": "table_game", "at": 1400}, {"kind": "cat_stole", "at": 1450}, {"kind": "first_snow", "at": 1500}, {"kind": "cheered_on", "at": 1550}]
+		{"kind": "table_game", "at": 1400}, {"kind": "cat_stole", "at": 1450}, {"kind": "first_snow", "at": 1500}, {"kind": "cheered_on", "at": 1550},
+		{"kind": "callback", "at": 1560, "name": "Regular 2", "on_camera": false}]
 	for k in 5:
 		everything.append({"kind": "paid", "at": 1300 + k, "name": "Regular %d" % (k + 3), "regular": "r%d" % (k + 3)})
-	assert_float(_rating(everything, {"cards_taken_up": 3}, 1.0)).is_greater_equal(Ratings.LEGEND)
-	assert_float(_rating(everything, {"cards_taken_up": 3}, 0.0)).is_less(Ratings.LEGEND)
+	var all_of_it := {"cards_taken_up": 3, "recent": [10.0, 10.0], "peak_points": 0.5, "cut_points": 1.2}
+	assert_float(_rating(everything, all_of_it, 1.0)).is_greater_equal(Ratings.LEGEND)
+	assert_float(_rating(everything, all_of_it, 0.0)).is_less(Ratings.LEGEND)
+
+
+## Stage 6 (3 Dec): the parts that came every night whatever happened are smaller, and regulars
+## count for more when their story moved on tonight.
+func test_a_regulars_story_moving_on_counts_more_than_their_being_here() -> void:
+	var plain := _rating([])
+	var back := [{"kind": "paid", "at": 1200, "name": "Park Seo-yeon", "regular": "r1"}]
+	assert_float(_rating(back)).is_equal_approx(plain + Ratings.REGULAR_IN, 0.051)  # (a rating is to one decimal place)
+	for moved in [{"kind": "callback", "at": 1100, "name": "Park Seo-yeon"}, {"kind": "big_moment", "at": 1100, "who": "Park Seo-yeon", "mood": "sad"},
+			{"kind": "friendlier", "at": 1100, "a": "Kim Ji-ho", "b": "Park Seo-yeon"}]:
+		var parts: Array = Ratings.score(back + [moved])["parts"]
+		assert_bool(parts.any(func(p): return str(p[0]) == "1 regular's story moving on" and is_equal_approx(float(p[1]), Ratings.STORY_ON))) 			.override_failure_message("%s didn't move a story on" % moved["kind"]).is_true()
+	# Someone not a regular doing it isn't a regular's story.
+	assert_bool(Ratings.score([{"kind": "callback", "at": 1100, "name": "Kim Ji-ho"}])["parts"].any(func(p): return str(p[0]).contains("story"))).is_false()
+	# An ordinary night's always-on parts are a few points, not most of a hit.
+	var always := [{"kind": "sat_down", "at": 1300, "seated": NightRules.SEATS}] + back + [{"kind": "paid", "at": 1201, "name": "Lee Min-su", "regular": "r2"}]
+	assert_float(_rating(always, {"cards_taken_up": 3}) - plain).is_less(2.0)
+
+
+## The audience carries over: a good run builds, a dull one drifts away, a point at most.
+func test_the_last_nights_audience_carries_over_a_little() -> void:
+	assert_float(Ratings.carry([])).is_equal(0.0)
+	assert_float(Ratings.carry([Ratings.CARRY_MIDDLE, Ratings.CARRY_MIDDLE])).is_equal(0.0)
+	assert_float(Ratings.carry([9.5, 9.5])).is_equal_approx(1.0, 0.01)
+	assert_float(Ratings.carry([2.0, 14.0, 13.5])).is_equal_approx(Ratings.CARRY_MOST, 0.01)  # (only the last two; at most)
+	assert_float(Ratings.carry([20.0, 3.5, 3.5])).is_equal_approx(-0.5, 0.01)
+	var plain := _rating([])
+	assert_float(_rating([], {"recent": [9.5, 9.5]})).is_equal_approx(plain + 1.0, 0.01)
+	var parts: Array = Ratings.score([], {"recent": [2.0, 2.0]})["parts"]
+	assert_bool(parts.any(func(p): return str(p[0]) == "an audience drifting away" and float(p[1]) < 0.0)).is_true()
 
 
 func test_bands_and_banners() -> void:
@@ -110,8 +142,8 @@ func test_the_banners_and_word_explain_themselves() -> void:
 	var result := Ratings.score([_moment("funny"), {"kind": "cliffhanger_answered", "at": 1200}])
 	var hover := Ratings.hover(result)
 	assert_str(hover).contains("share of Korea's TV homes watching").contains("10% is a hit")
-	assert_str(hover).contains("+2.5  last time's cliffhanger came true").contains("+1.2  1 big moment")
-	assert_str(Ratings.log_text(result)).starts_with("%s (%s): +2.5 last time's cliffhanger came true, +1.2 1 big moment" % [Ratings.percent_text(float(result["rating"])), result["band"]])
+	assert_str(hover).contains("+2.5  last time's cliffhanger came true").contains("+0.9  1 big moment")
+	assert_str(Ratings.log_text(result)).starts_with("%s (%s): +2.5 last time's cliffhanger came true, +0.9 1 big moment" % [Ratings.percent_text(float(result["rating"])), result["band"]])
 
 
 func test_the_last_few_nights_ratings_nudge_how_busy_it_is() -> void:

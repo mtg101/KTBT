@@ -1244,7 +1244,8 @@ func test_the_top_bars_middle_line_is_short_and_never_shifts() -> void:
 func test_the_shows_hover_card_says_how_far_the_season_is() -> void:
 	assert_float(Ladder.progress_fraction("phone", [], 0)).is_equal(-1.0)  # (nothing aired: no bar)
 	assert_float(Ladder.progress_fraction("video", [], 5000)).is_equal(0.5)  # (the channel's subscribers, whatever's aired)
-	assert_float(Ladder.progress_fraction("network", [5.0, 15.0], 0)).is_equal(1.0)  # (averaging 10%: a hit)
+	assert_float(Ladder.progress_fraction("network", [5.0, 15.0], 0)).is_equal(1.0)  # (averaging 10%, over a hit: a full bar, never more)
+	assert_float(Ladder.progress_fraction("video", [], 25000)).is_equal(1.0)
 	var card := Ladder.hover_card(4.0, "phone", -1, " so far", "on a phone stream", true, [], 0)
 	assert_str(str(card["subtitle"])).is_equal("On a phone stream")
 	assert_str(str(card["title"])).contains("조회수 views").ends_with(" so far")  # (its Hangul with the English beside it)

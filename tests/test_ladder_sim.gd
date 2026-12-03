@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
 ## Tests for scripts/rules/ladder_sim.gd: the ladder simulated, many shows through many seasons
-## in a moment, checking it's paced as meant: a rung can be climbed in one great season, more
-## likely two; a PD who does little stays near the bottom; and the reports, printed (run this
-## suite to see them when tuning the ladder).
+## in a moment, checking it's paced as meant (Stage 6, 3 Dec): easy off the stream, harder onto
+## TV, easier to fail on TV; a PD who does little stays near the bottom; and the reports, printed
+## (run this suite to see them when tuning the ladder: reports/shard_N/output.txt).
 
 const LadderSim = preload("res://scripts/rules/ladder_sim.gd")
 
@@ -19,19 +19,23 @@ func _run(pd: String, seed_value: int = 20) -> Dictionary:
 	return result
 
 
-func test_the_ladder_is_paced_a_rung_in_one_great_season_more_likely_two() -> void:
+func test_the_ladder_is_easy_off_the_stream_harder_onto_tv_and_easier_to_fall_from() -> void:
 	var autopilot := _run("autopilot")
-	# A PD like the autopilot: a channel after a season, mostly; TV a season or two later.
+	# A PD like the autopilot: off the stream in a season, mostly; TV a few seasons later.
 	assert_int(LadderSim.median_climb(autopilot, "video")).is_between(1, 2)
-	assert_int(LadderSim.median_climb(autopilot, "network")).is_between(1, 2)
+	assert_int(LadderSim.median_climb(autopilot, "network")).is_between(3, 5)
 	assert_float(LadderSim.share_by(autopilot, "network", SEASONS)).is_greater(0.8)  # (most get to TV in the end)
-	# A great PD: a rung a season.
+	# A great PD: off the stream at once, on TV sooner.
 	var great := _run("great")
 	assert_int(LadderSim.median_climb(great, "video")).is_equal(1)
-	assert_int(LadderSim.median_climb(great, "network")).is_equal(1)
-	_run("steady")  # (in between: for the report)
+	assert_int(LadderSim.median_climb(great, "network")).is_between(2, 3)
+	_run("good")  # (for the report)
+	# A steadier, duller PD: TV's easier to fall from (a season under 6% a warning, two down).
+	var steady := _run("steady")
+	assert_int(int(steady["drops"])).is_greater(int(autopilot["drops"]))
 	# A PD who lets the night run: the stream, mostly.
 	var quiet := _run("quiet")
 	assert_float(LadderSim.share_by(quiet, "network", SEASONS)).is_less(0.2)
+	assert_float(LadderSim.share_by(quiet, "video", SEASONS)).is_less(0.2)
 	# The same dice, the same shows.
 	assert_dict(_run("autopilot")["final"]).is_equal(autopilot["final"])

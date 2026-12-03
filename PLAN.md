@@ -4,7 +4,11 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-(Nothing yet: the user decides what's next.)
+### Stage 6: ratings that mean something (the user's pick, 3 Dec)
+
+Built (DEVLOG, 3 Dec): the user chose hits as news, the always-on parts toned down and the rest scaled, the ladder paced from the new spread, and a small carry-over. Left:
+
+- **A real-AI season:** 10 nights carrying on Jeong-hee-ne Pocha (`--autoplay-bar=jeong-hee-ne-pocha-1796317382 --hours=21-24 --faces=off --quick-screens --why="Stage 6 ratings, real AI"`), as the AI's big moments are most of a night's score (the targets were paced to the real AI's nights re-scored, average 6.7%; the canned season came to 4.3%). To see: an ordinary night about 5 to 6%, a hit about one in seven, the crew's season off the stream in one.
 
 ## Future ideas and improvements
 
@@ -42,11 +46,6 @@ Parked from Next stages on 2 Dec while the user decides what's next. From Claude
   - food already served (80): say what's on the table right beside the order in the prompt
   - the recap's teaser not one short question (8), the diary naming people who weren't there (7), a title too long (6)
 - **Stage 5: an autoplay batch to check stages 1-4** (and the new logging: errors, the AI's failures, saves and freezes in the notes, HOW IT RAN in the stats) (overnight), compared against the baselines above (and Stage 3's: on 1 Dec 4 of 8 regulars' casting photos all scored over 0.30; the stats now give each one's best), before the balance stages
-- **Stage 6: ratings that mean something:**
-  - five of the bonuses fire almost every night (cards taken up, the peak minute, a full house, regulars back: 46 of 46; big moments 43), so 7-16% is mostly big moments and luck, and what the PD does barely moves it
-  - every season was 대박, on the phone and on network TV alike: the bar for a hit rising with each channel, and the bonuses scaled by how well it went, not on or off
-  - ratings go down too: it's cosy and you can't 'die', but it's not all upward; higher levels are harder (easy to go from phone to streamer, harder to get on TV, much easier to fail on TV than streaming)
-  - this stage tunes what's there; the PD's choices counting for more came with the basic PD controls (pins and the edit paying off on the night, the camera deciding what airs: done 2 Dec, DEVLOG)
 - **Stage 7: the owner's the bottleneck:**
   - a customer waits 6.8 minutes on average to be greeted (longest 32) and 11 for a first drink (longest 35); the owner's waiting on lines 41% of the night, and 16 of 20 greetings are quick ones
   - to look at: pouring and greeting not waiting on a line, a helper (a part-timer?) when it's busy, or bringing forward "Greeted and ordering together, sometimes" (Future ideas: Customers coming in together), one welcome for a pair

@@ -2127,7 +2127,7 @@ func _update_ratings() -> void:
 		result = _night_ratings
 	elif _events != null:
 		var cards: int = _stats.plants().values().filter(func(p): return int(p[2]) > 0).size()
-		result = Ratings.score(_events.timeline, {"cards_taken_up": cards}, 0.5)
+		result = Ratings.score(_events.timeline, {"cards_taken_up": cards, "recent": Ratings.from_log(Game.bar.get("night_log", []))}, 0.5)
 		result["parts"] = result["parts"].filter(func(p): return not is_zero_approx(float(p[1])))
 		if Ladder.counts_subscribers(_rung()):  # (the channel's total, with tonight's so far)
 			result["subscribers"] = Ladder.subscribers_after(int(Game.bar.get("show", {}).get("subscribers", 0)), float(result["rating"]), _rung())
@@ -2372,7 +2372,7 @@ func _rate_night() -> void:
 		DebugLog.say("Ratings", "last time's teaser: %s %+.1f" % [teaser["words"], float(teaser["points"])])
 	_night_ratings = Ratings.score(_events.timeline, {"cards_taken_up": cards, "peak_points": minute_counts["points"], "peak_words": minute_counts["peak_words"],
 		"cut_points": float(_night_cut.get("points", 0.0)), "cut_words": str(_night_cut.get("words", "")),
-		"teaser_points": float(teaser["points"]), "teaser_words": str(teaser["words"])}, _ratings_dice.randf())
+		"teaser_points": float(teaser["points"]), "teaser_words": str(teaser["words"]), "recent": before}, _ratings_dice.randf())
 	var rating := float(_night_ratings["rating"])
 	var rung := _rung()
 	_night_ratings["rung"] = rung  # (shown in its rung's units, wherever it's shown later)
