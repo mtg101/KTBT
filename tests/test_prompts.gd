@@ -515,6 +515,8 @@ func test_the_memory_prompt_and_a_regulars_memories() -> void:
 	assert_str(text).contains("\"night\"")
 	assert_str(text).contains("didn't enjoy it")
 	assert_str(text).contains("nothing invented")
+	assert_str(text).contains("\"moments\": up to 3 moments").contains("\"weight\"")  # (for the memory book: rules/moments.gd)
+	assert_str(_request(Prompts.pair_memory_messages({"name": "Kim Ji-ho"}, {"name": "Kang Da-eun"}, []))).contains("\"moments\": up to 3 moments")
 	customer["regular"] = {"visits": 2, "usual": [], "memories": [{"night": 1, "owner": "Nervous about her exam on Friday.", "them": "The owner told her to sleep."}],
 		"impression": "A quiet one.", "facts": {"job": "teacher", "home": "Daegu"}}
 	var known := Prompts.describe_relationship(_owner_data(), customer)

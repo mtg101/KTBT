@@ -133,3 +133,15 @@ func test_the_peak_minute_is_a_small_part_of_it() -> void:
 	var result := Ratings.score([], {"peak_points": 0.6, "peak_words": "the peak minute, 11:42pm: Ji-ho's big moment"})
 	assert_float(float(result["rating"])).is_equal_approx(Ratings.BASE + 0.6, 0.001)
 	assert_bool(result["parts"].any(func(p): return str(p[0]) == "the peak minute, 11:42pm: Ji-ho's big moment")).is_true()
+
+
+## A regular bringing back a past night counts on camera only: the first the most, then a little each.
+func test_callbacks_on_camera_add_to_it() -> void:
+	var plain := _rating([])
+	assert_float(_rating([{"kind": "callback", "at": 1200, "on_camera": false}])).is_equal_approx(plain, 0.01)
+	assert_float(_rating([{"kind": "callback", "at": 1200, "on_camera": true}])).is_equal_approx(plain + Ratings.CALLBACK, 0.01)
+	var many: Array = []
+	for k in 6:
+		many.append({"kind": "callback", "at": 1200 + k, "on_camera": true})
+	assert_float(_rating(many)).is_equal_approx(plain + Ratings.CALLBACKS_MOST, 0.01)
+	assert_str(str(Ratings.score([{"kind": "callback", "at": 1200, "on_camera": true}])["parts"][0][0])).is_equal("1 callback from past nights, on camera")

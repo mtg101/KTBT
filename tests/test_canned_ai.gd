@@ -10,6 +10,7 @@ const Captions = preload("res://scripts/rules/captions.gd")
 const CatRules = preload("res://scripts/rules/cat_rules.gd")
 const Looks = preload("res://scripts/rules/looks.gd")
 const Memories = preload("res://scripts/rules/memories.gd")
+const Moments = preload("res://scripts/rules/moments.gd")
 const Names = preload("res://scripts/rules/names.gd")
 const Orders = preload("res://scripts/rules/orders.gd")
 const People = preload("res://scripts/rules/people.gd")
@@ -253,3 +254,18 @@ func test_canned_memories_pass_the_rules() -> void:
 		var memory: Dictionary = _canned.reply({"purpose": "memory", "verdict": verdict})
 		assert_str(Memories.validate_memory(memory, "")).is_empty()
 		assert_str(str(memory["night"])).is_equal(verdict)
+
+
+## Offline, the memory book still fills (a moment from their own lines, now and then) and a line
+## offered a moment brings it back sometimes, in words the callback check finds.
+func test_canned_moments_and_callbacks() -> void:
+	var lines := ["I finally finished painting the whole flat last weekend.", "Cheers."]
+	var got_one := false
+	for k in 20:
+		var memory: Dictionary = _canned.reply({"purpose": "memory", "verdict": "fine", "lines": lines})
+		var kept := Moments.checked(memory.get("moments", []), " ".join(PackedStringArray(lines)).to_lower())
+		got_one = got_one or not kept.is_empty()
+	assert_bool(got_one).is_true()
+	var moment := {"text": "She finally finished painting the whole flat."}
+	for owner_speaks in [true, false]:
+		assert_bool(Moments.is_callback(CannedAi.callback_line(str(moment["text"]), owner_speaks), moment)).is_true()

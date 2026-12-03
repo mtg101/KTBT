@@ -64,6 +64,7 @@ const Captions = preload("res://scripts/rules/captions.gd")
 const CatRules = preload("res://scripts/rules/cat_rules.gd")
 const Looks = preload("res://scripts/rules/looks.gd")
 const Memories = preload("res://scripts/rules/memories.gd")
+const Moments = preload("res://scripts/rules/moments.gd")
 const Bonds = preload("res://scripts/rules/bonds.gd")
 const Groups = preload("res://scripts/rules/groups.gd")
 const Names = preload("res://scripts/rules/names.gd")
@@ -227,6 +228,8 @@ class Guest:
 	var heard_from_stove := false
 	var regular := {}  # their regular's record, if they are one (as they came in)
 	var together := {}  # came in with someone (Groups): {"kind", "pay", "names", "seated", "settled", "payer"}, the same for both
+	var offered: Array = []  # moments from their memory book picked for tonight (rules/moments.gd): theirs, kept in the book
+	var called_back := false  # one of them's been brought back tonight
 	var thread_moment := ""  # something they mentioned last time, for the owner to ask about (once)  # told the owner's talking to them from the stove (once, till they come over)
 	var next_gesture := -1.0  # seconds until they next raise their glass or take a mouthful (-1: not counting yet)
 	## Bumped whenever something they can see changes (a dish arrives, the cat comes or goes),
@@ -4367,6 +4370,7 @@ func _sits_down(guest: Guest, from_x: float, with: Guest) -> void:
 	var at_stool := Vector2(SEAT_X[guest.seat], CUSTOMER_Y - 60)  # (they're still walking to it)
 	var rushing: bool = regular.is_empty() and not _rush_shown and _guests.size() >= Captions.RUSH_SEATED
 	_event("sat_down", sat, null, Vector2(-1, -1) if rushing else at_stool)
+	_leads_next = minf(_leads_next, _clock)  # (look for leads as someone sits down, not only every 15 minutes)
 	_welcome_at_door(guest)
 	_waved_over(guest)
 	_blind_date_sits(guest)
@@ -4768,7 +4772,8 @@ func _next_line(guest: Guest) -> void:
 		reply = await _ai.ask_json(
 			Prompts.dialogue_messages(_owner, guest.customer, _moment_now(guest), _table_text(guest), guest.transcript, owner_speaks, direction, _tent_cat.prompt()),
 			_validate_line.bind(speaker, alias, guest.order, [str(_owner["name"]), str(guest.customer["name"])], _tent_cat.fact(), address), {"temperature": 0.85},
-			{"purpose": "line", "title": _owner["title"], "owner_speaks": owner_speaks, "first": i == 0, "last": false})
+			{"purpose": "line", "title": _owner["title"], "owner_speaks": owner_speaks, "first": i == 0, "last": false,
+				"moment": str(guest.offered[0]["text"]) if i >= 2 and not guest.offered.is_empty() and not guest.called_back else ""})  # (the canned AI's callback)
 		if _closed():  # (the bar closed while it was waiting)
 			return
 		# Out of date already (a dish arrived, or the cat came or went, while the AI was
@@ -5126,6 +5131,7 @@ func _chat_line(chat: Chat, speaker: String, addressee: String, first: bool) -> 
 	_line_in_the_dark()
 	if guest != null:
 		_night_lines.append({"speaker": speaker, "text": line})
+		_check_callback(guest, line, false, _chat_moments(guest, chat), _camera.on_camera(chat.people, chat.owner_in))
 	if guest != null and guest.to_camera:  # (the PD's interview cut: straight to camera)
 		guest.to_camera = false
 		_show_to_camera(guest, line)
@@ -5175,7 +5181,7 @@ func _who_you_know(speaking: Guest, others: Array) -> String:
 	for other in others:
 		if other == speaking or str(other.customer.get("regular_id", "")) == "":
 			continue
-		var note := RegularsTonight.known_of(Game.bar, me, _regular(str(other.customer["regular_id"])))
+		var note := RegularsTonight.known_of(Game.bar, me, _regular(str(other.customer["regular_id"])), _night_number)
 		if note != "":
 			known.append(note)
 	if not known.is_empty():
@@ -5650,6 +5656,7 @@ func _say(guest: Guest, owner_speaks: bool, text: String) -> void:
 	_stats.record_camera_line(_camera.on_camera([guest], true))  # (the owner's conversation)
 	if not owner_speaks:
 		_night_lines.append({"speaker": str(guest.customer["name"]), "text": text})
+	_check_callback(guest, text, owner_speaks, guest.offered, _camera.on_camera([guest], true))
 	if not owner_speaks and guest.to_camera:  # (the PD's interview cut: straight to camera)
 		guest.to_camera = false
 		_show_to_camera(guest, text)
@@ -7473,12 +7480,18 @@ func _lead_facts() -> Dictionary:
 				if why != "":
 					pairs.append({"a": a_name, "b": b_name, "why": why})
 	var threads: Array = []
+	var callbacks: Array = []
 	for guest in _guests:
-		var thread := Memories.open_thread(guest.customer.get("regular", {}))
+		# (the regular's own record: customer["regular"] is only what the prompts are told, with no
+		# threads in it, so this found none: 3 Dec, 0 thread leads in 10 nights)
+		var thread := Memories.open_thread(_regular(str(guest.customer.get("regular_id", ""))))
 		if not thread.is_empty():
 			threads.append({"who": str(guest.customer["name"]), "text": str(thread["text"])})
+		var big: Array = guest.offered.filter(func(m): return int(m.get("weight", 1)) >= 2)
+		if not guest.called_back and not big.is_empty():
+			callbacks.append({"who": str(guest.customer["name"]), "text": str(big[0]["text"])})
 	return {"here": here, "cliffhanger": {} if _cliffhanger.is_empty() or bool(_cliffhanger.get("answered", false)) else _cliffhanger,
-		"cards": cards, "pairs": pairs, "threads": threads}
+		"cards": cards, "pairs": pairs, "threads": threads, "callbacks": callbacks}
 
 
 ## The desk's leads row brought up to date (the request, if one's up, first).
@@ -8930,6 +8943,135 @@ func _reveal_star(guest: Guest) -> void:
 
 
 # --- Regulars --------------------------------------------------------------------------------
+# (Regulars who remember: their memory books, rules/moments.gd. Moments kept after a visit and at
+# closing, the few that fit tonight picked as a regular sits down and put in their prompts and
+# the owner's, and a line that brings one back counted as a callback.)
+
+## Picks the moments from a regular's book that fit tonight (who's here, the weather, the cards
+## played on them; with embeddings, by meaning) and puts them in the prompts (customer["regular"]
+## ["moments_tonight"]).
+func _offer_moments(regular: Dictionary, guest: Guest, customer: Dictionary) -> void:
+	if regular.get("moments", []).is_empty():
+		return
+	var tags := _tonight_tags(guest)
+	var tonight: Array = []
+	var model := str(_ai.settings.get("embed_model", ""))
+	var missing := Moments.needing_vectors(regular, model)
+	if model != "" and not missing.is_empty():  # (kept offline, before embeddings, or with another model: worked out now)
+		var vectors: Array = await _moment_vectors(missing)
+		for k in vectors.size():
+			Moments.set_vector(missing[k], vectors[k], model)
+	if regular.get("moments", []).any(func(m): return str(m.get("vector_model", "")) == model and model != ""):
+		tonight = await _embed_tonight(Moments.tonight_queries(_guests.filter(func(g): return g != guest).map(func(g): return str(g.customer["name"])),
+			"%s, %s" % [_night_weather, _night_day], _cards_on(str(customer.get("name", ""))), Orders.item_names(Regulars.usual_of(regular))))
+	guest.offered = Moments.pick(regular, tags, _night_number, tonight)
+	if guest.offered.is_empty():
+		return
+	customer["regular"]["moments_tonight"] = Array(Moments.prompt_lines(guest.offered, _night_number))
+	_stats.count_moment("offered", guest.offered.size())
+	if not tonight.is_empty():
+		_stats.count_moment("by_meaning", guest.offered.size())
+	DebugLog.say("Memory", "%s may bring back (picked by %s): %s" % [regular["name"], "meaning" if not tonight.is_empty() else "words",
+		" / ".join(PackedStringArray(guest.offered.map(func(m): return "%s (night %d)" % [Text.shorten(str(m["text"]), 60), int(m["night"])])))])
+
+
+## Tonight's things' vectors (their meaning as numbers, for picking moments: rules/moments.gd),
+## or [] when there are no embeddings (offline, no embedding model).
+func _embed_tonight(lines: Array) -> Array:
+	var vectors: Array = await _ai.embed(lines, "query")
+	if vectors.is_empty() and _ai.embed_off != "" and not _ai.offline and not _stats.moment_counts.has("embed_failed"):
+		_stats.count_moment("embed_failed")
+	return vectors
+
+
+## The titles of the PD's cards played on someone tonight.
+func _cards_on(who: String) -> Array:
+	return _events.of_kind("plant_played").filter(func(p): return str(p.get("name", "")) == who).map(func(p): return str(Plants.CARDS.get(str(p.get("card", "")), {}).get("title", "")))
+
+
+## The vectors of moments about to be kept (one each, in order), or [] without embeddings.
+func _moment_vectors(moments: Array) -> Array:
+	if moments.is_empty():
+		return []
+	return await _ai.embed(moments.map(func(m): return str(m["text"])), "document")
+
+
+## What's going on tonight, as tags (Moments.tonight_tags): the regulars here, everyone's names,
+## the weather, the cards played on this guest.
+func _tonight_tags(guest: Guest) -> Array:
+	var ids: Array = _guests.map(func(g): return str(g.customer.get("regular_id", ""))).filter(func(i): return i != "")
+	var things: Array = _guests.map(func(g): return str(g.customer["name"]))
+	things.append(_weather_kind)
+	for played in _events.of_kind("plant_played"):
+		if str(played.get("name", "")) == str(guest.customer.get("name", "")):
+			things.append(str(Plants.CARDS.get(str(played.get("card", "")), {}).get("title", "")))
+	return Moments.tonight_tags(ids, things)
+
+
+## The tags a moment kept tonight gets besides its own words: the weather, the cards played on them.
+func _moment_tags(guest: Guest) -> Array:
+	var things: Array = [_weather_kind]
+	for played in _events.of_kind("plant_played"):
+		if str(played.get("name", "")) == str(guest.customer.get("name", "")):
+			things.append(str(Plants.CARDS.get(str(played.get("card", "")), {}).get("title", "")))
+	return Moments.tonight_tags([], things)
+
+
+## Moments kept: counted and noted.
+func _moments_kept(whose: String, kept: Array) -> void:
+	if kept.is_empty():
+		return
+	_stats.count_moment("kept", kept.size())
+	DebugLog.say("Memory", "%s keep%s: %s" % [whose, "" if whose.contains(" and ") else "s", " / ".join(PackedStringArray(kept.map(func(m): return "%s (%s, %d)" % [str(m["text"]), str(m["kind"]), int(m["weight"])])))])
+
+
+## The moments a chat line might bring back: the speaker's offered ones, and those in their book
+## shared with someone else in the chat (RegularsTonight.shared_moment).
+func _chat_moments(guest: Guest, chat: Chat) -> Array:
+	var out: Array = guest.offered.duplicate()
+	var regular := _regular(str(guest.customer.get("regular_id", "")))
+	for other in chat.people:
+		if other != guest and str(other.customer.get("regular_id", "")) != "":
+			var shared := RegularsTonight.shared_moment(regular, str(other.customer["regular_id"]), _night_number)
+			if not shared.is_empty() and not out.has(shared):
+				out.append(shared)
+	return out
+
+
+## The words a callback can't hang on (Moments.is_callback): the names of everyone here and the
+## owner (each part: "Sang-ho" is "sang" and "ho"), and the menu's.
+func _callback_ignore() -> Array:
+	var words: Array = []
+	for who in _guests.map(func(g): return str(g.customer["name"])) + [str(_owner.get("name", "")), str(_owner.get("title", ""))]:
+		words.append_array(Array(Text.words(who)))
+	for item in Menu.items():
+		words.append_array(Array(Text.words(str(item.get("name", "")))))
+	return words
+
+
+## Whether a line (by the guest, or the owner to them) brings back one of the moments: counted, noted
+## and kept as a night event (the ratings' "callback"); the moment rests for a few nights.
+func _check_callback(guest: Guest, text: String, by_owner: bool, moments: Array, on_camera: bool) -> void:
+	if moments.is_empty():
+		return
+	var moment := Moments.called_back(text, moments, _callback_ignore())
+	if moment.is_empty():
+		return
+	Moments.brought_back(moment, _night_number)
+	var regular := _regular(str(guest.customer.get("regular_id", "")))  # (the same moment in their own book, rested too)
+	for mine in regular.get("moments", []):
+		if str(mine["text"]) == str(moment["text"]) and int(mine["night"]) == int(moment["night"]):
+			Moments.brought_back(mine, _night_number)
+	guest.called_back = true
+	_stats.count_moment("called_back")
+	if on_camera:
+		_stats.count_moment("on_camera")
+	if by_owner:
+		_stats.count_moment("by_owner")
+	var who := str(_owner["name"]) if by_owner else str(guest.customer["name"])
+	DebugLog.say("Memory", "a callback%s: %s brought back night %d's \"%s\" with \"%s\"" % [" on camera" if on_camera else "", who, int(moment["night"]), Text.shorten(str(moment["text"]), 80), Text.shorten(text, 80)])
+	_event("callback", {"name": str(guest.customer["name"]), "by_owner": by_owner, "on_camera": on_camera, "night_from": int(moment["night"])}, guest.node)
+
 
 ## The bar's regulars (saved with it: see RegularsTonight).
 func _regulars() -> Array:
@@ -9038,6 +9180,7 @@ func _regular_tonight(regular: Dictionary, guest: Guest) -> Dictionary:
 	customer["look"] = Regulars.dressed_for(regular.get("look", {}), _weather_kind)
 	customer["regular"] = _regular_facts(regular)
 	customer["regular_id"] = regular["id"]
+	await _offer_moments(regular, guest, customer)
 	DebugLog.say("Carried in", "%s: %s" % [regular["name"], RegularsTonight.carried_in(Game.bar, regular)])
 	var thread := Memories.open_thread(regular)
 	if not thread.is_empty():  # (something they mentioned last time: the owner asks how it went)
@@ -9111,7 +9254,9 @@ func _after_visit(guest: Guest) -> void:
 	if str(memory.get("towards_owner", "")) == "warmer":
 		bond["warmth"] = int(bond.get("warmth", 0)) + 1  # (for friendlier terms)
 	if not memory.is_empty():
-		var changed := RegularsTonight.remember(Game.bar, regular, _night_number, memory, _heard(guest))
+		var vectors: Array = await _moment_vectors(memory.get("moments", []))
+		var changed := RegularsTonight.remember(Game.bar, regular, _night_number, memory, _heard(guest), _moment_tags(guest), vectors, str(_ai.settings.get("embed_model", "")))
+		_moments_kept(str(guest.customer["name"]), changed["moments"])
 		for key in changed["facts"]:
 			var fact: Dictionary = regular["facts"][key]
 			_stats.record_fact(key, fact["known_by"])
@@ -9142,9 +9287,10 @@ func _remember(guest: Guest, game_verdict: String) -> Dictionary:
 		if entry.has("text") and str(entry.get("speaker", "")) == who:
 			theirs.append(str(entry["text"]))
 	var said := " ".join(theirs).to_lower()
+	var everything := " ".join(PackedStringArray((guest.transcript + guest.chat_lines).filter(func(e): return e.has("text")).map(func(e): return str(e["text"])))).to_lower()
 	var memory: Dictionary = await _ai.ask_json(
 		Prompts.memory_messages(_owner, guest.customer, guest.transcript, guest.chat_lines, str(guest.customer.get("regular", {}).get("thread", ""))),
-		_validate_memory.bind(said, _not_facts()), {"temperature": 0.4}, {"purpose": "memory", "verdict": game_verdict})
+		_validate_memory.bind(said, _not_facts(), everything), {"temperature": 0.4}, {"purpose": "memory", "verdict": game_verdict, "lines": Array(theirs)})
 	if _closed():  # (the bar closed while it was waiting)
 		return {}
 	if memory.is_empty():
@@ -9185,7 +9331,9 @@ func _regulars_remember_each_other() -> void:
 			_stats.pair_memories["failed"] = int(_stats.pair_memories.get("failed", 0)) + 1
 			continue
 		_stats.pair_memories["saved"] = int(_stats.pair_memories.get("saved", 0)) + 1
-		var changed := RegularsTonight.remember_pair(Game.bar, pair, _night_number, memory)
+		var vectors: Array = await _moment_vectors(memory.get("moments", []))
+		var changed := RegularsTonight.remember_pair(Game.bar, pair, _night_number, memory, [_weather_kind], vectors, str(_ai.settings.get("embed_model", "")))
+		_moments_kept("%s and %s" % [a["name"], b["name"]], changed["moments"])
 		DebugLog.say("Regulars remember each other", "%s: \"%s\" · %s: \"%s\"" % [a["name"], memory["first_remembers"], b["name"], memory["second_remembers"]])
 		for learned in changed["facts"]:
 			var fact: Dictionary = learned[0]["facts"][learned[1]]
@@ -9198,11 +9346,19 @@ func _regulars_remember_each_other() -> void:
 
 
 func _validate_pair_memory(data: Variant, first_said: String, second_said: String, not_facts: Array) -> String:
-	return Memories.validate_pair_memory(data, first_said, second_said, not_facts)
+	var problem := Memories.validate_pair_memory(data, first_said, second_said, not_facts)
+	if problem == "":
+		data["moments"] = Moments.checked(data.get("moments", []), first_said + " " + second_said, not_facts)
+	return problem
 
 
-func _validate_memory(data: Variant, said: String, not_facts: Array = []) -> String:
-	return Memories.validate_memory(data, said, not_facts)
+## (everything: all that was said in their visit, the owner's lines too, lower case: what their
+## moments must come from, Moments.checked.)
+func _validate_memory(data: Variant, said: String, not_facts: Array = [], everything: String = "") -> String:
+	var problem := Memories.validate_memory(data, said, not_facts)
+	if problem == "":
+		data["moments"] = Moments.checked(data.get("moments", []), everything if everything != "" else said, not_facts)
+	return problem
 
 
 ## Words that make a "fact" not one about their life: the show (a PD's call isn't a worry of

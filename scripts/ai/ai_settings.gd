@@ -13,6 +13,7 @@ extends RefCounted
 ##   faces="owner_and_regulars"         ; faces of their own: "off", "owner", "owner_and_regulars"
 ##   comfyui=""                         ; ComfyUI's folder (the portable one), "" for tools/comfyui_path.txt's
 ##   text_encoder="auto"                ; where the faces' text encoder runs: "auto", "cpu" or "card"
+##   embed_model="nomic-embed-text"     ; the embedding model, for regulars' memories; "" for none
 ##
 ## backend: "ollama" always uses the local LLM; "canned" never does (offline mode: instant,
 ## pre-written characters, for machines without a suitable GPU); "auto" uses Ollama and
@@ -21,6 +22,10 @@ extends RefCounted
 ## faces: whether the owner (and the regulars) get a face made for them by the image model in
 ## ComfyUI on this PC (ai/portrait_maker.gd), in the gaps when the GPU's free (making the bar,
 ## after closing); "off", offline, or without ComfyUI, everyone keeps a face from the library.
+##
+## embed_model: the embedding model Ollama runs (`ollama pull nomic-embed-text` once) to pick
+## which of a regular's past moments fit tonight by meaning (rules/moments.gd); "" (or a model
+## that isn't pulled: said once in the notes) and they're picked by their words instead.
 ##
 ## text_encoder: where the faces' text encoder runs (ai/portrait_maker.gd device_for): "auto" puts
 ## it on the card when the card's big enough to hold it beside the image model and has the room
@@ -35,6 +40,7 @@ const DEFAULTS := {
 	"faces": "owner_and_regulars",
 	"comfyui": "",
 	"text_encoder": "auto",
+	"embed_model": "nomic-embed-text",
 }
 const FACES := ["off", "owner", "owner_and_regulars"]
 const TEXT_ENCODER_PLACES := ["auto", "cpu", "card"]

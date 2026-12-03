@@ -154,6 +154,7 @@ What each event in `bar/night_events.gd` sounds like in the tent itself (any cap
 | `cliffhanger_answered` | 🔇 | — |
 | `guest_revealed` | 🔇 (its caption's fanfare) | — |
 | `request_followed` | 🔇 (the minute line's bump chime) | maybe a little chat ping, the live chat cheering |
+| `callback` | 🔇 | a regular bringing back a past night: maybe a soft "aww" from the crew, or the show's memory chime |
 | `bill_fight` | 🔇 | — |
 | `menu_changed` | 🔇 | chalk on the board (2) |
 | `saved_for_them` | 🔇 | a ladle in the pot (2) |

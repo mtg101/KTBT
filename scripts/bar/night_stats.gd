@@ -169,6 +169,10 @@ var became_regulars := 0
 var faded_regulars := 0
 var verdicts := {}  # how each visit went (the AI's verdict, or the game's if it couldn't)
 var memories_failed := 0
+## Regulars who remember (rules/moments.gd): "kept" (moments into their books), "offered" (picked
+## for tonight's prompts), "by_meaning" (of those, picked with embeddings: Stage B), "called_back"
+## (a line brought one back), "on_camera" (...on camera), "by_owner" (...said by the owner), "embed_failed"
+var moment_counts := {}
 var threads := {}  # something coming up a regular mentioned: "opened", "asked", "closed", "dropped" (and "between": mentioned to another regular) -> times
 var who_you_know := 0  # lines given who the speaker knows here (from their side) or what they've said about themselves
 var pair_memories := {}
@@ -556,11 +560,23 @@ func memory_text() -> String:
 	var levels := " · ".join(PackedStringArray(["acquaintance", "friendly", "close", "old friend"].filter(func(l): return bonds.has(l)).map(func(l): return "%s %d" % [l, int(bonds[l])])))
 	var learned := " · ".join(PackedStringArray(facts_learned.keys().map(func(k): return "%s %d" % [k, int(facts_learned[k])])))
 	var heard := " · ".join(PackedStringArray(facts_heard.keys().map(func(k): return "%s %d" % [k, int(facts_heard[k])])))
-	return "Bonds: %s · lines told who they know here %d · regulars remembered each other %d%s · facts learned: %s%s · things coming up: opened %d (and %d to another regular), asked about %d, heard how it went %d, dropped %d · contradictions caught %d" % [
+	return "Bonds: %s · lines told who they know here %d · regulars remembered each other %d%s · facts learned: %s%s · things coming up: opened %d (and %d to another regular), asked about %d, heard how it went %d, dropped %d · contradictions caught %d · %s" % [
 		levels if levels != "" else "none", who_you_know, int(pair_memories.get("saved", 0)), (" (failed %d)" % int(pair_memories["failed"])) if pair_memories.has("failed") else "",
 		learned if learned != "" else "none", (" (heard by %s)" % heard) if heard != "" else "",
 		int(threads.get("opened", 0)), int(threads.get("between", 0)), int(threads.get("asked", 0)), int(threads.get("closed", 0)), int(threads.get("dropped", 0)),
-		int(rejections.get("contradicts what they've said", 0))]
+		int(rejections.get("contradicts what they've said", 0)), moments_text()]
+
+
+## The memory books tonight: "Moments: kept 4, offered 6 (by meaning 6), called back 2 (1 on camera, 1 by the owner)".
+func moments_text() -> String:
+	return "Moments: kept %d, offered %d (by meaning %d), called back %d (%d on camera, %d by the owner)%s" % [int(moment_counts.get("kept", 0)), int(moment_counts.get("offered", 0)),
+		int(moment_counts.get("by_meaning", 0)), int(moment_counts.get("called_back", 0)), int(moment_counts.get("on_camera", 0)), int(moment_counts.get("by_owner", 0)),
+		(" · embeddings failed %d" % int(moment_counts["embed_failed"])) if moment_counts.has("embed_failed") else ""]
+
+
+## A moment counted (one of moments' keys), by how many.
+func count_moment(key: String, by: int = 1) -> void:
+	moment_counts[key] = int(moment_counts.get(key, 0)) + by
 
 
 ## The owner went over to someone's stool, and why.
@@ -1851,7 +1867,7 @@ func summary(context: Dictionary) -> Dictionary:
 			"on_the_books": regular_pulls.size(), "founding": founding_regulars, "in_tonight": regulars_in,
 			"became": became_regulars, "faded": faded_regulars, "pulls": regular_pulls.duplicate(),
 			"verdicts": verdicts.duplicate(), "memories_failed": memories_failed, "friendlier_moments": friendlier_moments,
-			"threads": threads.duplicate(), "pair_memories": pair_memories.duplicate(), "who_you_know": who_you_know, "closeness": closeness.duplicate(), "groups": groups.duplicate(), "facts_learned": facts_learned.duplicate(), "facts_heard": facts_heard.duplicate(), "bonds": bonds.duplicate(),
+			"threads": threads.duplicate(), "moments": moment_counts.duplicate(), "pair_memories": pair_memories.duplicate(), "who_you_know": who_you_know, "closeness": closeness.duplicate(), "groups": groups.duplicate(), "facts_learned": facts_learned.duplicate(), "facts_heard": facts_heard.duplicate(), "bonds": bonds.duplicate(),
 		},
 		"captions": {"shown": captions.duplicate(), "held_back": captions_held_back,
 			"reactions": {"asked": reactions_asked, "shown": reactions_shown.duplicate(), "from": moments_from.duplicate(true), "sizes": reaction_sizes.duplicate(), "none": reactions_none, "dropped": reactions_dropped, "put_off": reactions_put_off, "skipped": reactions_skipped}},

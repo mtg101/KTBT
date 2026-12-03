@@ -127,3 +127,18 @@ func test_the_leads_meaning_and_requests_korean_are_explained() -> void:
 	for word in ["실시간 채팅", "댓글", "시청자 게시판"]:
 		assert_str(Glossary.hangul_tip(word)).is_not_empty()
 	assert_str(Leads.MEANS).contains("never goals")
+
+
+## A regular with a big moment from past nights is a CALLBACK lead; and one of each kind comes
+## before a second of any (3 Dec: cards filled every place, 62 card leads to 0 threads in 10 nights).
+func test_a_story_from_before_is_a_lead_and_every_kind_gets_a_look_in() -> void:
+	var facts := {"here": ["Kim Ji-ho", "Lee Min-su", "Choi Do-yun", "Han Seo-yeon", "Park Hee-seung"],
+		"cards": [{"who": "Choi Do-yun", "card": "The ex walks past"}, {"who": "Kim Ji-ho", "card": "A phone rings"}, {"who": "Lee Min-su", "card": "A text"}],
+		"threads": [{"who": "Han Seo-yeon", "text": "a job interview on Friday"}],
+		"callbacks": [{"who": "Park Hee-seung", "text": "Her sister's wedding speech, in May."}]}
+	var leads := Leads.gather(facts)
+	assert_array(leads.map(func(l): return l["kind"])).is_equal(["card", "thread", "callback"])
+	assert_str(str(leads[2]["words"])).is_equal("Hee-seung: a story from before")
+	assert_str(str(leads[2]["why"])).contains("wedding speech")
+	assert_array(Leads.gather(facts, 5).map(func(l): return l["kind"])).is_equal(["card", "thread", "callback", "card", "card"])
+	assert_bool(Leads.KINDS.has("callback") and Leads.ASKS.has("callback")).is_true()

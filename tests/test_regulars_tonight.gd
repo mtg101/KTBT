@@ -115,3 +115,27 @@ func test_close_friends_drift_in_around_the_same_time() -> void:
 		tagged += alone.size() - 1
 		assert_bool(alone.any(func(d): return d["id"] == "min-su")).is_false()
 	assert_int(tagged).is_between(4, 24)  # (about TAG_ALONG of the time)
+
+
+## Regulars who remember: a visit's moments go in the regular's book (tagged with them and
+## tonight's tags), a pair's in both books, and a moment two regulars shared is in what one
+## knows of the other.
+func test_moments_go_in_the_memory_books() -> void:
+	var bar := {"regulars": [{"id": "ji-ho", "name": "Kim Ji-ho", "job": "baker"}, {"id": "da-eun", "name": "Kang Da-eun", "job": "teacher"}]}
+	var ji_ho: Dictionary = bar["regulars"][0]
+	var da_eun: Dictionary = bar["regulars"][1]
+	var changed := RegularsTonight.remember(bar, ji_ho, 3, {"owner_remembers": "Bakery news.", "they_remember": "Kind owner.",
+		"moments": [{"text": "She burnt her first batch of bread at the new bakery.", "kind": "joke", "weight": 2}]}, [], ["rain"])
+	assert_int(changed["moments"].size()).is_equal(1)
+	assert_array(ji_ho["moments"][0]["who"]).is_equal(["ji-ho"])
+	assert_array(ji_ho["moments"][0]["tags"]).contains(["bakery", "rain"])
+	var pair := {"a": ji_ho, "b": da_eun, "lines": [], "heard": []}
+	changed = RegularsTonight.remember_pair(bar, pair, 4, {"first_remembers": "Da-eun laughed.", "second_remembers": "Ji-ho's bread.",
+		"moments": [{"text": "Ji-ho and Da-eun argued about whether pineapple belongs on pizza.", "kind": "row", "weight": 2}]})
+	assert_int(changed["moments"].size()).is_equal(1)
+	assert_int(ji_ho["moments"].size()).is_equal(2)
+	assert_int(da_eun["moments"].size()).is_equal(1)
+	assert_array(da_eun["moments"][0]["who"]).is_equal(["ji-ho", "da-eun"])
+	assert_str(RegularsTonight.known_of(bar, "ji-ho", da_eun, 6)).contains("pineapple")
+	assert_str(RegularsTonight.known_of(bar, "ji-ho", da_eun, 4)).not_contains("pineapple")  # (not on the night itself)
+	assert_dict(RegularsTonight.shared_moment(ji_ho, "da-eun", 6)).is_not_empty()

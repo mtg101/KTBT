@@ -7,6 +7,7 @@ const Captions = preload("res://scripts/rules/captions.gd")
 const CatRules = preload("res://scripts/rules/cat_rules.gd")
 const Looks = preload("res://scripts/rules/looks.gd")
 const Memories = preload("res://scripts/rules/memories.gd")
+const Moments = preload("res://scripts/rules/moments.gd")
 const Menu = preload("res://scripts/rules/menu.gd")
 const Orders = preload("res://scripts/rules/orders.gd")
 const People = preload("res://scripts/rules/people.gd")
@@ -721,6 +722,9 @@ static func describe_regular(owner: Dictionary, customer: Dictionary, known: Dic
 			stuck.append("%s: %s" % [Memories.FACT_LABELS[key], Memories.fact_text(facts[key])])
 	if not stuck.is_empty():
 		text += " Things the owner knows about them: %s." % "; ".join(stuck)
+	var moments: Array = known.get("moments_tonight", [])
+	if not moments.is_empty():
+		text += " From their past visits, things that might come up tonight, if the talk gets there (at most one, brought back naturally, as old friends do: \"how did the speech go?\"; never forced): %s." % " / ".join(PackedStringArray(moments))
 	var usual: Array = known.get("usual", [])
 	if not usual.is_empty():
 		text += " Their usual is %s: they might just ask for \"the usual\"." % Orders.item_names(usual)
@@ -788,6 +792,7 @@ static func memory_messages(owner: Dictionary, customer: Dictionary, transcript:
 	sticking.append("- \"coming_up\": something coming up for them that they mentioned tonight (a job interview on Monday, a first date, moving house, a hospital check-up), in a few words, if they said it; otherwise \"\"")
 	if thread != "":
 		sticking.append("- \"followed_up\": %s If they said tonight how it went (or is going), in a few words; otherwise \"\"" % thread.replace(" The owner remembers, and asks how it went (or is going).", ""))
+	sticking.append(moments_key("they or the owner might bring back on a later visit"))
 	var request := """%s
 
 %s
@@ -816,6 +821,13 @@ Only what was actually said or happened tonight: nothing invented.""" % [
 	]
 
 
+## The "moments" key of a memory prompt (Moments.checked reads it): things from tonight worth
+## bringing back, for the memory book (rules/moments.gd). who_might: who'd bring it back, when.
+static func moments_key(who_might: String) -> String:
+	var kinds := ", ".join(PackedStringArray(Moments.KINDS.keys().map(func(k): return "\"%s\" (%s)" % [k, Moments.KINDS[k]])))
+	return "- \"moments\": up to %d moments from tonight that %s (news about their life, a joke that landed, a sore point, something confided, a kindness), as a list of objects, each {\"text\": what happened, in a sentence, with names and the details that matter, \"kind\": one of %s, \"weight\": 1 (small), 2, or 3 (big: still talked about in a month)}; [] if nothing stood out" % [Moments.PER_VISIT, who_might, kinds]
+
+
 ## Messages asking the AI, at closing, what two regulars who chatted tonight will each remember of
 ## the other, one thing each said about their own life, and anything coming up they mentioned.
 ## first, second: the regulars (saved: name, age, job, gender); lines: what was said in their
@@ -836,10 +848,12 @@ Reply with ONLY a JSON object with exactly these keys:
 - "second_fact_kind" and "second_fact": the same for %s
 - "first_coming_up": something coming up for %s that they mentioned (an interview, a date, moving house), in a few words, or ""
 - "second_coming_up": the same for %s
+%s
 
 Only what was actually said tonight: nothing invented, and nothing about how they seemed.""" % [
 		first["name"], first.get("age", ""), first.get("job", ""), second["name"], second.get("age", ""), second.get("job", ""),
-		transcript_text(lines), first["name"], second["name"], second["name"], first["name"], first["name"], kinds, second["name"], first["name"], second["name"]]
+		transcript_text(lines), first["name"], second["name"], second["name"], first["name"], first["name"], kinds, second["name"], first["name"], second["name"],
+		moments_key("either of them might bring back the next time they meet")]
 	return [
 		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request.strip_edges()},

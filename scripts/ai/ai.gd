@@ -22,6 +22,11 @@ const DebugLog = preload("res://scripts/debug_log.gd")
 const SERVER_CHECK_SECONDS := 3.0
 ## A reason in the notes is cut to this many characters.
 const NOTE_MOST := 200
+## What some embedding models want before each text, by what it is: nomic-embed-text's own task
+## marks ("search_query: " for what's being looked for, "search_document: " for what's searched),
+## which it was trained with and picks better with (3 Dec, tried on this PC).
+const EMBED_PREFIXES := {"nomic-embed-text": {"query": "search_query: ", "document": "search_document: "}}
+const EMBED_SECONDS := 20.0  # an embedding request's wait (the first loads the model: a few seconds)
 const LET_GO_SECONDS := 10  # let_go: how long Ollama's given to unload the model before the faces go ahead anyway
 
 ## Test hook: behave as if Ollama can't be reached, instantly. Leave alone otherwise.
@@ -44,6 +49,8 @@ var _client: OllamaClient
 var _canned := CannedAi.new()
 var _auto_fallback := false
 var _checking_server := false
+var embed_off := ""  # why embeddings are off for this session ("" while they're on: see embed)
+var _embedded := false  # the embedding model's been used (so let_go unloads it too)
 var _calls := 0  # (each call to Ollama numbered, for what's being waited on: DebugLog.waiting)
 
 signal _server_checked
@@ -235,6 +242,9 @@ func let_go() -> bool:
 	var done := bool(reply[0])
 	if not done:
 		return false
+	if _embedded:  # (the embedding model too: it's small, but the faces want all the room there is)
+		await _ask_server("/api/embed", HTTPClient.METHOD_POST, JSON.stringify({"model": str(settings["embed_model"]), "input": "", "keep_alive": 0}), SERVER_CHECK_SECONDS * 4.0)
+		_embedded = false
 	var loaded := {"ours": true, "others": []}
 	while Time.get_ticks_msec() - began < LET_GO_SECONDS * 1000:
 		var listing := await _ask_server("/api/ps", HTTPClient.METHOD_GET, "", SERVER_CHECK_SECONDS)
@@ -248,6 +258,45 @@ func let_go() -> bool:
 	DebugLog.say("AI", "Ollama %s%s" % [("let go of %s in %.1fs" % [model, int(last_let_go["ollama_ms"]) / 1000.0]) if bool(last_let_go["ollama_gone"]) else "STILL HAD %s on the GPU after %.0fs" % [model, int(last_let_go["ollama_ms"]) / 1000.0],
 		(" · still on the GPU: " + ", ".join(PackedStringArray(loaded["others"]))) if not (loaded["others"] as Array).is_empty() else ""])
 	return done
+
+
+## Embeddings: each text turned into its vector (a list of numbers, close for texts that mean
+## similar things: rules/moments.gd) by the embedding model (settings "embed_model") through
+## Ollama's /api/embed. Use with await. One PackedFloat32Array a text, in order; [] if there's no
+## embedding to be had: offline, no model set, or Ollama said no (a model not pulled: said once in
+## the notes, and off for the rest of the session, so the game picks by words instead).
+## kind: "query" (what's being looked for: tonight) or "document" (what's searched: the moments),
+## for models that want each marked (EMBED_PREFIXES); "" for neither.
+func embed(texts: Array, kind: String = "") -> Array:
+	if texts.is_empty() or offline or simulate_unreachable or embed_off != "" or str(settings.get("embed_model", "")) == "":
+		return []
+	if _checking_server:
+		await _server_checked
+	var model := str(settings["embed_model"])
+	var started := Time.get_ticks_msec()
+	var prefix := str(EMBED_PREFIXES.get(model.trim_suffix(":latest"), {}).get(kind, ""))
+	var reply := await _ask_server("/api/embed", HTTPClient.METHOD_POST, JSON.stringify({"model": model, "input": texts.map(func(t): return prefix + str(t)), "keep_alive": "30m"}), EMBED_SECONDS)
+	var vectors: Array = embeddings_of(reply[1]) if bool(reply[0]) else []
+	if vectors.size() != texts.size():
+		embed_off = "Ollama gave no embeddings from %s (is it pulled? ollama pull %s)" % [model, model]
+		DebugLog.say("AI", embed_off + ": picking regulars' moments by their words instead")
+		return []
+	_embedded = true
+	DebugLog.say("AI", "embedded %d text%s with %s in %d ms" % [texts.size(), "" if texts.size() == 1 else "s", model, Time.get_ticks_msec() - started])
+	return vectors
+
+
+## The vectors in Ollama's /api/embed reply ({"embeddings": [[numbers]]}), each a
+## PackedFloat32Array; [] if it isn't one.
+static func embeddings_of(reply: Variant) -> Array:
+	if not (reply is Dictionary) or not (reply.get("embeddings", null) is Array):
+		return []
+	var out: Array = []
+	for each in reply["embeddings"]:
+		if not (each is Array) or (each as Array).is_empty():
+			return []
+		out.append(PackedFloat32Array(each))
+	return out
 
 
 ## From Ollama's /api/ps reply (its loaded models): whether this model's still loaded ("ours"),

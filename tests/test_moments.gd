@@ -1,0 +1,116 @@
+extends GdUnitTestSuite
+## Tests for scripts/rules/moments.gd: regulars who remember. Moments from a memory reply checked
+## against what was said; kept in a regular's book (tagged, at most BOOK, the least worth keeping
+## going first); the ones that fit tonight picked (by tags, or by meaning with vectors), resting
+## after they've been brought up; a line spotted calling one back; vectors packed for the save.
+
+const Moments = preload("res://scripts/rules/moments.gd")
+
+const SAID := "my sister's wedding is in may and i have to give the speech. i'm dreading it. the soup was lovely."
+
+
+func test_moments_are_checked_against_what_was_said() -> void:
+	var reply := [
+		{"text": "Her sister's wedding is in May, and she's dreading giving the speech.", "kind": "news", "weight": 3},
+		{"text": "She has twins at university.", "kind": "news", "weight": 2},  # (never said: dropped)
+		{"text": "She seemed tired tonight.", "kind": "other", "weight": 1},  # (an impression of tonight: dropped)
+		{"text": "The owner's soup was lovely.", "kind": "dinner", "weight": 7},  # (an unknown kind and weight: tidied)
+		{"text": "Another wedding speech mention.", "kind": "news"},
+	]
+	var kept := Moments.checked(reply, SAID)
+	assert_int(kept.size()).is_equal(Moments.PER_VISIT)
+	assert_str(str(kept[0]["text"])).contains("wedding")
+	assert_str(str(kept[1]["text"])).contains("soup")
+	assert_str(str(kept[1]["kind"])).is_equal("other")
+	assert_int(int(kept[1]["weight"])).is_equal(3)
+	assert_array(Moments.checked("not a list", SAID)).is_empty()
+	assert_array(Moments.checked([{"text": "the PD set it up"}], "the pd set it up", ["pd"])).is_empty()  # (about the show: not theirs)
+
+
+func test_a_book_keeps_thirty_the_least_worth_keeping_going_first() -> void:
+	var regular := {"id": "hee-seung-2"}
+	var kept := Moments.keep(regular, {"text": "Her sister's wedding speech, in May.", "kind": "news", "weight": 3}, 4, ["hee-seung-2"], ["rain"])
+	assert_array(kept["tags"]).contains(["sister", "weddin", "speech", "hee-seung-2", "rain"])
+	assert_int(int(kept["recalled"])).is_equal(0)
+	assert_bool(kept.has("vector")).is_false()  # (no embedding: words only)
+	for k in Moments.BOOK:
+		Moments.keep(regular, {"text": "Small talk number %d about the weather." % k, "kind": "other", "weight": 1}, 5 + k, ["hee-seung-2"])
+	assert_int(regular["moments"].size()).is_equal(Moments.BOOK)
+	assert_bool(regular["moments"].any(func(m): return str(m["text"]).contains("wedding"))).is_true()  # (a big one lasts)
+	assert_bool(regular["moments"].any(func(m): return str(m["text"]).contains("number 0 "))).is_false()  # (the oldest small one went)
+
+
+func test_tonights_picks_fit_tonight_and_rest_after_being_brought_up() -> void:
+	var regular := {"id": "hee-seung-2"}
+	Moments.keep(regular, {"text": "Her sister's wedding speech, in May.", "kind": "news", "weight": 2}, 3, ["hee-seung-2"])
+	Moments.keep(regular, {"text": "Ji-ho teased her about her terrible singing.", "kind": "joke", "weight": 1}, 4, ["hee-seung-2", "ji-ho-1"])
+	Moments.keep(regular, {"text": "The owner gave her free odeng when it rained.", "kind": "kindness", "weight": 1}, 5, ["hee-seung-2"])
+	Moments.keep(regular, {"text": "Tonight's own moment.", "kind": "other", "weight": 3}, 9, ["hee-seung-2"])
+	# Ji-ho's here tonight: their moment comes before the bigger one about the wedding.
+	var tags := Moments.tonight_tags(["ji-ho-1"], ["Kim Ji-ho", "clear"])
+	var picked := Moments.pick(regular, tags, 9)
+	assert_int(picked.size()).is_equal(3)
+	assert_str(str(picked[0]["text"])).contains("singing")
+	assert_bool(picked.any(func(m): return str(m["text"]).begins_with("Tonight"))).is_false()  # (not from tonight)
+	# Brought back: it rests a few nights, then can come again.
+	Moments.brought_back(picked[0], 9)
+	assert_bool(Moments.pick(regular, tags, 10).any(func(m): return str(m["text"]).contains("singing"))).is_false()
+	assert_bool(Moments.pick(regular, tags, 9 + Moments.RESTING).any(func(m): return str(m["text"]).contains("singing"))).is_true()
+	assert_int(Moments.pick(regular, tags, 9, [], 1).size()).is_equal(1)
+	assert_array(Moments.pick({"id": "new"}, tags, 9)).is_empty()  # (an empty book)
+
+
+func test_with_embeddings_the_closest_in_meaning_is_picked() -> void:
+	# Three "meanings" as tiny vectors (a real model's have 768 numbers): a break-up, food, work.
+	var regular := {"id": "hee-seung-2"}
+	Moments.keep(regular, {"text": "She cried about her break-up with Min-jun.", "kind": "confession", "weight": 1}, 3, ["hee-seung-2"], [], PackedFloat32Array([0.9, 0.1, 0.1]))
+	Moments.keep(regular, {"text": "She loved the pajeon.", "kind": "food", "weight": 2}, 4, ["hee-seung-2"], [], PackedFloat32Array([0.1, 0.95, 0.1]))
+	Moments.keep(regular, {"text": "Her boss shouted at her.", "kind": "news", "weight": 2}, 5, ["hee-seung-2"], [], PackedFloat32Array([0.1, 0.1, 0.95]))
+	# Tonight's card: the ex walks past. No words in common, but close in meaning to the break-up.
+	var tonight := [PackedFloat32Array([0.85, 0.2, 0.15]), PackedFloat32Array([0.3, 0.3, 0.3])]  # (the card, and the weather)
+	var picked := Moments.pick(regular, Moments.tonight_tags([], ["the ex walks past"]), 8, tonight, 1)
+	assert_str(str(picked[0]["text"])).contains("break-up")
+	# Without tonight's vector, the words (none in common) leave it to weight and age.
+	assert_str(str(Moments.pick(regular, Moments.tonight_tags([], ["the ex walks past"]), 8, [], 1)[0]["text"])).not_contains("break-up")
+	assert_float(Moments.cosine(PackedFloat32Array([1, 0]), PackedFloat32Array([1, 0]))).is_equal_approx(1.0, 0.0001)
+	assert_float(Moments.cosine(PackedFloat32Array([1, 0]), PackedFloat32Array([0, 1]))).is_equal_approx(0.0, 0.0001)
+	assert_float(Moments.cosine(PackedFloat32Array([1, 0]), PackedFloat32Array([1, 0, 0]))).is_equal(0.0)  # (different models' vectors: no match)
+
+
+func test_vectors_pack_for_the_save_and_back() -> void:
+	var vector := PackedFloat32Array([0.25, -0.5, 0.125])
+	var packed := Moments.pack(vector)
+	assert_str(packed).is_not_empty()
+	assert_array(Array(Moments.unpack(packed))).is_equal(Array(vector))
+	assert_bool(Moments.unpack("").is_empty()).is_true()
+	# A vector knows its model: moments without one from tonight's model are worked out again.
+	var regular := {"id": "r"}
+	Moments.keep(regular, {"text": "Kept offline."}, 1, ["r"])
+	Moments.keep(regular, {"text": "Kept with nomic."}, 2, ["r"], [], vector, "nomic-embed-text")
+	Moments.keep(regular, {"text": "Kept with another model."}, 3, ["r"], [], vector, "embeddinggemma")
+	assert_array(Moments.needing_vectors(regular, "nomic-embed-text").map(func(m): return str(m["text"]))).is_equal(["Kept offline.", "Kept with another model."])
+	Moments.set_vector(regular["moments"][0], vector, "nomic-embed-text")
+	assert_int(Moments.needing_vectors(regular, "nomic-embed-text").size()).is_equal(1)
+	assert_bool(JSON.parse_string(JSON.stringify({"vector": packed}))["vector"] == packed).is_true()  # (survives the save's JSON)
+
+
+func test_a_line_that_brings_a_moment_back_is_a_callback() -> void:
+	var moment := {"text": "Her sister's wedding is in May, and she's dreading the speech.", "night": 3}
+	assert_bool(Moments.is_callback("So how did the speech at your sister's wedding go?", moment)).is_true()
+	assert_bool(Moments.is_callback("Weddings, eh?", moment)).is_true()  # (one telling word is enough)
+	assert_bool(Moments.is_callback("Another soju, please, it's a cold night.", moment)).is_false()
+	# The real ones the first try missed (3 Dec): one telling word each.
+	var exam := {"text": "He confided in Kim Jung-hyun about his exam worries.", "night": 1}
+	assert_bool(Moments.is_callback("How's your head after that exam? Did you study well?", exam)).is_true()
+	assert_bool(Moments.is_callback("Kim Jung-hyun, you remember everything!", exam, ["kim", "jung", "hyun"])).is_false()  # (a name's not a callback)
+	assert_bool(Moments.is_callback("Ajumma, who was that person?", {"text": "He confessed to being a dip-it-in-the-sauce kind of person."})).is_false()  # (3 Dec's false one)
+	assert_bool(Moments.is_callback("Another makgeolli for me.", {"text": "He spilled makgeolli on a chef."}, ["makgeolli"])).is_false()  # (nor the menu)
+	assert_dict(Moments.called_back("the speech went fine, my sister cried", [{"text": "a dog called Bori"}, moment])).is_equal(moment)
+	assert_dict(Moments.called_back("lovely night", [moment])).is_empty()
+
+
+func test_tonights_picks_as_the_prompt_and_tonight_as_lines() -> void:
+	var lines := Moments.prompt_lines([{"text": "Ji-ho teased her singing.", "night": 8}, {"text": "Her sister's wedding speech.", "night": 3}], 9)
+	assert_array(Array(lines)).is_equal(["(6 nights ago) Her sister's wedding speech.", "(last time) Ji-ho teased her singing."])
+	assert_array(Moments.tonight_queries(["Kim Ji-ho"], "heavy rain", ["The ex walks past"], "soju")).is_equal(["Kim Ji-ho is here", "The ex walks past", "heavy rain", "having soju"])
+	assert_array(Moments.tonight_queries([], "", [], "")).is_empty()

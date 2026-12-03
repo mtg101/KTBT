@@ -1,7 +1,7 @@
 extends RefCounted
 ## Leads: things worth watching tonight, on the PD's desk, from what the game already knows
 ## (last episode's cliffhanger due, a card of the PD's playing out, a pair hitting it off, a
-## regular's thread), as hints for the camera and the cards; never goals. And the viewers'
+## regular's thread, a regular with a moment from past nights to bring back), as hints for the camera and the cards; never goals. And the viewers'
 ## requests: the live chat (on the phone stream) or the comments and board (higher up) asking
 ## for something now and then ("show the cat!!"), a lead in the viewers' words, in the game's own
 ## words (no AI); one followed (the camera, or a card, on them soon after) gets the viewers'
@@ -25,6 +25,7 @@ const KINDS := {
 	"card": {"tag": "CARD", "colour": "e8833a"},
 	"pair": {"tag": "PAIR", "colour": "ff7eb6"},
 	"thread": {"tag": "THREAD", "colour": "7ee8c8"},
+	"callback": {"tag": "CALLBACK", "colour": "b8a4ff"},
 }
 const MEANS := "Leads: things worth watching tonight, from what's going on at the counter (and what the viewers are asking for). Hints, never goals: follow one with the camera (click it), or don't."
 
@@ -45,6 +46,7 @@ const ASKS := {
 	"cliffhanger": ["{who}!!! last time's cliffhanger", "is it happening?? watch {who}"],
 	"food": ["what's {who} eating, it looks so good", "show {who}'s food pls 대박"],
 	"card": ["what's going on with {who}?? 헐", "{who}!! show us"],
+	"callback": ["{who} is back!! remember last time??", "watch {who}, it's a whole story"],
 }
 ## The 3am cheer from whoever asked, when it was followed.
 const CHEERS := ["they actually listened ㅋㅋㅋ", "the pd read my comment!! thank you", "asked for {who}, got {who}. best pd ever"]
@@ -54,8 +56,10 @@ const CHEERS := ["they actually listened ㅋㅋㅋ", "the pd read my comment!! t
 ## "cliffhanger": {"kind", "who" (names), "teaser"} if last episode's is still to be answered ({}
 ## if not); "cards": [{"who", "card" (its title)}] (a card playing out for someone);
 ## "pairs": [{"a", "b", "why"}] (two at the counter hitting it off); "threads": [{"who", "text"}]
-## (a regular's thread, to ask about); "here": who's here (names). Each lead: {"kind", "who"
-## (whom a click follows: a name, "cat", or "" for nobody), "words", "why"}.
+## (a regular's thread, to ask about); "callbacks": [{"who", "text"}] (a regular with a big moment
+## from past nights that may come up: rules/moments.gd); "here": who's here (names). Each lead:
+## {"kind", "who" (whom a click follows: a name, "cat", or "" for nobody), "words", "why"}.
+## One of each kind comes before a second of any (3 Dec: cards filled the places, 62 to 0 threads).
 static func gather(facts: Dictionary, most: int = MOST) -> Array:
 	var found: Array = []
 	var here: Array = facts.get("here", [])
@@ -78,9 +82,21 @@ static func gather(facts: Dictionary, most: int = MOST) -> Array:
 	for thread in facts.get("threads", []):
 		found.append({"kind": "thread", "who": str(thread["who"]), "words": "%s: last time's news" % Names.given_name(str(thread["who"])),
 			"why": "Last time %s mentioned %s: the owner may ask how it went." % [Names.given_name(str(thread["who"])), Text.shorten(str(thread["text"]), THREAD_MOST)]})
+	for callback in facts.get("callbacks", []):
+		found.append({"kind": "callback", "who": str(callback["who"]), "words": "%s: a story from before" % Names.given_name(str(callback["who"])),
+			"why": "%s may bring back something from a past night: %s" % [Names.given_name(str(callback["who"])), Text.shorten(str(callback["text"]), THREAD_MOST)]})
+	var firsts: Array = []  # (one of each kind first, in KINDS' order; then the rest)
+	var rest: Array = []
+	var kinds_seen := {}
+	for lead in found:
+		if kinds_seen.has(lead["kind"]):
+			rest.append(lead)
+		else:
+			kinds_seen[lead["kind"]] = true
+			firsts.append(lead)
 	var leads: Array = []
 	var seen := {}
-	for lead in found:
+	for lead in firsts + rest:
 		if leads.size() >= most:
 			break
 		if seen.has(lead["who"]) or (lead.has("other") and seen.has(lead["other"])):

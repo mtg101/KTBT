@@ -14,6 +14,10 @@ const Menu = preload("res://scripts/rules/menu.gd")
 const BarLook = preload("res://scripts/rules/bar_look.gd")
 const Captions = preload("res://scripts/rules/captions.gd")
 const CatRules = preload("res://scripts/rules/cat_rules.gd")
+## Regulars who remember, offline: how often a visit gives the memory book a moment, and how
+## often a line offered one brings it back (rules/moments.gd).
+const MOMENT_CHANCE := 0.5
+const CALLBACK_CHANCE := 0.5
 const Looks = preload("res://scripts/rules/looks.gd")
 const Names = preload("res://scripts/rules/names.gd")
 const People = preload("res://scripts/rules/people.gd")
@@ -197,9 +201,10 @@ func reply(request: Dictionary) -> Variant:
 			return {"size": 4, "mood": mood, "who": names.pick_random(), "caption": REACTION_CAPTIONS[mood],
 				"flip_caption": REACTION_CAPTIONS[Captions.FLIPS.get(mood, "funny")], "roast_caption": "THE CONFIDENCE, THOUGH"}
 		"memory":
+			var moments := _moments_from(request.get("lines", []))
 			var night: String = {"loved": "loved it", "enjoyed": "enjoyed it", "fine": "it was fine", "didnt": "didn't enjoy it"}.get(str(request.get("verdict", "fine")), "it was fine")
 			return {"owner_remembers": "Quiet at first, then talked about work.", "they_remember": "The owner fussed over them, and the food was good.",
-				"job": "", "family": "", "home": "", "pet": "", "worry": "", "hope": "", "other": "", "coming_up": "", "followed_up": "", "night": night, "towards_owner": "the same"}
+				"job": "", "family": "", "home": "", "pet": "", "worry": "", "hope": "", "other": "", "coming_up": "", "followed_up": "", "night": night, "towards_owner": "the same", "moments": moments}
 		"pair_memory":
 			return {"first_remembers": "A good laugh at the counter.", "second_remembers": "Easy to talk to.", "first_fact_kind": "", "first_fact": "",
 				"second_fact_kind": "", "second_fact": "", "first_coming_up": "", "second_coming_up": ""}
@@ -234,6 +239,8 @@ func reply(request: Dictionary) -> Variant:
 		"extra_order":
 			return _extra_order(title, request.get("table", []))
 		"line":
+			if str(request.get("moment", "")) != "" and randf() < CALLBACK_CHANCE:
+				return {"line": callback_line(str(request["moment"]), bool(request.get("owner_speaks", true)))}
 			return {"line": _line(title, bool(request.get("owner_speaks", true)), bool(request.get("first", false)), bool(request.get("last", false)))}
 	return {}
 
@@ -337,6 +344,26 @@ const CHAT_LINES := [
 	"It's nice, talking to someone who doesn't know my whole story.",
 	"Well, now I feel a bit better. Thank you for that.",
 ]
+
+
+## A moment from someone's own lines tonight, for their memory book (the canned AI has nothing
+## else to go on): the longest line they said, now and then. [] most visits.
+func _moments_from(lines: Array) -> Array:
+	var longest := ""
+	for line in lines:
+		if str(line).length() > longest.length():
+			longest = str(line)
+	if longest.length() < 24 or randf() > MOMENT_CHANCE:
+		return []
+	return [{"text": "They said: \"%s\"" % longest.left(140), "kind": "other", "weight": 1}]
+
+
+## A canned callback to a moment from a past night (rules/moments.gd): its words, said again.
+static func callback_line(moment: String, owner_speaks: bool) -> String:
+	var gist := moment.trim_suffix(".")
+	if owner_speaks:
+		return "I keep thinking about last time... %s. How's all that now?" % gist
+	return "Do you remember last time? %s. Funny how things go." % gist
 
 
 func _line(title: String, owner_speaks: bool, first: bool, last: bool) -> String:

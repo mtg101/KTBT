@@ -9,6 +9,7 @@ extends RefCounted
 
 const Regulars = preload("res://scripts/rules/regulars.gd")
 const Memories = preload("res://scripts/rules/memories.gd")
+const Moments = preload("res://scripts/rules/moments.gd")
 const Bonds = preload("res://scripts/rules/bonds.gd")
 const Story = preload("res://scripts/rules/story.gd")
 const Text = preload("res://scripts/rules/text.gd")
@@ -191,12 +192,19 @@ static func name_said(full: String, said: String) -> bool:
 ## A visit remembered (from the checked after-visit memory): each side's memory of the other in
 ## their bond, the things that stick (known by whoever heard them said: heard, see
 ## Memories.who_heard), and threads (how something they'd mentioned went, closing it; something
-## new coming up). Returns what changed: {"facts": [keys learned], "thread_opened", "thread_closed"}.
-static func remember(bar: Dictionary, regular: Dictionary, night: int, memory: Dictionary, heard: Array) -> Dictionary:
+## new coming up), and tonight's moments in their memory book (rules/moments.gd: tagged with
+## them and tags, tonight's card and weather; vectors, Stage B, one for each moment, if worked
+## out). Returns what changed: {"facts": [keys learned], "thread_opened", "thread_closed",
+## "moments": [the moments kept]}.
+static func remember(bar: Dictionary, regular: Dictionary, night: int, memory: Dictionary, heard: Array, tags: Array = [], vectors: Array = [], model: String = "") -> Dictionary:
 	var id := str(regular["id"])
 	var bond := Bonds.between(bar, Bonds.OWNER, id)
 	Bonds.remember(bond, night, {Bonds.OWNER: str(memory.get("owner_remembers", "")), id: str(memory.get("they_remember", ""))})
-	var changed := {"facts": [], "thread_opened": false, "thread_closed": false}
+	var changed := {"facts": [], "thread_opened": false, "thread_closed": false, "moments": []}
+	var moments: Array = memory.get("moments", [])
+	for k in moments.size():
+		var vector: PackedFloat32Array = vectors[k] if k < vectors.size() else PackedFloat32Array()
+		changed["moments"].append(Moments.keep(regular, moments[k], night, [id], tags, vector, model))
 	for key in Memories.STICKING:
 		var fact := str(memory.get(key, ""))
 		if fact != "" and Memories.learn_fact(regular, key, fact, night, Memories.who_heard(fact, heard)):
@@ -250,15 +258,22 @@ static func said_by(pair: Dictionary, regular: Dictionary) -> String:
 
 ## Two regulars' closing memory (checked: Memories.validate_pair_memory) kept: in their bond
 ## (met tonight, each one's memory of the other), a fact each said (known by whoever heard it),
-## and anything coming up (a thread the other heard about). Returns the facts learned
-## ([[regular, key]]) and threads opened ([[regular, text]]).
-static func remember_pair(bar: Dictionary, pair: Dictionary, night: int, memory: Dictionary) -> Dictionary:
+## and anything coming up (a thread the other heard about), and their moments in both their
+## memory books (vectors as remember's). Returns the facts learned ([[regular, key]]), threads
+## opened ([[regular, text]]) and moments kept (each once).
+static func remember_pair(bar: Dictionary, pair: Dictionary, night: int, memory: Dictionary, tags: Array = [], vectors: Array = [], model: String = "") -> Dictionary:
 	var a: Dictionary = pair["a"]
 	var b: Dictionary = pair["b"]
 	var bond := Bonds.between(bar, str(a["id"]), str(b["id"]))
 	Bonds.meet(bond, night)
 	Bonds.remember(bond, night, {str(a["id"]): str(memory["first_remembers"]), str(b["id"]): str(memory["second_remembers"])})
-	var changed := {"facts": [], "threads": []}
+	var changed := {"facts": [], "threads": [], "moments": []}
+	var moments: Array = memory.get("moments", [])
+	for k in moments.size():
+		var vector: PackedFloat32Array = vectors[k] if k < vectors.size() else PackedFloat32Array()
+		var both := [str(a["id"]), str(b["id"])]
+		changed["moments"].append(Moments.keep(a, moments[k], night, both, tags, vector, model))
+		Moments.keep(b, moments[k], night, both, tags, vector, model)
 	for side in [["first", a, b], ["second", b, a]]:
 		var person: Dictionary = side[1]
 		var heard: Array = pair["heard"].filter(func(h): return h["speaker"] == str(person["name"]))
@@ -281,7 +296,7 @@ const KNOWN_MEMORY := 140  # ...and this much of the last memory of them
 ## me's side only: how close (their bond), whether me knows their name, a fact or two me heard,
 ## me's last memory of them, and anything they'd mentioned to me that's coming up. "" if they've
 ## never met.
-static func known_of(bar: Dictionary, me: String, other: Dictionary) -> String:
+static func known_of(bar: Dictionary, me: String, other: Dictionary, night: int = 0) -> String:
 	var other_id := str(other.get("id", ""))
 	var bond := Bonds.find(bar, me, other_id)
 	if bond.is_empty() or int(bond.get("meetings", 0)) <= 0:
@@ -303,7 +318,20 @@ static func known_of(bar: Dictionary, me: String, other: Dictionary) -> String:
 	var thread := Memories.open_thread(other, me)
 	if not thread.is_empty():
 		parts.append("they'd mentioned %s (it might come up)" % Text.unquote(str(thread["text"])))
+	var shared := shared_moment(other, me, night)
+	if not shared.is_empty():
+		parts.append("something from a night they were both here, that might come up: %s" % Text.shorten(str(shared["text"]), KNOWN_MEMORY))
 	return ", ".join(parts)
+
+
+## The newest moment in someone's memory book that me (a regular's id) was part of, not resting
+## (Moments.score), or {}.
+static func shared_moment(regular: Dictionary, me: String, night: int) -> Dictionary:
+	var best := {}
+	for moment in regular.get("moments", []):
+		if moment.get("who", []).has(me) and Moments.score(moment, [], night) > -INF and (best.is_empty() or int(moment["night"]) > int(best["night"])):
+			best = moment
+	return best
 
 
 ## What someone's said about themselves before (to anyone): for their own lines, so they keep to it.

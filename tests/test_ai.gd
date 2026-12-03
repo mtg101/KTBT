@@ -211,3 +211,20 @@ func test_letting_go_reads_ollama_s_loaded_models() -> void:
 	assert_dict(Ai.still_loaded({"models": [{"model": "gemma3:latest", "size_vram": 1}]}, "gemma3")).is_equal({"ours": true, "others": []})
 	assert_dict(Ai.still_loaded({"models": []}, "qwen3:8b")).is_equal({"ours": false, "others": []})
 	assert_dict(Ai.still_loaded(null, "qwen3:8b")).is_equal({"ours": false, "others": []})
+
+
+## Embeddings (regulars who remember: rules/moments.gd): Ollama's /api/embed reply read as one
+## vector a text; offline, or with no embedding model, there are none (the moments are picked by
+## their words instead).
+func test_embeddings_are_read_from_ollama_s_reply_and_none_offline() -> void:
+	var vectors := Ai.embeddings_of({"model": "nomic-embed-text", "embeddings": [[0.5, -0.25], [0.0, 1.0]]})
+	assert_int(vectors.size()).is_equal(2)
+	assert_array(Array(vectors[0])).is_equal([0.5, -0.25])
+	assert_array(Ai.embeddings_of({"error": "model \"nomic-embed-text\" not found, try pulling it first"})).is_empty()
+	assert_array(Ai.embeddings_of({"embeddings": [[]]})).is_empty()
+	assert_array(Ai.embeddings_of(null)).is_empty()
+	AiSettings.override = {"backend": "canned"}
+	var ai: Ai = auto_free(Ai.new())
+	add_child(ai)
+	assert_array(await ai.embed(["a wedding in the family"])).is_empty()  # (offline)
+	assert_str(str(AiSettings.load_settings()["embed_model"])).is_equal("nomic-embed-text")  # (the default)

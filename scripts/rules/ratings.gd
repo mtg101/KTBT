@@ -5,7 +5,8 @@ extends RefCounted
 ## an ordinary night, double digits is a hit and 20% is the stuff of legend. It's worked out
 ## from what happened (tonight's events, NightEvents.timeline): the big moments that got a
 ## reaction (each worth a little less than the last), a mix of moods (as aired, so the PD's
-## spin counts), last time's cliffhanger coming true, regulars' stories carrying on, the
+## spin counts), last time's cliffhanger coming true, regulars' stories carrying on (and their
+## callbacks to past nights, on camera), the
 ## night's happenings, the PD's cards taken up, and a little luck. Then the last few nights'
 ## ratings nudge how busy the bar is, a little: it's still mostly about the cosy.
 ## (Part of the game's rules: pure functions and the tables they use, with any dice rolls
@@ -29,6 +30,11 @@ const NEW_REGULAR := 0.8  # someone looks like becoming a regular
 const NEW_REGULARS_MOST := 1.6
 const FRIENDLIER := 0.6  # two people on closer terms
 const FRIENDLIER_MOST := 1.2
+## A regular bringing back something from a past night, on camera (rules/moments.gd): the first
+## worth the most (viewers who've followed them get the payoff), each after a little.
+const CALLBACK := 0.8
+const CALLBACK_MORE := 0.3
+const CALLBACKS_MOST := 1.4
 const CARD_TAKEN_UP := 0.5  # a PD's card the people it happened to took up
 const CARDS_MOST := 1.5
 ## The night's happenings, once each a night.
@@ -70,6 +76,7 @@ static func score(events: Array, context: Dictionary = {}, roll: float = 0.5) ->
 	var new_regulars := 0
 	var friendlier := 0
 	var cliffhanger := false
+	var callbacks := 0
 	var happened: Array = []
 	for event in events:
 		var kind := str(event.get("kind", ""))
@@ -89,6 +96,9 @@ static func score(events: Array, context: Dictionary = {}, roll: float = 0.5) ->
 				friendlier += 1
 			"cliffhanger_answered":
 				cliffhanger = true
+			"callback":
+				if bool(event.get("on_camera", false)):
+					callbacks += 1
 			"sat_down":
 				if int(event.get("seated", 0)) >= NightRules.SEATS and not happened.has("full_house"):
 					happened.append("full_house")
@@ -104,6 +114,7 @@ static func score(events: Array, context: Dictionary = {}, roll: float = 0.5) ->
 	_add(parts, "last time's cliffhanger came true", CLIFFHANGER if cliffhanger else 0.0)
 	_add(parts, "%d %s back" % [regulars.size(), "regular" if regulars.size() == 1 else "regulars"], minf(regulars.size() * REGULAR_IN, REGULARS_MOST))
 	_add(parts, "%d new %s" % [new_regulars, "regular" if new_regulars == 1 else "regulars"], minf(new_regulars * NEW_REGULAR, NEW_REGULARS_MOST))
+	_add(parts, "%d %s from past nights, on camera" % [callbacks, "callback" if callbacks == 1 else "callbacks"], minf(CALLBACK + (callbacks - 1) * CALLBACK_MORE, CALLBACKS_MOST) if callbacks > 0 else 0.0)
 	_add(parts, "%d on closer terms" % friendlier, minf(friendlier * FRIENDLIER, FRIENDLIER_MOST))
 	var cards := int(context.get("cards_taken_up", 0))
 	_add(parts, "%d of the PD's cards taken up" % cards, minf(cards * CARD_TAKEN_UP, CARDS_MOST))

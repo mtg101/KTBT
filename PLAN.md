@@ -4,67 +4,19 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-(Nothing yet: the user decides what's next. The memories plan is first in Future ideas.)
+(Nothing yet: the user decides what's next. Regulars who remember's batch check is first in Future ideas.)
 
 ## Future ideas and improvements
 
-### Regulars who remember: the plan (3 Dec)
+### Regulars who remember: what's left (3 Dec)
 
-Planned 3 Dec, no code yet. The user asked: character voices or memories through embeddings first? **Memories first**: regulars bringing back past nights is what makes recurring storylines and callbacks, which a reality show lives on, and the 3 Dec batch found 0 thread leads in 10 nights. Voices make each line nicer; memories make the season better. Voices stay where they are, in Richer play below. Start with a plain keyword memory (Stage A), then add embeddings (Stage B): the user wants embeddings either way, to learn how they work (3 Dec). Embeddings don't replace the memory system: they replace one step of it, the picking. What's remembered (the 3 visits, the facts, the threads, Stage A's moments) stays as it is; embeddings need those notes to search through. Stage A's keyword picking stays too, as the fallback offline and as the thing to compare Stage B against.
+The memory book, the picking (by words, and by meaning with embeddings) and callbacks are in (DEVLOG, 3 Dec; how it works in CONCEPT's Regulars who remember). Left:
 
-#### The words, in plain English
-
-- **Memory (in the game):** a short note the game keeps about something that happened, like "Hee-seung said her sister's wedding is in May and she's dreading the speech". The AI doesn't remember anything itself between calls: every time it writes a line it only knows what the game puts in the request (the **prompt**). So "memory" means the game choosing which notes to paste into the prompt.
-- **Context (the context window):** how much text the AI can read in one go. Pasting every note ever would make prompts long, slow and confusing for an 8B model, so the game has to pick a few.
-- **Retrieval:** that picking. Given what's going on tonight, find the few notes most worth bringing up. Everything below is about retrieval.
-- **Keyword or tag matching:** retrieval by shared words. Tonight's card is about a wedding; a note tagged `wedding` gets picked. Fast, predictable, easy to test, but blind to meaning: "her sister getting married" doesn't match "wedding" unless someone tagged it.
-- **Embedding:** a small AI model (separate from the chat one) that turns a piece of text into a list of numbers, the same length every time (768 numbers for the model recommended below). Texts that mean similar things get similar lists, even with no words in common: "her sister's getting married" and "a wedding in the family" come out close; "the fryer broke" comes out far away. That list of numbers is also called a **vector**: think of it as the note's position on a map of meanings, with 768 directions instead of 2.
-- **Similarity (cosine similarity):** how close two of those positions are, one number from about 0 (unrelated) to 1 (the same meaning). The sum is quick (768 multiplications), so comparing tonight against every note a regular has takes well under a millisecond.
-- **Embedding retrieval:** embed each note once when it's made and keep its vector in the save; when a regular sits down, embed "what's going on tonight" and pick the notes whose vectors are closest. It's what's usually called RAG (retrieval-augmented generation): look things up, then put them in the prompt.
-- **Callback:** a line that brings back something from an earlier night ("Did your sister's speech go all right?"). The thing we want more of.
-
-#### What's there now (so this builds on it, not beside it)
-
-- After each visit the AI writes a memory for the owner and the regular (`rules/memories.gd`, `rules/bonds.gd`). Only the last **3 visits** are kept as written (`RECENT_MEMORIES`); older ones blur into a one-paragraph impression (320 characters, first sentences only). So anything from 4 or more visits back is mostly gone.
-- **Facts that stick:** one per kind (job, family, home, pet, worry, hope, other), a new one replacing the old, with who knows it.
-- **Threads:** something coming up (an interview, a wedding), only if it has an event word from a fixed list, 4 kept, dropped after 21 nights. These feed the THREAD lead. In 10 nights: 0 thread leads, partly because cards crowd the leads line (the parked "leads are nearly all cards" item above), partly because few things pass the word list.
-- All of it goes into the regular's prompt every time, whatever's happening tonight. Nothing picks.
-
-#### Stage A: a memory book per regular, keyword picking (no new AI)
-
-- **Moments:** the after-visit memory prompt (already asked; no new call) also asks for up to 3 **moments** from tonight worth bringing back: something said, done or shared. Each kept as `{text, night, who (the people in it), tags, kind (news, joke, row, confession, card, food, cat), weight (how big: 1 to 3)}`, checked like the facts are (backed by what was said, nothing made up). Tags are the game's own: the people's ids, words from the THREAD_EVENTS list and the card that played, the menu items, the weather.
-- **Kept for longer:** up to 30 moments per regular; when full, the lowest-scoring old one goes (small and old first, a big one stays for a whole season). The 3-visit memories and the impression stay as they are.
-- **Picking (retrieval):** when a regular sits down, and again when a card or a big moment involves them, the game scores each moment: weight, plus a bonus for each tag that matches tonight (who's here, the card, the weather, what they ordered), minus a little per night since, minus a lot if it was brought up in the last 3 nights (so the same story doesn't come up every visit). The best 2 or 3 go into their prompt as "Things they might bring up tonight, if it fits", and the owner's prompt gets "Things you could ask them about".
-- **Threads opened up:** a moment of kind "news" about something coming up becomes a thread even without a listed event word, so more pass. And the parked leads fix comes with this (one of each kind before a second card, looked for as someone sits down), or callbacks still won't reach the leads line.
-- **Spotting a callback:** a line counts as one if it shares 2 or more real words with an offered moment (the same check `sticks()` uses). Counted in `night_stats.gd` (callbacks offered, said, by whom), noted (`DebugLog` "Memory"), and a small ratings bump for the first callback on camera each night (viewers like a long-running story). A CALLBACK lead kind ("Hee-seung: the speech") when a regular with a strong moment is in.
-- **Canned AI (offline):** picks the same way; its canned lines get a few "Last time you said…" templates filled from the picked moment.
-- **Gameplay:** regulars start feeling like they have a life that carries on between nights: the wedding comes up again, the row with Ji-ho is still a sore point, the owner asks after the sister. More THREAD and CALLBACK leads to point the camera at, and more to build a season around. Risk: the 8B model may over-use them ("as I said last time…" every line); the prompt says "if it fits", at most one per visit, and the tests watch for it.
-- **Performance:** no new AI call. The leaving prompt asks for a little more (maybe half a second more per leaving regular); the arriving prompt grows by about 100 to 150 words. The picking is a few dozen sums. The save grows by about 6 KB per regular (30 short moments).
-- **Cost:** nothing. All on the PC, as now.
-- **Testing it:** unit tests on the scoring and the callback check; a scene test that a regular with a matching moment gets it in their prompt; then a 10-night autoplay against the 3 Dec batch's baseline (0 thread leads; callbacks not counted then, so the new count is the baseline for Stage B).
-
-#### Stage B: embeddings for the picking
-
-Straight after Stage A. It swaps the scoring's "tags that match" for "how close in meaning", and Stage A's batch is the baseline it's measured against (are the picks more apt?).
-
-- **Other jobs embeddings could do later, once they're in** (each small, each a chance to learn more): spotting a callback by meaning rather than shared words (a line close to an offered moment); spotting a fact or moment that's the same as one already kept ("works at a hospital" and "she's a nurse"), so it isn't stored twice; and spotting a thread by meaning (close to "something coming up") rather than the fixed list of event words.
-
-- **Which model:** Ollama, which already runs the talk, also runs embedding models through its `/api/embed` endpoint, so **no new program to install**: one `ollama pull`. Recommend **nomic-embed-text** (137M parameters, a 274 MB download, 768 numbers per note, Apache-2.0, the most used). Others to try if it's poor at Korean words: **embeddinggemma** (300M, ~620 MB, Google's, good across languages) or **qwen3-embedding:0.6b** (~640 MB, strong multilingual). The bigger 4B and 8B qwen ones (2.5 to 4.7 GB) are too big to sit beside the chat model.
-- **How it'd work:** each moment is embedded once, when it's kept, and its 768 numbers saved with it (compactly, as Godot's packed numbers in base64, about 4 KB each). When a regular sits down, the game writes one line about tonight ("Hee-seung, with Ji-ho at the counter; raining; card: a wedding invitation; ordering soju and pajeon"), embeds it, and scores each moment by similarity, still adding weight and recency and still skipping ones brought up lately. Keywords stay as the fallback whenever Ollama's out (canned, or it's down).
-- **Gameplay:** better picks where the words differ: a "the ex walks past" card brings back the night she cried about her break-up, though no word matches. More callbacks that feel apt, fewer that miss. It won't change what regulars remember (that's Stage A), only which memory comes up when.
-- **Performance:** one embedding takes a few tens of milliseconds on the 3080 Ti (a few hundred on a CPU), once per moment kept and once per regular sitting down: a few dozen a night, nothing next to the chat calls (each a second or more). The model takes about 0.3 to 0.6 GB of the card's 12 GB beside llama3.1:8b (about 6 GB), so both fit; but `ai.gd`'s let go before the faces must unload it too, or ComfyUI has less room (the 29 Nov spill into RAM). Saves grow by about 120 KB per regular with 30 moments.
-- **Cost, local:** nothing; a one-off 274 MB download, and one more line in `ai_settings.cfg` (`embed_model`).
-- **Cost, through an online service instead (not recommended):** OpenAI's text-embedding-3-small is $0.02 per million tokens; a whole season's moments and lookups is perhaps 50,000 tokens, a tenth of a penny. Cheap, but it needs an account, a key in the game, the internet during play, and it sends the game's text off the PC; every lookup adds a round trip (100 to 300 ms); and the offline and laptop setups would behave differently. The game's whole AI is local now, and the local model is free and faster here, so it should stay local.
-- **Testing it:** a small set of moment and tonight pairs where the right pick is known (in a test fixture, with vectors saved so the tests don't need Ollama), checking the similarity picks it; then a batch compared with Stage A's: callbacks said, and a read of 20 of them to judge whether they fit.
-
-#### Questions for the user (each with Claude's recommendation)
-
-1. **Stage A before embeddings?** (Embeddings are happening either way: the user, 3 Dec.) Recommend yes, A first: it's where the regulars gain the moments that embeddings search, and its batch is the baseline that shows what embeddings add.
-2. **How long they remember:** recommend 30 moments per regular, big ones lasting a season. Enough for a 16-night season of callbacks while keeping prompts and saves small.
-3. **Memories of each other too?** Recommend yes, in Stage A: a moment with two regulars in it goes in both books (`who`), so a row or a friendship between regulars carries on. That's most of the recurring drama.
-4. **Show callbacks to the player?** Recommend yes: a CALLBACK lead and a small ratings bump for the first one on camera, so the PD has a reason to watch for them.
-5. **Embedding model (Stage B):** recommend nomic-embed-text through Ollama, local; try embeddinggemma if the Korean words come out badly. Not an online service.
-
+- **The batch check:** a 10-night autoplay on one bar (`--hours=21-24 --faces=off --quick-screens --why="regulars who remember"`) with the real AI and the embedding model pulled, against the 3 Dec batch's baseline (0 thread leads, callbacks not counted then): moments kept, offered, called back (on camera), thread and CALLBACK leads, and a read of 20 callbacks to judge whether they fit. Then picking by words against by meaning (`embed_model=""` for one batch) to see what embeddings add.
+- **The callback check is loose:** one shared telling word counts (two missed the real ones), so some loose ones count too (6 nights on 3 Dec: about 7 of 10 real). Recommend: read the batch's callbacks; if more than a few are loose, a better embedding model (below) checking the line's meaning against the moment's, or asking the AI at closing which lines brought back a past night.
+- **Picking again later in the visit:** moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Recommend: after the batch, if the picks look stale by the time the talk gets there.
+- **A bigger embedding model:** nomic-embed-text (137M) reads names and topics well but leaps poorly: on this PC "the ex walks past" came out no closer to a break-up than to the pajeon, and "How's your head after that exam?" no closer to "his exam worries" than an order for makgeolli. Recommend: try embeddinggemma (300M, ~620 MB) or qwen3-embedding:0.6b (~640 MB), both meant to be better at meaning, with the same few sentences (the numbers are in DEVLOG, 3 Dec), and switch `embed_model` if one tells them apart (each saved vector knows its model, and moments without one from tonight's are worked out again as their regular sits down).
+- **More jobs for embeddings** (each small, each a chance to learn more), once a model can tell meanings apart: a callback spotted by meaning rather than a shared word; a fact or moment that's the same as one already kept ("works at a hospital" and "she's a nurse") not kept twice; a thread spotted by meaning (close to "something coming up") rather than the fixed list of event words.
 
 ### Issues
 (none currently)
@@ -201,7 +153,7 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
   - Vision-language models (Qwen-VL, LLaVA via Ollama). These look at your generated images and check them: right number of fingers, no stray text or logos, matches the character sheet. That helps your "nothing private or branded" rule and could log a pass/fail per asset.
   - Translation (NLLB, or just your LLM). Useful for the Korean-on-hover explanations, though a Korean morphological analyser like Kiwi isn't AI-heavy and is more reliable for breaking words down.
   - Claude says: If I had to pick two, it'd be embeddings for NPC memory and a vision model for asset QA. Both are cheap to run and fill real gaps rather than adding features for their own sake.
-    - I say yes to embeddings, not sure about asset quality (embeddings planned 3 Dec: "Regulars who remember", at the top of Future ideas) (but elsewhere I noticed face outlines are bad sometimes so maybe)
+    - I say yes to embeddings, not sure about asset quality (embeddings now pick regulars' memories: CONCEPT's Regulars who remember) (but elsewhere I noticed face outlines are bad sometimes so maybe)
     - have yet to think about the other options
 
 
