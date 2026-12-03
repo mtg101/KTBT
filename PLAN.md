@@ -4,22 +4,22 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-### Stage 6: ratings that mean something (the user's pick, 3 Dec)
+### Regulars who remember: what's left (the user's pick, 3 Dec)
 
-Built (DEVLOG, 3 Dec): the user chose hits as news, the always-on parts toned down and the rest scaled, the ladder paced from the new spread, a small carry-over, and then the real AI's nights toned down. Left:
+The memory book, the picking (by words, and by meaning with embeddings), callbacks, and the same moment not kept twice are in (DEVLOG, 3 Dec; how it works in CONCEPT's Regulars who remember). The user's order: the features first, one at a time, then the checks together, so one batch checks them all.
 
-- **Check with the next real-AI batch:** the weights were set by re-scoring one real-AI season (10 nights, one bar). To see in the next real-AI batch, whatever it's for: an average about 6 to 6.5%, a hit (10%+) about one night in seven to ten, and a crew season off the phone stream in one (the views just over the 1,000 it needs, so a so-so season won't).
+**The features:**
+
+1. **The same fact not replaced by its own rewording.** Each regular has one fact of each kind (job, family, home, pet, worry, hope), with who knows it (the owner, regulars who heard it). Now a fact said again in other words replaces the old one, and who knows it starts again from tonight's listeners: the owner knew "works at a hospital", she tells another regular "I'm a nurse", and the game thinks only they know her job. By meaning (embeddings), the same fact reworded only adds who's heard it; a real change ("she quit the hospital") still replaces it. Measure first how often it happens in the saved bars.
+2. **Threads spotted by meaning.** A thread is something coming up (an interview, a wedding, moving house) the owner asks about next time; now spotted by a fixed list of words, so "my sister's big day" or "my driving test" can be missed. By meaning: close to "something coming up soon". Measure first which threads the words miss.
+3. **Picking again later in the visit (only if needed).** Moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Only if the check's batch shows the picks stale by the time the talk gets there.
+
+**Then the checks, from batches after the features are in:**
+
+4. **The callback line checked again:** the 0.38 meaning line came from 34 callbacks read by hand; read the batch's (the notes say each one's score, and the ones turned down) and move it if real ones are being turned down or wrong ones still count. The same batch shows the new features at work (the Moments line's "the same again" and "too alike to offer", and the facts and threads counts), and gives the parked ratings check its logs (below) if it's a long real-AI run.
+5. **Picking by words against by meaning:** a second batch with `embed_model=""` to see what embeddings add, callbacks counted by the word alone in that one, so compare the moments picked, not the callbacks.
 
 ## Future ideas and improvements
-
-### Regulars who remember: what's left (3 Dec)
-
-The memory book, the picking (by words, and by meaning with embeddings) and callbacks are in (DEVLOG, 3 Dec; how it works in CONCEPT's Regulars who remember). Left:
-
-- **The callback line checked again:** the 0.38 meaning line came from 34 callbacks read by hand; read the next batch's (the notes say each one's score, and the ones turned down) and move it if real ones are being turned down or wrong ones still count.
-- **Picking by words against by meaning:** one batch with `embed_model=""` to see what embeddings add, callbacks counted by the word alone in that one, so compare the moments picked, not the callbacks.
-- **Picking again later in the visit:** moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Recommend: after the batch, if the picks look stale by the time the talk gets there.
-- **More jobs for embeddings** (each small, each a chance to learn more), now embeddinggemma can tell meanings apart better: a fact or moment that's the same as one already kept ("works at a hospital" and "she's a nurse") not kept twice; a thread spotted by meaning (close to "something coming up") rather than the fixed list of event words.
 
 ### Issues
 (none currently)
@@ -34,6 +34,10 @@ The memory book, the picking (by words, and by meaning with embeddings) and call
   - I noticed it around shoulders on the intro to the night screens I think
   - And maybe it was before proper faces ad been made?
   - Need to find examples before we can fix...
+
+### Stage 6's ratings check, parked
+
+Stage 6 (ratings that mean something) is built (DEVLOG, 3 Dec). Parked by the user on 3 Dec: no batch just for this; read the ratings from the logs of whichever long real-AI run comes next. The weights were set by re-scoring one real-AI season (10 nights, one bar). To see: an average about 6 to 6.5%, a hit (10%+) about one night in seven to ten, and a crew season off the phone stream in one (the views just over the 1,000 it needs, so a so-so season won't).
 
 ### The 30 Nov run's stages 4-8, parked
 

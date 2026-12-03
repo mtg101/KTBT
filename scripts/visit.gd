@@ -8997,7 +8997,10 @@ func _offer_moments(regular: Dictionary, guest: Guest, customer: Dictionary) -> 
 	if regular.get("moments", []).any(func(m): return str(m.get("vector_model", "")) == model and model != ""):
 		tonight = await _embed_tonight(Moments.tonight_queries(_guests.filter(func(g): return g != guest).map(func(g): return str(g.customer["name"])),
 			"%s, %s" % [_night_weather, _night_day], _cards_on(str(customer.get("name", ""))), Orders.item_names(Regulars.usual_of(regular))))
-	guest.offered = Moments.pick(regular, tags, _night_number, tonight)
+	var left_out: Array = []
+	guest.offered = Moments.pick(regular, tags, _night_number, tonight, Moments.PICK, left_out)
+	if not left_out.is_empty():
+		_stats.count_moment("too_alike", left_out.size())
 	if guest.offered.is_empty():
 		return
 	customer["regular"]["moments_tonight"] = Array(Moments.prompt_lines(guest.offered, _night_number))
@@ -9005,7 +9008,8 @@ func _offer_moments(regular: Dictionary, guest: Guest, customer: Dictionary) -> 
 	if not tonight.is_empty():
 		_stats.count_moment("by_meaning", guest.offered.size())
 	DebugLog.say("Memory", "%s may bring back (picked by %s): %s" % [regular["name"], "meaning" if not tonight.is_empty() else "words",
-		" / ".join(PackedStringArray(guest.offered.map(func(m): return "%s (night %d)" % [Text.shorten(str(m["text"]), 60), int(m["night"])])))])
+		" / ".join(PackedStringArray(guest.offered.map(func(m): return "%s (night %d)" % [Text.shorten(str(m["text"]), 60), int(m["night"])]))) +
+		("; left out as the same story: %d" % left_out.size() if not left_out.is_empty() else "")])
 
 
 ## Tonight's things' vectors (their meaning as numbers, for picking moments: rules/moments.gd),
@@ -9054,8 +9058,12 @@ func _moment_tags(guest: Guest) -> Array:
 func _moments_kept(whose: String, kept: Array) -> void:
 	if kept.is_empty():
 		return
-	_stats.count_moment("kept", kept.size())
-	DebugLog.say("Memory", "%s keep%s: %s" % [whose, "" if whose.contains(" and ") else "s", " / ".join(PackedStringArray(kept.map(func(m): return "%s (%s, %d)" % [str(m["text"]), str(m["kind"]), int(m["weight"])])))])
+	var again := kept.filter(func(m): return int(m.get("again", 0)) == _night_number)
+	_stats.count_moment("kept", kept.size() - again.size())
+	if not again.is_empty():
+		_stats.count_moment("again", again.size())
+	DebugLog.say("Memory", "%s keep%s: %s" % [whose, "" if whose.contains(" and ") else "s", " / ".join(PackedStringArray(kept.map(func(m): return "%s (%s, %d)%s" % [str(m["text"]), str(m["kind"]), int(m["weight"]),
+		" (the same as one kept: refreshed)" if again.has(m) else ""])))])
 
 
 ## The moments a chat line might bring back: the speaker's offered ones, and those in their book

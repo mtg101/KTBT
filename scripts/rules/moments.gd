@@ -50,6 +50,15 @@ const CALLBACK_WORDS := 1  # telling words a line must share with a moment to be
 ## (0.42 on average), wrong ones 0.10 to 0.66 (0.34); over 0.38 kept 10 of 15 real and 2 of 15
 ## wrong. A model not here goes by the word alone (its numbers spread differently: UNRELATED_BY_MODEL).
 const CALLBACK_MEANING_BY_MODEL := {"embeddinggemma": 0.38}
+## Two moments in one book this close in meaning are the same one, kept again in other words (or a
+## callback's line kept as a moment of its own: "Do you remember last time? ..."): it refreshes
+## the one kept instead (same_as). Measured on the saved books (3 Dec, 161 moments, 1,938 pairs,
+## read by hand; the LLM as judge called nearly every pair the same): 0.84 and over, every pair
+## the same; 0.80 to 0.83 mixed ("his breakup" and "his exam stress" 0.80).
+const SAME_MOMENT_BY_MODEL := {"embeddinggemma": 0.84}
+## ...and this close, the same story on another night (Min-jae's writing, ten times): only one
+## of them offered on a night (pick), so the book's other stories get their turn.
+const ALIKE_BY_MODEL := {"embeddinggemma": 0.75}
 ## Words said at the bar every night, which say nothing about a past one (with Text.ORDINARY_WORDS,
 ## and the names and menu the tent passes in).
 const EVERY_NIGHT := ["ajumma", "ajusshi", "imo", "samchon", "sajangnim", "owner", "tent", "night", "nights", "tonight", "rain", "raining", "cold",
@@ -99,6 +108,9 @@ static func tags_of(text: String) -> Array:
 ## ids in it), "tags" (its words, the people, and extra: tonight's card, the weather...), and
 ## "recalled" (the night it was last brought up, 0 never)}. A vector (Stage B), if given, as well,
 ## with the model it's from ("vector", "vector_model": another model's numbers don't compare).
+## The same moment as one in the book (same_as) isn't kept twice: that one's refreshed (tonight's
+## night, its people and tags added, the bigger weight; its words and its "recalled" kept), and
+## marked "again" with tonight's night.
 ## When the book's over BOOK, the one least worth keeping goes. Returns the moment kept.
 static func keep(regular: Dictionary, moment: Dictionary, night: int, who: Array, extra_tags: Array = [], vector: PackedFloat32Array = PackedFloat32Array(), vector_model: String = "") -> Dictionary:
 	var book: Array = regular.get("moments", [])
@@ -106,6 +118,18 @@ static func keep(regular: Dictionary, moment: Dictionary, night: int, who: Array
 	for tag in who + extra_tags:
 		if str(tag) != "" and not tags.has(str(tag)):
 			tags.append(str(tag))
+	var same := same_as(book, vector, vector_model)
+	if not same.is_empty():
+		same["night"] = night
+		same["weight"] = maxi(int(same.get("weight", 1)), int(moment.get("weight", 1)))
+		for each in [["who", who], ["tags", tags]]:
+			var into: Array = same.get(each[0], [])
+			for item in each[1]:
+				if not into.has(item):
+					into.append(item)
+			same[each[0]] = into
+		same["again"] = night
+		return same
 	var kept := {"text": str(moment["text"]), "kind": str(moment.get("kind", "other")), "weight": int(moment.get("weight", 1)),
 		"night": night, "who": who.duplicate(), "tags": tags, "recalled": 0}
 	if not vector.is_empty():
@@ -119,6 +143,24 @@ static func keep(regular: Dictionary, moment: Dictionary, night: int, who: Array
 		book.remove_at(least)
 	regular["moments"] = book
 	return kept
+
+
+## The moment in a book that's the same as one with this vector (SAME_MOMENT_BY_MODEL: the
+## closest at or over the line), or {}: none, no vector, or no line for the model.
+static func same_as(book: Array, vector: PackedFloat32Array, model: String) -> Dictionary:
+	var line := float(SAME_MOMENT_BY_MODEL.get(model.trim_suffix(":latest"), -1.0))
+	if vector.is_empty() or line < 0.0:
+		return {}
+	var best := {}
+	var closest := line
+	for moment in book:
+		if str(moment.get("vector_model", "")) != model:
+			continue
+		var close := cosine(vector, unpack(str(moment.get("vector", ""))))
+		if close >= closest:
+			closest = close
+			best = moment
+	return best
 
 
 ## How much a moment's worth keeping: how big it was, less a little for each night since.
@@ -170,14 +212,33 @@ static func unrelated_for(model: String) -> float:
 ## The moments worth bringing up tonight, best first: at most PICK (fewer if the book's thin, or
 ## most are resting).
 ## tonight: tonight's vectors (one for each of tonight_queries), or [] to go by the tags.
-static func pick(regular: Dictionary, tags: Array, night: int, tonight: Array = [], most: int = PICK) -> Array:
+## By meaning, none as close as ALIKE_BY_MODEL to one picked before it (the same story on
+## another night): those go in left_out, if given.
+static func pick(regular: Dictionary, tags: Array, night: int, tonight: Array = [], most: int = PICK, left_out: Array = []) -> Array:
 	var scored: Array = []
 	for moment in regular.get("moments", []):
 		var s := score(moment, tags, night, tonight)
 		if s > -INF:
 			scored.append([s, moment])
 	scored.sort_custom(func(a, b): return a[0] > b[0])
-	return scored.slice(0, most).map(func(pair): return pair[1])
+	var picked: Array = []
+	for pair in scored:
+		if picked.size() >= most:
+			break
+		if not tonight.is_empty() and picked.any(func(p): return alike(p, pair[1])):
+			left_out.append(pair[1])
+			continue
+		picked.append(pair[1])
+	return picked
+
+
+## Whether two moments are the same story (ALIKE_BY_MODEL), by their vectors from one model.
+static func alike(a: Dictionary, b: Dictionary) -> bool:
+	var model := str(a.get("vector_model", ""))
+	var line := float(ALIKE_BY_MODEL.get(model.trim_suffix(":latest"), -1.0))
+	if line < 0.0 or model != str(b.get("vector_model", "")) or str(a.get("vector", "")) == "" or str(b.get("vector", "")) == "":
+		return false
+	return cosine(unpack(str(a["vector"])), unpack(str(b["vector"]))) >= line
 
 
 ## Whether a line calls back to a moment: it shares CALLBACK_WORDS of the moment's telling words

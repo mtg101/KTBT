@@ -172,7 +172,8 @@ var memories_failed := 0
 ## Regulars who remember (rules/moments.gd): "kept" (moments into their books), "offered" (picked
 ## for tonight's prompts), "by_meaning" (of those, picked with embeddings: Stage B), "called_back"
 ## (a line brought one back), "on_camera" (...on camera), "by_owner" (...said by the owner), "callback_by_meaning" (...its meaning close enough too:
-## Moments.by_meaning), "not_by_meaning" (a shared word, but not close enough in meaning), "embed_failed"
+## Moments.by_meaning), "not_by_meaning" (a shared word, but not close enough in meaning), "again" (the
+## same as one kept, refreshed: Moments.same_as), "too_alike" (left out of tonight's picks as the same story), "embed_failed"
 var moment_counts := {}
 var threads := {}  # something coming up a regular mentioned: "opened", "asked", "closed", "dropped" (and "between": mentioned to another regular) -> times
 var who_you_know := 0  # lines given who the speaker knows here (from their side) or what they've said about themselves
@@ -572,7 +573,7 @@ func memory_text() -> String:
 func moments_text() -> String:
 	return "Moments: kept %d, offered %d (by meaning %d), called back %d (%d on camera, %d by the owner)%s" % [int(moment_counts.get("kept", 0)), int(moment_counts.get("offered", 0)),
 		int(moment_counts.get("by_meaning", 0)), int(moment_counts.get("called_back", 0)), int(moment_counts.get("on_camera", 0)), int(moment_counts.get("by_owner", 0)),
-		(" · embeddings failed %d" % int(moment_counts["embed_failed"])) if moment_counts.has("embed_failed") else ""] + callbacks_by_meaning_text()
+		(" · embeddings failed %d" % int(moment_counts["embed_failed"])) if moment_counts.has("embed_failed") else ""] + callbacks_by_meaning_text() + alike_text()
 
 
 ## The callbacks checked by meaning (Moments.by_meaning), when any were: " · callbacks by meaning 3, turned down 2".
@@ -580,6 +581,13 @@ func callbacks_by_meaning_text() -> String:
 	var yes := int(moment_counts.get("callback_by_meaning", 0))
 	var no := int(moment_counts.get("not_by_meaning", 0))
 	return "" if yes + no == 0 else " · callbacks by meaning %d, turned down %d" % [yes, no]
+
+
+## Moments the same as one kept, and ones left out of tonight's picks as the same story, when any were: " · the same again 2, too alike to offer 3".
+func alike_text() -> String:
+	var again := int(moment_counts.get("again", 0))
+	var too := int(moment_counts.get("too_alike", 0))
+	return "" if again + too == 0 else " · the same again %d, too alike to offer %d" % [again, too]
 
 
 ## A moment counted (one of moments' keys), by how many.

@@ -153,6 +153,49 @@ func test_with_embeddings_a_callback_must_be_close_in_meaning_too() -> void:
 	assert_str(stats.moments_text()).contains("callbacks by meaning 3, turned down 2")
 
 
+## 3 Dec: one regular's book had his writing struggles ten times over, and callbacks kept again as
+## moments of their own ("Do you remember last time? ...").
+func test_the_same_moment_isnt_kept_twice_and_one_story_is_offered_once_a_night() -> void:
+	var gemma := "embeddinggemma"
+	var regular := {"id": "min-jae-3"}
+	var first := Moments.keep(regular, {"text": "Min-jae confided he's stuck on his writing deadline.", "kind": "confession", "weight": 1}, 3, ["min-jae-3"], ["rain"], PackedFloat32Array([1, 0, 0]), gemma)
+	# The same again in other words (0.90 close): the first refreshed, not a second kept.
+	var again := Moments.keep(regular, {"text": "Min-jae was still struggling with his writing deadline", "kind": "news", "weight": 2}, 5, ["min-jae-3", "sang-ho-1"], ["snow"], PackedFloat32Array([0.9, 0.436, 0]), gemma)
+	assert_dict(again).is_same(first)
+	assert_array(regular["moments"]).has_size(1)
+	assert_str(str(first["text"])).contains("stuck on his writing")  # (its words kept)
+	assert_int(int(first["night"])).is_equal(5)
+	assert_int(int(first["weight"])).is_equal(2)
+	assert_bool(first["who"].has("sang-ho-1") and first["tags"].has("snow") and first["tags"].has("rain")).is_true()
+	assert_int(int(first["again"])).is_equal(5)
+	# The same story but not the same moment (0.80): kept, as its own.
+	var other := Moments.keep(regular, {"text": "Min-jae shared his writing struggles with Sang-ho.", "kind": "confession", "weight": 1}, 6, ["min-jae-3"], [], PackedFloat32Array([0.8, 0.6, 0]), gemma)
+	assert_dict(other).is_not_same(first)
+	assert_array(regular["moments"]).has_size(2)
+	# No line for the model, or no vector: kept as its own, as before.
+	Moments.keep(regular, {"text": "Writing, again.", "weight": 1}, 6, ["min-jae-3"], [], PackedFloat32Array([1, 0, 0]), "nomic-embed-text")
+	Moments.keep(regular, {"text": "Writing, offline.", "weight": 1}, 6, ["min-jae-3"])
+	assert_array(regular["moments"]).has_size(4)
+	assert_dict(Moments.same_as(regular["moments"], PackedFloat32Array(), gemma)).is_empty()
+	# Tonight's picks: the two writing ones are the same story (0.80, over ALIKE): only the one fitting
+	# tonight best offered; his move to Hongdae, far from them, offered too.
+	var book := {"id": "min-jae-3"}
+	Moments.keep(book, {"text": "His writing deadline.", "weight": 3}, 3, [], [], PackedFloat32Array([1, 0, 0]), gemma)
+	Moments.keep(book, {"text": "His writing struggles.", "weight": 2}, 4, [], [], PackedFloat32Array([0.8, 0.6, 0]), gemma)
+	Moments.keep(book, {"text": "He moved to Hongdae.", "weight": 1}, 4, [], [], PackedFloat32Array([0, 0, 1]), gemma)
+	var left_out: Array = []
+	var picked := Moments.pick(book, [], 8, [PackedFloat32Array([0.6, 0, 0.8])], 3, left_out)  # (closest to Hongdae, then the deadline)
+	assert_array(picked.map(func(m): return m["text"])).contains_exactly(["He moved to Hongdae.", "His writing deadline."])
+	assert_array(left_out.map(func(m): return m["text"])).contains_exactly(["His writing struggles."])
+	# By the words (no vectors tonight), all three, as before.
+	assert_array(Moments.pick(book, [], 8, [], 3)).has_size(3)
+	# Counted for the night's stats.
+	var stats := NightStats.new()
+	assert_str(stats.moments_text()).not_contains("the same again")
+	stats.count_moment("again", 2)
+	stats.count_moment("too_alike", 3)
+	assert_str(stats.moments_text()).contains("the same again 2, too alike to offer 3")
+
 func test_tonights_picks_as_the_prompt_and_tonight_as_lines() -> void:
 	var lines := Moments.prompt_lines([{"text": "Ji-ho teased her singing.", "night": 8}, {"text": "Her sister's wedding speech.", "night": 3}], 9)
 	assert_array(Array(lines)).is_equal(["(6 nights ago) Her sister's wedding speech.", "(last time) Ji-ho teased her singing."])
