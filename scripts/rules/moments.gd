@@ -38,8 +38,11 @@ const RESTING := 3  # nights after being brought up that a moment rests
 const AGE_COST := 0.08  # a moment's score, less this a night since
 const TAG_FIT := 1.5  # ...plus this for each tag it shares with tonight
 const MEANING_FIT := 10.0  # ...or this times how far its meaning's closer than unrelated (Stage B)
-## Cosine similarity at or below this is no closer than chance: with nomic-embed-text, two
-## unrelated sentences come out about 0.3 to 0.5, related ones 0.6 to 0.75 (3 Dec, tried on this PC).
+## Cosine similarity at or below this is no closer than chance, by the model the vectors are from
+## (each model spreads its numbers differently; 3 Dec, the same sentences tried on this PC):
+## embeddinggemma's unrelated pairs 0.06 to 0.31, related 0.30 to 0.56; nomic-embed-text's
+## unrelated 0.43 to 0.59, related 0.48 to 0.76. A model not listed: UNRELATED.
+const UNRELATED_BY_MODEL := {"embeddinggemma": 0.25, "nomic-embed-text": 0.5}
 const UNRELATED := 0.5
 const CALLBACK_WORDS := 1  # telling words a line must share with a moment to be a callback (see is_callback)
 ## Words said at the bar every night, which say nothing about a past one (with Text.ORDINARY_WORDS,
@@ -146,12 +149,17 @@ static func score(moment: Dictionary, tags: Array, night: int, tonight: Array = 
 		if (each as PackedFloat32Array).size() == vector.size() and not vector.is_empty():
 			closest = maxf(closest, cosine(vector, each))
 	if closest > -1.0:
-		fit = MEANING_FIT * maxf(closest - UNRELATED, 0.0)
+		fit = MEANING_FIT * maxf(closest - unrelated_for(str(moment.get("vector_model", ""))), 0.0)
 	else:
 		for tag in moment.get("tags", []):
 			if tags.has(tag):
 				fit += TAG_FIT
 	return float(moment.get("weight", 1)) + fit - AGE_COST * float(night - int(moment.get("night", night)))
+
+
+## How close two of this model's vectors come by chance (UNRELATED_BY_MODEL; ":latest" ignored).
+static func unrelated_for(model: String) -> float:
+	return float(UNRELATED_BY_MODEL.get(model.trim_suffix(":latest"), UNRELATED))
 
 
 ## The moments worth bringing up tonight, best first: at most PICK (fewer if the book's thin, or

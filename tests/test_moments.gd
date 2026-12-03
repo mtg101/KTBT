@@ -75,6 +75,14 @@ func test_with_embeddings_the_closest_in_meaning_is_picked() -> void:
 	assert_float(Moments.cosine(PackedFloat32Array([1, 0]), PackedFloat32Array([1, 0]))).is_equal_approx(1.0, 0.0001)
 	assert_float(Moments.cosine(PackedFloat32Array([1, 0]), PackedFloat32Array([0, 1]))).is_equal_approx(0.0, 0.0001)
 	assert_float(Moments.cosine(PackedFloat32Array([1, 0]), PackedFloat32Array([1, 0, 0]))).is_equal(0.0)  # (different models' vectors: no match)
+	# Each model spreads its numbers its own way: 0.35 is close for embeddinggemma, chance for nomic.
+	assert_float(Moments.unrelated_for("embeddinggemma:latest")).is_less(Moments.unrelated_for("nomic-embed-text"))
+	assert_float(Moments.unrelated_for("some-other-model")).is_equal(Moments.UNRELATED)
+	var close := PackedFloat32Array([0.35, sqrt(1.0 - 0.35 * 0.35)])
+	var gemma := {"text": "a", "weight": 1, "night": 1, "vector": Moments.pack(PackedFloat32Array([1, 0])), "vector_model": "embeddinggemma"}
+	assert_float(Moments.score(gemma, [], 2, [close])).is_greater(1.0)
+	gemma["vector_model"] = "nomic-embed-text"
+	assert_float(Moments.score(gemma, [], 2, [close])).is_less(1.0)
 
 
 func test_vectors_pack_for_the_save_and_back() -> void:

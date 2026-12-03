@@ -227,4 +227,5 @@ func test_embeddings_are_read_from_ollama_s_reply_and_none_offline() -> void:
 	var ai: Ai = auto_free(Ai.new())
 	add_child(ai)
 	assert_array(await ai.embed(["a wedding in the family"])).is_empty()  # (offline)
-	assert_str(str(AiSettings.load_settings()["embed_model"])).is_equal("nomic-embed-text")  # (the default)
+	assert_str(str(AiSettings.load_settings()["embed_model"])).is_equal("embeddinggemma")  # (the default)
+	assert_bool(Ai.EMBED_PREFIXES.has("embeddinggemma")).is_true()  # (its task marks, or it picks worse)

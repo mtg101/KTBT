@@ -22,10 +22,14 @@ const DebugLog = preload("res://scripts/debug_log.gd")
 const SERVER_CHECK_SECONDS := 3.0
 ## A reason in the notes is cut to this many characters.
 const NOTE_MOST := 200
-## What some embedding models want before each text, by what it is: nomic-embed-text's own task
-## marks ("search_query: " for what's being looked for, "search_document: " for what's searched),
-## which it was trained with and picks better with (3 Dec, tried on this PC).
-const EMBED_PREFIXES := {"nomic-embed-text": {"query": "search_query: ", "document": "search_document: "}}
+## What some embedding models want before each text, by what it is: the task marks each was trained
+## with and picks better with, one for what's being looked for ("query") and one for what's
+## searched ("document"): embeddinggemma's from Google's model card, nomic-embed-text's its own
+## (3 Dec, tried on this PC).
+const EMBED_PREFIXES := {
+	"embeddinggemma": {"query": "task: search result | query: ", "document": "title: none | text: "},
+	"nomic-embed-text": {"query": "search_query: ", "document": "search_document: "},
+}
 const EMBED_SECONDS := 20.0  # an embedding request's wait (the first loads the model: a few seconds)
 const LET_GO_SECONDS := 10  # let_go: how long Ollama's given to unload the model before the faces go ahead anyway
 
