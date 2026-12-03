@@ -115,6 +115,10 @@ func test_a_line_that_brings_a_moment_back_is_a_callback() -> void:
 	assert_bool(Moments.is_callback("Another makgeolli for me.", {"text": "He spilled makgeolli on a chef."}, ["makgeolli"])).is_false()  # (nor the menu)
 	assert_dict(Moments.called_back("the speech went fine, my sister cried", [{"text": "a dog called Bori"}, moment])).is_equal(moment)
 	assert_dict(Moments.called_back("lovely night", [moment])).is_empty()
+	# Once a night: brought back tonight, it's not called back again (3 Dec batch: 4 times for one).
+	Moments.brought_back(moment, 5)
+	assert_dict(Moments.called_back("the speech went fine", [moment], [], 5)).is_empty()
+	assert_dict(Moments.called_back("the speech went fine", [moment], [], 8)).is_equal(moment)  # (another night's fine)
 
 
 func test_tonights_picks_as_the_prompt_and_tonight_as_lines() -> void:

@@ -193,9 +193,13 @@ static func is_callback(line: String, moment: Dictionary, ignore: Array = []) ->
 	return shared >= CALLBACK_WORDS
 
 
-## The first of the offered moments a line calls back to, or {} (ignore: as is_callback's).
-static func called_back(line: String, offered: Array, ignore: Array = []) -> Dictionary:
+## The first of the offered moments a line calls back to, or {} (ignore: as is_callback's). One
+## already brought back tonight (night) isn't again: it stayed on the list, and every later line
+## with its word counted, up to 4 times a night (3 Dec batch).
+static func called_back(line: String, offered: Array, ignore: Array = [], night: int = -1) -> Dictionary:
 	for moment in offered:
+		if night >= 0 and int(moment.get("recalled", -1)) == night:
+			continue
 		if is_callback(line, moment, ignore):
 			return moment
 	return {}

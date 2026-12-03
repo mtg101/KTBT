@@ -9054,7 +9054,7 @@ func _callback_ignore() -> Array:
 func _check_callback(guest: Guest, text: String, by_owner: bool, moments: Array, on_camera: bool) -> void:
 	if moments.is_empty():
 		return
-	var moment := Moments.called_back(text, moments, _callback_ignore())
+	var moment := Moments.called_back(text, moments, _callback_ignore(), _night_number)  # (each moment once a night)
 	if moment.is_empty():
 		return
 	Moments.brought_back(moment, _night_number)

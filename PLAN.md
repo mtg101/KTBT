@@ -12,8 +12,9 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 The memory book, the picking (by words, and by meaning with embeddings) and callbacks are in (DEVLOG, 3 Dec; how it works in CONCEPT's Regulars who remember). Left:
 
-- **The batch check:** a 10-night autoplay on one bar (`--hours=21-24 --faces=off --quick-screens --why="regulars who remember"`) with the real AI and the embedding model pulled, against the 3 Dec batch's baseline (0 thread leads, callbacks not counted then): moments kept, offered, called back (on camera), thread and CALLBACK leads, and a read of 20 callbacks to judge whether they fit. Then picking by words against by meaning (`embed_model=""` for one batch) to see what embeddings add.
-- **The callback check is loose:** one shared telling word counts (two missed the real ones), so some loose ones count too (6 nights on 3 Dec: about 7 of 10 real). Recommend: read the batch's callbacks; if more than a few are loose, the embedding model checking the line's meaning against the moment's, or asking the AI at closing which lines brought back a past night.
+- **Questions from the batch check (3 Dec, Jin-sook Pocha nights 7 to 16; DEVLOG has the numbers):**
+  - **The callback check is loose:** of the 34, about 15 really bring the moment back, 4 are borderline and 15 don't. The wrong ones hang on an everyday word ("surprised" matched a line about the lottery to a hangover drink, "stuck", "group", the same order again). Recommend: the shared word stays, and embeddinggemma also checks the line's meaning against the moment's (over a line to be measured on these 34, now it's in): it's on already, quick, and a second check fixes the loose ones without missing the exam-style real ones the one-word rule was brought in for.
+- **Picking by words against by meaning:** one batch with `embed_model=""` to see what embeddings add, after the loose callbacks are settled so they're counted the same way in both.
 - **Picking again later in the visit:** moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Recommend: after the batch, if the picks look stale by the time the talk gets there.
 - **More jobs for embeddings** (each small, each a chance to learn more), now embeddinggemma can tell meanings apart better: a callback spotted by meaning rather than a shared word; a fact or moment that's the same as one already kept ("works at a hospital" and "she's a nurse") not kept twice; a thread spotted by meaning (close to "something coming up") rather than the fixed list of event words.
 
@@ -68,10 +69,6 @@ Parked from Next stages on 2 Dec while the user decides what's next. From Claude
 How we work on KTBT. Claude Code does everything: planning, mockups, art, checking and building (before, the chat planned, drew and checked and Code built: DEVLOG has how).
 
 
-- **Code inside VS Code** (the extension) rather than Claude Desktop, so each project has its own Claude without finding the right project in Desktop
-  - tried on other projects and it works
-  - can popout so it can live in my desktop separately from VScode (so I can watch Netflix on the main screen :)
-  - I just need to understand how threads work here vs desktop app
 - **More GitHub for Claude Code, once the user's used to how it works:** it reads GitHub through `gh` (the tests' runs, a failure's log) and, from 2 Dec, commits and syncs `main` when the user says to; CLAUDE.md says it changes nothing else there. Each of these would loosen that rule a little, one at a time:
   - **issues:** Code (or the chat, through the files) writes up a bug from a batch or a playtest as a GitHub issue, with the log lines, and works from one later. To decide: issues or PLAN.md as the one list of what's left (two lists drift)
   - **pull requests:** Code puts each change on a branch as a pull request; GitHub runs the tests on it before anything's merged, and the user reads the diff and merges on GitHub, in place of committing straight to `main`
@@ -90,9 +87,20 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
 
 ### Richer play
 
+- **Voices:** characters speak their lines, a setting choosing **off**, **babble**, **system voices** or **AI voices**; the game picks each voice from facts it owns (gender, age, mood).
+  - **Babble (first):** Animal Crossing-style syllables per word, pitched and paced per character (deeper and slower for an old ajusshi, quicker when nervous), from a few CC0 sounds. No AI, runs anywhere.
+  - **System voices:** Godot's built-in text-to-speech with Windows' voices: robotic, but no setup; a quick test of whether speech adds anything, and a fallback.
+    - babble used when the game doesn't wait for 'reading pauses'
+    - real voices for when there are pauses (and they dictate the pause - so you get to hear every line)
+- **Instant replay (리플레이):** a moment played again slowed and zoomed, "다시 보기" on screen, as variety shows do with a great reaction.
+  - and the classic triple-mwoya moments
+- **Videos:**
+  - if we can take pics... why not a video clip?
+  - can be social media or the TV show using it (related to instant replay?)
 - **Chasing pins:**
   - The transcript moves really fast, so if you want to pin a line you always have to scroll up and find it
   - No idea yet how to fix this... but it's a good QOL thing to fix
+  - With reading pauses on it's probably fine...
 - **review what's LLM generated and what's not:**
   - eg for now the viewer requests are written by the game, but having them LLM too would be better
 - **Creating a bar - more visuals:**
@@ -103,9 +111,6 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
 - **Older saves kept up to date** (in `scripts/save/save_upgrades.gd`): upgrade by the save's `version` (`save_store.gd`'s VERSION has been 1 since the start, and nothing reads it) rather than by what's missing. And fill in whatever a new feature needs: a bar from before the cat still has none (`visit.gd`: "bars saved before cats have none, for now").
 - **Weather that changes:** 
   - one weather at 6pm today; it could change during the night (rain setting in after midnight), the sound and visuals fading across.
-- **Videos:**
-  - if we can take pics... why not a video clip?
-  - can be social media or the TV show using it
 - **My fave tropes:** I'm creating a tropey Korean game... I know some tropes I want to hear!
   - repeating words: chijeu chijeu, gogi gogi, etc
   - ye jeon-ha / ma-ma (sarcasm in a tent bar :)
@@ -119,22 +124,16 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
   - **The season on TV:** the new season's premiere opening with "Previously on…" over the whole last season (the AI's, from the season page's rows), and the seasons in the diary book (each season's page between its episodes).
 - **Finishing basics of Customers coming in together:**
   - **Threes and fours:** three nurses off a night shift, a team after a hoesik; waiting for three stools or squeezing in; a three-way bill fight.
+    - but we don't want to get clogged up when a party of 4 wants to come and there are only 2 spaces at the bar
   - **Greeted and ordering together, sometimes:** the owner greets a pair with one welcome ("two of you tonight?"), and one orders for both ("two somaek and the pajeon to share", one line, both served), the game deciding when; the sharing moments (pouring for each other, ssam) made for them.
   - **The story:** who came in with whom in the diary and "Previously on…".
     - hmm doesn't this already happen?
   - **Speaking for the right person:** in a three- or four-way chat, small models are likelier to write someone else's line, or a whole exchange: the checks that strip "Name:" and cut off second lines should know every name in the chat.
 - **Recordings instead of made-in-code sounds** 
   - (once the made-in-code ones have settled how the sounds work, sound step 1's kit): CC0 recordings and real arrangements of the public-domain tunes (Kenney's packs, Musopen), each cue using a recording when there is one and its made-in-code sound otherwise; every file in LICENSE-ASSETS.md.
-- **Instant replay (리플레이):** a moment played again slowed and zoomed, "다시 보기" on screen, as variety shows do with a great reaction.
-  - and the classic triple-mwoya moments
 **popout windows** 
   - be able to popout chat or who's here or other info windows into their own windows you can resize
   - let's the PD set up their control desk how they like :)
-- **Voices:** characters speak their lines, a setting choosing **off**, **babble**, **system voices** or **AI voices**; the game picks each voice from facts it owns (gender, age, mood).
-  - **Babble (first):** Animal Crossing-style syllables per word, pitched and paced per character (deeper and slower for an old ajusshi, quicker when nervous), from a few CC0 sounds. No AI, runs anywhere.
-  - **System voices:** Godot's built-in text-to-speech with Windows' voices: robotic, but no setup; a quick test of whether speech adds anything, and a fallback.
-    - babble used when the game doesn't wait for 'reading pauses'
-    - real voices for when there are pauses (and they dictate the pause - so you get to hear every line)
 - **More local AI:**
   - AI voices: 
     - a local text-to-speech service beside Ollama, on the CPU so it doesn't fight the LLM: **Kokoro** (82M, Apache-2.0, good quality) or **Piper** (fast, GPL-3.0 engine, voices with their own licences). Check first how they say Korean names and words.

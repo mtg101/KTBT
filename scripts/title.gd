@@ -41,7 +41,9 @@ func _ready() -> void:
 ## Autoplay: its bar (or a new one of its own, if it named none or that one won't load).
 func _start_autoplay() -> void:
 	if Game.autoplay.bar_id == "" or not Game.open_bar(Game.autoplay.bar_id):
-		Game.new_bar()
+		Game.new_bar()  # (named by the crew: the running file has it after the first night)
+	elif Game.autoplay.from_command_line:
+		Game.autoplay.write_running(str(Game.bar.get("name", "")))  # (a bar carried on: the phone helper names it from the first night)
 
 
 func _on_new_bar_pressed() -> void:

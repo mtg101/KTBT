@@ -1111,6 +1111,23 @@ func test_a_bar_played_by_autoplay_is_the_players_once_opened_by_hand() -> void:
 	assert_bool(SaveStore.load_bar(saved["id"]).has("autoplay")).is_false()
 
 
+func test_a_batch_carrying_on_a_bar_names_it_from_the_start() -> void:
+	var saved := _saved_bar("Saebyeok Pocha", 10)
+	Autoplay.folder = "user://test_autoplay/"
+	var batch := Autoplay.new(2)
+	batch.bar_id = str(saved["id"])
+	batch.from_command_line = true
+	Game.autoplay = batch
+	scene_runner(TITLE)
+	assert_bool(await _wait_for_scene(VISIT)).is_true()
+	# Before its first night's played (3 Dec: the phone helper said "a batch is running", no bar).
+	var running = JSON.parse_string(FileAccess.get_file_as_string(Autoplay.running_path()))
+	assert_str(str(running["bar"])).is_equal("Saebyeok Pocha")
+	Autoplay.clear_running()
+	Game.autoplay = null
+	Autoplay.folder = ""
+
+
 func test_closing_the_window_saves_the_bar() -> void:
 	var saved := _saved_bar("Saebyeok Pocha", 10)
 	Game.bar = SaveStore.load_bar(saved["id"])
