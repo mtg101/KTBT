@@ -65,6 +65,8 @@ const CatRules = preload("res://scripts/rules/cat_rules.gd")
 const Looks = preload("res://scripts/rules/looks.gd")
 const Memories = preload("res://scripts/rules/memories.gd")
 const Moments = preload("res://scripts/rules/moments.gd")
+const Voices = preload("res://scripts/rules/voices.gd")
+const Babble = preload("res://scripts/sound/babble.gd")
 const Bonds = preload("res://scripts/rules/bonds.gd")
 const Groups = preload("res://scripts/rules/groups.gd")
 const Names = preload("res://scripts/rules/names.gd")
@@ -404,6 +406,8 @@ var _closing_to_say := false  # the owner's still to tell the counter why (once 
 var _closing_said := ""  # what they said
 var _closed_sign: Control  # the 마감 CLOSED board out front
 var _ambience: Ambience  # the tent's background sound
+var _babble: Babble  # everyone's lines babbled (voices stage 1: sound/babble.gd)
+var _voices := {}  # each speaker's voice tonight, by their key (Voices.of: the owner's "owner", a regular's id, anyone else's name)
 var _bubble_layer: Control  # speech bubbles, over everything on the stage
 var _bubbles_shown: Array = []  # Bubble: the newest last
 var _caption_layer: Control  # TV captions, over everything
@@ -527,7 +531,6 @@ var _leave_button: Button
 var _menu_buttons: VBoxContainer  # in the menu's Commands: Resume, closing the bar (then the crew's row, and Quit)
 var _menu_dim: ColorRect  # the screen dimmed behind the menu (a click on it closes the menu)
 var _menu: GameMenu  # the menu (Esc), the same on every screen: ui/game_menu.gd
-var _testing_menu: VBoxContainer  # the menu's Testing section: a button for each test tool
 var _quit_button: Button  # the menu's Quit game
 var _exit_dialog: ConfirmationDialog  # "The bar's still open": close up first, quit now, or keep playing
 var _quit_after_closing := false  # close up first, then quit: once tonight's written up
@@ -633,6 +636,9 @@ func _ready() -> void:
 	_ambience = Ambience.new()
 	_ambience.name = "Ambience"
 	add_child(_ambience)
+	_babble = Babble.new()
+	_babble.name = "Babble"
+	add_child(_babble)
 	get_tree().node_added.connect(_click_for)  # (every button on the screen clicks, on the Effects slider)
 	_music = Game.start_music()
 	_build_ui()
@@ -1545,6 +1551,8 @@ func _start_night() -> void:
 	_moment_icon = ""  # (tonight's weather icon logged and counted afresh, with tonight's stats)
 	_ambience.counts = _stats.sound  # (tonight's cues counted in tonight's stats)
 	_music.counts = _stats.sound["music"]  # (and tonight's tunes over the music)
+	_babble.counts = _stats.sound["voices"]  # (and tonight's voices: sound/babble.gd)
+	_voices.clear()  # (each person's voice tonight, afresh: their mood and drinks are tonight's)
 	_clear_shoot()  # (last night's shoot gone from the summary page)
 	_stats.sound["background"] = {}
 	Game.quiet_counts = _stats.sound["background"]  # (and the window behind another, quiet: Game.quiet_check)
@@ -6121,6 +6129,7 @@ func _validate_reaction(data: Variant, names: Array, items: Array) -> String:
 ## speaker and listener are untyped: either may have walked off (and been freed) while the line
 ## was on its way, and a freed node can't be passed as a Control. Checked here instead.
 func _say_in_bubble(speaker: Variant, listener: Variant, to_label: String, to_colour: Color, colour: Color, text: String) -> float:
+	_babble_line(speaker, listener, text)  # (heard with the bubbles off too)
 	if not Hooks.bubbles or not _bubbles_toggle.button_pressed or speaker == null or not is_instance_valid(speaker):
 		return 0.0
 	# A speaker's new line replaces their last bubble; others' recent lines stay up, dimmed, so
@@ -8301,10 +8310,8 @@ func _build_ui() -> void:
 	add_child(_menu)
 	_menu.open_changed.connect(_on_menu_open_changed)
 	_menu.quit_pressed.connect(_ask_before_quitting.bind("menu"))
-	_menu.sound_test_used.connect(func(sound: String): _stats.record_sound_test(sound) if _stats != null else null)
 	_menu_buttons = _menu.buttons
 	_quit_button = _menu.quit_button
-	_testing_menu = _menu.testing
 	_menu_dim = _menu.dim
 	_options_panel = _menu.panel
 	_options = _menu.options  # (the Screen and Sound groups: ui/options_menu.gd)
@@ -9098,6 +9105,65 @@ func _count_reworded(fact: Dictionary) -> void:
 ## " (the same fact, reworded)" for a fact reworded tonight, or "".
 func _reworded_note(fact: Dictionary) -> String:
 	return " (the same fact, reworded)" if int(fact.get("reworded", 0)) == _night_number else ""
+
+
+## A line babbled (voices stage 1): in the speaker's voice tonight, as loud as the camera says
+## (Voices.camera_db: the people on camera at full, the wide shot a little under, everyone else a
+## murmur). speaker / listener: the owner's node or a guest's (anything else: not a person, silent).
+func _babble_line(speaker: Variant, listener: Variant, text: String) -> void:
+	if _babble == null or speaker == null or not is_instance_valid(speaker):
+		return
+	var who := _speaker_for(speaker)
+	if who.is_empty():
+		return
+	var key := str(who["key"])
+	if not _voices.has(key):
+		_voices[key] = _voice_tonight(who)
+		_babble.counts["voices"] = int(_babble.counts.get("voices", 0)) + 1
+		var voice: Dictionary = _voices[key]
+		DebugLog.say("Voices", "%s: %s, %.0fHz, %.1f syllables a second%s" % [who["name"], voice["kind"], float(voice["pitch"]), float(voice["pace"]),
+			", tipsy" if float(voice["wobble"]) > Voices.WOBBLE else ""])
+	var listened := _speaker_for(listener) if listener != null and is_instance_valid(listener) else {}
+	var anyone := _camera.following != null or _camera.on_cat or _camera.on_owner
+	_babble.say(key, _voices[key], text, Voices.camera_db(_on_camera_now(who), _on_camera_now(listened), anyone))
+
+
+## Who a speech bubble's node is: {"key", "name", "person" (their facts), "guest" (a Guest, or
+## null for the owner)}, or {} if it's no one's.
+func _speaker_for(node: Variant) -> Dictionary:
+	if node == _owner_node:
+		return {"key": "owner", "name": str(_owner.get("name", "the owner")), "person": _owner, "guest": null}
+	for guest in _guests:
+		if guest.node == node:
+			var id := str(guest.customer.get("regular_id", ""))
+			return {"key": id if id != "" else str(guest.customer.get("name", "")), "name": str(guest.customer.get("name", "")), "person": guest.customer, "guest": guest}
+	return {}
+
+
+## Whether the camera's on someone (as _speaker_for gives them) right now: followed, or whoever
+## the followed cat's with; the owner, when they're followed.
+func _on_camera_now(who: Dictionary) -> bool:
+	if who.is_empty():
+		return false
+	if who["guest"] == null:
+		return _camera.on_owner
+	return _camera.subject() == who["guest"]
+
+
+## Someone's voice tonight: a regular's kept with them (made once, the first time they speak:
+## the same voice every visit), anyone else's from their facts and name; then tonight's mood and
+## drinks on it (Voices.tonight).
+func _voice_tonight(who: Dictionary) -> Dictionary:
+	var person: Dictionary = who["person"]
+	var guest: Variant = who["guest"]
+	# Whose record keeps it: the owner's, or a regular's (a passing customer's isn't kept).
+	var keeper: Dictionary = Game.bar.get("owner", {}) if guest == null else _regular(str(person.get("regular_id", "")))  # (the bar's own record: _owner's a copy)
+	var voice: Variant = keeper.get("voice", {})
+	if not (voice is Dictionary) or (voice as Dictionary).is_empty():
+		voice = Voices.of(person, Voices.roll_for(str(who["key"])))
+		if not keeper.is_empty():
+			keeper["voice"] = voice  # (kept for good: saved with the bar)
+	return Voices.tonight(voice, str(person.get("mood", "")), _drinks_had(guest) if guest != null else 0)
 
 
 ## Moments kept: counted and noted.

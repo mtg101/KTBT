@@ -66,8 +66,9 @@ var stings := {}
 ## no sound of their own (by kind in event_counts); "music": the tunes over the night's music
 ## (sound/music.gd counts: "over" tune -> times, "moods" mood -> times, "not_heard",
 ## "cut_short", "unknown"); "background": the window behind another and every sound quiet
-## (Game.quiet_counts: "times", "seconds").
-var sound := {"music": {}}
+## (Game.quiet_counts: "times", "seconds"); "voices": the babble (sound/babble.gd counts: "lines",
+## "syllables", "cut", "on camera", "the wide shot", "murmured", "voices").
+var sound := {"music": {}, "voices": {}}
 ## The edit's clipart stuck to people on stage (rules/clipart.gd, ui/clipart_sticker.gd): each
 ## clipart -> how many captions it went on; "missing": one picked whose art wasn't there.
 var clipart := {}
@@ -111,7 +112,6 @@ var top_bar := {}
 ## it's needed, px), "room" (its panel's), "over" (times it didn't fit), and "hovers" (its hover
 ## cards opened: "card", "played", "pin", "bgm", "sfx").
 var desk := {}
-var sound_test := {"opened": 0, "played": {}}  # the Sound test (Options): opened, and each sound played from it
 var quit_asked := {}  # quitting with the bar open (the window's ✕ or the menu's Quit game): "asked" and the answer ("close_up_first", "quit_after_tonight": the crew's, "quit_now", "kept_playing") -> times
 var ratings_before: Array = []
 var arrived := 0
@@ -643,14 +643,6 @@ func record_esc_menu() -> void:
 	esc_menu += 1
 
 
-## The Sound test opened (sound "") or a sound played from it.
-func record_sound_test(played: String = "") -> void:
-	if played == "":
-		sound_test["opened"] = int(sound_test["opened"]) + 1
-	else:
-		sound_test["played"][played] = int(sound_test["played"].get(played, 0)) + 1
-
-
 ## Quitting with the bar open: "asked" (the dialog came up), then what was chosen.
 func record_quit(what: String) -> void:
 	quit_asked[what] = int(quit_asked.get(what, 0)) + 1
@@ -709,17 +701,7 @@ func esc_menu_text() -> String:
 	if not quit_asked.is_empty():
 		quit = " · quitting with the bar open: asked %d (closed up first %d, quit after the crew's night %d, quit now %d, kept playing %d)" % [int(quit_asked.get("asked", 0)),
 			int(quit_asked.get("close_up_first", 0)), int(quit_asked.get("quit_after_tonight", 0)), int(quit_asked.get("quit_now", 0)), int(quit_asked.get("kept_playing", 0))]
-	var tried := ""
-	if int(sound_test["opened"]) > 0:
-		var heard: Dictionary = sound_test["played"]
-		var total := 0
-		for sound_name in heard:
-			total += int(heard[sound_name])
-		var names := heard.keys()
-		names.sort_custom(func(x, y): return int(heard[x]) > int(heard[y]) or (int(heard[x]) == int(heard[y]) and str(x) < str(y)))
-		tried = " · sound test opened %d, played %d%s" % [int(sound_test["opened"]), total,
-			(" (" + ", ".join(PackedStringArray(names.map(func(each): return "%s %d" % [each, int(heard[each])]))) + ")") if total > 0 else ""]
-	return "Esc menu opened %d%s%s%s" % [esc_menu, quit, tried, settings_text(settings)]
+	return "Esc menu opened %d%s%s" % [esc_menu, quit, settings_text(settings)]
 
 
 ## The Options changed tonight, for the Esc menu's line: " · options changed: Bubbles 1, Sound volume 2"
@@ -1675,7 +1657,16 @@ func sound_text() -> String:
 		int(sound.get("ducked", 0)), int(sound.get("cut", 0)), int(sound.get("delayed", 0)), dropped_all,
 		(" (%s)" % ", ".join(PackedStringArray(dropped.keys().map(func(why): return "%s %d" % [{"busy": "a bigger one playing", "repeat": "the same again", "gap": "too many at once"}.get(why, why), int(dropped[why])])))) if dropped_all > 0 else "",
 		silent_all, (" (%s)" % ", ".join(PackedStringArray(silent.slice(0, 6).map(func(kind): return "%s %d" % [kind, int(event_counts[kind])])))) if silent_all > 0 else ""] + ((" · power cuts in silence %d" % int(sound["power_cut"])) if int(sound.get("power_cut", 0)) > 0 else "")
-	return said + sound_files_text(sound.get("files", {})) + card_sounds_text(sound) + music_text(sound.get("music", {})) + background_text(sound.get("background", {}))
+	return said + sound_files_text(sound.get("files", {})) + card_sounds_text(sound) + voices_text(sound.get("voices", {})) + music_text(sound.get("music", {})) + background_text(sound.get("background", {}))
+
+
+## The Sound line's part on the voices (sound/babble.gd's counts), "" for none: " · voices: 12
+## people, 140 lines babbled (on camera 30, the wide shot 20, murmured 90), 1,900 syllables, 8 cut short".
+static func voices_text(voices: Dictionary) -> String:
+	if int(voices.get("lines", 0)) == 0:
+		return ""
+	return " · voices: %d people, %d lines babbled (on camera %d, the wide shot %d, murmured %d), %d syllables, %d cut short" % [int(voices.get("voices", 0)),
+		int(voices["lines"]), int(voices.get("on camera", 0)), int(voices.get("the wide shot", 0)), int(voices.get("murmured", 0)), int(voices.get("syllables", 0)), int(voices.get("cut", 0))]
 
 
 ## The Sound line's part on the game going quiet while its window was behind another (Game's
@@ -1856,7 +1847,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", ""), "hours": story.get("hours", {}).duplicate()},
 		"pocha_life": {"rituals": rituals.duplicate(), "table_games": table_games(), "double_takes": [int(hints_given.get("stunned", 0)), int(hints_taken.get("stunned", 0))],
 			"hwaiting_chorus": int(event_counts.get("cheered_on", 0)), "first_snow": int(event_counts.get("first_snow", 0)) > 0},
-		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true), "bumps": pin_bumps.duplicate(), "cut": night_cut.duplicate(), "clips": clips.duplicate(true)}, "next_time": next_time.duplicate(true), "teaser_paid": teaser_paid.duplicate(), "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "moment_shots": moment_shots.duplicate(), "leads": leads.duplicate(), "requests": requests.duplicate(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "top_bar": top_bar.duplicate(true), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "sound_test": sound_test.duplicate(true), "settings": settings.duplicate()},
+		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "kept": pinned.duplicate(true), "bumps": pin_bumps.duplicate(), "cut": night_cut.duplicate(), "clips": clips.duplicate(true)}, "next_time": next_time.duplicate(true), "teaser_paid": teaser_paid.duplicate(), "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "moment_shots": moment_shots.duplicate(), "leads": leads.duplicate(), "requests": requests.duplicate(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "top_bar": top_bar.duplicate(true), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "settings": settings.duplicate()},
 			"noticed_camera": [int(hints_given.get("camera", 0)), int(hints_taken.get("camera", 0))]},
 		"menu": {"chosen_by": story.get("menu_by", ""), "its_own": story.get("menu_own", []), "board_opened": menu_opened,
 			"signatures": signature_orders(), "signatures_by": story.get("signatures_by", ""), "change": story.get("menu_change", {})},

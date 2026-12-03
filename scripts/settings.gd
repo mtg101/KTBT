@@ -1,6 +1,6 @@
 extends RefCounted
 ## The game's settings, in one place: the Options (Screen: Bubbles, Captions, Reading pauses;
-## Sound: the tent's sound, the Effects, the Music and their sliders, Quiet in the background) and
+## Sound: the tent's sound, the Effects, the Voices, the Music and their sliders, Quiet in the background) and
 ## the transcript's text size, kept in one file, `settings.cfg` in the user folder, for everyone
 ## on this PC (not per bar). The tests have their own file (Hooks.for_tests), fresh for each test.
 ##
@@ -19,12 +19,14 @@ const DEFAULTS := {
 	"screen/bubbles": true, "screen/captions": true, "screen/reading_pauses": false,
 	"sound/on": true, "sound/volume": 0.8, "effects/on": true, "effects/volume": 0.8,
 	"music/on": true, "music/volume": 0.5, "sound/background_quiet": true,
+	"voices/on": true, "voices/volume": 0.7,
 }
 ## Their names in the notes and the stats.
 const NAMES := {
 	"screen/bubbles": "Bubbles", "screen/captions": "Captions", "screen/reading_pauses": "Reading pauses",
 	"sound/on": "Sound", "sound/volume": "Sound volume", "effects/on": "Effects", "effects/volume": "Effects volume",
 	"music/on": "Music", "music/volume": "Music volume", "sound/background_quiet": "Quiet in the background",
+	"voices/on": "Voices", "voices/volume": "Voices volume",
 }
 
 ## Where each change is counted: setting's name -> times. The bar points it at tonight's stats

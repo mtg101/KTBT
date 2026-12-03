@@ -14,7 +14,7 @@ const NightStats = preload("res://scripts/bar/night_stats.gd")
 
 
 ## Every song names a tune, and comes in for a night event or a PD's card that's real; every
-## tune is made, as long as its notes say (and its EXPECT), listed for the Sound test with
+## tune is made, as long as its notes say (and its EXPECT), listed in the sound list with
 ## what it is, and in the public domain (its "about" says when it was written).
 func test_every_song_is_a_tune_that_is_made() -> void:
 	for key in SoundCues.SONGS:
@@ -35,7 +35,7 @@ func test_every_song_is_a_tune_that_is_made() -> void:
 		assert_float(secs).override_failure_message("%s is %.1fs, its notes %.1fs" % [tune, secs, lengths[tune]]).is_between(float(lengths[tune]) - 0.1, float(lengths[tune]) + 2.0)
 		var wanted: Array = Tunes.EXPECT[tune]["seconds"]
 		assert_float(secs).is_between(float(wanted[0]), float(wanted[1]))
-		assert_bool(SoundList.all().has(tune)).override_failure_message("%s isn't in the Sound test's list" % tune).is_true()
+		assert_bool(SoundList.all().has(tune)).override_failure_message("%s isn't in the sound list" % tune).is_true()
 		if songs.has(tune):
 			assert_str(SoundList.about(str(tune))).contains("songs as reactions")
 		assert_str(SoundList.about(str(tune))).contains("Its mood: %s." % Tunes.TUNES[tune]["mood"])

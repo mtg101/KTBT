@@ -14,7 +14,7 @@ const NightStats = preload("res://scripts/bar/night_stats.gd")
 
 ## A new bar: the tarp, the poles, the stools, the generator, the bulbs, the gas, the broth, the
 ## boil and the neon, in that order; reopening is shorter (unzipped, the lights, the pot on).
-## Every one's a tent sound, listed in the Sound test.
+## Every one's a tent sound, listed in the sound list.
 func test_the_tent_goes_up_in_order() -> void:
 	var order := []
 	var last := -1.0

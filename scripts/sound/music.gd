@@ -305,7 +305,7 @@ static func is_making(tune_name: String) -> bool:
 	return _making.has(tune_name)
 
 
-## A tune over the night, made once (the Sound test and tools/export_sounds.gd ask by name):
+## A tune over the night, made once (tools/export_sounds.gd asks by name):
 ## one still being made ahead is waited for (logged), rather than made twice.
 static func tune_called(tune_name: String) -> AudioStreamWAV:
 	if _making.has(tune_name):

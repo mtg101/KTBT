@@ -690,7 +690,6 @@ func test_the_side_panel_has_the_show_and_the_diary_and_the_esc_menu_the_options
 	assert_bool((runner.find_child("LeaveButton") as Control).visible).is_false()
 	assert_bool((runner.find_child("CrewRow") as Control).visible).is_false()
 	assert_bool((runner.find_child("QuitButton") as Control).visible).is_true()
-	assert_bool((runner.find_child("SoundTestButton") as Control).visible).is_true()
 	await _esc()
 	assert_bool(menu.visible).is_false()
 	scene._loading.visible = false  # open: all of it

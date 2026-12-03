@@ -176,7 +176,7 @@ const MEANINGS := {
 	"할 말 없음": "hal mal eopseum: speechless",
 	# The edit's clipart on stage (rules/clipart.gd); 비상!, 뼈 때림 and ㅋㅋㅋ are above
 	"까악 까악": "kkaak kkaak: caw… caw… (a crow over an awkward silence)",
-	# The PD's soundboard (sound/cues.gd SOUNDBOARD, the Sound test's hovers)
+	# The PD's soundboard (sound/cues.gd SOUNDBOARD, sound/sound_list.gd's words)
 	"띠용": "ttiyong: boing! (a spring twanged: surprise, or a joke landing)",
 	"딩동댕": "dingdongdaeng: ding ding ding! (the quiz show's right-answer chime)",
 	"띠로리": "ttirori: wah wah wahhh (the sad trombone: a flop, a let-down)",

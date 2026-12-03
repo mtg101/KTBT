@@ -87,7 +87,7 @@ const EVENTS := {
 ## awkward silence, a ding, 띠용's spring, the sad trombone.
 const SOUNDBOARD := ["tv_caw", "ding", "boing", "tv_trombone"]
 
-## The screens' sounds (Ambience.screen): what plays each, for the Sound test and the log.
+## The screens' sounds (Ambience.screen): what plays each, for the sound list and the log.
 const SCREENS := {
 	"screen_rung_up": "the season's page, when the show moves up a rung",
 	"tv_trombone": "the season's page, when the show goes down a rung (and the PD's soundboard)",

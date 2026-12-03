@@ -10,7 +10,7 @@ const Synth = preload("res://scripts/sound/synth.gd")
 
 
 ## Every TV pop is somebody's: a caption's sting or a reaction's (the reactions' own four), on
-## the Effects slider, mixed, in the Sound test; the captions that borrowed a sting have their own.
+## the Effects slider, mixed, in the sound list; the captions that borrowed a sting have their own.
 func test_every_pop_is_a_captions_or_a_reactions() -> void:
 	for sound in TvSounds.EXPECT:
 		assert_bool(Ambience.STINGS.has(sound)).override_failure_message("%s has no level" % sound).is_true()

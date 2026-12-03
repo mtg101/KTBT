@@ -1,6 +1,6 @@
 extends RefCounted
 ## The kit's try-outs (sound step 1a): one short recipe for each of synth.gd's building
-## blocks, so each can be heard in the Sound test (Options) and checked as a WAV
+## blocks, so each can be exported and checked as a WAV
 ## (tools/export_sounds.gd, tools/check_sounds.py) before the real sounds are made from
 ## them (opening the bar, the PD's cards, the TV pops: SOUND.md). None of these plays in a
 ## night yet; each is the start of the sound it's named for. Ambience.make makes these too,
@@ -8,7 +8,7 @@ extends RefCounted
 
 const Synth = preload("res://scripts/sound/synth.gd")
 
-## Each try-out's loudness in the Sound test (dB), as Ambience.STINGS'.
+## Each try-out's loudness (dB), as Ambience.STINGS'.
 const SOUNDS := {
 	"kit_pluck": -12.0, "kit_chime": -12.0, "kit_gong": -11.0, "kit_oh": -11.0, "kit_gasp": -12.0,
 	"kit_caw": -12.0, "kit_whisper": -14.0, "kit_shutter": -12.0, "kit_tarp": -12.0, "kit_buzz": -12.0,

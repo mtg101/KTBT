@@ -1,6 +1,6 @@
 extends RefCounted
 ## The menu's ⚙ Options, a piece of their own: the Screen group (Reading pauses, Bubbles, Captions)
-## and the Sound group (the tent's sound, the Effects and the Music, each with its slider; Quiet in
+## and the Sound group (the tent's sound, the Effects, the Voices and the Music, each with its slider; Quiet in
 ## the background), built into whichever menu has them (the bar's, and in time the title's). Each
 ## change goes straight to the settings (settings.gd: kept, noted, counted and heard) and the sound
 ## buses, not through the tent's own Ambience, so it works with no tent open; the tent, the music
@@ -11,6 +11,7 @@ const Text = preload("res://scripts/rules/text.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const ContentSetting = preload("res://scripts/rules/content_setting.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
+const Babble = preload("res://scripts/sound/babble.gd")
 
 const TIPS := {
 	"screen/reading_pauses": "Wait after each line so there's time to read it. Off: lines come as fast as the AI writes them.",
@@ -20,6 +21,8 @@ const TIPS := {
 	"sound/volume": "How loud the background sound is.",
 	"effects/on": "The show's sounds: the TV captions' and reactions' stings, the PD's cards and the desk's clicks.",
 	"effects/volume": "How loud the show's sounds are (the tent and the music dip under them).",
+	"voices/on": "Everyone's lines babbled as they're said, each in a voice of their own: the people on camera at full, everyone else a murmur.",
+	"voices/volume": "How loud the voices are.",
 	"music/on": "Arirang, now and then through the night.",
 	"music/volume": "Arirang, now and then through the night (all the way down for none).",
 	"sound/background_quiet": "Every sound goes quiet while you're in another window (watching something while the faces are made after closing), and comes back as soon as you click back in.",
@@ -32,10 +35,12 @@ var bubbles: CheckBox
 var captions: CheckBox
 var sound: CheckBox
 var effects: CheckBox
+var voices: CheckBox
 var music: CheckBox
 var background: CheckBox
 var sound_volume: HSlider
 var effects_volume: HSlider
+var voices_volume: HSlider
 var music_volume: HSlider
 var content: OptionButton  # the open bar's content setting (The show: only with a bar open)
 ## Called with the new level when the content setting's changed here (the tent's badge).
@@ -56,11 +61,13 @@ func build(options: VBoxContainer, label_width: float) -> void:
 	sound_volume = _slider(sound.get_parent(), "SoundVolume", "sound/volume")
 	effects = _tick(_row(sound_group), "EffectsToggle", "Effects", "effects/on", label_width)
 	effects_volume = _slider(effects.get_parent(), "EffectsVolume", "effects/volume")
+	voices = _tick(_row(sound_group), "VoicesToggle", "Voices", "voices/on", label_width)
+	voices_volume = _slider(voices.get_parent(), "VoicesVolume", "voices/volume")
 	music = _tick(_row(sound_group), "MusicToggle", "Music", "music/on", label_width)
 	music_volume = _slider(music.get_parent(), "MusicVolume", "music/volume")
 	background = _tick(sound_group, "BackgroundQuietToggle", "Quiet in the background", "sound/background_quiet")
 	# Godot's default tick boxes are dark: on this background an empty one disappears.
-	for toggle in [reading, sound, effects, music, background, bubbles, captions]:
+	for toggle in [reading, sound, effects, voices, music, background, bubbles, captions]:
 		Ktv.light_ticks(toggle)
 	show_content()
 
@@ -116,6 +123,8 @@ static func apply(key: String) -> void:
 				Ambience.apply_sound(Settings.flag("sound/on"), Settings.level("sound/volume"))
 		"effects":
 			Ambience.apply_effects(Settings.flag("effects/on"), Settings.level("effects/volume"))
+		"voices":
+			Babble.apply_voices(Settings.flag("voices/on"), Settings.level("voices/volume"))
 		"music":
 			Music.apply_bus(Settings.flag("music/on"), Settings.level("music/volume"))
 

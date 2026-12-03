@@ -105,23 +105,13 @@ func test_title_has_the_menu_cut_down_by_esc_and_its_button() -> void:
 	assert_object(runner.find_child("CrewRow", true, false)).is_null()
 	for option in ["ReadingToggle", "BubblesToggle", "CaptionsToggle", "SoundToggle", "SoundVolume", "EffectsToggle", "EffectsVolume", "MusicToggle", "MusicVolume", "BackgroundQuietToggle"]:
 		assert_bool(menu.is_ancestor_of(runner.find_child(option, true, false))).override_failure_message(option).is_true()
-	assert_bool((runner.find_child("Testing", true, false) as Control).is_ancestor_of(runner.find_child("SoundTestButton", true, false))).is_true()
+	assert_object(runner.find_child("Testing", true, false)).is_null()  # (the Testing section and its Sound test went: 3 Dec)
 	assert_float(menu.position.x + menu.size.x / 2).is_equal_approx(960.0, 1.0)  # (in the middle)
 	# An option changed here is kept for the next bar (the Options' own tests: test_visit.gd).
 	(runner.find_child("BubblesToggle", true, false) as CheckBox).button_pressed = false
 	assert_bool(Settings.flag("screen/bubbles")).is_false()
-	# The Sound test plays with no tent.
-	assert_object(Ambience.current).is_null()
-	var played: Array = []
-	scene._menu.sound_test_used.connect(func(sound: String): played.append(sound))
-	(runner.find_child("SoundTestButton", true, false) as Button).pressed.emit()
-	var sound_test := runner.find_child("SoundTest", true, false) as Control
-	assert_bool(sound_test.visible).is_true()
-	(sound_test.find_child("Play_rain", true, false) as Button).pressed.emit()
-	assert_array(played).is_equal(["", "rain"])  # (opened, then played: noted, as in a bar)
-	await _esc()  # Esc again closes it, and the Sound test with it
+	await _esc()  # Esc again closes it
 	assert_bool(menu.visible).is_false()
-	assert_bool(sound_test.visible).is_false()
 	await _click(runner, button)  # its button opens it too
 	assert_bool(menu.visible).is_true()
 	await _click(runner, runner.find_child("MenuClose", true, false) as Button)  # Resume

@@ -9,7 +9,7 @@ const SoundList = preload("res://scripts/sound/sound_list.gd")
 const Synth = preload("res://scripts/sound/synth.gd")
 
 
-## Each is as long as it should be, heard and not broken, in the Sound test, on the Sound slider.
+## Each is as long as it should be, heard and not broken, in the sound list, on the Sound slider.
 func test_each_measures_as_it_should() -> void:
 	for sound in NightSounds.EXPECT:
 		var x := NightSounds.make(sound)

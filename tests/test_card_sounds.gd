@@ -13,7 +13,7 @@ const DebugLog = preload("res://scripts/debug_log.gd")
 const NightStats = preload("res://scripts/bar/night_stats.gd")
 
 
-## Every card names a sound that's made, a tent sound in the Sound test (the sponsor's card,
+## Every card names a sound that's made, a tent sound in the sound list (the sponsor's card,
 ## each sponsor's own jingle); the slap's on the desk's slider, never held up.
 func test_every_card_has_its_own_sound() -> void:
 	var heard := {}

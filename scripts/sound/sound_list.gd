@@ -1,6 +1,5 @@
 extends RefCounted
-## Every sound in the game, by group, with what it's for: the Sound test's list (Options →
-## Sound test, ui/sound_test.gd) and the WAVs written out by tools/export_sounds.gd (checked by
+## Every sound in the game, by group, with what it's for: the WAVs written out by tools/export_sounds.gd (checked by
 ## tools/check_sounds.py against EXPECT). A sound is found by its name alone (Ambience.make,
 ## or Music's tune), so a recording can take a made-in-code sound's place later without
 ## anything else changing. A new sound goes in a group here (the test says if one's missing).
@@ -12,9 +11,10 @@ const OpeningSounds = preload("res://scripts/sound/opening_sounds.gd")
 const CardSounds = preload("res://scripts/sound/card_sounds.gd")
 const NightSounds = preload("res://scripts/sound/night_sounds.gd")
 const TvSounds = preload("res://scripts/sound/tv_sounds.gd")
+const VoiceSounds = preload("res://scripts/sound/voice_sounds.gd")
 const Tunes = preload("res://scripts/sound/tunes.gd")
 
-## The groups, in the Sound test's order: [title, what they are, the bus they'd play on, names].
+## The groups, in order: [title, what they are, the bus they'd play on, names].
 const GROUPS := [
 	["The street", "Going by on the overpass and the road, now and then (more when it's busy).", "Ambience",
 		["car", "truck", "scooter", "subway"]],
@@ -47,6 +47,8 @@ const GROUPS := [
 		["theme", "bumper"]],
 	["Music", "Under the night, now and then; and the tunes that come in over it, handing back after (the Music slider).", "Music",
 		["arirang", "happy_birthday", "can_can", "mountain_king", "canon", "mars", "saeya_saeya", "bumblebee", "nocturne", "lullaby", "spring", "danse_macabre", "william_tell", "doraji", "fate", "fur_elise", "nachtmusik", "bridal_chorus", "turkish_march", "miryang_arirang", "jindo_arirang", "ganggangsullae"]],
+	["Voices", "The babble each line's said in: a syllable for each vowel, played faster or slower to each person's pitch (rules/voices.gd; the Voices slider).", "Voices",
+		["voice_a", "voice_e", "voice_i", "voice_o", "voice_u", "voice_eo", "voice_eu"]],
 	["The kit (try-outs)", "One of each of the kit's building blocks (sound/synth.gd), the start of the sounds still to come: not in a night yet.", "Effects",
 		["kit_pluck", "kit_chime", "kit_gong", "kit_oh", "kit_gasp", "kit_caw", "kit_whisper", "kit_shutter", "kit_tarp",
 		"kit_buzz", "kit_jingle", "kit_jingle_phone", "kit_jingle_tv", "kit_jingle_street", "kit_jingle_tent"]],
@@ -222,6 +224,13 @@ const ABOUT := {
 	"kit_jingle_tv": "The jingle on a TV in a small room.",
 	"kit_jingle_street": "The jingle from across the street.",
 	"kit_jingle_tent": "The jingle in the tent.",
+	"voice_a": "The babble's \"a\" syllable (as in \"father\").",
+	"voice_e": "The babble's \"e\" syllable (as in \"bed\").",
+	"voice_i": "The babble's \"i\" syllable (as in \"see\").",
+	"voice_o": "The babble's \"o\" syllable (as in \"go\").",
+	"voice_u": "The babble's \"u\" syllable (as in \"food\").",
+	"voice_eo": "The babble's \"eo\" syllable (Korean's \"eo\", as in \"sun\").",
+	"voice_eu": "The babble's \"eu\" syllable (Korean's \"eu\", as in \"book\" with lips spread).",
 }
 
 const MUSIC_LEVEL := -8.0
@@ -267,7 +276,7 @@ static func level(sound: String) -> float:
 		return MUSIC_LEVEL
 	if Tunes.TUNES.has(sound):
 		return float(Tunes.TUNES[sound]["level"])
-	for table in [Ambience.LOOPS, Ambience.SOUNDS, Ambience.STINGS, KitSounds.SOUNDS, OpeningSounds.SOUNDS, CardSounds.SOUNDS, NightSounds.SOUNDS]:
+	for table in [Ambience.LOOPS, Ambience.SOUNDS, Ambience.STINGS, KitSounds.SOUNDS, OpeningSounds.SOUNDS, CardSounds.SOUNDS, NightSounds.SOUNDS, VoiceSounds.SOUNDS]:
 		if table.has(sound):
 			return float(table[sound])
 	return -12.0
@@ -320,7 +329,7 @@ static func used_by(sound: String) -> PackedStringArray:
 	return said
 
 
-## Its hover in the Sound test: what it is, what plays it, how it plays.
+## What it is in words, what plays it, how it plays.
 static func about(sound: String) -> String:
 	var lines := [str(ABOUT.get(sound, sound))]
 	var users := used_by(sound)
@@ -338,7 +347,7 @@ static func about(sound: String) -> String:
 ## own (KitSounds.EXPECT); every loop joins up with no gap; everything is heard and not
 ## clipped.
 static func expect(sound: String) -> Dictionary:
-	var wanted: Dictionary = KitSounds.EXPECT.get(sound, OpeningSounds.EXPECT.get(sound, CardSounds.EXPECT.get(sound, TvSounds.EXPECT.get(sound, NightSounds.EXPECT.get(sound, Tunes.EXPECT.get(sound, {})))))).duplicate(true)
+	var wanted: Dictionary = KitSounds.EXPECT.get(sound, OpeningSounds.EXPECT.get(sound, CardSounds.EXPECT.get(sound, TvSounds.EXPECT.get(sound, NightSounds.EXPECT.get(sound, VoiceSounds.EXPECT.get(sound, Tunes.EXPECT.get(sound, {}))))))).duplicate(true)
 	if is_loop(sound):
 		wanted["loop"] = true
 		wanted["no_gaps"] = sound != "murmur"  # (talk has its pauses)

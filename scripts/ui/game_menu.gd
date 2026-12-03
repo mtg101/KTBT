@@ -4,33 +4,31 @@ extends Control
 ## screen, while a bar opens (the loading screen, setting up a new show, "Previously on…", stepping
 ## in) and in the bar. As most games' Esc menus: the screen dims, and
 ## a window in the middle has the Commands (Resume, then Quit game) as a stack of wide buttons, the
-## ⚙ Options (ui/options_menu.gd: Screen and Sound) and 🧪 Testing (the Sound test…). That's all
+## ⚙ Options (ui/options_menu.gd: Screen and Sound). That's all
 ## there is on the title screen and while a bar opens; once a bar's open, the bar adds its own
 ## Commands (closing the bar, the crew's row: visit.gd) between Resume and Quit game. A click
-## outside it closes it, as does Esc again or Resume; closing it closes the Sound test too.
-## Opening it is noted ("Menu: the Esc menu opened on the title screen"), and so is each sound
-## played from the Sound test; the bar counts both in tonight's stats (open_changed, sound_played).
+## outside it closes it, as does Esc again or Resume. Opening it is noted ("Menu: the Esc menu
+## opened on the title screen"); the bar counts it in tonight's stats (open_changed). (Its Testing
+## section and Sound test went on 3 Dec, the user's call: a list of every sound didn't belong in
+## the game's menu. Every sound's still listed in sound/sound_list.gd, for the export and its checks.)
 
 const DebugLog = preload("res://scripts/debug_log.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const PixelFrame = preload("res://scripts/ui/pixel_frame.gd")
 const Text = preload("res://scripts/rules/text.gd")
 const OptionsMenu = preload("res://scripts/ui/options_menu.gd")
-const SoundTest = preload("res://scripts/ui/sound_test.gd")
 
 ## Opened or closed (Esc, Resume, a click outside, the screen's own button): before it's sized, so a
 ## screen can show or hide its own Commands first.
 signal open_changed(on: bool)
 ## Quit game pressed (the menu's closed first): the screen decides (the bar asks first if tonight's open).
 signal quit_pressed
-## The Sound test opened (sound "") or a sound played from it.
-signal sound_test_used(sound: String)
 
 const WIDTH := 600.0  # (the window's width, whatever's in it: a long line wraps)
 const BUTTON_SIZE := Vector2(140, 44)  # the menu's own button, top right (as the bar's top bar: 24 in, 10 down, 44 high)
 const BUTTON_AT := Vector2(1920 - 24 - 140, 10)
 ## Over everything, the screens before the night too (the setup, the edit suite and "Previously on…"
-## are at 40): the dim, the window, the Sound test, the button.
+## are at 40): the dim, the window, the button.
 const Z_DIM := 50
 const BUTTON_HEIGHT := 44.0  # the Commands, a stack of wide buttons as in most games' Esc menus
 const LABEL_WIDTH := 170.0  # an option's name, so their sliders line up
@@ -44,8 +42,6 @@ var panel: PanelContainer
 var buttons: VBoxContainer  # the Commands: Resume, then a screen's own (the bar's), with Quit game after
 var quit_button: Button
 var options: OptionsMenu
-var testing: VBoxContainer  # the Testing section, its tools in "TestTools"
-var sound_test: SoundTest  # (made the first time it's opened)
 var _screen := Vector2(1920, 1080)
 
 
@@ -112,30 +108,10 @@ func build(screen_size: Vector2, place: String) -> void:
 	options_section.name = "Options"
 	options = OptionsMenu.new()
 	options.build(options_section, LABEL_WIDTH)
-	# Testing: tools for trying one part of the game on its own (the Sound test first; more as
-	# they're needed), a section of their own rather than a button in Sound's corner (29 Nov).
-	testing = _section(column, "🧪 Testing")
-	testing.name = "Testing"
-	var about_testing := Label.new()
-	about_testing.text = "Try one part of the game on its own."
-	about_testing.add_theme_font_size_override("font_size", 15)
-	about_testing.add_theme_color_override("font_color", Ktv.MUTED)
-	testing.add_child(about_testing)
-	var tools := HFlowContainer.new()
-	tools.name = "TestTools"
-	tools.add_theme_constant_override("h_separation", 8)
-	testing.add_child(tools)
-	var sound_test_button := Button.new()  # every sound by group, to listen to (ui/sound_test.gd)
-	sound_test_button.name = "SoundTestButton"
-	sound_test_button.text = "Sound test…"
-	sound_test_button.tooltip_text = Text.tip("Every sound in the game by group, each with a play button and what it's for: listen to them all in a minute.")
-	sound_test_button.custom_minimum_size = Vector2(0, BUTTON_HEIGHT)
-	sound_test_button.pressed.connect(open_sound_test)
-	tools.add_child(sound_test_button)
 	button = Button.new()
 	button.name = "OptionsButton"
 	button.text = "☰ Menu (Esc)"
-	button.tooltip_text = Text.tip("The menu: the options (speech bubbles, TV captions, reading pauses, sound, music), the sound test and quitting the game; in a bar, closing it and letting the crew run it too.")
+	button.tooltip_text = Text.tip("The menu: the options (speech bubbles, TV captions, reading pauses, sound, voices, music) and quitting the game; in a bar, closing it and letting the crew run it too.")
 	button.toggle_mode = true
 	button.focus_mode = Control.FOCUS_NONE  # (so Enter and Esc go to the screen and the menu, not to it)
 	button.position = Vector2(screen_size.x - (1920 - BUTTON_AT.x), BUTTON_AT.y)
@@ -197,9 +173,6 @@ func set_open(on: bool) -> void:
 	panel.visible = on
 	dim.visible = on
 	button.set_pressed_no_signal(on)
-	if not on and sound_test != null and sound_test.visible:  # (closing the menu closes the sound test too)
-		sound_test.stop_sound()
-		sound_test.visible = false
 	open_changed.emit(on)
 	if on:
 		panel.reset_size()
@@ -212,21 +185,6 @@ func set_open(on: bool) -> void:
 			panel.reset_size()
 		panel.position = ((_screen - panel.size) / 2).round()
 		DebugLog.say("Menu", "The Esc menu opened %s (%.0f x %.0f at %.0f, %.0f%s)" % [where, panel.size.x, panel.size.y, panel.position.x, panel.position.y, too_wide])
-
-
-## Menu → Testing → Sound test…: every sound by group, over the menu (ui/sound_test.gd).
-func open_sound_test() -> void:
-	if sound_test == null:
-		sound_test = SoundTest.new()
-		sound_test.z_index = Z_DIM + 2  # (over the menu)
-		sound_test.played.connect(func(sound: String): sound_test_used.emit(sound))
-		add_child(sound_test)
-	move_child(sound_test, get_child_count() - 1)  # (last, so it gets the clicks)
-	sound_test.visible = true
-	sound_test.reset_size()
-	sound_test.position = ((_screen - sound_test.size) / 2).round()
-	sound_test_used.emit("")
-	DebugLog.say("Menu", "The sound test opened %s" % where)
 
 
 ## The deepest part of the window asking for more than its width, by its path ("Commands/CrewRow").

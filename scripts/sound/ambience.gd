@@ -16,6 +16,7 @@ const OpeningSounds = preload("res://scripts/sound/opening_sounds.gd")
 const CardSounds = preload("res://scripts/sound/card_sounds.gd")
 const NightSounds = preload("res://scripts/sound/night_sounds.gd")
 const TvSounds = preload("res://scripts/sound/tv_sounds.gd")
+const VoiceSounds = preload("res://scripts/sound/voice_sounds.gd")
 const Synth = preload("res://scripts/sound/synth.gd")
 const SoundFiles = preload("res://scripts/sound/sound_files.gd")
 const Settings = preload("res://scripts/settings.gd")
@@ -595,6 +596,8 @@ static func make(sound: String) -> AudioStreamWAV:
 		return Synth.finish(CardSounds.make(sound), false)
 	if NightSounds.EXPECT.has(sound):
 		return Synth.finish(NightSounds.make(sound), false)
+	if VoiceSounds.EXPECT.has(sound):
+		return Synth.finish(VoiceSounds.make(sound), false)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(sound)
 	var n := roundi((LOOP_SECONDS + CROSSFADE_SECONDS) * RATE)

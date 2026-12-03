@@ -111,12 +111,6 @@ func test_the_esc_menu_and_quitting_are_counted() -> void:
 	stats.record_quit("asked")
 	stats.record_quit("kept_playing")
 	assert_str(stats.esc_menu_text()).is_equal("Esc menu opened 1 · quitting with the bar open: asked 1 (closed up first 0, quit after the crew's night 0, quit now 0, kept playing 1)")
-	stats.record_sound_test()  # the Sound test: opened, and what was played from it
-	stats.record_sound_test("rain")
-	stats.record_sound_test("kit_buzz")
-	stats.record_sound_test("rain")
-	assert_str(stats.esc_menu_text()).ends_with(" · sound test opened 1, played 3 (rain 2, kit_buzz 1)")
-	assert_int(int(stats.summary({})["pd"]["esc_menu"]["sound_test"]["played"]["rain"])).is_equal(2)
 
 
 func test_the_ratings_have_their_own_section() -> void:

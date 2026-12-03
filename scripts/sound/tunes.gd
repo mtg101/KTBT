@@ -10,7 +10,7 @@ extends RefCounted
 
 const Synth = preload("res://scripts/sound/synth.gd")
 
-## Each tune: its title, its mood, what it is (the Sound test's hover), and its level (dB) on
+## Each tune: its title, its mood, what it is (sound/sound_list.gd's words), and its level (dB) on
 ## the Music bus. The notes are below, [note or chord, beats] as Synth.sequence's.
 const TUNES := {
 	"happy_birthday": {"title": "Happy Birthday", "mood": "birthday", "level": -6.0,

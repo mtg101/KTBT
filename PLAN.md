@@ -6,11 +6,9 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Voices (the user's pick, 3 Dec)
 
-Characters speak their lines. A setting chooses **off**, **babble**, **system voices** or (later) **AI voices**, and each person's voice comes from facts the game owns: gender, age, personality, tonight's mood, and for a regular the same voice every visit. The user only speaks English, so the lines stay English; a Korean feel comes from the voices (an accent, if a model can do one) and the Korean words in the lines.
+Characters speak their lines; stage 1, babble, is in (DEVLOG, 3 Dec). A setting chooses **off**, **babble**, **system voices** or (later) **AI voices**, and each person's voice comes from facts the game owns: gender, age, personality, tonight's mood, and for a regular the same voice every visit. The user only speaks English, so the lines stay English; a Korean feel comes from the voices (an accent, if a model can do one) and the Korean words in the lines.
 
 How lines work now, which shapes it: several chats run at once beside the owner's talk, each line pops up as a bubble over its speaker, and lines don't wait to be read unless "Reading pauses" is on. So everyone speaking aloud at once would be a din: **the camera decides what's heard**, as it decides what airs. The people on camera speak; everyone else is a murmur under the tent's sound.
-
-**Stage 1: babble.** Animal Crossing-style syllables as each line comes up: a voice per person made in code from the sound kit (`synth.gd`, like every other sound; no files to licence), pitched and paced from their facts (deeper and slower for an old ajusshi, brighter for a student, quicker when nervous or drunk), its rhythm following the words (a pause at a comma, up at a question mark). On camera at full; off camera a quiet murmur, or nothing. Every line, offline too, on any PC. Checked by its numbers like any sound (pitch and pace per voice), counted ("lines babbled", per voice kind) and logged.
 
 **Can several voices play at once?** (Checked 3 Dec, from Godot 4.7.2's own list of methods.) Babble: yes, as many as we like, each through Godot's mixer (its own volume, panned to where they sit, the tent ducking under it). AI voices: yes, the same (a line made into sound, played like any other); the limit is making them, not playing them. Godot's built-in text-to-speech: no, one at a time (one queue for the whole game: a new line waits or wipes it; one "speaking?", pause and stop), and it goes straight to Windows, past the mixer (no panning, its own volume only, nothing ducking under it).
 
@@ -90,6 +88,9 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
   - let's review code structure and see if we should refactor anything
 - **review what's LLM generated and what's not:**
   - eg for now the viewer requests are written by the game, but having them LLM too would be better
+- **tests length check:**
+  - how long are tests taking now?
+  - can we bring that down?
 
 ### Richer play
 
@@ -140,10 +141,6 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
   - Music and ambience (Stable Audio Open, MusicGen). Generate rain on the tarp, street noise and soju-clink loops, or short mood stingers. Again, generate them ahead of time rather than during play.
   - Vision-language models (Qwen-VL, LLaVA via Ollama). These look at your generated images and check them: right number of fingers, no stray text or logos, matches the character sheet. That helps your "nothing private or branded" rule and could log a pass/fail per asset.
   - Translation (NLLB, or just your LLM). Useful for the Korean-on-hover explanations, though a Korean morphological analyser like Kiwi isn't AI-heavy and is more reliable for breaking words down.
-  - Claude says: If I had to pick two, it'd be embeddings for NPC memory and a vision model for asset QA. Both are cheap to run and fill real gaps rather than adding features for their own sake.
-    - I say yes to embeddings, not sure about asset quality (embeddings now pick regulars' memories: CONCEPT's Regulars who remember) (but elsewhere I noticed face outlines are bad sometimes so maybe)
-    - have yet to think about the other options
-
 
 ### Pretending to release it
 

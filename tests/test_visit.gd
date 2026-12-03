@@ -2145,6 +2145,14 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	assert_float(effects.value).is_equal(0.8)
 	effects.value = 0.4
 	assert_float(Ambience.load_effects_volume()).is_equal_approx(0.4, 0.001)
+	var voices_on := runner.find_child("VoicesToggle") as CheckBox  # the voices: their own tick box and slider (voices stage 1)
+	assert_bool(voices_on.button_pressed).is_true()
+	voices_on.button_pressed = false
+	assert_bool(Settings.flag("voices/on")).is_false()  # remembered for next time
+	var voices := runner.find_child("VoicesVolume") as HSlider
+	assert_float(voices.value).is_equal(0.7)
+	voices.value = 0.3
+	assert_float(Settings.level("voices/volume")).is_equal_approx(0.3, 0.001)
 	var scene = runner.scene()  # tonight's cues counted in tonight's stats: an event's, and a button's click
 	var background := runner.find_child("BackgroundQuietToggle") as CheckBox  # quiet while the window's behind another: on to start with
 	assert_bool(background.button_pressed).is_true()
@@ -2174,16 +2182,7 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	assert_int(int(scene._stats.sound["played"]["cash"])).is_equal(1)
 	await _click(runner, runner.find_child("OptionsButton") as Button)
 	assert_int(int(scene._stats.sound["played"].get("click", 0))).is_greater_equal(1)
-	assert_bool((runner.find_child("Testing") as Control).is_ancestor_of(runner.find_child("SoundTestButton"))).is_true()  # (the menu's own Testing section: 29 Nov)
-	(runner.find_child("SoundTestButton") as Button).pressed.emit()  # Menu → Testing → Sound test…: over the menu, counted
-	var sound_test := runner.find_child("SoundTest") as Control
-	assert_bool(sound_test != null and sound_test.visible).is_true()
-	(sound_test.find_child("Play_rain", true, false) as Button).pressed.emit()
-	assert_int(int(scene._stats.sound_test["opened"])).is_equal(1)
-	assert_int(int(scene._stats.sound_test["played"]["rain"])).is_equal(1)
-	scene._options_button.button_pressed = true  # (closing the menu closes it too)
-	scene._options_button.button_pressed = false
-	assert_bool(sound_test.visible).is_false()
+	assert_object(runner.find_child("SoundTestButton")).is_null()  # (the Sound test went: 3 Dec)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
 	Game.quiet_in_background = true  # (back to how it starts)
 	Game.in_front = true
@@ -2399,6 +2398,12 @@ func test_lines_show_in_speech_bubbles_with_who_they_are_to() -> void:
 	var header := bubble.find_child("Header", true, false) as Label
 	assert_str(header.text).starts_with("→ ")
 	assert_object(bubble.listener).is_not_null()
+	# Each line babbled too (voices stage 1), in a voice of the speaker's own, counted in tonight's stats.
+	assert_int(int(scene._stats.sound["voices"].get("lines", 0))).is_greater(0)
+	assert_int(int(scene._stats.sound["voices"].get("voices", 0))).is_greater(0)
+	assert_bool(scene._voices.has("owner")).is_true()
+	assert_bool(Game.bar["owner"].get("voice", {}).is_empty()).is_false()  # (the owner's kept for good)
+	assert_str(scene._stats.sound_text()).contains("lines babbled")
 	_time_up(scene)
 	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
 
