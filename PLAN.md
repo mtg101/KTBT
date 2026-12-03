@@ -6,18 +6,17 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Regulars who remember: what's left (the user's pick, 3 Dec)
 
-The memory book, the picking (by words, and by meaning with embeddings), callbacks, and the same moment not kept twice are in (DEVLOG, 3 Dec; how it works in CONCEPT's Regulars who remember). The user's order: the features first, one at a time, then the checks together, so one batch checks them all.
+The memory book, the picking (by words, and by meaning with embeddings), callbacks, the same moment not kept twice, and facts (the same in other words keeping who heard it, three "other" facts) are in (DEVLOG, 3 Dec; how it works in CONCEPT's Regulars who remember). The user's order: the features first, one at a time, then the checks together, so one batch checks them all.
 
 **The features:**
 
-1. **The same fact not replaced by its own rewording.** Each regular has one fact of each kind (job, family, home, pet, worry, hope), with who knows it (the owner, regulars who heard it). Now a fact said again in other words replaces the old one, and who knows it starts again from tonight's listeners: the owner knew "works at a hospital", she tells another regular "I'm a nurse", and the game thinks only they know her job. By meaning (embeddings), the same fact reworded only adds who's heard it; a real change ("she quit the hospital") still replaces it. Measure first how often it happens in the saved bars.
-2. **Threads spotted by meaning.** A thread is something coming up (an interview, a wedding, moving house) the owner asks about next time; now spotted by a fixed list of words, so "my sister's big day" or "my driving test" can be missed. By meaning: close to "something coming up soon". Measure first which threads the words miss.
-3. **Picking again later in the visit (only if needed).** Moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Only if the check's batch shows the picks stale by the time the talk gets there.
+1. **Threads spotted by meaning.** A thread is something coming up (an interview, a wedding, moving house) the owner asks about next time; now spotted by a fixed list of words, so "my sister's big day" or "my driving test" can be missed. By meaning: close to "something coming up soon". Measure first which threads the words miss.
+2. **Picking again later in the visit (only if needed).** Moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Only if the check's batch shows the picks stale by the time the talk gets there.
 
 **Then the checks, from batches after the features are in:**
 
-4. **The callback line checked again:** the 0.38 meaning line came from 34 callbacks read by hand; read the batch's (the notes say each one's score, and the ones turned down) and move it if real ones are being turned down or wrong ones still count. The same batch shows the new features at work (the Moments line's "the same again" and "too alike to offer", and the facts and threads counts), and gives the parked ratings check its logs (below) if it's a long real-AI run.
-5. **Picking by words against by meaning:** a second batch with `embed_model=""` to see what embeddings add, callbacks counted by the word alone in that one, so compare the moments picked, not the callbacks.
+3. **The callback line checked again:** the 0.38 meaning line came from 34 callbacks read by hand; read the batch's (the notes say each one's score, and the ones turned down) and move it if real ones are being turned down or wrong ones still count. The same batch shows the new features at work (the Moments line's "the same again" and "too alike to offer", and the facts and threads counts), and gives the parked ratings check its logs (below) if it's a long real-AI run.
+4. **Picking by words against by meaning:** a second batch with `embed_model=""` to see what embeddings add, callbacks counted by the word alone in that one, so compare the moments picked, not the callbacks.
 
 ## Future ideas and improvements
 

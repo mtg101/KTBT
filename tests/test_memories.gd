@@ -23,6 +23,60 @@ func test_facts_know_who_heard_them() -> void:
 	assert_str(Memories.fact_text("old-style words")).is_equal("old-style words")
 
 
+## 3 Dec: a fact said again in other words replaced the old, and who'd heard it started again: the
+## owner "forgot" a data analyst's job when she said "Data Analyst" to someone else.
+func test_the_same_fact_in_other_words_keeps_who_heard_it() -> void:
+	var regular := {}
+	Memories.learn_fact(regular, "job", "data analyst", 38, ["owner"])
+	assert_bool(Memories.learn_fact(regular, "job", "Data Analyst", 47, ["sung-min"])).is_true()
+	assert_array(regular["facts"]["job"]["known_by"]).is_equal(["owner", "sung-min"])
+	assert_str(str(regular["facts"]["job"]["text"])).is_equal("Data Analyst")  # (the new words)
+	assert_int(int(regular["facts"]["job"]["reworded"])).is_equal(47)
+	# By the words: the same, or one's all in the other; a plural's the same.
+	assert_bool(Memories.same_fact_words("Busan", "Busan (hometown)")).is_true()
+	assert_bool(Memories.same_fact_words("part-time delivery worker", "part-time delivery worker, university student")).is_true()
+	assert_bool(Memories.same_fact_words("passing exam", "Passing exams")).is_true()
+	assert_bool(Memories.same_fact_words("Busan", "Itaewon")).is_false()
+	# ...but never turned round.
+	assert_bool(Memories.same_fact_words("married", "not married")).is_false()
+	assert_bool(Memories.same_fact_words("an opera singer", "a former opera singer")).is_false()
+	# By meaning: at the model's line or over (the game works the closeness out), not turned round.
+	var line := Memories.fact_meaning("embeddinggemma:latest")
+	assert_float(line).is_equal(Memories.FACT_SAME_BY_MODEL["embeddinggemma"])
+	assert_bool(Memories.same_fact_by_meaning("part-time delivery worker", "delivery guy", line + 0.03, "embeddinggemma")).is_true()
+	assert_bool(Memories.same_fact_by_meaning("passing exams", "getting over the breakup", line - 0.1, "embeddinggemma")).is_false()
+	assert_bool(Memories.same_fact_by_meaning("She's a Seoul girl", "She's not a Seoul girl", line + 0.1, "embeddinggemma")).is_false()
+	assert_bool(Memories.same_fact_by_meaning("a", "b", 0.99, "nomic-embed-text")).is_false()  # (no line measured: the words alone)
+	Memories.learn_fact(regular, "hope", "passing exams", 2, ["owner"])
+	Memories.learn_fact(regular, "hope", "getting through exams", 4, ["chang-seok"], true)  # (the game found it the same)
+	assert_array(regular["facts"]["hope"]["known_by"]).is_equal(["owner", "chang-seok"])
+	# A different fact still replaces it, known by who heard it.
+	Memories.learn_fact(regular, "hope", "getting over the breakup", 5, ["chang-seok"])
+	assert_array(regular["facts"]["hope"]["known_by"]).is_equal(["chang-seok"])
+	assert_bool(regular["facts"]["hope"].has("reworded")).is_false()
+
+## 3 Dec, the user's choice: three "other" facts kept, as each new one pushed the last out ("has a
+## faint scruff of stubble" gone for "a karaoke fan").
+func test_three_other_facts_are_kept_each_known_by_who_heard_it() -> void:
+	var regular := {}
+	Memories.learn_fact(regular, "other", "has a faint scruff of stubble", 1, ["owner"])
+	Memories.learn_fact(regular, "other", "a karaoke fan", 2, ["da-eun"])
+	Memories.learn_fact(regular, "other", "collects old records", 3, ["owner"])
+	assert_str(str(Memories.facts_known_by(regular)["other"])).is_equal("collects old records; a karaoke fan; has a faint scruff of stubble")
+	assert_str(str(Memories.facts_known_by(regular, "owner")["other"])).is_equal("collects old records; has a faint scruff of stubble")
+	assert_str(str(Memories.facts_known_by(regular, "da-eun")["other"])).is_equal("a karaoke fan")
+	# A fourth: the oldest goes.
+	Memories.learn_fact(regular, "other", "grows chillies on the roof", 4, ["owner"])
+	assert_str(str(Memories.facts_known_by(regular)["other"])).is_equal("grows chillies on the roof; collects old records; a karaoke fan")
+	# One of them again: back as the newest, not kept twice, everyone who'd heard it kept.
+	Memories.learn_fact(regular, "other", "A karaoke fan", 5, ["owner"])
+	assert_str(str(Memories.facts_known_by(regular)["other"])).is_equal("A karaoke fan; grows chillies on the roof; collects old records")
+	assert_array(regular["facts"]["other"]["known_by"]).contains_exactly_in_any_order(["owner", "da-eun"])
+	# Every other kind is still one.
+	Memories.learn_fact(regular, "job", "nurse", 1, ["owner"])
+	Memories.learn_fact(regular, "job", "barista", 2, ["owner"])
+	assert_str(str(Memories.facts_known_by(regular)["job"])).is_equal("barista")
+
 func test_a_line_that_contradicts_their_family_is_sent_back() -> void:
 	assert_str(Memories.family_state("lost his wife three years ago; a son in Busan")).is_equal("widowed")
 	assert_str(Memories.family_state("divorced, sees the kids at weekends")).is_equal("divorced")

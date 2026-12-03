@@ -9054,6 +9054,45 @@ func _moment_tags(guest: Guest) -> Array:
 	return Moments.tonight_tags([], things)
 
 
+## Which new facts are the same as the ones kept in other words, by meaning (Memories.FACT_SAME_BY_MODEL):
+## news: {name: [regular, kind, the new words]} -> the names that are. Only those the words can't
+## tell (Memories.same_fact_words) are asked about, all in one call; none offline or for a model
+## with no line measured.
+func _facts_the_same(news: Dictionary) -> Array:
+	var model := str(_ai.settings.get("embed_model", ""))
+	if Memories.fact_meaning(model) < 0.0:
+		return []
+	var names: Array = []
+	var texts: Array = []
+	for each in news:
+		var regular: Dictionary = news[each][0]
+		var old := Memories.fact_text(regular.get("facts", {}).get(str(news[each][1]), ""))
+		var fresh := str(news[each][2])
+		if old == "" or fresh == "" or old == fresh or Memories.same_fact_words(old, fresh):
+			continue
+		names.append(each)
+		texts.append_array([old, fresh])
+	if names.is_empty():
+		return []
+	var vectors: Array = await _ai.embed(texts, "document")
+	var same: Array = []
+	for k in names.size():
+		if vectors.size() == texts.size() and Memories.same_fact_by_meaning(texts[k * 2], texts[k * 2 + 1], Moments.cosine(vectors[k * 2], vectors[k * 2 + 1]), model):
+			same.append(names[k])
+	return same
+
+
+## A fact reworded tonight (Memories.learn_fact's "reworded"): counted.
+func _count_reworded(fact: Dictionary) -> void:
+	if int(fact.get("reworded", 0)) == _night_number:
+		_stats.facts_reworded += 1
+
+
+## " (the same fact, reworded)" for a fact reworded tonight, or "".
+func _reworded_note(fact: Dictionary) -> String:
+	return " (the same fact, reworded)" if int(fact.get("reworded", 0)) == _night_number else ""
+
+
 ## Moments kept: counted and noted.
 func _moments_kept(whose: String, kept: Array) -> void:
 	if kept.is_empty():
@@ -9318,12 +9357,19 @@ func _after_visit(guest: Guest) -> void:
 		bond["warmth"] = int(bond.get("warmth", 0)) + 1  # (for friendlier terms)
 	if not memory.is_empty():
 		var vectors: Array = await _moment_vectors(memory.get("moments", []))
-		var changed := RegularsTonight.remember(Game.bar, regular, _night_number, memory, _heard(guest), _moment_tags(guest), vectors, str(_ai.settings.get("embed_model", "")))
+		var news := {}
+		for key in Memories.STICKING:
+			news[key] = [regular, key, str(memory.get(key, ""))]
+		var same := await _facts_the_same(news)
+		if _closed():
+			return
+		var changed := RegularsTonight.remember(Game.bar, regular, _night_number, memory, _heard(guest), _moment_tags(guest), vectors, str(_ai.settings.get("embed_model", "")), same)
 		_moments_kept(str(guest.customer["name"]), changed["moments"])
 		for key in changed["facts"]:
 			var fact: Dictionary = regular["facts"][key]
 			_stats.record_fact(key, fact["known_by"])
-			DebugLog.say("Facts", "%s's %s, \"%s\" (known by %s)" % [guest.customer["name"], key, fact["text"], ", ".join(PackedStringArray(fact["known_by"].map(func(w): return "the owner" if w == Bonds.OWNER else str(_regular(str(w)).get("name", w))))) if not fact["known_by"].is_empty() else "only them"])
+			_count_reworded(fact)
+			DebugLog.say("Facts", "%s's %s, \"%s\"%s (known by %s)" % [guest.customer["name"], key, fact["text"], _reworded_note(fact), ", ".join(PackedStringArray(fact["known_by"].map(func(w): return "the owner" if w == Bonds.OWNER else str(_regular(str(w)).get("name", w))))) if not fact["known_by"].is_empty() else "only them"])
 		if changed["thread_closed"]:
 			_stats.threads["closed"] = int(_stats.threads.get("closed", 0)) + 1
 			DebugLog.say("Threads", "%s said how it went: %s" % [guest.customer["name"], memory["followed_up"]])
@@ -9395,13 +9441,18 @@ func _regulars_remember_each_other() -> void:
 			continue
 		_stats.pair_memories["saved"] = int(_stats.pair_memories.get("saved", 0)) + 1
 		var vectors: Array = await _moment_vectors(memory.get("moments", []))
-		var changed := RegularsTonight.remember_pair(Game.bar, pair, _night_number, memory, [_weather_kind], vectors, str(_ai.settings.get("embed_model", "")))
+		var same := await _facts_the_same({"first": [a, str(memory.get("first_fact_kind", "")), str(memory.get("first_fact", ""))],
+			"second": [b, str(memory.get("second_fact_kind", "")), str(memory.get("second_fact", ""))]})
+		if _stopped or str(Game.bar.get("id", "")) == "":
+			return
+		var changed := RegularsTonight.remember_pair(Game.bar, pair, _night_number, memory, [_weather_kind], vectors, str(_ai.settings.get("embed_model", "")), same)
 		_moments_kept("%s and %s" % [a["name"], b["name"]], changed["moments"])
 		DebugLog.say("Regulars remember each other", "%s: \"%s\" · %s: \"%s\"" % [a["name"], memory["first_remembers"], b["name"], memory["second_remembers"]])
 		for learned in changed["facts"]:
 			var fact: Dictionary = learned[0]["facts"][learned[1]]
 			_stats.record_fact(learned[1], fact["known_by"])
-			DebugLog.say("Facts", "%s's %s, \"%s\" (known by %s, from a chat)" % [learned[0]["name"], learned[1], fact["text"], ", ".join(PackedStringArray(fact["known_by"].map(func(w): return "the owner" if w == Bonds.OWNER else str(_regular(str(w)).get("name", w)))))])
+			_count_reworded(fact)
+			DebugLog.say("Facts", "%s's %s, \"%s\"%s (known by %s, from a chat)" % [learned[0]["name"], learned[1], fact["text"], _reworded_note(fact), ", ".join(PackedStringArray(fact["known_by"].map(func(w): return "the owner" if w == Bonds.OWNER else str(_regular(str(w)).get("name", w)))))])
 		for opened in changed["threads"]:
 			_stats.threads["between"] = int(_stats.threads.get("between", 0)) + 1
 			DebugLog.say("Threads", "%s has something coming up (said in a chat): %s" % [opened[0]["name"], opened[1]])

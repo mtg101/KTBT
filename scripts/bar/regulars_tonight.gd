@@ -194,9 +194,10 @@ static func name_said(full: String, said: String) -> bool:
 ## Memories.who_heard), and threads (how something they'd mentioned went, closing it; something
 ## new coming up), and tonight's moments in their memory book (rules/moments.gd: tagged with
 ## them and tags, tonight's card and weather; vectors, Stage B, one for each moment, if worked
-## out). Returns what changed: {"facts": [keys learned], "thread_opened", "thread_closed",
-## "moments": [the moments kept]}.
-static func remember(bar: Dictionary, regular: Dictionary, night: int, memory: Dictionary, heard: Array, tags: Array = [], vectors: Array = [], model: String = "") -> Dictionary:
+## out). same_facts: the kinds whose new words the game found the same fact by meaning (only
+## adding who's heard it: Memories.learn_fact). Returns what changed: {"facts": [keys learned],
+## "thread_opened", "thread_closed", "moments": [the moments kept]}.
+static func remember(bar: Dictionary, regular: Dictionary, night: int, memory: Dictionary, heard: Array, tags: Array = [], vectors: Array = [], model: String = "", same_facts: Array = []) -> Dictionary:
 	var id := str(regular["id"])
 	var bond := Bonds.between(bar, Bonds.OWNER, id)
 	Bonds.remember(bond, night, {Bonds.OWNER: str(memory.get("owner_remembers", "")), id: str(memory.get("they_remember", ""))})
@@ -207,7 +208,7 @@ static func remember(bar: Dictionary, regular: Dictionary, night: int, memory: D
 		changed["moments"].append(Moments.keep(regular, moments[k], night, [id], tags, vector, model))
 	for key in Memories.STICKING:
 		var fact := str(memory.get(key, ""))
-		if fact != "" and Memories.learn_fact(regular, key, fact, night, Memories.who_heard(fact, heard)):
+		if fact != "" and Memories.learn_fact(regular, key, fact, night, Memories.who_heard(fact, heard), same_facts.has(key)):
 			changed["facts"].append(key)
 	var thread := Memories.open_thread(regular)
 	if not thread.is_empty() and str(memory.get("followed_up", "")) != "" and Memories.says_how_it_went(str(memory["followed_up"]), str(thread["text"])):
@@ -259,9 +260,10 @@ static func said_by(pair: Dictionary, regular: Dictionary) -> String:
 ## Two regulars' closing memory (checked: Memories.validate_pair_memory) kept: in their bond
 ## (met tonight, each one's memory of the other), a fact each said (known by whoever heard it),
 ## and anything coming up (a thread the other heard about), and their moments in both their
-## memory books (vectors as remember's). Returns the facts learned ([[regular, key]]), threads
+## memory books (vectors as remember's; same_facts: "first" or "second", whose fact the game found
+## the same by meaning as theirs kept). Returns the facts learned ([[regular, key]]), threads
 ## opened ([[regular, text]]) and moments kept (each once).
-static func remember_pair(bar: Dictionary, pair: Dictionary, night: int, memory: Dictionary, tags: Array = [], vectors: Array = [], model: String = "") -> Dictionary:
+static func remember_pair(bar: Dictionary, pair: Dictionary, night: int, memory: Dictionary, tags: Array = [], vectors: Array = [], model: String = "", same_facts: Array = []) -> Dictionary:
 	var a: Dictionary = pair["a"]
 	var b: Dictionary = pair["b"]
 	var bond := Bonds.between(bar, str(a["id"]), str(b["id"]))
@@ -279,7 +281,7 @@ static func remember_pair(bar: Dictionary, pair: Dictionary, night: int, memory:
 		var heard: Array = pair["heard"].filter(func(h): return h["speaker"] == str(person["name"]))
 		var fact := str(memory.get(side[0] + "_fact", ""))
 		var kind := str(memory.get(side[0] + "_fact_kind", ""))
-		if fact != "" and Memories.learn_fact(person, kind, fact, night, Memories.who_heard(fact, heard)):
+		if fact != "" and Memories.learn_fact(person, kind, fact, night, Memories.who_heard(fact, heard), same_facts.has(side[0])):
 			changed["facts"].append([person, kind])
 		var coming := str(memory.get(side[0] + "_coming_up", ""))
 		if Memories.is_a_thread(coming):

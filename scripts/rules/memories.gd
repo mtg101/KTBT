@@ -108,24 +108,103 @@ static func sticks(fact: String, said: String) -> String:
 
 # --- The facts about a person, and who knows them ---------------------------------------------
 
+## How many "other" facts are kept (the little things that make someone themselves, never wrong for
+## being old: the user's choice, 3 Dec, as each new one pushed the last out): the newest in facts,
+## the ones before it in "other_facts", newest first. Every other kind is one, as it is now.
+const OTHER_KEPT := 3
+
+
 ## A fact learned: kept as {"text", "night", "known_by"} (who knows it: "owner", regulars' ids).
-## The same fact heard again adds who's heard it; a new one replaces the old. True if it changed.
-static func learn_fact(regular: Dictionary, key: String, text: String, night: int, known_by: Array) -> bool:
+## The same fact heard again adds who's heard it: the same words, or the same fact in other words
+## (same_fact_words, or same: the game found it the same by meaning, FACT_SAME_BY_MODEL), which
+## takes the new words and is marked "reworded" with tonight's night. A new one replaces the old
+## (3 Dec: a reworded fact did too, and who knew it started again from tonight's listeners: the
+## owner "forgot" 114 things in the logs, 22 of them only reworded). True if it changed.
+static func learn_fact(regular: Dictionary, key: String, text: String, night: int, known_by: Array, same: bool = false) -> bool:
 	if text == "":
 		return false
 	var facts: Dictionary = regular.get("facts", {})
 	var old: Variant = facts.get(key, null)
-	if old is Dictionary and str(old["text"]) == text:
+	if old is Dictionary and (str(old["text"]) == text or same or same_fact_words(str(old["text"]), text)):
 		var heard: Array = old["known_by"]
 		var grew := false
 		for who in known_by:
 			if not heard.has(who):
 				heard.append(who)
 				grew = true
+		if str(old["text"]) != text:
+			old["text"] = text
+			old["night"] = night
+			old["reworded"] = night
+			return true
 		return grew
-	facts[key] = {"text": text, "night": night, "known_by": known_by.duplicate()}
+	var heard_by := known_by.duplicate()
+	if key == "other" and old is Dictionary:  # (the one before kept, OTHER_KEPT in all)
+		var earlier: Array = regular.get("other_facts", [])
+		for k in range(earlier.size() - 1, -1, -1):
+			if str(earlier[k]["text"]) == text or same_fact_words(str(earlier[k]["text"]), text):  # (one of them again: back as the newest)
+				for who in earlier[k]["known_by"]:
+					if not heard_by.has(who):
+						heard_by.append(who)
+				earlier.remove_at(k)
+		earlier.push_front(old)
+		regular["other_facts"] = earlier.slice(0, OTHER_KEPT - 1)
+	facts[key] = {"text": text, "night": night, "known_by": heard_by}
 	regular["facts"] = facts
 	return true
+
+
+## Two wordings of one fact that are the same by meaning, with this model's vectors, at this or
+## closer (same_fact_by_meaning). Measured on the logs' 755 facts replaced by another wording (3 Dec,
+## read by hand): 0.80 and over the same fact ("passing exams", "getting through exams";
+## "part-time delivery worker", "delivery guy"); under it, more and more a different one.
+const FACT_SAME_BY_MODEL := {"embeddinggemma": 0.80}
+## Words that turn a fact round ("married", "not married"; "a Seoul girl", "not a Seoul girl":
+## 0.75 by meaning): one wording with one of these that the other hasn't is never the same.
+const TURNED_ROUND := ["not", "no", "never", "ex", "former", "formerly", "used", "late", "isn't", "wasn't", "doesn't", "didn't", "don't", "anymore", "quit", "left"]
+const FACT_FILLER := ["the", "a", "an", "and", "his", "her", "their", "is", "has", "in", "on", "of", "to", "with", "he", "she", "they", "he's", "she's", "they're", "been", "about", "who", "for", "at", "it", "that", "there", "lives", "was", "be"]
+
+
+## A fact's telling words: lower case, without filler or a plural's s ("Passing exams" -> passing, exam).
+static func fact_words(text: String) -> Dictionary:
+	var out := {}
+	var regex := RegEx.create_from_string("[a-z0-9']+")
+	for found in regex.search_all(text.to_lower()):
+		var word := found.get_string()
+		if not FACT_FILLER.has(word):
+			out[word.trim_suffix("s") if word.length() > 3 else word] = true
+	return out
+
+
+## Whether two wordings are one fact by their words: the same words ("data analyst", "Data
+## Analyst"), or one's all in the other ("Busan", "Busan (hometown)"), unless what's extra turns
+## it round (TURNED_ROUND).
+static func same_fact_words(old: String, fresh: String) -> bool:
+	var a := fact_words(old)
+	var b := fact_words(fresh)
+	if a.is_empty() or b.is_empty() or turned_round(old, fresh):
+		return false
+	return a.keys().all(func(w): return b.has(w)) or b.keys().all(func(w): return a.has(w))
+
+
+## Whether one wording has a word turning it round (TURNED_ROUND) that the other hasn't.
+static func turned_round(old: String, fresh: String) -> bool:
+	var a := fact_words(old)
+	var b := fact_words(fresh)
+	return TURNED_ROUND.any(func(w): return a.has(w) != b.has(w))
+
+
+## The meaning line for facts with this model's vectors (FACT_SAME_BY_MODEL; ":latest" ignored),
+## or -1.0: none measured, the words alone.
+static func fact_meaning(model: String) -> float:
+	return float(FACT_SAME_BY_MODEL.get(model.trim_suffix(":latest"), -1.0))
+
+
+## Whether two wordings are one fact by meaning: their vectors' closeness at the model's line or
+## over, and not turned round.
+static func same_fact_by_meaning(old: String, fresh: String, closeness: float, model: String) -> bool:
+	var line := fact_meaning(model)
+	return line >= 0.0 and closeness >= line and not turned_round(old, fresh)
 
 
 ## A fact's words (a fact from before who-knows-what is just its words).
@@ -134,7 +213,8 @@ static func fact_text(fact: Variant) -> String:
 
 
 ## The facts about someone that who knows ({key: text}); "" for all of them (what they know
-## about themselves).
+## about themselves). The "other" facts who knows go in one, newest first ("a karaoke fan; has a
+## faint scruff of stubble").
 static func facts_known_by(regular: Dictionary, who: String = "") -> Dictionary:
 	var known := {}
 	var facts: Dictionary = regular.get("facts", {})
@@ -142,6 +222,12 @@ static func facts_known_by(regular: Dictionary, who: String = "") -> Dictionary:
 		var fact: Variant = facts[key]
 		if who == "" or not (fact is Dictionary) or fact["known_by"].has(who):
 			known[key] = fact_text(fact)
+	var others: Array = [known["other"]] if known.has("other") else []
+	for fact in regular.get("other_facts", []):
+		if who == "" or fact["known_by"].has(who):
+			others.append(str(fact["text"]))
+	if not others.is_empty():
+		known["other"] = "; ".join(PackedStringArray(others))
 	return known
 
 

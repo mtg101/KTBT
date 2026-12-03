@@ -182,6 +182,7 @@ var closeness := {}
 var groups := {}  # customers coming in together: kind (couple, colleagues...) -> pairs; "paid_" + how they paid -> pairs  # closeness paying off: "sat_by_a_friend", "waved_over", "saved_for_them", "together" -> times  # regulars remembering each other at closing: "saved", "failed" -> pairs
 var facts_learned := {}  # a thing that sticks learned or changed (job, family...) -> times
 var facts_heard := {}  # who heard them said: "the owner", "in a chat", "only them" -> times
+var facts_reworded := 0  # of those, the same fact said again in other words (Memories.learn_fact): who'd heard it kept
 var bonds := {}  # the bar's bonds by how close (bonds.gd LEVELS) -> how many, at the night's end
 var friendlier_moments := 0  # two regulars on "eonni" (or oppa, hyung, nuna) terms
 
@@ -564,7 +565,7 @@ func memory_text() -> String:
 	var heard := " · ".join(PackedStringArray(facts_heard.keys().map(func(k): return "%s %d" % [k, int(facts_heard[k])])))
 	return "Bonds: %s · lines told who they know here %d · regulars remembered each other %d%s · facts learned: %s%s · things coming up: opened %d (and %d to another regular), asked about %d, heard how it went %d, dropped %d · contradictions caught %d · %s" % [
 		levels if levels != "" else "none", who_you_know, int(pair_memories.get("saved", 0)), (" (failed %d)" % int(pair_memories["failed"])) if pair_memories.has("failed") else "",
-		learned if learned != "" else "none", (" (heard by %s)" % heard) if heard != "" else "",
+		learned if learned != "" else "none", ((" (heard by %s)" % heard) if heard != "" else "") + ((", %d of them the same fact reworded" % facts_reworded) if facts_reworded > 0 else ""),
 		int(threads.get("opened", 0)), int(threads.get("between", 0)), int(threads.get("asked", 0)), int(threads.get("closed", 0)), int(threads.get("dropped", 0)),
 		int(rejections.get("contradicts what they've said", 0)), moments_text()]
 
@@ -1883,7 +1884,7 @@ func summary(context: Dictionary) -> Dictionary:
 			"on_the_books": regular_pulls.size(), "founding": founding_regulars, "in_tonight": regulars_in,
 			"became": became_regulars, "faded": faded_regulars, "pulls": regular_pulls.duplicate(),
 			"verdicts": verdicts.duplicate(), "memories_failed": memories_failed, "friendlier_moments": friendlier_moments,
-			"threads": threads.duplicate(), "moments": moment_counts.duplicate(), "pair_memories": pair_memories.duplicate(), "who_you_know": who_you_know, "closeness": closeness.duplicate(), "groups": groups.duplicate(), "facts_learned": facts_learned.duplicate(), "facts_heard": facts_heard.duplicate(), "bonds": bonds.duplicate(),
+			"threads": threads.duplicate(), "moments": moment_counts.duplicate(), "pair_memories": pair_memories.duplicate(), "who_you_know": who_you_know, "closeness": closeness.duplicate(), "groups": groups.duplicate(), "facts_learned": facts_learned.duplicate(), "facts_heard": facts_heard.duplicate(), "facts_reworded": facts_reworded, "bonds": bonds.duplicate(),
 		},
 		"captions": {"shown": captions.duplicate(), "held_back": captions_held_back,
 			"reactions": {"asked": reactions_asked, "shown": reactions_shown.duplicate(), "from": moments_from.duplicate(true), "sizes": reaction_sizes.duplicate(), "none": reactions_none, "dropped": reactions_dropped, "put_off": reactions_put_off, "skipped": reactions_skipped}},
