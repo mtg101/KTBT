@@ -292,9 +292,9 @@ var _recast_photos: Array = []  # the regular's three: [{"seed", "picture", "spl
 var _recast_id := ""  # whose
 var _recast_shooting := false
 var _recast_story := {}  # what the PD did, for the next night's stats (_before_night["faces_recast"])
-var _step_in_open := false  # they can, now: from the loading screen until the first customer arrives
+var _step_in_open := false  # they can, now: from the loading screen until "Previously on…" has aired
 var _step_in_wanted := false  # ...and have (it opens as soon as it can)
-var _step_in_when := ""  # when they did: "loading", "recap" or "night" (for the stats)
+var _step_in_when := ""  # when they did: "loading" or "recap" (for the stats; "night" in older nights' stats)
 var _editing := false  # the edit suite's open
 var _recap_screen: Control  # "Previously on…", while it's playing
 const RECAP_MUSIC_WHY := "Previously on…"  # (what brought the recap's music in: Music.over_why begins with it)
@@ -1635,7 +1635,7 @@ func _start_night() -> void:
 	_owner_stunned = ""
 	_night_open = true
 	_night_written = false
-	_update_desk()  # (open now: the desk offers the edit again, until the first customer)
+	_update_desk()
 	_next_arrival = _clock + NightRules.next_arrival_gap(int(_clock), randf(), _busier)
 	_show_weather(NightRules.weather_kind(_night_weather))
 	_cat_spot = "stove"  # every night starts with the cat asleep by the stove
@@ -1754,9 +1754,6 @@ func _arrive(when: float, regular_id: String = "", group: Dictionary = {}) -> vo
 	_waiting.append(when)
 	_waiting_who.append(regular_id)
 	_waiting_group.append(group)
-	if _step_in_open:  # (the first customer: last night's episode has aired)
-		_step_in_open = false
-		_update_desk()
 	_event("arrived", {"regular": regular_id != ""})
 	_update_info()
 
@@ -3086,8 +3083,9 @@ func _apply_setup() -> void:
 		ContentSetting.name_of(str(_setup["content"])), ("; " + SetupChoices.changes_text(_setup)) if SetupChoices.changes_text(_setup) != "" else ""])
 
 
-## The PD can step in and cut last night's episode, from now until the first customer
-## arrives: said on the loading screen (and, as it plays, on "Previously on…", and on the desk).
+## The PD can step in and cut last night's episode, from now until "Previously on…" has aired
+## (watched or skipped): said on the loading screen, and on "Previously on…" as it plays. (Until
+## 3 Dec the desk offered it again until the first customer: "the deck still shows step in".)
 func _offer_step_in() -> void:
 	_step_in_open = true
 	_step_in_wanted = false
@@ -3105,7 +3103,7 @@ func _offer_step_in() -> void:
 
 
 ## The PD steps in (Enter, or a click): the edit suite opens as soon as it can (once loading's
-## done; at once mid-recap, which stops to play again once it's cut; or during the night).
+## done; or at once mid-recap, which stops to play again once it's cut).
 ## Never waits on them: not stepping in, everything runs straight through.
 func _step_in() -> void:
 	if not _step_in_open or _editing or _step_in_wanted:
@@ -3114,11 +3112,8 @@ func _step_in() -> void:
 	if _recap_screen != null and is_instance_valid(_recap_screen):
 		_step_in_when = "recap"
 		_recap_screen.end()  # (it plays again with the cut: see _air_episode)
-	elif _loading != null and _loading.visible:
-		_step_in_when = "loading"
 	else:
-		_step_in_when = "night"
-		_recut_tonight()
+		_step_in_when = "loading"
 
 
 ## "Previously on…" goes out: the writers' cut, unless the PD steps in (before, or while it
@@ -3134,13 +3129,7 @@ func _air_episode(recap: Dictionary) -> void:
 		await _play_recap(airing, false)
 		if not _step_in_wanted:
 			break
-
-
-## Stepped in once the night's going (before the first customer): cut it, then it airs again.
-func _recut_tonight() -> void:
-	var airing := await _cut_episode()
-	if not _closed():
-		await _play_recap(airing, false)
+	_step_in_open = false  # (it's aired: the PD's chance to cut it is over)
 
 
 ## The edit suite on last night's episode; returns the recap with the PD's cut in (the
@@ -3382,7 +3371,7 @@ func _play_recap(recap: Dictionary, opener: bool) -> void:
 	if opener:
 		shown["own"] = PortraitRules.is_own(str(extras.get("photos", [{}])[0].get("key", ""))) if not extras.get("photos", []).is_empty() else false
 	var online := ", ".join(PackedStringArray(screen.online_shown))  # (the posts and comments it cut to: "post minji_eats")
-	if _night_open:  # (recut early in the night)
+	if _night_open:  # (played once the night's open: the stats are tonight's)
 		_stats.story["recap_faces"] = shown
 		_stats.story["recap_online"] = online
 	else:
@@ -4062,9 +4051,6 @@ func _on_transcript_used(what: String, detail: String) -> void:
 ## A link clicked in the transcript: a line's 📌 pins it (or unpins it) for the episode.
 func _on_transcript_link(meta: Variant) -> void:
 	var link := str(meta)
-	if link == "edit":
-		_step_in()
-		return
 	if not link.begins_with("pin:") or _pd == null:
 		return
 	var k := int(link.trim_prefix("pin:"))
@@ -7379,7 +7365,6 @@ func _show_camera() -> void:
 ## The PD's desk, brought up to date (who the camera's on, tonight's cards).
 func _update_desk() -> void:
 	if _pd != null:
-		_pd.recut = ("✂ Step in: re-cut %s (Enter)" % _last_episode_words()) if _step_in_open and _night_open and not Game.bar.get("diary", []).is_empty() else ""
 		_pd.refresh()
 
 

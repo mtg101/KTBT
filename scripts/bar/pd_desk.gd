@@ -33,7 +33,6 @@ const LEADS_HEIGHT := 20.0  # the leads under it: one smaller line (the worst-ca
 const MAX_PINS := 3  # lines kept for the episode a night ("Previously on…" is three things): a fourth drops the oldest
 const PIN_MOST := 30  # (a pinned line on the desk, cut short: one line, so the desk doesn't jump as pins come and go)
 const CAMERA_MOST := 34  # (who the camera's on, cut short: one line)
-const RECUT_MOST := 40  # (the recut link, cut short: one line)
 const REQUEST_MOST := 36  # (a viewer's request, cut short: one line with the leads)
 const LIVE_RED := Color("e0413a")  # a request from the phone stream's live chat (as its board at 3am: ui/viewer_comments.gd)
 const STAY_LEFT := 20.0  # game minutes someone needs left for a card picked for them (a pair: both)
@@ -66,7 +65,6 @@ var card_what := {}  # card -> what it is tonight (its variant), picked as it's 
 var dice := RandomNumberGenerator.new()  # the cards' own (dealing them never shifts anything else's rolls)
 var writing_card := ""  # the write-in card being typed ("": none)
 var edit := {}  # the edit up on the desk: {"spins", "reply", "lines", "names", "roll"} ({}: none)
-var recut := ""  # "Step in: re-cut episode 28": while the PD still can (early in the night), a link on the desk
 var pins: Array = []  # lines the PD's kept for the episode, oldest first: {"id", "speaker", "text", "at"}
 var leads: Array = []  # tonight's leads (rules/leads.gd: {"kind", "who", "words", "why"}), the tent's to set
 var request := {}  # a viewer's request up now (Leads.request), {} for none
@@ -86,7 +84,7 @@ var follow: Callable  # (who, from_request): a lead clicked on the desk: the cam
 # On screen.
 var panel: PanelContainer  # the desk itself
 var root: VBoxContainer  # everything on it, top to bottom (never scrolled: fit() says whether it fits)
-var text: RichTextLabel  # the status strip: the camera, the recut link, the cards to play
+var text: RichTextLabel  # the status strip: the camera, the cards to play
 var leads_text: RichTextLabel  # under it, the leads: a viewer's request first, then up to three things worth watching
 var card_area: MarginContainer  # the cards, with the edit and the write-in over them
 var cards: GridContainer  # tonight's cards still to play, three to a row
@@ -119,7 +117,7 @@ func _init(tonight: Night) -> void:
 
 ## The desk's insides, in its panel (the right half under the tent), all on screen at once, never
 ## scrolling (29 Nov: "don't want to miss a cue"): a status strip across the top (who the camera's
-## on, the recut link, the cards to play and when the next is dealt); tonight's cards in a 3-wide
+## on, the cards to play and when the next is dealt); tonight's cards in a 3-wide
 ## grid, the edit and the write-in floating over them when they're up (so nothing under them
 ## moves); the pins beside the soundboard; and the BGM picks across the bottom. Every row is the
 ## same height whatever's in it, so nothing jumps as the night goes on.
@@ -629,7 +627,7 @@ func refresh() -> void:
 	var red := CAMERA_RED.to_html(false)
 	var sep := "  [color=#%s]·[/color]  " % muted
 	# One line, whatever's on it (a short name, a short link), so nothing under it moves as the
-	# camera moves or the recut link comes and goes (29 Nov: "the deck's buttons bounce around").
+	# camera moves (29 Nov: "the deck's buttons bounce around").
 	var t := "[color=#%s][b]%s[/b][/color]  " % [Ktv.ORANGE.to_html(false), Text.hint(PD_MEANS, "PD")]
 	var camera_help := "Camera: click someone at the counter, the cat or the owner to follow them: their story gets the airtime. Click again to stop."
 	if camera != null and camera.on_cat:
@@ -642,8 +640,6 @@ func refresh() -> void:
 		t += "[color=#%s]%s[/color] %s" % [red, Text.hint(camera_help, "● REC"), _esc(Text.shorten(str(camera.following.customer["name"]), CAMERA_MOST))]
 	else:
 		t += "[color=#%s]%s[/color]" % [muted, Text.hint(camera_help, "camera: not on anyone, click someone")]
-	if recut != "":
-		t += sep + "[url=edit][color=#%s][b]%s[/b][/color][/url]" % [red, _esc(Text.shorten(recut, RECUT_MOST))]
 	var coming := (" · next %s" % NightRules.clock_text(int(next_deal))) if next_deal <= last_deal else ""
 	t += sep + "[color=#%s][b]%s[/b][/color] [color=#%s]%d to play%s[/color]" % [Ktv.ORANGE.to_html(false),
 		Text.hint("Plant cards: play one, and see what comes of it. More are dealt as the night goes on.", "PLANTS"), muted, waiting().size(), coming]
@@ -754,7 +750,7 @@ func _refresh_cards() -> void:
 			why_not = "Nobody at the counter with time left for it."
 		var writable := Plants.is_write(card) and can_write(card)  # (a write-in can be written ahead, whenever)
 		var fresh := dealt_at.has(card) and clock - float(dealt_at[card]) < NEW_MINUTES
-		button.text = "%s%s%s" % [Plants.CARDS[card]["title"], "  ✎" if ahead.has(card) else "", "  ✦ new" if fresh else ""]
+		button.text = "%s%s%s" % [Plants.CARDS[card]["title"], written_mark(card), "  ✦ new" if fresh else ""]
 		button.disabled = (why_not != "" and not writable) or crew_running
 		(button as HoverButton).set_card(card_hover(card, why_not, writable))
 	var done := played.filter(func(card): return hand.has(card))
@@ -762,6 +758,14 @@ func _refresh_cards() -> void:
 	played_chip.text = "✓ Played: %d" % done.size()
 	played_chip.set_card({"title": "Played tonight", "stripe": "orange",
 		"rows": done.map(func(card): return [str(Plants.KINDS[Plants.kind_of(str(card))]["tag"]), str(Plants.CARDS[card]["title"])])})
+
+
+## A write-in's mark after its title: "[…]" still to write (the extra step, on its face: 3 Dec,
+## from the user's PLAN note), "✎" written ahead; nothing on any other card.
+func written_mark(card: String) -> String:
+	if ahead.has(card):
+		return "  ✎"
+	return "  […]" if Plants.is_write(card) else ""
 
 
 ## A card's hover card: its title, what kind it is, what it does, who it's for (or why not).

@@ -17,10 +17,7 @@ The PD's two screens came first (Stage 1), then more of the show's setup (Stage 
 
 
 ### Issues
-- **Sound buttons:**
-  - 2 in Hangul 2 in English...
-- **after bar first open the PD deck sometimes still shows 'step in':**
-  - possibly only when you skip? not sure...
+(None open: the three from 3 Dec are fixed, see DEVLOG.)
 
 
 ### The 30 Nov run's stages 4-8, parked
@@ -50,8 +47,10 @@ Parked from Next stages on 2 Dec while the user decides what's next. From Claude
 
 How we work on KTBT. Claude Code does everything: planning, mockups, art, checking and building (before, the chat planned, drew and checked and Code built: DEVLOG has how).
 
-- **The chat's leftovers out of the docs:** START-HERE's chat-only parts (the Linux VM, the tests in two halves, `device_bash`, SendUserMessage, the time tool) come out, and CLAUDE.md's "What's different" shrinks with them
 - **Code inside VS Code** (the extension) rather than Claude Desktop, so each project has its own Claude without finding the right project in Desktop
+  - tried on other projects and it works
+  - can popout so it can live in my desktop separately from VScode (so I can watch Netflix on the main screen :)
+  - I just need to understand how threads work here vs desktop app
 - **The time from a hook in Claude Code, not typed:**
   - a hook (or the status line) puts the UK time on each reply or each step, so the stamps can't drift the way typed ones did in the chat
   - then CLAUDE.md's "`[HH:MM]` from `date`" rule and the Code project's instruction about it go
@@ -63,11 +62,17 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
   - **cloud threads from the repo:** Code working on GitHub's copy in the cloud while the PC's off: docs, rules and the tests (offline and headless, as GitHub's own run does), but never the Windows Godot, ComfyUI or Ollama
   - **releases:** the release files built and kept on GitHub (ties in with Pretending to release it: how do we make the release files?)
 
+### Tech
+
+- **Refactor check:**
+  - We've been tower-of-Babeling this for a while
+  - let's review code structure and see if we should refactor anything
+
 ### Richer play
 
-- **write-in card more obvious:**
-  - yes they are colour coded, but write-in require an extra step
-  - maybe just [...] text added?
+- **Chasing pins:**
+  - The transcript moves really fast, so if you want to pin a line you always have to scroll up and find it
+  - No idea yet how to fix this... but it's a good QOL thing to fix
 - **review what's LLM generated and what's not:**
   - eg for now the viewer requests are written by the game, but having them LLM too would be better
 - **crew are running it:**

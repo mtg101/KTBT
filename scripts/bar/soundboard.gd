@@ -1,7 +1,7 @@
 extends VBoxContainer
 ## The PD's soundboard (효과음, hyogwaeum: sound effects) on the desk, in the Monitor column under
 ## the BGM picks (bar/bgm_desk.gd): a button for each of K-TV's effects in SoundCues.SOUNDBOARD
-## (the crow's 까악 for an awkward silence, a ding, 띠용's spring, the sad trombone), fired over
+## (the crow's 까악 for an awkward silence, 딩동댕's ding, 띠용's spring, 띠로리's sad trombone), fired over
 ## the moment as an Effects cue (Ambience.cue: the tent and music dip under it). Nothing pauses.
 ## Now and then (NOTICE_CHANCE) the counter hears it: the next line in the tent is given the
 ## moment (Night.crew_sound_moment, used once by bar/conversation.gd, gone after NOTICE_SECONDS),
@@ -21,12 +21,14 @@ const Ktv = preload("res://scripts/ui/ktv_style.gd")
 ## The block's heading's hover.
 const MEANS := "효과음 (hyogwaeum): sound effects. Fire one of K-TV's effects over what's happening now: the tent and the music dip under it. Now and then someone at the counter hears it, and plays along."
 const CREW_HAS_IT := "The crew are at the desk (Let the crew run it): stop them from the menu to play it yourself."
-const LABELS := {"tv_caw": "까악 까악", "ding": "Ding!", "boing": "띠용", "tv_trombone": "Sad trombone"}
+## All four in English, so anyone can read them (3 Dec: two were in Hangul, two in English); the
+## Hangul K-TV writes them in heads each one's hover (ABOUT).
+const LABELS := {"tv_caw": "Crow caw", "ding": "Ding!", "boing": "Boing", "tv_trombone": "Sad trombone"}
 const ABOUT := {
 	"tv_caw": "까악 까악 (kkaak kkaak): a crow cawing, K-TV's sound for an awkward silence.",
-	"ding": "Ding!: the right answer, a good point, a light coming on.",
+	"ding": "딩동댕 (dingdongdaeng): the quiz show's right-answer chime, for a good point or a light coming on.",
 	"boing": "띠용 (ttiyong): a spring twanged, for a surprise or a joke landing.",
-	"tv_trombone": "The sad trombone (wah wah wahhh): a flop, a let-down.",
+	"tv_trombone": "띠로리 (ttirori): the sad trombone (wah wah wahhh), for a flop or a let-down.",
 }
 ## What the counter hears, in the moment the AI's given (English only: it's a direction).
 const HEARD := {

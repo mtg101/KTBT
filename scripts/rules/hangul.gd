@@ -178,6 +178,8 @@ const MEANINGS := {
 	"까악 까악": "kkaak kkaak: caw… caw… (a crow over an awkward silence)",
 	# The PD's soundboard (sound/cues.gd SOUNDBOARD, the Sound test's hovers)
 	"띠용": "ttiyong: boing! (a spring twanged: surprise, or a joke landing)",
+	"딩동댕": "dingdongdaeng: ding ding ding! (the quiz show's right-answer chime)",
+	"띠로리": "ttirori: wah wah wahhh (the sad trombone: a flop, a let-down)",
 	"효과음": "hyogwaeum: sound effects",
 	"휘잉~": "hwiing~: whoosh (the wind blowing through an awkward moment)",
 	"멘붕": "menbung: a mental meltdown (slang, from 멘탈 붕괴, mental collapse)",

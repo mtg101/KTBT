@@ -75,7 +75,7 @@ func _notes(part: String) -> Array:
 
 
 ## A button for each of the soundboard's sounds, its hover saying what it is; the Hangul on it
-## (the heading, 까악 까악, 띠용) explained.
+## (the heading, and each hover's: the labels in English, 3 Dec) explained.
 func test_a_button_for_every_sound() -> void:
 	var board := _board()
 	assert_int(board.buttons.get_child_count()).is_equal(SoundCues.SOUNDBOARD.size())
@@ -86,7 +86,7 @@ func test_a_button_for_every_sound() -> void:
 		assert_bool(button.disabled).is_false()
 		assert_str(button.tooltip_text).contains(str(Soundboard.ABOUT[sound]).get_slice(": ", 0))
 		assert_bool(Soundboard.HEARD.has(sound)).is_true()
-	for label in ["효과음", "까악 까악", "띠용"]:
+	for label in ["효과음"] + Soundboard.ABOUT.values().map(func(about): return str(about).get_slice(" (", 0)):
 		assert_bool(Hangul.MEANINGS.has(label)).override_failure_message("no meaning for %s" % label).is_true()
 	assert_str(board.heading.text).contains("효과음")
 	assert_str(board.heading.text.get_slice("[/hint]", 1)).contains("sound effects")  # (the English on screen, not just in the hover)

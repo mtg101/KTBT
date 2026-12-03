@@ -289,6 +289,8 @@ func test_a_write_in_written_ahead_is_played_later_with_one_click() -> void:
 	desk.deal("bar-1 night 1", {}, [])
 	desk.hand = ["breaking_news", "phone"]
 	desk.refresh()
+	assert_str(desk.cards.get_node("Plant_breaking_news").text).contains("[…]")  # (a write-in says so on its face: 3 Dec)
+	assert_str(desk.cards.get_node("Plant_phone").text).not_contains("[…]")
 	# Nobody at the counter yet: it can still be written, and kept.
 	assert_bool((desk.cards.get_node("Plant_breaking_news") as Button).disabled).is_false()
 	desk.press("breaking_news")
@@ -298,7 +300,7 @@ func test_a_write_in_written_ahead_is_played_later_with_one_click() -> void:
 	assert_array(_happened).is_empty()  # (kept, not played)
 	assert_str(str(desk.ahead["breaking_news"])).is_equal("the subway's running all night from tomorrow")
 	assert_int(int(desk.night.stats.hand["written_ahead"])).is_equal(1)
-	assert_str(desk.cards.get_node("Plant_breaking_news").text).contains("✎")
+	assert_str(desk.cards.get_node("Plant_breaking_news").text).contains("✎").not_contains("[…]")
 	assert_str(desk.cards.get_node("Plant_breaking_news").tooltip_text).contains("the subway's running")
 	# Someone comes in: one click, and it happens, as written.
 	_seated = [_someone("Kim Ji-ho")]

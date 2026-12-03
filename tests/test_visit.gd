@@ -555,7 +555,7 @@ func test_the_panels_under_the_tent() -> void:
 	assert_float(scene._bgm.global_position.y).is_equal_approx(bgm_at, 0.5)
 	assert_bool(strip.scroll_active).is_false()
 	# The worst case, all at once (the biggest hand, the edit up, a write-in open, three long
-	# pins, the camera on the owner, the recut link): it all fits on the desk, nothing scrolls,
+	# pins, the camera on the owner): it all fits on the desk, nothing scrolls,
 	# and nothing's moved (29 Nov: "don't want to miss a cue").
 	for k in 3:
 		scene._pd.pins.append({"id": 100 + k, "speaker": "Kim Ji-ho", "text": "A long line, said at the counter late at night, that goes on and on and on for a while.", "at": 1300})
@@ -566,7 +566,6 @@ func test_the_panels_under_the_tent() -> void:
 	var gone: String = Plants.CARDS.keys().filter(func(card): return not biggest.has(card))[0]
 	scene._pd.hand = biggest + [gone]
 	scene._pd.played = [gone]  # (eight to play and one played: the grid's full, 3×3)
-	scene._pd.recut = "Step in: re-cut season 12, episode 10"
 	scene._camera.follow_owner()
 	scene._update_desk()
 	Hooks.write_ins_offline = true

@@ -856,10 +856,9 @@ func test_the_pd_steps_in_and_cuts_last_nights_episode() -> void:
 	assert_str(str(Game.bar["diary"][-1]["title"]["english"])).is_equal("Salt and Overtime")
 	assert_dict(Game.bar["diary"][-1]["cut_by"]).is_equal({"title": "pd", "cliffhanger": "pd", "scenes": "writers"})
 	assert_str(scene._stats.panel_text(0, 0)).contains("Last night's episode: cut by the PD (stepped in while loading) · title the PD's · cliffhanger the PD's")
-	# Until the first customer, the desk offers to cut it again; then not.
-	assert_str((runner.find_child("PdDeskText") as RichTextLabel).get_parsed_text()).contains("re-cut season 1, episode 4")
-	scene._arrive(scene._clock)
-	assert_str((runner.find_child("PdDeskText") as RichTextLabel).get_parsed_text()).not_contains("re-cut")
+	# It's aired: the chance to step in is over, and the desk doesn't offer it again (3 Dec).
+	assert_bool(scene._step_in_open).is_false()
+	assert_str((runner.find_child("PdDeskText") as RichTextLabel).get_parsed_text()).not_contains("Step in")
 	scene._step_in()  # (too late: nothing)
 	assert_object(runner.find_child("EditSuite")).is_null()
 
