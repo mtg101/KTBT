@@ -191,6 +191,10 @@ func open_bar(id: String) -> bool:
 	if loaded.is_empty():
 		return false
 	bar = loaded
+	if autoplay == null and bool(bar.get("autoplay", false)):  # (opened by hand: the player's now, 3 Dec)
+		bar.erase("autoplay")
+		SaveStore.save_bar(bar)
+		DebugLog.say("Title", "%s was played by autoplay; opened by hand, it's the player's now (no longer marked)" % str(bar.get("name", "?")))
 	DebugLog.bar_opening()
 	DebugLog.say("Title", "opening %s (%s), night %d next" % [str(bar.get("name", "?")), str(bar.get("id", "")), int(bar.get("nights", 0)) + 1])
 	_go(VISIT_SCENE)

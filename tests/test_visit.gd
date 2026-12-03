@@ -3391,6 +3391,15 @@ func test_the_crew_run_it_from_the_menu_locked_until_its_stopped_and_handed_back
 	# The badge, and what's locked while they're running it.
 	assert_bool(badge.visible).is_true()
 	assert_str(badge.text).contains("CREW RUNNING").contains("NIGHT 1 OF 2")
+	# Every hover of theirs is a card (3 Dec: as the top bar's and the desk's), and counted.
+	assert_str(str(badge.card["title"])).is_equal("The crew are running it")
+	assert_str(str(badge.card["subtitle"])).is_equal("Night 1 of 2.")
+	assert_str(str(badge.card["note"])).is_equal("Click to stop them.")
+	for id in ["CrewLabel", "CrewNights", "CrewStart", "CrewStop"]:
+		assert_bool(runner.find_child(id, true, false).card.is_empty()).override_failure_message(id + " has no card").is_false()
+	assert_object(badge._make_custom_tooltip("")).is_not_null()
+	assert_object(runner.find_child("CrewNights", true, false)._make_custom_tooltip("")).is_not_null()
+	assert_str(scene._stats.top_bar_text()).contains("the crew's 1 (their menu row 1)")
 	assert_object(scene._autopilot).is_not_null()  # (the desk's theirs: what's left of tonight's hand, from now)
 	for planned in scene._autopilot.schedule:
 		assert_float(float(planned["at"])).is_greater(scene._clock)
@@ -3431,6 +3440,48 @@ func test_the_crew_run_it_from_the_menu_locked_until_its_stopped_and_handed_back
 	for file_name in summaries:
 		DirAccess.remove_absolute(Autoplay.folder + file_name)
 	Autoplay.folder = ""
+
+
+func test_quitting_while_the_crew_run_it_asks_first() -> void:
+	Autoplay.folder = "user://test_crew_quit/"
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	scene._on_crew_start(3)
+	# 3 Dec: quitting just quit, and could end a long run by accident. Now it asks, as Stop does.
+	scene._notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	var dialog := runner.find_child("CrewQuitDialog", true, false) as AcceptDialog
+	assert_bool(dialog.visible).is_true()
+	assert_str(dialog.dialog_text).contains("Quit after tonight").contains("tonight won't count")
+	assert_bool(scene._crew._quit_after_button.visible).is_true()
+	assert_bool((runner.find_child("ExitDialog", true, false) == null)).is_true()  # (not the bar's own question)
+	scene._crew.choose_quit(&"")  # Keep going: nothing changes
+	assert_str(str(Game.requested_scene)).is_not_equal("quit")
+	assert_object(Game.autoplay).is_not_null()
+	assert_str(Game.autoplay.stop_reason).is_empty()
+	# After tonight: their last night, then the game quits (see _autoplay_next).
+	(runner.find_child("QuitButton") as Button).pressed.emit()
+	assert_bool(dialog.visible).is_true()
+	scene._crew.choose_quit(&"quit_after_tonight")
+	assert_bool(scene._quit_after_closing).is_true()
+	assert_str(Game.autoplay.stop_reason).contains("quit by hand")
+	assert_str((runner.find_child("CrewBadge", true, false) as Button).text).contains("LAST NIGHT")
+	assert_str(str(Game.requested_scene)).is_not_equal("quit")
+	# Quit now: the run's stopped, its summary written, and the game quits.
+	scene._quit_after_closing = false
+	scene._notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	scene._crew.choose_quit(&"quit_now")
+	assert_str(str(Game.requested_scene)).is_equal("quit")
+	assert_int(int(scene._stats.quit_asked["asked"])).is_equal(3)
+	assert_int(int(scene._stats.quit_asked["kept_playing"])).is_equal(1)
+	assert_int(int(scene._stats.quit_asked["quit_after_tonight"])).is_equal(1)
+	assert_int(int(scene._stats.quit_asked["quit_now"])).is_equal(1)
+	assert_str(scene._stats.panel_text(0, 0)).contains(" · stopped: quit at ")
+	var summaries := DirAccess.get_files_at(Autoplay.folder)
+	assert_int(summaries.size()).is_greater_equal(1)
+	for file_name in summaries:
+		DirAccess.remove_absolute(Autoplay.folder + file_name)
+	Autoplay.folder = ""
+	Game.end_autoplay()
 
 
 func test_the_transcripts_toolbar_in_the_bar() -> void:

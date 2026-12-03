@@ -110,7 +110,7 @@ func test_the_esc_menu_and_quitting_are_counted() -> void:
 	stats.record_esc_menu()
 	stats.record_quit("asked")
 	stats.record_quit("kept_playing")
-	assert_str(stats.esc_menu_text()).is_equal("Esc menu opened 1 · quitting with the bar open: asked 1 (closed up first 0, quit now 0, kept playing 1)")
+	assert_str(stats.esc_menu_text()).is_equal("Esc menu opened 1 · quitting with the bar open: asked 1 (closed up first 0, quit after the crew's night 0, quit now 0, kept playing 1)")
 	stats.record_sound_test()  # the Sound test: opened, and what was played from it
 	stats.record_sound_test("rain")
 	stats.record_sound_test("kit_buzz")
@@ -669,7 +669,10 @@ func test_the_top_bar_is_counted() -> void:
 	stats.top_bar_icon("☂", "light drizzle")
 	stats.top_bar_hovered("ratings")
 	stats.top_bar_hovered("opened_the_show")
-	assert_str(stats.top_bar_text()).is_equal("Top bar: hovers opened: the night's 1 · the minute line's 2 · the ratings' 1 · The show opened from it 1 · weather ☂ (light drizzle)")
+	stats.top_bar_hovered("crew_badge")
+	stats.top_bar_hovered("crew_row")
+	stats.top_bar_hovered("crew_row")
+	assert_str(stats.top_bar_text()).is_equal("Top bar: hovers opened: the night's 1 · the minute line's 2 · the ratings' 1 · the crew's 1 (their menu row 2) · The show opened from it 1 · weather ☂ (light drizzle)")
 	assert_str(stats.panel_text(0, 0)).contains("Top bar:")
 	assert_bool(stats.summary({})["pd"].has("top_bar")).is_true()
 

@@ -1196,10 +1196,17 @@ func _night_to_lose() -> bool:
 ## lose, saved and quit. With the bar open, it asks (26 Nov: closing the window by accident left
 ## the night uncounted): close up first (as Close the bar: everyone finishes up, the night's
 ## written up, then the game quits), quit now (saved, but tonight's cut short and doesn't count),
-## or keep playing. A batch the crew are playing quits without asking (nobody's there to answer).
+## or keep playing. A batch from the command line quits without asking (nobody's there to
+## answer); crew started from the menu ask as Stop does (3 Dec: quitting a long run by accident).
 func _ask_before_quitting(from: String) -> void:
+	if Game.autoplay != null and not Game.autoplay.from_command_line:
+		_stats.record_quit("asked")
+		DebugLog.say("Menu", "Quitting (%s) while the crew are running it: asking how" % from)
+		_options_button.button_pressed = false
+		_crew.ask_quit(_crew_tonight_to_finish())
+		return
 	if not _night_to_lose() or Game.autoplay != null:
-		DebugLog.say("Menu", "Quitting (%s): nothing open tonight to lose" % from if not _night_to_lose() else "Quitting (%s) while the crew are running it: no question" % from)
+		DebugLog.say("Menu", "Quitting (%s): nothing open tonight to lose" % from if not _night_to_lose() else "Quitting (%s) while the crew are running a batch: no question" % from)
 		_quit_now()
 		return
 	_stats.record_quit("asked")
@@ -1230,6 +1237,38 @@ func _ask_before_quitting(from: String) -> void:
 		_exit_dialog.dialog_text = "%s's still writing up tonight. Wait for it, then quit, or quit now (the bar's saved, but the write-up may be cut short)?" % _owner_display()
 	_options_button.button_pressed = false
 	_exit_dialog.popup_centered()
+
+
+## The quit question answered, while the crew run it (crew_controls.gd's): after tonight (their
+## last night: played out and written up, then the game quits, see _autoplay_next), now (the run
+## stopped and its summary written, then as Quit now), or "" (keep going).
+func _on_crew_quit(how: String) -> void:
+	var auto = Game.autoplay
+	if auto == null:
+		return
+	if how == CrewControls.QUIT_AFTER and _crew_tonight_to_finish():
+		_stats.record_quit("quit_after_tonight")
+		_quit_after_closing = true
+		auto.stop_by_hand("quit by hand, after night %d" % _night_number)
+		_stats.crew_run["stopped"] = "quitting after tonight (asked at %s)" % NightRules.clock_text(int(_clock))
+		DebugLog.say("Menu", "Quitting once the crew have finished tonight (night %d)" % _night_number)
+		_update_crew()
+		return
+	if how == CrewControls.QUIT_NOW or how == CrewControls.QUIT_AFTER:
+		_stats.record_quit("quit_now")
+		auto.stop_by_hand("quit by hand at %s, night %d" % [NightRules.clock_text(int(_clock)), _night_number])
+		_stats.crew_run["stopped"] = "quit at %s" % NightRules.clock_text(int(_clock))
+		auto.save_summary(str(Game.bar.get("name", "")), str(Game.bar.get("id", "bar")))
+		DebugLog.say("Menu", "Quitting now, while the crew are running it: the run stops here")
+		_quit_now()
+		return
+	_stats.record_quit("kept_playing")
+	DebugLog.say("Menu", "Quitting: kept going, the crew carry on")
+
+
+## Whether the crew have a night still to finish (open, or being written up; not between nights).
+func _crew_tonight_to_finish() -> bool:
+	return (_night_open or not _night_written) and not _crew_between_nights and not _stopped
 
 
 ## Close up, then quit: the bar closes early (if it's still open), and the game quits once
@@ -1874,7 +1913,7 @@ func _end_night() -> void:
 	_save_stats(true)  # after the diary, so the transcript runs right to the end (and has it)
 	_night_written = true
 	_update_recast_button()  # (the 📷 button: the GPU's free until the next night)
-	if _quit_after_closing and not _closed():  # (quitting, after closing up: see _close_up_then_quit)
+	if _quit_after_closing and Game.autoplay == null and not _closed():  # (quitting, after closing up: see _close_up_then_quit; the crew's, in _autoplay_next)
 		_quit_now()
 		return
 	if _leave_requested and not _closed():  # (Close the bar pressed while it was being written up)
@@ -3464,7 +3503,7 @@ func _autoplay_next() -> void:
 		auto.write_running(str(Game.bar.get("name", "")))
 	DebugLog.say("Autoplay", "night %d done (%s). Summary: %s" % [_night_number, auto.progress_text(), ProjectSettings.globalize_path(path)])
 	if auto.finished():
-		if auto.quits_when_done():
+		if auto.quits_when_done() or _quit_after_closing:  # (or quitting after the crew's last night: _on_crew_quit)
 			Game.quit()
 		else:
 			_crew_hand_back(auto)  # (started in the game, or stopped by hand: the bar's the player's again)
@@ -3560,8 +3599,7 @@ func _on_crew_stop(how: String) -> void:
 	var auto = Game.autoplay
 	if auto == null:
 		return
-	var tonight_to_finish: bool = (_night_open or not _night_written) and not _crew_between_nights
-	if how == CrewControls.STOP_AFTER and tonight_to_finish:
+	if how == CrewControls.STOP_AFTER and _crew_tonight_to_finish():
 		auto.stop_by_hand("stopped by hand, after night %d" % _night_number)
 		_stats.crew_run["stopped"] = "after tonight (asked at %s)" % NightRules.clock_text(int(_clock))
 		DebugLog.say("Autoplay", "the crew stop after tonight (asked at %s, night %d)." % [NightRules.clock_text(int(_clock)), _night_number])
@@ -8257,6 +8295,8 @@ func _build_ui() -> void:
 	_crew.build(bar, _menu_buttons.get_parent(), _badge(Ktv.MINT))  # (its row goes in Commands, after closing the bar)
 	_crew.start_asked.connect(_on_crew_start)
 	_crew.stop_chosen.connect(_on_crew_stop)
+	_crew.quit_chosen.connect(_on_crew_quit)
+	_crew.hover_seen.connect(func(what: String): _stats.top_bar_hovered("crew_" + what) if _stats != null else null)
 
 	# The street behind it all, in pixel art, reaching above the tent (street_art.gd).
 	_street_art = StreetArt.new()

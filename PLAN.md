@@ -17,8 +17,7 @@ The PD's two screens came first (Stage 1), then more of the show's setup (Stage 
 
 
 ### Issues
-(None open: the three from 3 Dec are fixed, see DEVLOG.)
-
+(None open: the crew's two from 3 Dec are fixed, see DEVLOG.)
 
 ### The 30 Nov run's stages 4-8, parked
 
@@ -75,9 +74,6 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
   - No idea yet how to fix this... but it's a good QOL thing to fix
 - **review what's LLM generated and what's not:**
   - eg for now the viewer requests are written by the game, but having them LLM too would be better
-- **crew are running it:**
-  - hover: would be good in the new top-bar hover card style
-  - quit in crew mode just quits: need a confirmation to stop accidentally quitting a long running test
 - **pics of people sometimes have 'dotted outlines':**
   - in the bar it's ok I think
   - I noticed it around shoulders on the intro to the night screens I think

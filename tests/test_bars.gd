@@ -7,6 +7,7 @@ const Visit = preload("res://scripts/visit.gd")
 const AiSettings = preload("res://scripts/ai/ai_settings.gd")
 const CannedAi = preload("res://scripts/ai/canned_ai.gd")
 const SaveStore = preload("res://scripts/save/save_store.gd")
+const Autoplay = preload("res://scripts/autoplay.gd")
 const NightStats = preload("res://scripts/bar/night_stats.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 const Settings = preload("res://scripts/settings.gd")
@@ -1093,6 +1094,21 @@ func test_close_up_then_quit_counts_the_night_first() -> void:
 	assert_int(int(Game.bar.get("nights", 0))).is_equal(nights + 1)  # (counted, and written up)
 	assert_str(str(Game.bar["diary"][-1]["facts"]["closed_early"])).is_not_empty()
 	assert_int(int(scene._stats.quit_asked["close_up_first"])).is_equal(1)
+
+
+func test_a_bar_played_by_autoplay_is_the_players_once_opened_by_hand() -> void:
+	var saved := _saved_bar("Saebyeok Pocha", 10)
+	saved["autoplay"] = true
+	SaveStore.save_bar(saved)
+	# The crew's next night (autoplay running) keeps the mark...
+	Game.autoplay = Autoplay.new(2)
+	assert_bool(Game.open_bar(saved["id"])).is_true()
+	assert_bool(bool(SaveStore.load_bar(saved["id"]).get("autoplay", false))).is_true()
+	Game.autoplay = null
+	# ...opened by hand, it goes (3 Dec: "played by autoplay" on a bar the player had taken over).
+	assert_bool(Game.open_bar(saved["id"])).is_true()
+	assert_bool(Game.bar.has("autoplay")).is_false()
+	assert_bool(SaveStore.load_bar(saved["id"]).has("autoplay")).is_false()
 
 
 func test_closing_the_window_saves_the_bar() -> void:

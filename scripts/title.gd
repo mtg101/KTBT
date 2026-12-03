@@ -146,7 +146,7 @@ func _bar_button(bar: Dictionary, index: int) -> Button:
 			on += " (%s)" % channel.get("english", "")  # (the channel it's booked on)
 		button.text += "  ·  season %d on %s, %d of %d aired" % [int(aired.get("season", 1)), on, int(aired.get("aired", 0)), ShowSeasons.episodes(aired)]
 	if bool(bar.get("autoplay", false)):
-		button.text += "  ·  played by autoplay"  # (a test bar: see autoplay.gd)
+		button.text += "  ·  played by autoplay"  # (a test bar: see autoplay.gd; until it's opened by hand, Game.open_bar)
 	button.add_theme_font_size_override("font_size", 18)
 	button.pressed.connect(_on_bar_pressed.bind(str(bar["id"])))
 	return button

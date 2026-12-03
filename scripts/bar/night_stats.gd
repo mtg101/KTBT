@@ -112,7 +112,7 @@ var top_bar := {}
 ## cards opened: "card", "played", "pin", "bgm", "sfx").
 var desk := {}
 var sound_test := {"opened": 0, "played": {}}  # the Sound test (Options): opened, and each sound played from it
-var quit_asked := {}  # quitting with the bar open (the window's ✕ or the menu's Quit game): "asked" and the answer ("close_up_first", "quit_now", "kept_playing") -> times
+var quit_asked := {}  # quitting with the bar open (the window's ✕ or the menu's Quit game): "asked" and the answer ("close_up_first", "quit_after_tonight": the crew's, "quit_now", "kept_playing") -> times
 var ratings_before: Array = []
 var arrived := 0
 var served := 0  # paid and left
@@ -624,7 +624,8 @@ func record_quit(what: String) -> void:
 
 
 ## The menu's line for the panel: how often it was opened, and quitting asked about (if it was).
-## The top bar's hover cards opened ("moment": the middle line's, "graph": the minute line's, "ratings": the ratings').
+## The top bar's hover cards opened ("moment": the middle line's, "graph": the minute line's, "ratings": the ratings';
+## "crew_badge": the crew's badge, "crew_row": the menu's crew row, 3 Dec).
 func top_bar_hovered(what: String) -> void:
 	top_bar[what] = int(top_bar.get(what, 0)) + 1
 
@@ -665,15 +666,16 @@ func top_bar_icon(icon: String, weather: String) -> void:
 ## THE PD's line for the top bar: "Top bar: hovers opened: the night's 2 · the minute line's 5 · the ratings' 1 · weather ☂ (light drizzle)".
 func top_bar_text() -> String:
 	var icons: Dictionary = top_bar.get("icons", {})
-	return "Top bar: hovers opened: the night's %d · the minute line's %d · the ratings' %d · The show opened from it %d · weather %s" % [int(top_bar.get("moment", 0)), int(top_bar.get("graph", 0)), int(top_bar.get("ratings", 0)), int(top_bar.get("opened_the_show", 0)),
+	return "Top bar: hovers opened: the night's %d · the minute line's %d · the ratings' %d · the crew's %d (their menu row %d) · The show opened from it %d · weather %s" % [int(top_bar.get("moment", 0)), int(top_bar.get("graph", 0)), int(top_bar.get("ratings", 0)),
+		int(top_bar.get("crew_badge", 0)), int(top_bar.get("crew_row", 0)), int(top_bar.get("opened_the_show", 0)),
 		", ".join(PackedStringArray(icons.keys().map(func(icon): return "%s (%s)" % [icon, icons[icon]]))) if not icons.is_empty() else "none shown"]
 
 
 func esc_menu_text() -> String:
 	var quit := ""
 	if not quit_asked.is_empty():
-		quit = " · quitting with the bar open: asked %d (closed up first %d, quit now %d, kept playing %d)" % [int(quit_asked.get("asked", 0)),
-			int(quit_asked.get("close_up_first", 0)), int(quit_asked.get("quit_now", 0)), int(quit_asked.get("kept_playing", 0))]
+		quit = " · quitting with the bar open: asked %d (closed up first %d, quit after the crew's night %d, quit now %d, kept playing %d)" % [int(quit_asked.get("asked", 0)),
+			int(quit_asked.get("close_up_first", 0)), int(quit_asked.get("quit_after_tonight", 0)), int(quit_asked.get("quit_now", 0)), int(quit_asked.get("kept_playing", 0))]
 	var tried := ""
 	if int(sound_test["opened"]) > 0:
 		var heard: Dictionary = sound_test["played"]
