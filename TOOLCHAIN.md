@@ -279,6 +279,16 @@ With Reading pauses on, everyone speaks with **Kokoro 82M** (Apache-2.0, weights
 5. **misaki** (Kokoro's own English reader, for `kokoro_trial.py --readers`): spaCy first as a built wheel, then misaki without its transformer extra (which won't build on 3.13, and isn't used): `C:\Code\kokoro\python\python.exe -m pip install --only-binary=:all: spacy`, then `-m pip install --no-deps misaki`, `-m pip install addict regex num2words`, `-m spacy download en_core_web_sm`. Its espeak fallback is pointed at kokoro-onnx's copy (`espeakng_loader`). Run the trial with `PYTHONIOENCODING=utf-8` (or `set PYTHONIOENCODING=utf-8`), as Windows' console can't print its sounds.
 6. **Tell the game where it is:** put the folder (`C:\Code\kokoro`) in `tools\kokoro_path.txt` (one line, not in git), or as `kokoro=` in `ai_settings.cfg`'s `[ai]`. The game starts `tools\kokoro_server.py` on Kokoro's Python itself the first time a line's said with Reading pauses on (about 4 seconds to load; babble until then), and it stops when the game does (or crashes). Its notes go to `logs\kokoro.log`, anything it couldn't do to `logs\kokoro_errors.log`. `voices=off` in `ai_settings.cfg` keeps to babble. An autoplay batch hears them with `--reading-pauses`.
 
+## 6d. Voices: MOSS-TTS-Nano (trying it)
+
+A small voice model (0.1B, Apache-2.0 code and weights, April 2026) that speaks Korean as well as English, tried as Kokoro's successor (PLAN, Voices: a model that speaks Korean). On the CPU through ONNX Runtime; it copies a voice from a short clip. Outside the project, in `C:\Code\moss`:
+
+1. **Its code:** `git clone --depth 1 https://github.com/OpenMOSS/MOSS-TTS-Nano.git C:\Code\moss\repo`.
+2. **Its own Python 3.12**, from PowerShell (from bash the backslashes go): `py install -y --target=C:\Code\moss\python 3.12`.
+3. **Its packages:** PyTorch's CPU build (its ONNX code still loads audio with it): `C:\Code\moss\python\python.exe -m pip install torch==2.7.0 torchaudio==2.7.0 --index-url https://download.pytorch.org/whl/cpu`, then `-m pip install numpy sentencepiece onnxruntime soundfile huggingface_hub`. Not WeTextProcessing (its text clean-up needs pynini, hard on Windows): the trial turns that off.
+4. **The model files** (about 730 MB), with its Python: `huggingface_hub.snapshot_download` of `OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX` and `OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX`, each into `C:\Code\moss\models\<its name>`.
+5. **Try it:** the voices' clips first, from Kokoro (`C:\Code\kokoro\python\python.exe tools\kokoro_trial.py --refs logs\voices\moss\refs`), then `C:\Code\moss\python\python.exe tools\moss_trial.py` (with `PYTHONIOENCODING=utf-8`): samples in `logs\voices\moss\samples\` (index.md), timings in `speed.json`. Its own sample voices aren't used: their licence isn't stated, and one copies a real person.
+
 ## 7. Testing: GdUnit4
 
 KTBT's automated tests use **GdUnit4**, a free Godot add-on. How we use it is in [TESTS.md](TESTS.md). This section covers installing and running it.

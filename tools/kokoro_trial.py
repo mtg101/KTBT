@@ -14,6 +14,8 @@ What it does:
                reader Kokoro was trained on) given the whole sentence with the Korean words' sounds in it,
                C and D as B with the Korean said evenly or unstressed; then the voices and speeds through
                misaki. Needs misaki on Kokoro's Python (TOOLCHAIN 6c).
+  --refs DIR   short clips of a few voices (REF_VOICES) saying REF_LINE, for a model that copies a
+               voice from a clip (tools/moss_trial.py): voices whose licence is plain (Apache-2.0)
   --load MIN   speaks nonstop for MIN minutes (only that), to run beside an autoplay batch: the game's
                frame times (HOW IT RAN) against batches without it, and Kokoro's speed under it, into load.json
 Speed and samples by default. Kokoro: the model files in <kokoro>/models (kokoro-v1.0.onnx, kokoro-v1.0.int8.onnx,
@@ -318,6 +320,22 @@ def readers(kokoro_dir, out, lines=None, folder_name="readers"):
     print("Readers:", len([n for n in os.listdir(folder) if n.endswith(".wav")]), "in", folder)
 
 
+# The voices another model copies from a clip (tools/moss_trial.py), and what they say: about eight
+# seconds of plain, warm talk, no Korean in it.
+REF_VOICES = ["af_heart", "af_bella", "am_michael", "am_fenrir"]
+REF_LINE = ("It's been a long day, but the night's only just starting. Pull up a stool, have something warm to eat, "
+            "and tell me what's been going on.")
+
+
+def refs(kokoro_dir, folder):
+    kokoro = kokoro_for(kokoro_dir, "full", 4)
+    os.makedirs(folder, exist_ok=True)
+    for voice in REF_VOICES:
+        audio, rate = kokoro.create(REF_LINE, voice=voice, lang="en-us")
+        sf.write(os.path.join(folder, voice + ".wav"), audio, rate)
+        print("%s: %.1fs" % (voice, len(audio) / rate))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--kokoro", default=r"C:\Code\kokoro")
@@ -326,6 +344,7 @@ def main():
     parser.add_argument("--speed", action="store_true")
     parser.add_argument("--samples", action="store_true")
     parser.add_argument("--readers", action="store_true")
+    parser.add_argument("--refs", default="", metavar="DIR", help="only: clips of REF_VOICES for a model that copies voices, into DIR")
     parser.add_argument("--try", dest="tries", action="append", metavar="LINE", help="with --readers: a line of your own, A to D (again for more)")
     parser.add_argument("--korean", default="", help="with --try: words to take as Korean that the game doesn't know, comma-separated")
     parser.add_argument("--folder", default="", help="with --try: the folder under --out (default: tries)")
@@ -336,6 +355,9 @@ def main():
     if args.load > 0:
         os.makedirs(args.out, exist_ok=True)
         load(args.kokoro, args.out, args.load, args.threads)
+        return
+    if args.refs:
+        refs(args.kokoro, args.refs)
         return
     if args.readers:
         KOREAN.update(w.strip().lower() for w in args.korean.split(",") if w.strip())

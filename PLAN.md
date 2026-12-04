@@ -14,6 +14,10 @@ Kokoro, the voices now (DEVLOG, 3 Dec), speaks only English, so every Korean wor
 - **Each person's voice:** from the new model's voices (built in, or cloned from a short clip), still from who they are.
 
 **Stage 1, the trial** (`tools/` like `kokoro_trial.py`, nothing in the game): each candidate installed outside the project in its own folder, as Kokoro was; timed on the CPU with Ollama writing (it must keep up: Kokoro managed 2.8× real time) and its RAM; then samples for the user to hear beside Kokoro's: the seven key-word lines and the gaga ones (`logs/voices/trial2/tries`, `tries2`), the Korean in Hangul, whole and joined, and a few voices.
+**MOSS-TTS-Nano picked** (the user, 4 Dec, after its samples: "the clear winner"; its licence as clean as Kokoro's, Apache-2.0, where Supertonic's has use rules and it's archived; Supertonic dropped). Questions 1 and 2 below settled. But it's only 0.84× real time (Kokoro: 2.8×), so **first, make it quicker** than real time with Ollama writing (each voice's clip worked out once, more threads, its sampling, its streaming), or the night falls behind. **Where it's got to (DEVLOG, 4 Dec):** the time's all in the model's own small steps (two calls a frame, 12.5 frames a second of speech), and neither more threads nor lines made side by side help much (at best 1.4× together): the CPU's waiting on memory. An int8 copy (a quarter the size) halves the main step: 1.7× real time for a line quiet, 1.25× with Ollama writing, 1.45× side by side; still under Kokoro's 2.8×, so busy moments (the door, the chorus, quick back-and-forth) would fall behind. Samples of both, to hear whether int8 changed the voices: `logs/voices/moss/samples_int8/` against `samples/`.
+5. ~~Is int8's sound as good?~~ **Settled (the user, 4 Dec): int8**, preferred by ear even (on one take each), and quicker and a quarter the size.
+6. **MOSS on the graphics card?** It's small (0.1B), so it might fit beside Ollama under the 10 GB budget, and through DirectML (any card on Windows, no CUDA to install). *Recommended: try it and measure* (its video memory, and its speed with Ollama writing); if it fits, use it; if not, int8 on the CPU with the game waiting a little longer for a line.
+7. ~~Voice speed, as a podcast app has it?~~ **Settled (the user, 4 Dec): 1.5× by WSOLA** ("works for me", and the quicker pace suits watching a bar); the phase vocoder sounded "quiet and fuzzy". To build: each line sped up without its pitch changing (WSOLA, as `tools/voice_speeds.py` does), a Voice speed setting in Options → Sound (1×, 1.25×, 1.5×, 2×), 1.5× the default. It means MOSS must make speech 1.5 times as fast to keep up: question 6 first.
 **Stage 2,** the winner built in as above; Kokoro, misaki and the IPA rules go.
 
 **Questions for the user:**
@@ -71,12 +75,6 @@ Parked from Next stages on 2 Dec while the user decides what's next. From Claude
 How we work on KTBT. Claude Code does everything: planning, mockups, art, checking and building (before, the chat planned, drew and checked and Code built: DEVLOG has how).
 
 
-- **More GitHub for Claude Code, once the user's used to how it works:** it reads GitHub through `gh` (the tests' runs, a failure's log) and, from 2 Dec, commits and syncs `main` when the user says to; CLAUDE.md says it changes nothing else there. Each of these would loosen that rule a little, one at a time:
-  - **issues:** Code (or the chat, through the files) writes up a bug from a batch or a playtest as a GitHub issue, with the log lines, and works from one later. To decide: issues or PLAN.md as the one list of what's left (two lists drift)
-  - **pull requests:** Code puts each change on a branch as a pull request; GitHub runs the tests on it before anything's merged, and the user reads the diff and merges on GitHub, in place of committing straight to `main`
-  - **a habit for now, no new access:** after each push, ask Code to check that push's run on GitHub and fix what failed (it reads the log, and commits the fix when the user says to)
-  - **cloud threads from the repo:** Code working on GitHub's copy in the cloud while the PC's off: docs, rules and the tests (offline and headless, as GitHub's own run does), but never the Windows Godot, ComfyUI or Ollama
-  - **releases:** the release files built and kept on GitHub (ties in with Pretending to release it: how do we make the release files?)
 - **More Claude things:**
   - skills are an obvious one
   - connectors? MCPs? others?
@@ -91,6 +89,7 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
 - **tests length check:**
   - how long are tests taking now?
   - can we bring that down?
+- **The LLM inside the game: NobodyWho** (the user heard of it, 4 Dec): a Godot plugin that runs the model in the game itself through llama.cpp (GGUF models, as Ollama's are), so players wouldn't install and run Ollama alongside. It has embeddings too (the regulars' memories use Ollama's now). Licence EUPL-1.2, a weak copyleft: changes to the plugin itself must be shared, which sits with the game's GPL-3. To look at: whether it keeps up with what Ollama gives us (llama3.1:8b and the embeddings model on the GPU, a reply given up on and asked again, the warm-up as the title opens, the faces taking turns with it for the GPU), how it'd fit `ai/ollama_client.gd` (one client swapped for another, the canned AI still offline), and what a player's download becomes (the game plus a model file, no Ollama).
 
 ### Richer play
 
