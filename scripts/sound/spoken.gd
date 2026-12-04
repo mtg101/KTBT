@@ -68,6 +68,9 @@ func start() -> void:
 		counts["fake"] = true
 		state = "ready"
 		return
+	if not Hooks.voice_service:
+		_fail("not in tests")
+		return
 	if DisplayServer.get_name() == "headless":
 		_fail("headless")
 		return

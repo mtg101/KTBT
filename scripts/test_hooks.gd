@@ -83,6 +83,9 @@ static var fake_upload_refused := false
 ## The AI voices (sound/spoken.gd) without Kokoro: each line made at once, silent, this many
 ## seconds long; -1 for Kokoro itself (and none headless).
 static var fake_voice := -1.0
+## false: Kokoro never started (sound/spoken.gd), whatever the display: the tests' (4 Dec: GitHub's
+## runner has a display, so "never headless" didn't keep its tests from looking for Kokoro).
+static var voice_service := true
 ## How cleanly a regular's best casting photo must split to be their face (NAN: the rule's,
 ## rules/portraits.gd CLEAN_ENOUGH): tests set INF (any) or -INF (none).
 static var clean_enough := NAN
@@ -162,6 +165,7 @@ static func for_tests(saves: String, stats: String, transcripts: String) -> void
 	fake_comfy = []
 	fake_upload_refused = false
 	fake_voice = -1.0
+	voice_service = false  # (Kokoro never started in a test)
 	clean_enough = NAN
 	own_moods = false
 	mood_clean_enough = NAN
@@ -223,6 +227,7 @@ static func restore() -> void:
 	fake_comfy = []
 	fake_upload_refused = false
 	fake_voice = -1.0
+	voice_service = true
 	clean_enough = NAN
 	own_moods = true
 	mood_clean_enough = NAN

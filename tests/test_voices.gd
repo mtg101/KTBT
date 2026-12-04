@@ -15,8 +15,13 @@ const Spoken = preload("res://scripts/sound/spoken.gd")
 const Hooks = preload("res://scripts/test_hooks.gd")
 
 
+func before_test() -> void:
+	Hooks.voice_service = false  # (Kokoro never started by a test, whatever the display: GitHub's has one)
+
+
 func after_test() -> void:
 	Hooks.fake_voice = -1.0  # (Kokoro faked by a test: not for the next)
+	Hooks.voice_service = true
 
 
 ## Gender and age set the pitch; the speech style the pace and loudness; their roll a little of
@@ -220,7 +225,7 @@ func test_ai_voice_lines_are_made_played_and_counted() -> void:
 	assert_str(NightStats.spoken_text({})).is_empty()
 
 
-## Kokoro started headless: never (babble, said why); the service's answers read (its samples into a
+## Kokoro started in a test: never, whatever the display (babble, said why); the service's answers read (its samples into a
 ## sound, its headers); the batch file that starts it (its Python, the game's process to watch);
 ## lines made in turn, one wanted now first.
 func test_the_ai_voices_service() -> void:
@@ -228,7 +233,7 @@ func test_the_ai_voices_service() -> void:
 	add_child(spoken)
 	await spoken.start()
 	assert_str(spoken.state).is_equal("failed")
-	assert_str(spoken.last_error).is_equal("headless")
+	assert_str(spoken.last_error).is_equal("not in tests")
 	spoken.ask("owner:1", [["en", "Hi."]], {}, 1.0)
 	assert_bool(spoken.asked("owner:1")).is_false()  # (not ready: nothing asked)
 	var wav: AudioStreamWAV = Spoken.stream_of(PackedByteArray([0, 0, 255, 127]), 24000)

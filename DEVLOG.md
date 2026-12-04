@@ -2,6 +2,10 @@
 
 A running record of what we've done on KTBT and why, newest first. What's coming next is in [PLAN.md](PLAN.md), and AI quirks are in [LLM-TUNING.md](LLM-TUNING.md).
 
+## 4 December 2026
+
+- **Quick fix: GitHub's tests looked for Kokoro.** `test_the_ai_voices_service` expected the voices' service to give up as the tests run headless, but GitHub's runner gives Godot a display, so it went on to look for Kokoro (not there: "can't find Kokoro"). Now a test switch, `Hooks.voice_service`, off in every test, means Kokoro's never started by one, whatever the display. 1181 tests.
+
 ## 3 December 2026
 
 - **The AI voices heard: the reading to fix.** The user, after a night: the engine works (a couple of lines babbled when it was busy), but the Korean, the cadence and the intonation are horrible, so the English must sound more natural too, "maybe in context with the sentence". The babbling: Kokoro makes one line at a time, in the order asked, and a line whose turn came waited 1.5 seconds before babbling, so in a busy tent one behind two or three others did. Now it waits up to 6 (the night's already holding for the reader), and a line that doesn't wait its turn (a welcome at the door, the chorus) is made next, not last (`test_voices.gd`). The cadence: Kokoro learnt to speak from misaki's reading of English, but kokoro-onnx reads it through espeak, and the game sent espeak the English in pieces between the Korean words, so it never saw the whole sentence. Misaki installed on Kokoro's Python (spaCy as a built wheel, misaki without its transformer extra; TOOLCHAIN 6c) and `tools/kokoro_trial.py --readers` made samples for the user: eight of the night's lines four ways (espeak in pieces; misaki whole, the Korean words' sounds written in; the Korean even or unstressed), the voices by their makers' grades, blends and speeds. Questions in PLAN.
