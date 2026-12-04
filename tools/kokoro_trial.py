@@ -237,11 +237,16 @@ def misaki_reader():
     return en.G2P(trf=False, british=False, fallback=espeak.EspeakFallback(british=False))
 
 
-def readers(kokoro_dir, out):
+def readers(kokoro_dir, out, lines=None, folder_name="readers"):
+    """lines: the user's own (--try), into folder_name, A to D only; none: last night's, and the
+    voices, blends and speeds."""
+    own = lines is not None
+    lines = lines or READER_LINES
     kokoro = kokoro_for(kokoro_dir, "full", 4)
     reader = misaki_reader()
-    folder = os.path.join(out, "readers")
-    os.makedirs(folder, exist_ok=True)
+    folder = os.path.join(out, folder_name)
+    os.makedirs(os.path.join(folder, "voices blends speeds"), exist_ok=True)  # (the lines A to D on their own at the top)
+    open(os.path.join(out, ".gdignore"), "w").close()  # (inside the project: Godot's not to import the samples)
     index = ["# The same lines read different ways", "",
              "Listen to each line's A, B, C, D in turn (af_heart, at normal speed): which sounds most like someone talking?", "",
              "- **A**: as the game does now: espeak reads the English in pieces between the Korean words, so it never sees the whole sentence.",
@@ -282,27 +287,32 @@ def readers(kokoro_dir, out):
                 said.append(piece.strip())
         return " ".join(said)
 
-    for n, text in enumerate(READER_LINES, 1):
+    for n, text in enumerate(lines, 1):
         index += ["## Line %d: %s" % (n, text), ""]
         save("line%d_A_espeak_in_pieces" % n, ours(text, "first"), "af_heart")
         save("line%d_B_misaki" % n, misaki_said(text, "first"), "af_heart")
         save("line%d_C_misaki_korean_even" % n, misaki_said(text, "even"), "af_heart")
         save("line%d_D_misaki_korean_unstressed" % n, misaki_said(text, "none"), "af_heart")
         index.append("")
+    if own:
+        with open(os.path.join(folder, "index.md"), "w", encoding="utf-8") as f:
+            f.write("\n".join(index) + "\n")
+        print("Readers:", len([n for n in os.listdir(folder) if n.endswith(".wav")]), "in", folder)
+        return
     index += ["## The voices, through misaki (B), best graded first", "",
               "Kokoro's makers grade each voice by its training audio; the game picks from all of them now (last night: af_jessica D, af_sky C-, am_eric D, am_onyx D...).", ""]
     line = READER_LINES[3]
     for voice in sorted(GRADED, key=lambda v: (v[:2], "ABCDF".index(GRADED[v][0]), GRADED[v])):
-        save("voice_%s_%s" % (GRADED[voice].replace("+", "plus").replace("-", "minus"), voice), misaki_said(line, "first"), voice,
+        save("voices blends speeds/voice_%s_%s" % (GRADED[voice].replace("+", "plus").replace("-", "minus"), voice), misaki_said(line, "first"), voice,
              note=" " + voice + ", grade " + GRADED[voice])
     index += ["", "## Blends and speeds, through misaki (B)", ""]
     for name, weights in (("af_heart alone", {"af_heart": 1.0}), ("af_heart 66% + af_sky 34% (the owner last night)", {"af_heart": 0.66, "af_sky": 0.34}),
                           ("af_heart 70% + af_bella 30%", {"af_heart": 0.7, "af_bella": 0.3}),
                           ("am_michael alone", {"am_michael": 1.0}), ("am_onyx 59% + am_adam 41% (Choi Sung-min last night)", {"am_onyx": 0.59, "am_adam": 0.41}),
                           ("am_michael 70% + am_fenrir 30%", {"am_michael": 0.7, "am_fenrir": 0.3})):
-        save("blend_" + name.split(" (")[0].replace(" ", "_").replace("%", ""), misaki_said(line, "first"), blend(kokoro, weights), note=" " + name)
+        save("voices blends speeds/blend_" + name.split(" (")[0].replace(" ", "_").replace("%", ""), misaki_said(line, "first"), blend(kokoro, weights), note=" " + name)
     for speed in (0.85, 0.95, 1.0, 1.1, 1.17):
-        save("speed_%.2f" % speed, misaki_said(line, "first"), "af_heart", speed, note=" speed %.2f" % speed)
+        save("voices blends speeds/speed_%.2f" % speed, misaki_said(line, "first"), "af_heart", speed, note=" speed %.2f" % speed)
     with open(os.path.join(folder, "index.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(index) + "\n")
     print("Readers:", len([n for n in os.listdir(folder) if n.endswith(".wav")]), "in", folder)
@@ -316,6 +326,9 @@ def main():
     parser.add_argument("--speed", action="store_true")
     parser.add_argument("--samples", action="store_true")
     parser.add_argument("--readers", action="store_true")
+    parser.add_argument("--try", dest="tries", action="append", metavar="LINE", help="with --readers: a line of your own, A to D (again for more)")
+    parser.add_argument("--korean", default="", help="with --try: words to take as Korean that the game doesn't know, comma-separated")
+    parser.add_argument("--folder", default="", help="with --try: the folder under --out (default: tries)")
     parser.add_argument("--load", type=float, default=0.0, metavar="MINUTES",
                         help="speak nonstop for this long (only that), for the game's frame times beside it")
     parser.add_argument("--threads", type=int, default=4, help="for --load")
@@ -325,7 +338,8 @@ def main():
         load(args.kokoro, args.out, args.load, args.threads)
         return
     if args.readers:
-        readers(args.kokoro, args.out)
+        KOREAN.update(w.strip().lower() for w in args.korean.split(",") if w.strip())
+        readers(args.kokoro, args.out, args.tries, args.folder or ("tries" if args.tries else "readers"))
         return
     both = not args.speed and not args.samples
     os.makedirs(args.out, exist_ok=True)

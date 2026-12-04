@@ -21,7 +21,8 @@ ONSETS = {"ssh": "ʃ", "kk": "k", "tt": "t", "pp": "p", "ss": "s", "jj": "dʒ", 
 VOWELS = {"yeo": "jʌ", "yae": "jɛ", "wae": "wɛ", "ya": "jɑː", "ye": "jɛ", "yo": "joʊ", "yu": "juː", "wa": "wɑː",
           "we": "wɛ", "wo": "wʌ", "wi": "wiː", "eo": "ʌ", "eu": "ʊ", "ae": "ɛ", "oe": "wɛ", "ui": "iː",
           "ee": "iː", "oo": "uː", "ai": "aɪ", "a": "ɑː", "e": "ɛ", "i": "iː", "o": "oʊ", "u": "uː"}
-CODAS = {"ng": "ŋ", "k": "k", "n": "n", "t": "t", "l": "l", "m": "m", "p": "p", "": ""}
+CODAS = {"ng": "ŋ", "k": "k", "n": "n", "t": "t", "l": "l", "m": "m", "p": "p", "": "",
+         "b": "p", "d": "t", "g": "k"}  # (b, d, g: spelt by the Korean letter, 합니다 "habnida", said p, t, k)
 
 # Looser spellings, said as Koreans say them (the sounds checked by ear).
 OVERRIDES = {
