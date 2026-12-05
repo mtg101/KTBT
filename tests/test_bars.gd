@@ -432,7 +432,7 @@ func test_after_closing_regulars_without_a_face_get_one_or_keep_the_librarys() -
 	assert_array(scene._regulars_without_faces()).is_empty()
 	assert_str(str(regulars[1]["face"]["by"])).is_equal("game")
 	assert_bool(scene._maker == null).override_failure_message("the image model's still held").is_true()
-	assert_bool(scene._writing_up).is_false()  # (the summary page's buttons back)
+	assert_bool(scene._three_am.writing_up).is_false()  # (the summary page's buttons back)
 	assert_str(scene._stats.panel_text(0, 0)).contains("Faces of their own after closing: the regulars' own 2, the library's 0 (%s, %s) · their best photos " % [regulars[0]["name"], regulars[1]["name"]]).contains(" · 6 made, 0 failed · the test's pictures")
 	assert_int(scene._stats.story["faces_after"]["best"].size()).is_equal(2)  # (each one's cleanest casting photo, for the next batch against 1 Dec's)
 	# A regular coming in brings their face with them (the hover's their own).
@@ -544,7 +544,7 @@ func test_after_closing_do_it_another_time_keeps_whats_done_and_the_rest_wait() 
 	# face picked from those two, the second regular left for the next gap (no face, not the library's).
 	var bottom := [0.0]  # (with the shoot showing, the page, the shoot and the buttons fit the window: 2 Dec, it ran off the bottom)
 	scene._maker.picture_done.connect(func(): bottom[0] = scene._summary.position.y + scene._summary.get_combined_minimum_size().y; button.pressed.emit(), CONNECT_ONE_SHOT)
-	assert_bool(await _wait_until(func(): return not scene._writing_up, FACES_WAIT_MS)).is_true()
+	assert_bool(await _wait_until(func(): return not scene._three_am.writing_up, FACES_WAIT_MS)).is_true()
 	var regulars: Array = Game.bar["regulars"]
 	assert_str(str(regulars[0]["face"]["key"])).is_not_empty()
 	assert_float(bottom[0]).is_greater(0.0).is_less_equal(1080.0)
@@ -559,13 +559,13 @@ func test_after_closing_do_it_another_time_keeps_whats_done_and_the_rest_wait() 
 	scene._faces_after_closing()
 	assert_bool(await _wait_until(func(): return scene._maker != null, FACES_WAIT_MS)).is_true()
 	scene._maker.picture_made.connect(func(_pic: Image, _who: String, _mood: String): scene._put_off_faces(), CONNECT_ONE_SHOT)
-	assert_bool(await _wait_until(func(): return not scene._writing_up, FACES_WAIT_MS)).is_true()
+	assert_bool(await _wait_until(func(): return not scene._three_am.writing_up, FACES_WAIT_MS)).is_true()
 	assert_bool(regulars[1].has("face")).is_false()
 	assert_str("\n".join(DebugLog.printed)).contains("casting photos put off to another time (2 of 3 made, none kept)")
 	# Put off straight away: nothing done, nothing marked.
 	scene._faces_after_closing()
 	scene._put_off_faces()
-	assert_bool(await _wait_until(func(): return not scene._writing_up, FACES_WAIT_MS)).is_true()
+	assert_bool(await _wait_until(func(): return not scene._three_am.writing_up, FACES_WAIT_MS)).is_true()
 	assert_bool(regulars[1].has("face")).is_false()
 	assert_str(scene._stats.panel_text(0, 0)).contains("put off by the PD after 0 pictures")
 	DebugLog.everything_to_console = false
@@ -590,7 +590,7 @@ func test_after_closing_faces_of_their_own_get_their_tv_moods() -> void:
 	assert_bool(await _wait_until(func(): return note.visible and note.text.contains("picture 2 of about 20"), FACES_WAIT_MS)).override_failure_message("no backstage note: " + note.text).is_true()
 	assert_str(note.text).starts_with("Backstage, while the GPU's free between nights: The casting photographer's taking ")
 	assert_bool(await _wait_until(func(): return note.text.contains("make-up artist's doing") and note.text.contains("to go"), FACES_WAIT_MS)).override_failure_message("the note didn't move on: " + note.text).is_true()
-	assert_bool(await _wait_until(func(): return not scene._writing_up, FACES_WAIT_MS)).is_true()
+	assert_bool(await _wait_until(func(): return not scene._three_am.writing_up, FACES_WAIT_MS)).is_true()
 	assert_bool(note.visible).is_false()  # (gone once they're done)
 	var id := str(Game.bar["id"])
 	var regulars: Array = Game.bar["regulars"]

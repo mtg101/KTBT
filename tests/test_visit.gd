@@ -3803,6 +3803,6 @@ func test_the_minute_ratings_in_the_top_bar() -> void:
 	assert_str(str(scene._minutes.peak().get("why", ""))).contains("big moment")
 	assert_str(graph.tooltip_text).contains("peak")
 	# At 3am the peak's part of the score, and in the stats.
-	scene._rate_night()
-	assert_bool(scene._night_ratings["parts"].any(func(p): return str(p[0]).begins_with("the peak minute"))).is_true()
+	scene._three_am.rate_night()
+	assert_bool(scene._three_am.night_ratings["parts"].any(func(p): return str(p[0]).begins_with("the peak minute"))).is_true()
 	assert_str(scene._stats.minute_ratings_text()).contains("bumps 3")

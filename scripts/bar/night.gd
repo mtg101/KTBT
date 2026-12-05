@@ -5,6 +5,8 @@ extends RefCounted
 ## DEVLOG.md, 16 November 2026).
 
 const NightStats = preload("res://scripts/bar/night_stats.gd")
+const NightEvents = preload("res://scripts/bar/night_events.gd")
+const Ai = preload("res://scripts/ai/ai.gd")
 
 var weather_kind := ""  # tonight's weather, as NightRules.weather_kind says it ("rain", "snow"...)
 var stats := NightStats.new()  # tonight's debug stats (a new one each night)
@@ -15,3 +17,19 @@ var crew_sound_until := 0  # ... still "just played" until then (Time.get_ticks_
 var owner_plant_moment := ""  # a PD's card has just happened to the whole tent: for the owner's next line (used once)
 var owner_plant_card := ""  # ... which card (for the stats)
 var owner_plant_queue: Array = []  # ... and any more for the tent, waiting their turn: {"moment", "card"} (see CardSlots)
+
+# Tonight's facts, for the parts that tell its story (bar/three_am.gd).
+var ai: Ai  # the AI (the bar's: the same each night)
+var events: NightEvents  # tonight's timeline of what happened (a new one each night)
+var number := 0  # the episode: the bar's nights so far, tonight's included
+var day := ""  # tonight's day of the week ("Friday")
+var weather := ""  # tonight's weather, in words
+var show_place := {}  # tonight's place in the show's seasons (ShowSeasons.tonight)
+var season_ended := {}  # after a finale: the season just ended (ShowSeasons.verdict), for the season page
+var owner := {}  # the owner: name, gender, how they talk...
+var said: Array = []  # the lines said, as said: {"id", "speaker", "text", "at", "night"}
+var card_lines: Array = []  # tonight's lines that took up a PD's card ({"who", "text"})
+var faces_kept := {}  # name -> {"key", "look"}: everyone's portrait as given, kept after they've gone
+var voices_tonight := {}  # name -> who they are, as the game made them (Socials.voice): their posts' voice at 3am
+var requests_followed: Array = []  # tonight's viewer requests followed (the 3am comments' cheer)
+var baited_last := false  # last night's teaser was bait: the viewers call it out at 3am

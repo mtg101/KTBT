@@ -113,6 +113,7 @@ const NightStats = preload("res://scripts/bar/night_stats.gd")
 const MinuteLine = preload("res://scripts/bar/minute_line.gd")
 const PinCut = preload("res://scripts/rules/pin_cut.gd")
 const WindDown = preload("res://scripts/bar/wind_down.gd")
+const ThreeAm = preload("res://scripts/bar/three_am.gd")
 const CutChoice = preload("res://scripts/ui/cut_choice.gd")
 const NextTime = preload("res://scripts/rules/next_time.gd")
 const NextTimeScreen = preload("res://scripts/ui/next_time_screen.gd")
@@ -263,10 +264,16 @@ const Chat = CounterChats.Chat  # (a conversation between customers at the count
 ## when the tent goes (rather than coming back to a scene that's gone).
 signal _frame_done
 
-var _ai: Ai
-var _owner := {}
-
-# Who's here and what the owner's doing
+var _ai: Ai:  # (kept by the night)
+	get:
+		return _night.ai
+	set(value):
+		_night.ai = value
+var _owner: Dictionary:  # Who's here and what the owner's doing
+	get:
+		return _night.owner
+	set(value):
+		_night.owner = value
 var _guests: Array = []  # Guest: whoever's on a stool
 var _camera := PdCamera.new()  # the PD's camera: who the show's following tonight (scripts/bar/camera.gd)
 const CAMERA_RED := PdDesk.CAMERA_RED  # the camera's REC (the shock caption's red)
@@ -307,7 +314,11 @@ var _editing := false  # the edit suite's open
 var _recap_screen: Control  # "Previously on…", while it's playing
 const RECAP_MUSIC_WHY := "Previously on…"  # (what brought the recap's music in: Music.over_why begins with it)
 var _writers_recap := {}  # last night's recap as the writers cut it (the PD's cut is made from it)
-var _said: Array = []  # the lines said, as said: {"id", "speaker", "text", "at", "night"} (a line's 📌 pins it: see _said_line)
+var _said: Array:  # the lines said, as said: {"id", "speaker", "text", "at", "night"} (a line's 📌 pins it: see _said_line)
+	get:
+		return _night.said
+	set(value):
+		_night.said = value
 var _minute_peak_heard := 0  # (the minute ratings' peak last chimed for: a new one chimes)
 var _bgm: BgmDesk  # the PD's BGM 선곡 on the desk, across its bottom (scripts/bar/bgm_desk.gd)
 var _soundboard: Soundboard  # the PD's soundboard (효과음) on the desk, beside the pins (scripts/bar/soundboard.gd)
@@ -340,7 +351,11 @@ var _waiting_group: Array = []  # (alongside _waiting) {} for someone on their o
 var _night_groups: Array = []  # tonight's pairs who came in together (for their bond, at closing)  # tonight's chats (by the chat): {"names", "lines", "owner_in"}, for regulars remembering each other at closing
 var _jobs_tonight: Array = []  # tonight's customers' jobs and looks, so newcomers are different
 var _looks_tonight: Array = []
-var _voices_tonight := {}  # name -> who they are, as the game made them (Socials.voice): their posts' voice at 3am
+var _voices_tonight: Dictionary:  # name -> who they are, as the game made them (Socials.voice): their posts' voice at 3am
+	get:
+		return _night.voices_tonight
+	set(value):
+		_night.voices_tonight = value
 const VARIETY_LOOKS := 5  # how many recent looks the AI is shown
 ## A customer invented ahead (see _prepare_customer) is used if they arrive within this many
 ## game minutes; any later, they're from another hour (a 7pm salaryman isn't a 2am one).
@@ -463,6 +478,7 @@ const STROLL_Y := Layout.STROLL_Y
 var _read_until := 0
 ## Tonight: what the tent's parts share (scripts/bar/night.gd).
 var _night := Night.new()
+var _three_am := ThreeAm.new(_night)  # 3am: the cut, the teaser, the ratings, the end card, the diary and its posts (scripts/bar/three_am.gd)
 ## Tonight's debug stats (see night_stats.gd), shown in the stats panel and logged at the end (kept by the night).
 var _stats: NightStats:
 	get:
@@ -485,10 +501,22 @@ var busy: bool:
 
 # The night
 var _night_open := false
-var _night_number := 0
-var _night_day := ""
+var _night_number: int:  # (kept by the night)
+	get:
+		return _night.number
+	set(value):
+		_night.number = value
+var _night_day: String:  # (kept by the night)
+	get:
+		return _night.day
+	set(value):
+		_night.day = value
 var _night_date := {}  # Seasons.date: the day, month, its text ("14 November") and the season
-var _night_weather := ""
+var _night_weather: String:  # (kept by the night)
+	get:
+		return _night.weather
+	set(value):
+		_night.weather = value
 var _clock := float(NightRules.OPEN_MINUTES)  # game minutes since midnight at the start of the night
 var _hours := NightRules.usual_hours()  # tonight's opening hours ({"open", "close"}: _choose_hours)
 var _hours_by := "bar"  # ...whose: "bar" (its usual), "run" (autoplay's --hours) or "pd" (the edit suite)
@@ -498,7 +526,11 @@ var _night_visits := 0
 var _night_lines: Array = []  # what customers said tonight, for the summary
 ## Tonight's events (see night_events.gd): announced once each, and listened to by the stats,
 ## the TV captions and (from its list) the owner's diary.
-var _events: NightEvents
+var _events: NightEvents:  # (kept by the night)
+	get:
+		return _night.events
+	set(value):
+		_night.events = value
 var _diary_page: Control  # the 3am diary page (see diary_page.gd)
 var _summary_buttons: Array = []  # disabled while the owner writes
 var _backstage: Label  # the summary page's note while the faces after closing are made (_tell_backstage)
@@ -526,7 +558,11 @@ var _leads: Array = []  # tonight's leads on the desk (rules/leads.gd: {"kind", 
 var _leads_next := 0.0  # game minutes: when to look for leads again
 var _request := {}  # a viewer's request up on the desk (Leads.request), {} for none
 var _request_next := 0.0  # game minutes: when the next comes
-var _requests_followed: Array = []  # tonight's requests followed (for the 3am comments' cheer)
+var _requests_followed: Array:  # tonight's requests followed (for the 3am comments' cheer)
+	get:
+		return _night.requests_followed
+	set(value):
+		_night.requests_followed = value
 var _lead_dice := RandomNumberGenerator.new()  # the leads' and requests' own (they never shift the night's rolls)
 var _summary: PanelContainer
 
@@ -559,7 +595,6 @@ var _autopilot: Autopilot = null
 var _crew: CrewControls  # "Let the crew run it" (autoplay in the game): the top bar's badge, the menu's row, Stop's question
 var _summary_leave: Button  # the summary page's "Close the bar" (hidden while the crew are running it)
 var _crew_between_nights := false  # the crew's pause on the summary page, before they open the next night
-var _writing_up := false  # the owner's writing tonight up (the summary page's buttons wait)
 var _titles_drafting := false  # the AI's drafting episode titles (_draft_titles: at 3am, in the background)
 var _titles_wait := {}  # how long the faces waited for those titles before Ollama let go ("titles_ms"), for the night stats
 var _night_written := false  # tonight's over and written up (the diary, the stats): the crew can take over from the summary page
@@ -586,24 +621,33 @@ var _feed: Control  # the posts round the 3am diary page (ui/social_feed.gd)
 ## How much busier tonight is, from the last few nights' ratings (Ratings.busier), and tonight's
 ## rating once it's in (Ratings.score, with "banner" and "record").
 var _busier := 1.0
-var _night_ratings := {}
 var _minutes := MinuteLine.new()  # tonight's minute-by-minute ratings on the PD's desk (bar/minute_line.gd)
 ## The PD's pins paying off (rules/pin_cut.gd): tonight's lines that took up a PD's card
 ## ({"who", "text"}: a pin on one's worth keeping), how tonight went out at 3am (PinCut.cut), and
 ## its clips (PinCut.clips), with the choice while it's up and the clips row under the diary page.
-var _card_lines: Array = []
-var _night_cut := {}
-var _next_time := {}  # tonight's next-episode teaser, once it's played (rules/next_time.gd): {"clips", "line", "line_by", "bait", "by"}
-var _next_time_screen: NextTimeScreen  # while it plays
-var _teaser_switch := ""  # the PD's switch on the 3am cut screen: "straight", "bait", or "" (left to the writers)
-var _baited_last := false  # last night's teaser was bait: the viewers call it out at 3am
-var _night_clips: Array = []
-var _cut_choice: CutChoice
+var _card_lines: Array:  # (kept by the night)
+	get:
+		return _night.card_lines
+	set(value):
+		_night.card_lines = value
+var _baited_last: bool:  # last night's teaser was bait: the viewers call it out at 3am
+	get:
+		return _night.baited_last
+	set(value):
+		_night.baited_last = value
 var _clips_row: ClipsRow
 ## Tonight's place in the show's seasons (ShowSeasons.tonight), and, after a finale, the season
 ## just ended: its verdict, nights and ratings (ShowSeasons.verdict), for the season page.
-var _show_place := {}
-var _season_ended := {}
+var _show_place: Dictionary:  # (kept by the night)
+	get:
+		return _night.show_place
+	set(value):
+		_night.show_place = value
+var _season_ended: Dictionary:  # (kept by the night)
+	get:
+		return _night.season_ended
+	set(value):
+		_night.season_ended = value
 var _season_page: Control  # the season looked back on, after a finale (ui/season_page.gd)
 var _season_button: Button  # on the summary after a finale: the season page or the diary
 var _scenery: Scenery  # the tent's fixtures: the fridge, the odeng pot, the neon, steam (scripts/bar/scenery.gd)
@@ -654,6 +698,7 @@ func _ready() -> void:
 	_music = Game.start_music()
 	_build_ui()
 	_build_loading()
+	_wire_three_am()
 	if _reading_toggle.button_pressed:
 		_start_voices()  # (loading behind the loading screen, not babbling the first lines: the user, 5 Dec)
 	_update_crew()
@@ -1647,12 +1692,8 @@ func _start_night() -> void:
 	_record_hours()
 	_stats.story["season"] = _date_words().get_slice(", ", 1)
 	_busier = Ratings.busier(Ratings.from_log(Game.bar.get("night_log", [])))
-	_night_ratings = {}
+	_three_am.new_night()
 	_card_lines = []
-	_night_cut = {}
-	_night_clips = []
-	_next_time = {}
-	_teaser_switch = ""
 	_baited_last = not Game.bar.get("night_log", []).is_empty() and str(Game.bar["night_log"][-1].get("teaser", "")) == "bait"
 	_stats.story["busier"] = _busier
 	_stats.story["show"] = {"place": ShowSeasons.label(_show_place), "rung": _rung(), "finale": bool(_show_place["finale"]), "so_far": ShowSeasons.so_far(Game.bar["show"]),
@@ -1910,23 +1951,23 @@ func _end_night() -> void:
 	_fade_regulars()
 	_update_stats_panel()
 	var line := _night_quote()
-	await _pick_cut()
+	await _three_am.pick_cut()
 	if _closed():
 		return
-	await _play_next_time()
+	await _three_am.play_next_time()
 	if _closed():
 		return
-	_rate_night()
+	_three_am.rate_night()
 	SaveStore.record_night(Game.bar, {
 		"night": _night_number, "day": _night_day, "weather": _night_weather,
 		"customers": _night_visits,
-		"ratings": float(_night_ratings["rating"]),
+		"ratings": float(_three_am.night_ratings["rating"]),
 		"season": int(_show_place["season"]), "season_episode": int(_show_place["episode"]),
 		"line": line.duplicate(),
-		"teaser": "" if _next_time.is_empty() else ("bait" if bool(_next_time["bait"]) else "straight"),  # (tomorrow's rating reads it: NextTime.points)
+		"teaser": "" if _three_am.next_time.is_empty() else ("bait" if bool(_three_am.next_time["bait"]) else "straight"),  # (tomorrow's rating reads it: NextTime.points)
 		"when": int(Time.get_unix_time_from_system()),
 	})
-	if ShowSeasons.record(Game.bar["show"], _night_number, float(_night_ratings["rating"])):
+	if ShowSeasons.record(Game.bar["show"], _night_number, float(_three_am.night_ratings["rating"])):
 		_end_season()
 	Game.save()
 	_narrate("%s. %s pulls down the tarp and stacks the stools." % [NightRules.clock_text(int(_clock)), _owner_display()])
@@ -1937,9 +1978,9 @@ func _end_night() -> void:
 	_season_setup_button.visible = false
 	_summary.visible = true
 	_ambience.cue("bumper", 1.0, 0.0, "into the 3am screens")  # (the show's theme, its bumper)
-	_end_card()  # (over the whole window, while the owner starts writing: the page is under it)
+	_three_am.end_card()  # (over the whole window, while the owner starts writing: the page is under it)
 	await _regulars_remember_each_other()
-	await _write_diary()
+	await _three_am.write_diary()
 	if not _season_ended.is_empty() and not _closed():
 		_show_season_page()
 	await _faces_after_closing()  # (the GPU's free until the next night's first AI call)
@@ -2157,8 +2198,8 @@ func _update_ratings() -> void:
 		return
 	var result := {}
 	var when := ""
-	if not _night_ratings.is_empty():
-		result = _night_ratings
+	if not _three_am.night_ratings.is_empty():
+		result = _three_am.night_ratings
 	elif _events != null:
 		var cards: int = _stats.plants().values().filter(func(p): return int(p[2]) > 0).size()
 		result = Ratings.score(_events.timeline, {"cards_taken_up": cards, "recent": Ratings.from_log(Game.bar.get("night_log", []))}, 0.5)
@@ -2313,7 +2354,7 @@ func _shot_of(who: String) -> String:
 
 ## Something's aired (a night event): its bump on the line, if it's one that gets one.
 func _minute_bump(kind: String, facts: Dictionary, _about: Variant, _spot: Vector2) -> void:
-	if _clock > _close_at() or not _night_ratings.is_empty():
+	if _clock > _close_at() or not _three_am.night_ratings.is_empty():
 		return
 	var one := {}
 	match kind:
@@ -2347,7 +2388,7 @@ func _minute_bump(kind: String, facts: Dictionary, _about: Variant, _spot: Vecto
 
 ## A PD's card taken up by someone's line: its bump, once for each card and person.
 func _minute_card(who: String, card: String) -> void:
-	if _clock > _close_at() or not _night_ratings.is_empty():
+	if _clock > _close_at() or not _three_am.night_ratings.is_empty():
 		return
 	var title := str(Plants.CARDS.get(card, {}).get("title", card))
 	_minute_bumped(_minutes.add("card", _clock, "%s, on %s" % [title.left(1).to_lower() + title.substr(1), _minute_name(who)], _on_camera_named(who), 0, "card:%s:%s" % [card, who]))
@@ -2358,7 +2399,7 @@ func _minute_card(who: String, card: String) -> void:
 ## it again adds nothing). Worth keeping is judged as it stands: a big moment that comes after
 ## the pin counts at 3am, not here.
 func _minute_pin(line: Dictionary) -> void:
-	if _clock > _close_at() or not _night_ratings.is_empty() or not _night_open:
+	if _clock > _close_at() or not _three_am.night_ratings.is_empty() or not _night_open:
 		return
 	var reason := PinCut.why(line, _events.of_kind("big_moment"), _card_lines)
 	var one := _minutes.add(PinCut.bump_kind(reason), _clock, "%s's line, pinned" % _minute_name(str(line.get("speaker", ""))), false, 0, "pin:%d" % int(line.get("id", -1)))
@@ -2392,374 +2433,48 @@ func _minute_name(who: String) -> String:
 # --- 3am: the night rated, the cut, the teaser, the clips, the diary, socials and the recap -----
 
 
-## 3am: tonight's episode gets its ratings (Ratings.score), from what happened, the PD's cards
-## taken up and a little luck from its own dice; a new best or a hit gets a banner on the diary
-## page. Counted in the stats and logged.
-func _rate_night() -> void:
-	var cards := WindDown.taken_cards(_stats.plants()).size()
-	var before := Ratings.from_log(Game.bar.get("night_log", []))
+## 3am's part (bar/three_am.gd) handed the scene's parts and nodes, its live state and its doings.
+func _wire_three_am() -> void:
+	var part := _three_am
+	part.screens = self
+	part.ambience = _ambience
+	part.captions = _captions_part
+	part.pd = _pd
+	part.diary_page = _diary_page
+	part.feed = _feed
+	part.clips_row = _clips_row
+	part.summary_buttons = _summary_buttons
+	part.ratings_dice = _ratings_dice
+	part.guests = func(): return _guests
+	part.clock = func(): return _clock
+	part.cat = func(): return _cat
+	part.snaps = func(): return _snaps
+	part.autopilot = func(): return _autopilot
+	part.is_closed = _closed
+	part.scaled = _scaled
+	part.screen_speed = _screen_speed
+	part.show_text = _show
+	part.show_rung = _rung
+	part.update_ratings = _update_ratings
+	part.minutes_at_3am = _minutes_at_3am
+	part.minute_name = _minute_name
+	part.autopilot_did = _autopilot_did
+	part.owner_display = _owner_display
+	part.draft_titles = _draft_titles
+	part.night_quote = _night_quote
+	part.tv_face = _tv_face
+	part.sync_feed = _sync_feed
+	part.diary_facts = _diary_facts
+
+
+## The minute-by-minute ratings up to 3am, in the stats and logged (for tonight's rating).
+func _minutes_at_3am() -> Dictionary:
 	_tick_minutes()  # (up to 3am)
 	var minute_counts := _minutes.counts()
 	_stats.minute_ratings = minute_counts
 	DebugLog.say("Ratings", "minute: %s" % (("peak %s, +%.1f to the score · %d bumps (%d on camera) · the line's highest %.2f" % [minute_counts["peak_words"],
 		float(minute_counts["points"]), _minutes.bumps.size(), int(minute_counts["on_camera"]), float(minute_counts["highest"])]) if not minute_counts["peak"].is_empty() else "nothing aired over the level tonight"))
-	var teaser := NextTime.points(Game.bar.get("night_log", []))  # (last time's next-episode teaser: tonight's audience came for it, or learnt)
-	if str(teaser["words"]) != "":
-		_stats.teaser_paid = {"points": float(teaser["points"]), "words": str(teaser["words"]), "payoff_by": str(_stats.story.get("payoff_by", ""))}
-		DebugLog.say("Ratings", "last time's teaser: %s %+.1f" % [teaser["words"], float(teaser["points"])])
-	var rung := _rung()
-	_night_ratings = WindDown.rated(_events.timeline, {"cards_taken_up": cards, "peak_points": minute_counts["points"], "peak_words": minute_counts["peak_words"],
-		"cut_points": float(_night_cut.get("points", 0.0)), "cut_words": str(_night_cut.get("words", "")),
-		"teaser_points": float(teaser["points"]), "teaser_words": str(teaser["words"]), "recent": before}, _ratings_dice.randf(),
-		rung, int(Game.bar["show"].get("subscribers", 0)), str(_night_cut.get("by", "writers")))
-	if _night_ratings.has("subscribers"):
-		Game.bar["show"]["subscribers"] = int(_night_ratings["subscribers"])
-	_make_clips(float(_night_ratings["rating"]), rung)
-	_stats.story.merge(WindDown.ratings_story(_night_ratings), true)
-	DebugLog.say("Ratings", "night %d, %s%s · %s" % [_night_number, Ratings.log_text(_night_ratings), (" · " + str(_night_ratings["banner"])) if str(_night_ratings["banner"]) != "" else "", _stats.story["ratings_shown"]])
-	_update_ratings()
-
-
-## 3am: how tonight goes out (rules/pin_cut.gd). With pins kept, the PD picks the writers' cut
-## or theirs (ui/cut_choice.gd, over the closed tent), and when its bar runs down the writers'
-## goes out (it never waits); in a batch the autopilot picks. No pins: the writers', nothing to
-## ask. Its points go into tonight's rating; counted, logged and in the transcript.
-func _pick_cut() -> void:
-	var moments := _events.of_kind("big_moment")
-	var pins := PinCut.judged([] if _pd == null else _pd.pins, moments, _card_lines)
-	var by := "writers"
-	var how := "none"
-	if _autopilot != null:  # (the crew flips the teaser's switch, pins or none)
-		_teaser_switch = _autopilot.teaser_switch()
-	if not pins.is_empty() and _autopilot != null:
-		by = PinCut.crew_pick(pins)
-		how = "crew"
-		_autopilot.counts["night_cut"] = by
-		_autopilot_did("picks tonight's cut: %s" % ("its own, from its pins" if by == "pd" else "the writers'"))
-	elif not pins.is_empty():
-		_cut_choice = CutChoice.new()
-		add_child(_cut_choice)
-		_cut_choice.open(WindDown.with_faces(pins, _clip_face), WindDown.writers_rows(moments, _minute_name), ShowSeasons.tag(_show_place), Hooks.cut_seconds if Hooks.cut_seconds >= 0.0 else _scaled(PinCut.SECONDS))
-		DebugLog.say("Edit", "3am: tonight's cut offered (%d pins, %d worth keeping)" % [pins.size(), PinCut.good(pins)])
-		var picked: Array = await _cut_choice.picked
-		if is_instance_valid(_cut_choice):
-			_teaser_switch = _cut_choice.teaser_switch
-			remove_child(_cut_choice)
-			_cut_choice.queue_free()
-		_cut_choice = null
-		if _closed():
-			return
-		by = str(picked[0])
-		how = str(picked[1])
-	_night_cut = PinCut.cut(by, how, pins)
-	_stats.night_cut = {"by": _night_cut["by"], "how": how, "points": _night_cut["points"], "pins": pins.size(), "worth_keeping": PinCut.good(pins),
-		"yours_would_be": PinCut.yours(pins), "writers": PinCut.WRITERS}
-	DebugLog.say("Edit", "3am: tonight goes out with %s" % PinCut.log_text(_night_cut))
-	if not pins.is_empty():
-		_show("[i][color=#%s]✂ Tonight goes out with %s.[/color][/i]\n\n" % [CAMERA_RED.to_html(false), _esc(str(_night_cut["words"]))])
-
-
-## 3am, once the cut's picked: the next-episode teaser (rules/next_time.gd, ui/next_time_screen.gd),
-## two or three clips of the cut and the narrator's line (the AI's, asked while the clips play,
-## or the game's own), straight or bait (the PD's switch, or the writers'). Plays itself and
-## never waits; a writers' cut with fewer than two moments said is topped up from the pins and the
-## night's lines, so there's none only on a night with nothing said. Kept for the diary entry (tomorrow's "Previously on…" pays
-## it off) and the night log (tomorrow's rating); counted, logged and in the transcript.
-func _play_next_time() -> void:
-	var fill := WindDown.teaser_fill(([] if _pd == null else _pd.pins.duplicate()) + [_night_quote()], _said)  # (a writers' cut with few moments said: topped up)
-	var made := NextTime.clips(_night_cut, _events.of_kind("big_moment"), fill)
-	if made.is_empty():
-		DebugLog.say("Edit", "3am: no next-episode teaser (nothing said to cut from)")
-		return
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash("%s night %d teaser" % [Game.bar.get("id", ""), _night_number])
-	var decided := NextTime.decide(_teaser_switch, dice.randf())
-	var bait := bool(decided["bait"])
-	for clip in made:
-		clip["shown"] = NextTime.clip_words(str(clip["text"]), bait)
-	var bar_name := str(Game.bar.get("name", ""))
-	var fallback := NextTime.stitched_line(made, bait, bar_name, dice.randf())
-	var shown := WindDown.with_faces(made, _clip_face)
-	var screen := NextTimeScreen.new()
-	screen.time_scale = Hooks.next_time_scale if Hooks.next_time_scale >= 0.0 else _scaled(1.0) / _screen_speed()
-	screen.sting = func(sound: String): _ambience.cue(sound, 1.0, 0.0, "Next time")
-	add_child(screen)
-	_next_time_screen = screen
-	_ask_next_time_line(made, bait, bar_name, screen)
-	screen.play(shown, ShowSeasons.tag(_show_place), bar_name, bait, fallback)
-	await screen.finished
-	if is_instance_valid(screen):
-		remove_child(screen)
-		screen.queue_free()
-	_next_time_screen = null
-	if _closed():
-		return
-	_next_time = {"clips": made.map(func(c): return {"speaker": str(c["speaker"]), "text": str(c["text"]), "shown": str(c["shown"]), "at": int(c["at"])}),
-		"line": screen.line, "line_by": screen.line_by, "bait": bait, "by": str(decided["by"])}
-	_stats.next_time = {"bait": bait, "by": str(decided["by"]), "switch": _teaser_switch, "clips": made.size(), "line_by": screen.line_by, "skipped": screen.skipped,
-		"words": screen.line}
-	DebugLog.say("Edit", "3am: the next-episode teaser, %s%s" % [NextTime.log_text(_next_time), " (skipped)" if screen.skipped else ""])
-	_show("[i][color=#%s]🎬 Next time (%s): %s%s[/color][/i]\n\n" % [CAMERA_RED.to_html(false), NextTime.WORD, _esc(screen.line), " 🎣 (bait)" if bait else ""])
-
-
-## The teaser's narrator line from the AI, while the clips play: handed to the screen if it's
-## still up (it shows the game's own otherwise). Never awaited by the night.
-func _ask_next_time_line(made: Array, bait: bool, bar_name: String, screen: NextTimeScreen) -> void:
-	var facts := {"bar": bar_name, "bait": bait, "clips": made.map(func(c): return {"speaker": str(c["speaker"]), "text": str(c["text"]), "shown": str(c["shown"])})}
-	var known: Array = made.map(func(c): return str(c["speaker"])) + [str(_owner.get("name", "")), bar_name, str(_cat.get("name", ""))]
-	var reply: Dictionary = await _ai.ask_json(Prompts.next_time_messages(facts), NextTime.validate_line.bind(known, Story.unknown_name), {"temperature": 0.9},
-		{"purpose": "next_time", "facts": facts, "tries": 2})
-	if reply.is_empty() or not is_instance_valid(screen) or _ai.offline:  # (offline: the canned AI's is the game's own: the screen's fallback says so)
-		return
-	screen.set_line(str(reply.get("line", "")))
-
-
-## Tonight's clips, one a pin kept (PinCut.clips: views from tonight's rating, on the night's own
-## dice), for the 3am page and the viewers. Counted and logged.
-func _make_clips(rating: float, rung: String) -> void:
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash("%s night %d clips" % [Game.bar.get("id", ""), _night_number])
-	_night_clips = PinCut.clips(_night_cut.get("pins", []), rating, rung, dice)
-	_stats.clips = _night_clips.map(func(c): return {"speaker": str(c["speaker"]), "views": int(c["views"]), "why": str(c["why"]), "best": bool(c["best"])})
-	for clip in _night_clips:
-		DebugLog.say("Edit", "a clip: %s «%s», %s (%s)%s" % [clip["speaker"], Text.shorten(str(clip["text"]), 50), PinCut.views_text(clip), PinCut.WHY[clip["why"]],
-			", the most watched" if clip["best"] else ""])
-
-
-## Someone's face for a clip: their calm portrait, or null.
-func _clip_face(person_name: String) -> Variant:
-	var face := _tv_face(person_name, "calm")
-	return face.get("texture", null)
-
-
-## 3am: the owner writes tonight up in their diary (the AI, from the facts the game picks, or
-## the game itself if it can't), shown as the end-of-night page and kept with the bar.
-func _write_diary() -> void:
-	_writing_up = true
-	for button in _summary_buttons:
-		button.disabled = true
-	var facts := _diary_facts()
-	_diary_page.visible = true
-	_feed.show_posts([], "")  # (last night's come down: tonight's go up with the entry)
-	_clips_row.show_clips([], _clip_face)
-	_diary_page.show_writing(ShowSeasons.tag(_show_place), _night_day, _night_weather, _owner_display())
-	var text := ""
-	var by := "game"
-	if Hooks.diaries:
-		var reply: Dictionary = await _ai.ask_json(Prompts.diary_messages(_owner, facts), _validate_diary.bind(facts), {"temperature": 0.8},
-			{"purpose": "diary", "facts": facts})
-		if _closed():
-			return
-		text = str(reply.get("entry", ""))
-		by = "owner" if text != "" else "game"
-	if text == "":
-		text = Story.stitched_diary(facts)
-	var entry := {"episode": _night_number, "night": _night_number, "day": _night_day, "weather": _night_weather,
-		"text": text, "stamp": Story.diary_stamp(facts), "by": by, "facts": facts, "when": int(Time.get_unix_time_from_system()),
-		"ratings": _night_ratings.duplicate(true), "clips": _night_clips.duplicate(true),
-		"season": int(_show_place["season"]), "season_episode": int(_show_place["episode"]), "finale": bool(_show_place["finale"])}
-	_keep_faces(entry)
-	await _post_socials(entry)
-	if _closed():
-		return
-	await _viewers_comment(entry)
-	if _closed():
-		return
-	SaveStore.record_diary(Game.bar, entry)
-	if _season_ended.is_empty():
-		_draft_titles(Game.bar["diary"][-1])  # (in the background: for the edit, next time)
-	else:  # a finale: the season page comes next, and needs its title for the last row
-		await _draft_titles(Game.bar["diary"][-1])
-		if _closed():
-			return
-	Game.save()
-	_stats.story["diary_by"] = "ai" if by == "owner" else "game"
-	_stats.story["diary_stamp"] = str(entry["stamp"])
-	_sounds_at_3am(entry)
-	_diary_page.show_entry(entry, "%s's diary" % _owner["name"])
-	_feed.show_posts(entry.get("socials", []), str(Game.bar.get("id", "")), entry.get("viewers", {}))
-	_clips_row.show_clips(entry.get("clips", []), _clip_face)
-	_sync_feed()
-	_show("[i][color=#%s]%s's diary, %s: %s[/color][/i]\n\n" % [MUTED.to_html(false), _owner["name"], ShowSeasons.words(_show_place), _esc(text)])
-	if not entry.get("socials", []).is_empty():
-		_show("[i][color=#%s]On %s %s tonight: %s[/color][/i]\n\n" % [MUTED.to_html(false), Socials.APP, Socials.APP_ENGLISH,
-			_esc(" · ".join(PackedStringArray(entry["socials"].map(func(post): return "%s %s %s" % [post["handle"], post["text"], " ".join(PackedStringArray(post["tags"]))]))))])
-	var viewers: Dictionary = entry.get("viewers", {})
-	if not (viewers.get("comments", []) as Array).is_empty():
-		_show("[i][color=#%s]Viewers, %s: %s[/color][/i]\n\n" % [MUTED.to_html(false), _esc(Viewers.title(viewers)),
-			_esc(" · ".join(PackedStringArray(viewers["comments"].map(func(comment): return "%s: %s (%s)" % [comment["viewer"], comment["text"], Viewers.likes_text(viewers, comment)]))))])
-	_writing_up = false
-	for button in _summary_buttons:
-		button.disabled = Game.autoplay != null  # (the crew open the next night, while they're running it)
-
-
-## 3am, the diary page up: the ratings' drumroll and reveal (if it has them), then a blip for each
-## post as it goes up and a tick for each viewer's comment (Ambience.screen; the page's own:
-## its stamp and polaroids). Logged and counted with the rest.
-func _sounds_at_3am(entry: Dictionary) -> void:
-	var at := 0.0
-	if not entry.get("ratings", {}).is_empty():
-		_ambience.cue("screen_drumroll", 1.0, 0.0, "the ratings coming")
-		Ambience.screen("screen_reveal", "the ratings: %s" % Ladder.short(float(entry["ratings"].get("rating", 0.0)), _rung()), 1.7)
-		at = 2.4
-	var posts: Array = entry.get("socials", [])
-	for k in posts.size():
-		Ambience.screen("screen_post", "a Dalbam post going up (%d of %d)" % [k + 1, posts.size()], at + 0.8 + k * 0.4)
-	var comments: Array = entry.get("viewers", {}).get("comments", [])
-	for k in mini(comments.size(), 8):  # (a tick for each, the first few)
-		Ambience.screen("screen_comment", "a viewer's comment scrolling in", at + 1.0 + posts.size() * 0.4 + k * 0.18)
-
-
-## 3am, before the diary page: a TV-style end card, the night's biggest moment again
-## (Keepsakes.biggest_moment) with the Hangul it aired with, its face slapped on at the zoom's
-## size over the whole window, under "오늘의 명장면" (captions_on_screen.gd end_card). No moment
-## tonight, or no face for whoever it was about: no card. Counted and noted.
-func _end_card() -> void:
-	var moment := Keepsakes.biggest_moment(_events.timeline)
-	if moment.is_empty():
-		DebugLog.say("Keepsakes", "no end card: no big moment tonight")
-		return
-	var mood := str(moment.get("mood", ""))
-	var face := _tv_face(str(moment.get("who", "")), mood) if Captions.REACTIONS.has(mood) else {}
-	if face.is_empty():
-		_stats.keepsakes["end_card_faceless"] = 1
-		DebugLog.say("Keepsakes", "no end card: no face for %s (%s)" % [moment.get("who", "?"), mood])
-		return
-	face["node"] = null  # (the end card's: no clipart stuck on anyone on stage at closing)
-	var data: Dictionary = Captions.REACTIONS[mood]
-	var words := Captions.reaction_words(mood, str(moment.get("caption", "")))
-	if str(moment.get("hangul", "")) != "":
-		words["hangul"] = str(moment["hangul"])
-	_captions_part.end_card(words, str(data["icon"]), str(data["colour"]), str(data["sound"]), [face], Keepsakes.END_CARD_SECONDS)
-	_stats.keepsakes["end_card"] = "%s, %s (size %d)" % [face["name"], mood, int(moment.get("size", 0))]
-	DebugLog.say("Keepsakes", "end card: %s's %s moment, size %d, «%s» (%s face)" % [face["name"], mood, int(moment.get("size", 0)), words["english"], face["how"]])
-
-
-## The diary entry's faces: the polaroids (Keepsakes.polaroids: the biggest moment's, then a
-## regular or whoever stayed longest) and everyone tonight's portrait and colours, so the
-## diary book (and later "Previously on…") can show them after the night's gone. Counted and noted.
-func _keep_faces(entry: Dictionary) -> void:
-	var kept := WindDown.kept_faces(_events.timeline, _faces_kept, int(_clock), str(_owner.get("name", "")))
-	var faces: Dictionary = kept["faces"]
-	var photos: Array = kept["photos"]
-	entry["faces"] = faces
-	entry["photos"] = photos
-	_stats.keepsakes["polaroids"] = photos.size()
-	_stats.keepsakes["faces_kept"] = faces.size()
-	DebugLog.say("Keepsakes", "polaroids: %s; %d faces kept with the entry" % [", ".join(PackedStringArray(photos.map(func(p): return "%s (%s)" % [p["name"], p["mood"]]))) if not photos.is_empty() else "none", faces.size()])
-
-
-## 3am: the customers post about their night (Socials.pick, from tonight's events), the AI writing
-## the words, one call for all of them, each in its poster's voice (_write_socials: the game's own
-## where it's offline or its words fail the check); each checked again (Socials.check: one that
-## fails isn't posted); the snapshots of the ones picked (bar/snapshots.gd) kept beside the bar's
-## save, named in the posts; a picture that wasn't taken is drawn. Kept with the entry, counted, logged.
-func _post_socials(entry: Dictionary) -> void:
-	var posts_dice := RandomNumberGenerator.new()
-	posts_dice.seed = hash("%s night %d posts" % [Game.bar.get("id", ""), _night_number])
-	var faces: Dictionary = entry.get("faces", {})
-	var posts := Socials.pick(_events.timeline, {"owner": str(_owner.get("name", "")), "cat": str(_cat.get("name", "")), "faces": faces,
-		"taken_cards": WindDown.taken_cards(_stats.plants()), "seats": NightRules.SEATS}, posts_dice)
-	var served := Socials.served_tonight(_events.timeline, WindDown.still_in(_guests))
-	var posters := WindDown.posters(faces, _events.timeline)
-	var facts := {"posters": posters, "served": served, "known": posters + [str(_owner.get("name", "")), str(_cat.get("name", ""))]}
-	var counts := {"posts": 0, "pictures": 0, "drawn": 0, "text": 0, "dropped": 0, "viewer_comments": 0, "picked": posts.size(),
-		"words_ai": 0, "words_game": 0, "ai_turned_down": 0, "tags_from_words": 0}
-	await _write_socials(posts, facts, counts)
-	if _closed():
-		return
-	var kept := WindDown.kept_posts(posts, facts, counts, _keep_snapshot)
-	if _snaps != null:
-		counts["snapshots"] = _snaps.counts.duplicate()
-	entry["socials"] = kept
-	_stats.socials = counts
-	if kept.is_empty():
-		DebugLog.say("Socials", "a quiet feed tonight: no posts (%d picked, %d not posted)" % [posts.size(), int(counts["dropped"])])
-
-
-## A post's snapshot kept beside the bar's save (the kept-th tonight): its file, or "" (none taken).
-func _keep_snapshot(post: Dictionary, kept: int) -> String:
-	var image: Image = _snaps.shots.get(str(post["snap"])) if _snaps != null else null
-	if image == null:
-		return ""
-	var file := "night%d_%d.png" % [_night_number, kept]
-	if SaveStore.save_picture(str(Game.bar.get("id", "")), file, image) == OK:
-		return file
-	DebugLog.say("Socials", "couldn't keep the snapshot %s (as %s)" % [post["snap"], file])
-	return ""
-
-
-## The posts' words: the AI's, one call for them all (Prompts.socials_messages), each in its
-## poster's voice and checked (Socials.validate_reply); offline, or where a post's words were
-## turned down, the game's own (as Socials.pick stitched them; offline, the canned AI answers
-## with the same templates). Each post's "by" says whose: "ai", or "game" (offline counts as the game's).
-func _write_socials(posts: Array, facts: Dictionary, counts: Dictionary) -> void:
-	var words := {}
-	var by := "ai"
-	if Hooks.socials and not posts.is_empty():
-		var ai_facts := Socials.ai_facts(posts, {"owner": str(_owner.get("name", "")), "cat": str(_cat.get("name", "")),
-			"weather": _night_weather, "voices": _voices_tonight})
-		var reply: Dictionary = await _ai.ask_json(Prompts.socials_messages(ai_facts), Socials.validate_reply.bind(posts, facts), {"temperature": 0.9},
-			{"purpose": "socials", "facts": ai_facts, "tries": 2})
-		if _closed():
-			return
-		words = reply.get("words", {})
-		by = "game" if _ai.offline else "ai"  # (offline: the canned AI's words are the game's own)
-		for why in reply.get("turned_down", []):
-			DebugLog.say("Socials", "the AI's words turned down, the game's instead: %s" % why)
-		counts["ai_turned_down"] = (reply.get("turned_down", []) as Array).size() if not reply.is_empty() else posts.size()
-		for whose in reply.get("tags_from_words", []):
-			DebugLog.say("Socials", "hashtags taken out of the AI's words (on the list: in the tags, once): %s" % whose)
-		counts["tags_from_words"] = (reply.get("tags_from_words", []) as Array).size()
-		if reply.is_empty():
-			DebugLog.say("Socials", "the AI's posts couldn't be used (%s): the game's own words" % _ai.last_error)
-	WindDown.put_words(posts, words, by, counts)
-	DebugLog.say("Socials", "words: the AI's %d, the game's %d%s" % [int(counts["words_ai"]), int(counts["words_game"]),
-		" (offline)" if _ai.offline else ("" if Hooks.socials else " (the AI's posts are off)")])
-
-
-## 3am, after the posts: viewers comment on tonight's episode, where the show's rung has them
-## (Viewers.pick: what about, how many, and their hearts, likes or recommends, all from the
-## night's score), the AI writing the words in one call (Viewers.validate_reply checks each one;
-## offline, or turned down, the game's own); each checked again (one that fails isn't shown).
-## Kept with the entry ("viewers"), counted, logged. They talk about the ratings, never change them.
-func _viewers_comment(entry: Dictionary) -> void:
-	var ratings: Dictionary = entry.get("ratings", {})
-	if ratings.is_empty():
-		return
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash("%s night %d viewers" % [Game.bar.get("id", ""), _night_number])
-	var info := {"rung": str(ratings.get("rung", _rung())), "score": float(ratings.get("rating", 0.0)), "record": bool(ratings.get("record", false)),
-		"owner": str(_owner.get("name", "")), "cat": str(_cat.get("name", "")), "taken_cards": WindDown.taken_cards(_stats.plants()), "clip": PinCut.best(entry.get("clips", []))}
-	if not _requests_followed.is_empty():  # (the first followed tonight: whoever asked cheers)
-		info["request"] = {"viewer": str(_requests_followed[0]["viewer"]), "who": str(_requests_followed[0]["who"]), "cheer": Leads.cheer(_requests_followed[0], dice)}
-	var board := Viewers.pick(_events.timeline, info, dice)
-	var facts := Viewers.check_facts(_events.timeline, info, Socials.served_tonight(_events.timeline, WindDown.still_in(_guests)))
-	var counts := {"words_ai": 0, "words_game": 0, "ai_turned_down": 0, "dropped": 0}
-	var words := {}
-	var by := "game"
-	if Hooks.viewers and not board["comments"].is_empty():
-		var ai_facts := Viewers.ai_facts(board, info)
-		var reply: Dictionary = await _ai.ask_json(Prompts.viewers_messages(ai_facts), Viewers.validate_reply.bind(board["comments"], facts), {"temperature": 0.9},
-			{"purpose": "viewers", "facts": ai_facts, "tries": 2})
-		if _closed():
-			return
-		words = reply.get("words", {})
-		by = "game" if _ai.offline else "ai"  # (offline: the canned AI's words are the game's own)
-		for why in reply.get("turned_down", []):
-			DebugLog.say("Viewers", "the AI's comment turned down, the game's instead: %s" % why)
-		counts["ai_turned_down"] = (reply.get("turned_down", []) as Array).size() if not reply.is_empty() else board["comments"].size()
-		if reply.is_empty():
-			DebugLog.say("Viewers", "the AI's comments couldn't be used (%s): the game's own words" % _ai.last_error)
-	var kept := WindDown.kept_comments(board, words, by, facts, counts, _baited_last, dice.randf())  # (last night's bait teaser: someone calls it out)
-	board["comments"] = kept
-	entry["viewers"] = board
-	_stats.socials["viewer_comments"] = kept.size()
-	for key in counts:
-		_stats.socials["viewer_" + str(key)] = counts[key]
-	DebugLog.say("Viewers", "%d on %s's %s (%s, tonight's figure %s); words: the AI's %d, the game's %d%s" % [kept.size(), Ladder.rung(str(board["rung"]))["name"],
-		Viewers.place_of(str(board["rung"]))["english"], board["crowd"], board["figure"], int(counts["words_ai"]), int(counts["words_game"]),
-		" (offline)" if _ai.offline else ("" if Hooks.viewers else " (the AI's comments are off)")])
+	return minute_counts
 
 
 ## A snapshot for the posts, if what just happened could be one (Socials.wants_snap): of whoever
@@ -2818,10 +2533,6 @@ func _sync_feed() -> void:
 		_clips_row.visible = _summary.visible and _diary_page.visible and _clips_row.has_clips() and not (_shoot != null and _shoot.visible)
 
 
-func _validate_diary(data: Variant, facts: Dictionary) -> String:
-	return Story.validate_diary(data, facts)
-
-
 ## What the owner's diary is written from: the game's facts about tonight. Kept with the entry,
 ## for the diary book and "Previously on…".
 func _diary_facts() -> Dictionary:
@@ -2832,8 +2543,8 @@ func _diary_facts() -> Dictionary:
 		"before": Game.bar.get("night_log", []).slice(0, -1).map(func(n): return int(n.get("customers", 0))),
 		"regulars": _regulars().map(func(r): return {"name": str(r["name"]), "founding": bool(r.get("founding", false)), "gender": str(r.get("gender", ""))}),
 		"cat": str(_cat.get("name", "")), "line": _night_quote(), "specials": _specials.duplicate(),
-		"next_time": _next_time.duplicate(true),  # (the next-episode teaser: "Previously on…" pays it off or owns up)
-		"cut": str(_night_cut.get("by", "writers")),  # (the writers' cut at 3am: "Previously on…" isn't built on the pins, Story.cut_pins)
+		"next_time": _three_am.next_time.duplicate(true),  # (the next-episode teaser: "Previously on…" pays it off or owns up)
+		"cut": str(_three_am.night_cut.get("by", "writers")),  # (the writers' cut at 3am: "Previously on…" isn't built on the pins, Story.cut_pins)
 		"pinned": [] if _pd == null else _pd.pins.map(func(p): return {"speaker": str(p["speaker"]), "text": str(p["text"]), "at": int(p.get("at", -1))}),
 		"closing": NightRules.hour_text(int(_hours["close"])),
 		"closed_early": NightRules.clock_text(int(_closed_early_at)) if _closing_early else "",
@@ -3457,8 +3168,8 @@ func _autoplay_next() -> void:
 	if auto.bar_id == "" and not bool(Game.bar.get("autoplay", false)):
 		Game.bar["autoplay"] = true  # (its own bar: marked as a test bar on the title screen)
 		Game.save()
-	auto.night_done(_night_number, _night_visits, _ai.offline, _stats.rejected, _stats.gave_up, float(_night_ratings.get("rating", -1.0)),
-		"%s · %s%s" % [ShowSeasons.short_label(_show_place), str(_night_ratings.get("rung", _rung())), (" · " + ShowSeasons.log_text(_season_ended)) if not _season_ended.is_empty() else ""])
+	auto.night_done(_night_number, _night_visits, _ai.offline, _stats.rejected, _stats.gave_up, float(_three_am.night_ratings.get("rating", -1.0)),
+		"%s · %s%s" % [ShowSeasons.short_label(_show_place), str(_three_am.night_ratings.get("rung", _rung())), (" · " + ShowSeasons.log_text(_season_ended)) if not _season_ended.is_empty() else ""])
 	var path: String = auto.save_summary(str(Game.bar.get("name", "")), str(Game.bar.get("id", "bar")))
 	if auto.from_command_line:
 		auto.write_running(str(Game.bar.get("name", "")))
@@ -3517,7 +3228,7 @@ func _update_crew() -> void:
 			next_night.text = "The crew open the next night…" if _crew_between_nights else "The crew are running it"
 		elif next_night.text != "Open for another night":
 			next_night.text = "Open for another night"
-			next_night.disabled = _writing_up
+			next_night.disabled = _three_am.writing_up
 	_reading_toggle.disabled = running
 	if _bgm != null:
 		_bgm.crew_running = running
@@ -6660,7 +6371,7 @@ func _faces_after_closing() -> void:
 		_stats.story["faces_after"] = {"why": why, "waiting": people.size(), "moods_waiting": _faces_wanting_moods().size()}
 		DebugLog.say("Faces", "%d %s keep the library's faces, %d faces of their own their calm one, for now: %s" % [people.size(), "regular" if people.size() == 1 else "regulars", _faces_wanting_moods().size(), why])
 		return
-	_writing_up = true
+	_three_am.writing_up = true
 	for button in _summary_buttons:
 		button.disabled = true
 	_backstage_plan = {"total": _planned_pictures(people), "done": 0, "since": 0}
@@ -6713,7 +6424,7 @@ func _faces_after_closing() -> void:
 	_backstage_plan = {}
 	_tell_backstage()
 	_typing_label.text = ""
-	_writing_up = false
+	_three_am.writing_up = false
 	for button in _summary_buttons:
 		button.disabled = Game.autoplay != null
 	_update_recast_button()
@@ -7076,7 +6787,7 @@ func _update_recast_button() -> void:
 
 ## The 📷 button: the recasting screen over the summary.
 func _open_recast() -> void:
-	if _recast != null or _writing_up or not _can_recast():
+	if _recast != null or _three_am.writing_up or not _can_recast():
 		return
 	_recast = RecastScreen.new()
 	add_child(_recast)
@@ -7179,7 +6890,11 @@ func _close_recast() -> void:
 		_before_night["faces_recast"] = _recast_story.duplicate(true)
 	DebugLog.say("Faces", "the PD's done recasting: %d rounds of photos, %d %s" % [int(_recast_story.get("shot", 0)), (_recast_story.get("picked", []) as Array).size(),
 		"new face" if (_recast_story.get("picked", []) as Array).size() == 1 else "new faces"])
-var _faces_kept := {}  # name -> {"key", "look"}: everyone's portrait as given (_give_portrait), kept after they've gone
+var _faces_kept: Dictionary:  # name -> {"key", "look"}: everyone's portrait as given (_give_portrait), kept after they've gone
+	get:
+		return _night.faces_kept
+	set(value):
+		_night.faces_kept = value
 var _zoomed_tonight := false  # the night's first big moment's had the zoom (its caption and face over the whole window)
 
 
