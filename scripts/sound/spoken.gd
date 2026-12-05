@@ -28,7 +28,7 @@ const SAY_SECONDS := 30.0
 const FAILS_TO_GIVE_UP := 3  # lines failed in a row: the service is given up on tonight
 const KEEP := 40  # lines asked for at most, the oldest dropped (a line asked for and never shown)
 const RATE := 24000  # the service's samples a second
-const START_AHEAD := 0.5  # seconds of a line come in before it can start (it's made about as fast as it plays: 5 Dec)
+const START_AHEAD := 0.3  # seconds of a line come in before it can start (it's made about as fast as it plays, in small chunks: 5 Dec)
 const BUFFER := 0.5  # seconds fed to the player ahead of what's heard
 const DRY := 0.02  # seconds left to play counted as none
 const MORE_TO_COME := 0.3  # seconds allowed for a line still being made, beyond what's come in
@@ -162,6 +162,11 @@ func ask(line_key: String, text: String, voice: String, speed: float, soon := fa
 	else:
 		_queue.append(job)
 	_make_next()
+
+
+## How many lines are waiting to be made (for the notes).
+func queued() -> int:
+	return _queue.size()
 
 
 ## Whether a line's been asked for, and whether it's made: enough of its sound come in to start it

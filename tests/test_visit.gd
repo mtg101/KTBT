@@ -2441,6 +2441,26 @@ func test_with_reading_pauses_on_every_line_is_said() -> void:
 	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
 
 
+## Two of the same line at once (the owner's welcome to two at the door, 5 Dec): the second's
+## babbled, and the first keeps its voice, still waiting to be made (both were babbled).
+func test_the_same_line_twice_at_once_keeps_its_voice() -> void:
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	scene._spoken.state = "ready"
+	scene._spoken.set("_making", true)  # (nothing sent: it waits to be made)
+	var who: Dictionary = scene._speaker_for(scene._owner_node)
+	scene._voice_for(who)
+	var key: String = scene._line_key(who, "Eoseo oseyo!")
+	scene._speak_line(who, {}, "Eoseo oseyo!")
+	scene._speak_line(who, {}, "Eoseo oseyo!")
+	assert_bool(scene._spoken.asked(key)).override_failure_message("the first's voice was thrown away").is_true()
+	assert_int(int(scene._spoken.counts.get("late", 0))).is_equal(1)
+	scene._spoken.drop(key)
+	scene._spoken.state = "off"
+	_time_up(scene)
+	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
+
+
 # --- Regulars ---------------------------------------------------------------------------------
 
 func _a_regular(founding: bool = false) -> Dictionary:

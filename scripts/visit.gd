@@ -9183,6 +9183,7 @@ func _camera_on_anyone() -> bool:
 
 const VOICE_WAIT := 6.0  # a line whose turn's come waits this long (real seconds) for its voice at most, then babbles (the 3 Dec night: at 1.5, lines behind others in a busy tent babbled)
 const VOICE_WAIT_NOW := 3.0  # the same for a line that doesn't wait its turn (asked for then, made next)
+var _voice_awaited := {}  # line keys a line's waiting on (_speak_when_made): an identical line at once doesn't take its voice away
 const VOICE_GAP := 0.25  # after a line's said, before the next (real seconds)
 const VOICE_DUCK_DB := 4.0  # the tent and music under a voice
 
@@ -9256,14 +9257,18 @@ func _speak_line(who: Dictionary, listened: Dictionary, text: String) -> void:
 			_speak_when_made(who, listened, text, line_key)
 			return
 	if not _spoken.made(line_key):
-		_spoken.drop(line_key)
+		if not _voice_awaited.has(line_key):  # (the same line from them already waiting for it, a second welcome at once: that one keeps it)
+			_spoken.drop(line_key)
 		_babble_late(who, listened, text)
 		return
 	_play_spoken(who, listened, line_key)
 
 
 func _speak_when_made(who: Dictionary, listened: Dictionary, text: String, line_key: String) -> void:
-	if await _spoken.wait_for(line_key, VOICE_WAIT_NOW) and is_inside_tree():
+	_voice_awaited[line_key] = true
+	var made_in_time: bool = await _spoken.wait_for(line_key, VOICE_WAIT_NOW)
+	_voice_awaited.erase(line_key)
+	if made_in_time and is_inside_tree():
 		_play_spoken(who, listened, line_key)
 	elif is_inside_tree():
 		_spoken.drop(line_key)
@@ -9273,6 +9278,7 @@ func _speak_when_made(who: Dictionary, listened: Dictionary, text: String, line_
 ## A line whose voice wasn't made in time: babbled instead (counted, "late").
 func _babble_late(who: Dictionary, listened: Dictionary, text: String) -> void:
 	_spoken.counts["late"] = int(_spoken.counts.get("late", 0)) + 1
+	DebugLog.say("Voices", "%s's line not made in time (%d waiting to be made): babbled «%s»" % [who["name"], _spoken.queued(), text.left(60)])
 	_babble.say(str(who["key"]), _voices[str(who["key"])], text, Voices.camera_db(_on_camera_now(who), _on_camera_now(listened), _camera_on_anyone()))
 
 

@@ -7,10 +7,11 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 ### Voices: MOSS in a night
 
 MOSS-TTS-Nano says every line now, the Korean words in Korean (DEVLOG, 5 Dec). What's left:
-- **The last of the wait.** Streamed, a line still waits about 1.3 seconds for its voice (DEVLOG, 5 Dec): the AI writing it, its first sound (0.44 s), then half a second in hand before it starts. To try by numbers: less in hand (0.3 s, now the chunks are small), the next line written sooner.
+- **The last of the wait.** Streamed, with 0.3 seconds in hand, about half the lines wait 0.9 seconds for their voice, and a few (4 a night) are babbled as too late (DEVLOG, 5 Dec). The late ones a night's notes showed were two identical welcomes at once (DEVLOG, 5 Dec). Next: the next line written sooner, so its voice starts sooner.
 - **The user hears it:** the voices (16 clips, `logs/voices/moss/compare.html`: young, mid, old, soft) and the Korean in a real night.
 
 **Questions for the user:**
+2. **The next line written before this one's shown, so its voice starts sooner?** *Recommended: not yet, hear a voiced night first:* what's left of the wait is mostly the AI writing, a 0.9-second beat between lines is about a natural pause, and writing ahead risks a line that misses what just happened (a PD's card, someone at the door, the line before).
 1. **English with a Korean accent?** *Recommended: not yet* (parked, More local AI): the Korean words said right first; MOSS reading English in a Korean voice's clip might come later, to hear.
 
 ## Future ideas and improvements
