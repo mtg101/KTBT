@@ -2593,7 +2593,7 @@ func test_regulars_who_stay_away_fade() -> void:
 	going["pull"] = 0.105
 	going["last_night"] = 0
 	Game.bar["regulars"] = [staying, going]
-	scene._fade_regulars()
+	scene._regulars_here.fade_regulars()
 	assert_float(float(staying["pull"])).is_less(0.5)
 	assert_array(Game.bar["regulars"]).has_size(1)
 	assert_str(_transcript(runner)).contains("Bae Joon-young hasn't been in for a long while")
@@ -2609,7 +2609,7 @@ func test_founding_regulars_always_come_in_the_first_night_and_are_introduced() 
 	regular["pull"] = 0.0  # even someone who'd never come otherwise
 	regular["history"] = "She found the tent the night her pharmacy opened"
 	Game.bar["regulars"] = [regular]
-	scene._plan_regulars_tonight()
+	scene._regulars_here.plan_regulars_tonight()
 	assert_int(scene._regulars_due.size()).is_equal(1)
 	scene._regulars_due.clear()
 	scene._arrive(scene._clock, regular["id"])
@@ -2641,7 +2641,7 @@ func test_a_loved_visit_is_remembered_and_makes_a_regular() -> void:
 	Game.bar["regulars"] = []
 	CannedAi.scripted = [{"owner_remembers": "The nurse on a double shift; her mum wants her to quit.", "they_remember": "The owner made her eat first.",
 		"job": "nurse at the hospital", "family": "her mum wants her to quit", "home": "Jeju", "other": "", "night": "loved it", "towards_owner": "warmer"}]
-	await scene._after_visit(_a_departing_guest(scene))
+	await scene._regulars_here.after_visit(_a_departing_guest(scene))
 	var regulars: Array = Game.bar["regulars"]
 	assert_int(regulars.size()).is_equal(1)
 	var regular: Dictionary = regulars[0]
@@ -2664,7 +2664,7 @@ func test_a_visit_they_didnt_enjoy_makes_no_regular() -> void:
 	var scene = runner.scene()
 	Game.bar["regulars"] = []
 	CannedAi.scripted = [{"owner_remembers": "Barely said a word.", "they_remember": "Slow food.", "night": "didn't enjoy it", "towards_owner": "cooler"}]
-	await scene._after_visit(_a_departing_guest(scene))
+	await scene._regulars_here.after_visit(_a_departing_guest(scene))
 	assert_array(Game.bar["regulars"]).is_empty()
 	assert_int(int(scene._stats.verdicts.get("didnt", 0))).is_equal(1)
 
@@ -3234,7 +3234,7 @@ func test_a_regular_is_asked_how_it_went_and_what_they_said_is_known_by_who_hear
 	# Coming in: the owner has it on their mind (once), and it's counted.
 	var guest := Visit.Guest.new()
 	guest.arrived = "9:00pm"
-	var customer: Dictionary = await scene._regular_tonight(regular, guest)
+	var customer: Dictionary = await scene._regulars_here.regular_tonight(regular, guest)
 	assert_str(guest.thread_moment).contains("a job interview on Monday").contains("3 nights ago")
 	assert_int(int(Memories.open_thread(regular)["asked"])).is_equal(1)
 	assert_int(int(scene._stats.threads.get("asked", 0))).is_equal(1)
@@ -3247,7 +3247,7 @@ func test_a_regular_is_asked_how_it_went_and_what_they_said_is_known_by_who_hear
 	guest.chat_lines = [{"speaker": "Choi Hye-rin", "text": "Between us, my dentist appointment on Friday has me dreading it.", "heard_by": ["kang-da-eun-1"]}]
 	CannedAi.scripted = [{"owner_remembers": "She got the job.", "they_remember": "The owner cheered.", "night": "loved it", "towards_owner": "warmer",
 		"followed_up": "the interview went well", "coming_up": "a dentist appointment on Friday", "worry": "dreading the dentist"}]
-	await scene._after_visit(guest)
+	await scene._regulars_here.after_visit(guest)
 	var threads: Array = regular["threads"]
 	assert_bool(bool(threads[0]["open"])).is_false()
 	assert_str(str(threads[0]["outcome"])).is_equal("the interview went well")
@@ -3294,7 +3294,7 @@ func test_regulars_who_chatted_remember_each_other_at_closing() -> void:
 	CannedAi.scripted = [{"first_remembers": "Da-eun's dog would eat the cake.", "second_remembers": "Hye-rin's making a wedding speech.",
 		"first_fact_kind": "family", "first_fact": "her sister's getting married", "second_fact_kind": "pet", "second_fact": "a dog called Bori",
 		"first_coming_up": "her sister's wedding next month", "second_coming_up": ""}]
-	await scene._regulars_remember_each_other()
+	await scene._regulars_here.regulars_remember_each_other()
 	var bond := Bonds.find(Game.bar, str(first["id"]), "older")
 	assert_str(str(Bonds.memories_by(bond, "older")[0]["text"])).contains("wedding speech")
 	assert_array(second["facts"]["pet"]["known_by"]).is_equal([str(first["id"])])

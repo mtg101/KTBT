@@ -40,7 +40,7 @@ func test_a_regular_brings_back_a_past_night() -> void:
 	assert_str(Prompts.describe_relationship(scene._owner, guest.customer)).contains("things that might come up tonight").contains("dreading giving the speech")
 	assert_bool(scene._lead_facts()["callbacks"].any(func(c): return str(c["who"]) == "Lee Hee-seung")).is_true()
 	# The owner asks after it: a callback.
-	scene._check_callback(guest, "So, how did the speech at your sister's wedding go?", true, guest.offered, true)
+	scene._regulars_here.check_callback(guest, "So, how did the speech at your sister's wedding go?", true, guest.offered, true)
 	assert_int(int(scene._stats.moment_counts.get("called_back", 0))).is_equal(1)
 	assert_int(int(scene._stats.moment_counts.get("by_owner", 0))).is_equal(1)
 	assert_int(scene._events.of_kind("callback").size()).is_equal(1)
@@ -51,5 +51,5 @@ func test_a_regular_brings_back_a_past_night() -> void:
 	# What she keeps from tonight goes in her book.
 	var memory := {"owner_remembers": "The speech went well.", "they_remember": "Kind words.", "night": "loved it", "towards_owner": "warmer",
 		"moments": [{"text": "She said the wedding speech made everyone cry, in a good way.", "kind": "news", "weight": 2}]}
-	assert_str(scene._validate_memory(memory, "the wedding speech made everyone cry, in a good way", [], "the wedding speech made everyone cry, in a good way")).is_empty()
+	assert_str(scene._regulars_here.validate_memory(memory, "the wedding speech made everyone cry, in a good way", [], "the wedding speech made everyone cry, in a good way")).is_empty()
 	assert_int(memory["moments"].size()).is_equal(1)
