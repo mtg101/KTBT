@@ -112,6 +112,7 @@ const SaveStore = preload("res://scripts/save/save_store.gd")
 const NightStats = preload("res://scripts/bar/night_stats.gd")
 const MinuteLine = preload("res://scripts/bar/minute_line.gd")
 const PinCut = preload("res://scripts/rules/pin_cut.gd")
+const WindDown = preload("res://scripts/bar/wind_down.gd")
 const CutChoice = preload("res://scripts/ui/cut_choice.gd")
 const NextTime = preload("res://scripts/rules/next_time.gd")
 const NextTimeScreen = preload("res://scripts/ui/next_time_screen.gd")
@@ -2395,7 +2396,7 @@ func _minute_name(who: String) -> String:
 ## taken up and a little luck from its own dice; a new best or a hit gets a banner on the diary
 ## page. Counted in the stats and logged.
 func _rate_night() -> void:
-	var cards: int = _stats.plants().values().filter(func(p): return int(p[2]) > 0).size()
+	var cards := WindDown.taken_cards(_stats.plants()).size()
 	var before := Ratings.from_log(Game.bar.get("night_log", []))
 	_tick_minutes()  # (up to 3am)
 	var minute_counts := _minutes.counts()
@@ -2406,26 +2407,15 @@ func _rate_night() -> void:
 	if str(teaser["words"]) != "":
 		_stats.teaser_paid = {"points": float(teaser["points"]), "words": str(teaser["words"]), "payoff_by": str(_stats.story.get("payoff_by", ""))}
 		DebugLog.say("Ratings", "last time's teaser: %s %+.1f" % [teaser["words"], float(teaser["points"])])
-	_night_ratings = Ratings.score(_events.timeline, {"cards_taken_up": cards, "peak_points": minute_counts["points"], "peak_words": minute_counts["peak_words"],
-		"cut_points": float(_night_cut.get("points", 0.0)), "cut_words": str(_night_cut.get("words", "")),
-		"teaser_points": float(teaser["points"]), "teaser_words": str(teaser["words"]), "recent": before}, _ratings_dice.randf())
-	var rating := float(_night_ratings["rating"])
 	var rung := _rung()
-	_night_ratings["rung"] = rung  # (shown in its rung's units, wherever it's shown later)
-	if Ladder.counts_subscribers(rung):  # (the online video channel: its subscribers grow, episode by episode)
-		var total := Ladder.subscribers_after(int(Game.bar["show"].get("subscribers", 0)), rating, rung)  # (won and lost: they go down as well as up)
-		Game.bar["show"]["subscribers"] = total
-		_night_ratings["subscribers"] = total
-	_night_ratings["band"] = Ladder.band(rating, rung)
-	_night_ratings["banner"] = Ladder.banner(rating, before, rung)
-	_night_ratings["record"] = Ratings.is_record(rating, before)
-	_night_ratings["cut"] = str(_night_cut.get("by", "writers"))  # (how it went out: the diary page says so under the rating)
-	_make_clips(rating, rung)
-	_stats.story["ratings"] = rating
-	_stats.story["ratings_text"] = Ratings.log_text(_night_ratings)
-	_stats.story["ratings_shown"] = "%s on %s" % [Ladder.text(rating, rung, int(_night_ratings.get("subscribers", -1))), Ladder.rung(rung)["name"]]
-	if str(_night_ratings["banner"]) != "":
-		_stats.story["ratings_banner"] = Glossary.hangul_tip(str(_night_ratings["banner"]))  # (in words: the panel has no hovers)
+	_night_ratings = WindDown.rated(_events.timeline, {"cards_taken_up": cards, "peak_points": minute_counts["points"], "peak_words": minute_counts["peak_words"],
+		"cut_points": float(_night_cut.get("points", 0.0)), "cut_words": str(_night_cut.get("words", "")),
+		"teaser_points": float(teaser["points"]), "teaser_words": str(teaser["words"]), "recent": before}, _ratings_dice.randf(),
+		rung, int(Game.bar["show"].get("subscribers", 0)), str(_night_cut.get("by", "writers")))
+	if _night_ratings.has("subscribers"):
+		Game.bar["show"]["subscribers"] = int(_night_ratings["subscribers"])
+	_make_clips(float(_night_ratings["rating"]), rung)
+	_stats.story.merge(WindDown.ratings_story(_night_ratings), true)
 	DebugLog.say("Ratings", "night %d, %s%s · %s" % [_night_number, Ratings.log_text(_night_ratings), (" · " + str(_night_ratings["banner"])) if str(_night_ratings["banner"]) != "" else "", _stats.story["ratings_shown"]])
 	_update_ratings()
 
@@ -2447,20 +2437,9 @@ func _pick_cut() -> void:
 		_autopilot.counts["night_cut"] = by
 		_autopilot_did("picks tonight's cut: %s" % ("its own, from its pins" if by == "pd" else "the writers'"))
 	elif not pins.is_empty():
-		var shown: Array = []
-		for pin in pins:
-			var with: Dictionary = pin.duplicate()
-			with["face"] = _clip_face(str(pin["speaker"]))
-			shown.append(with)
-		var writers: Array = moments.duplicate()
-		writers.sort_custom(func(a, b): return int(a.get("size", 0)) > int(b.get("size", 0)))
-		var rows: Array = []
-		for moment in writers.slice(0, 3):
-			var who := _minute_name(str(moment.get("who", "")))
-			rows.append({"text": "%s: %s" % ["The owner" if who == "the owner" else who, str(moment.get("caption", ""))], "mood": str(moment.get("mood", ""))})
 		_cut_choice = CutChoice.new()
 		add_child(_cut_choice)
-		_cut_choice.open(shown, rows, ShowSeasons.tag(_show_place), Hooks.cut_seconds if Hooks.cut_seconds >= 0.0 else _scaled(PinCut.SECONDS))
+		_cut_choice.open(WindDown.with_faces(pins, _clip_face), WindDown.writers_rows(moments, _minute_name), ShowSeasons.tag(_show_place), Hooks.cut_seconds if Hooks.cut_seconds >= 0.0 else _scaled(PinCut.SECONDS))
 		DebugLog.say("Edit", "3am: tonight's cut offered (%d pins, %d worth keeping)" % [pins.size(), PinCut.good(pins)])
 		var picked: Array = await _cut_choice.picked
 		if is_instance_valid(_cut_choice):
@@ -2487,10 +2466,7 @@ func _pick_cut() -> void:
 ## night's lines, so there's none only on a night with nothing said. Kept for the diary entry (tomorrow's "Previously on…" pays
 ## it off) and the night log (tomorrow's rating); counted, logged and in the transcript.
 func _play_next_time() -> void:
-	var fill: Array = ([] if _pd == null else _pd.pins.duplicate()) + [_night_quote()]  # (a writers' cut with few moments said: topped up from the night's lines)
-	for k in range(_said.size() - 1, maxi(_said.size() - 30, 0) - 1, -1):
-		if str(_said[k]["text"]).split(" ", false).size() >= 4:
-			fill.append(_said[k])
+	var fill := WindDown.teaser_fill(([] if _pd == null else _pd.pins.duplicate()) + [_night_quote()], _said)  # (a writers' cut with few moments said: topped up)
 	var made := NextTime.clips(_night_cut, _events.of_kind("big_moment"), fill)
 	if made.is_empty():
 		DebugLog.say("Edit", "3am: no next-episode teaser (nothing said to cut from)")
@@ -2503,11 +2479,7 @@ func _play_next_time() -> void:
 		clip["shown"] = NextTime.clip_words(str(clip["text"]), bait)
 	var bar_name := str(Game.bar.get("name", ""))
 	var fallback := NextTime.stitched_line(made, bait, bar_name, dice.randf())
-	var shown: Array = []
-	for clip in made:
-		var with: Dictionary = clip.duplicate()
-		with["face"] = _clip_face(str(clip["speaker"]))
-		shown.append(with)
+	var shown := WindDown.with_faces(made, _clip_face)
 	var screen := NextTimeScreen.new()
 	screen.time_scale = Hooks.next_time_scale if Hooks.next_time_scale >= 0.0 else _scaled(1.0) / _screen_speed()
 	screen.sting = func(sound: String): _ambience.cue(sound, 1.0, 0.0, "Next time")
@@ -2667,17 +2639,9 @@ func _end_card() -> void:
 ## regular or whoever stayed longest) and everyone tonight's portrait and colours, so the
 ## diary book (and later "Previously on…") can show them after the night's gone. Counted and noted.
 func _keep_faces(entry: Dictionary) -> void:
-	var here: Array = [str(_owner.get("name", ""))]
-	for event in _events.of_kind("sat_down"):
-		here.append(str(event.get("name", "")))
-	var faces := {}
-	for person_name in here:
-		if _faces_kept.has(person_name):
-			faces[person_name] = (_faces_kept[person_name] as Dictionary).duplicate(true)
-	var photos: Array = []
-	for photo in Keepsakes.polaroids(_events.timeline, faces, int(_clock), str(_owner.get("name", ""))):
-		var kept: Dictionary = faces[photo["name"]]
-		photos.append({"name": photo["name"], "mood": photo["mood"], "key": kept["key"], "look": kept["look"].duplicate(true)})
+	var kept := WindDown.kept_faces(_events.timeline, _faces_kept, int(_clock), str(_owner.get("name", "")))
+	var faces: Dictionary = kept["faces"]
+	var photos: Array = kept["photos"]
 	entry["faces"] = faces
 	entry["photos"] = photos
 	_stats.keepsakes["polaroids"] = photos.size()
@@ -2693,58 +2657,36 @@ func _keep_faces(entry: Dictionary) -> void:
 func _post_socials(entry: Dictionary) -> void:
 	var posts_dice := RandomNumberGenerator.new()
 	posts_dice.seed = hash("%s night %d posts" % [Game.bar.get("id", ""), _night_number])
-	var plants := _stats.plants()
-	var taken: Array = plants.keys().filter(func(card): return int(plants[card][2]) > 0)
 	var faces: Dictionary = entry.get("faces", {})
 	var posts := Socials.pick(_events.timeline, {"owner": str(_owner.get("name", "")), "cat": str(_cat.get("name", "")), "faces": faces,
-		"taken_cards": taken, "seats": NightRules.SEATS}, posts_dice)
-	var still_in := {}  # (whoever's not settled up yet: what's on their table)
-	for guest in _guests:
-		still_in[str(guest.customer["name"])] = guest.served.duplicate()
-	var served := Socials.served_tonight(_events.timeline, still_in)
-	var posters: Array = faces.keys()
-	for event in _events.timeline:
-		var who := str(event.get("name", ""))
-		if str(event.get("kind", "")) == "sat_down" and not posters.has(who):
-			posters.append(who)
+		"taken_cards": WindDown.taken_cards(_stats.plants()), "seats": NightRules.SEATS}, posts_dice)
+	var served := Socials.served_tonight(_events.timeline, WindDown.still_in(_guests))
+	var posters := WindDown.posters(faces, _events.timeline)
 	var facts := {"posters": posters, "served": served, "known": posters + [str(_owner.get("name", "")), str(_cat.get("name", ""))]}
 	var counts := {"posts": 0, "pictures": 0, "drawn": 0, "text": 0, "dropped": 0, "viewer_comments": 0, "picked": posts.size(),
 		"words_ai": 0, "words_game": 0, "ai_turned_down": 0, "tags_from_words": 0}
 	await _write_socials(posts, facts, counts)
 	if _closed():
 		return
-	var kept: Array = []
-	for post in posts:
-		var problem := Socials.check(post, facts)
-		if problem != "":
-			counts["dropped"] += 1
-			DebugLog.say("Socials", "not posted (%s): %s" % [problem, Socials.log_text(post)])
-			continue
-		var shot := str(post["shot"])
-		var image: Image = _snaps.shots.get(str(post["snap"])) if _snaps != null else null
-		if image != null:
-			var file := "night%d_%d.png" % [_night_number, kept.size()]
-			if SaveStore.save_picture(str(Game.bar.get("id", "")), file, image) == OK:
-				post["picture"] = file
-			else:
-				DebugLog.say("Socials", "couldn't keep the snapshot %s (as %s)" % [post["snap"], file])
-		if str(post["picture"]) != "":
-			counts["pictures"] += 1
-		elif Socials.PICTURED.has(shot):
-			counts["drawn"] += 1
-		else:
-			counts["text"] += 1
-		post.erase("snap")
-		post.erase("what")
-		kept.append(post)
-		DebugLog.say("Socials", "posted: %s" % Socials.log_text(post))
-	counts["posts"] = kept.size()
+	var kept := WindDown.kept_posts(posts, facts, counts, _keep_snapshot)
 	if _snaps != null:
 		counts["snapshots"] = _snaps.counts.duplicate()
 	entry["socials"] = kept
 	_stats.socials = counts
 	if kept.is_empty():
 		DebugLog.say("Socials", "a quiet feed tonight: no posts (%d picked, %d not posted)" % [posts.size(), int(counts["dropped"])])
+
+
+## A post's snapshot kept beside the bar's save (the kept-th tonight): its file, or "" (none taken).
+func _keep_snapshot(post: Dictionary, kept: int) -> String:
+	var image: Image = _snaps.shots.get(str(post["snap"])) if _snaps != null else null
+	if image == null:
+		return ""
+	var file := "night%d_%d.png" % [_night_number, kept]
+	if SaveStore.save_picture(str(Game.bar.get("id", "")), file, image) == OK:
+		return file
+	DebugLog.say("Socials", "couldn't keep the snapshot %s (as %s)" % [post["snap"], file])
+	return ""
 
 
 ## The posts' words: the AI's, one call for them all (Prompts.socials_messages), each in its
@@ -2771,13 +2713,7 @@ func _write_socials(posts: Array, facts: Dictionary, counts: Dictionary) -> void
 		counts["tags_from_words"] = (reply.get("tags_from_words", []) as Array).size()
 		if reply.is_empty():
 			DebugLog.say("Socials", "the AI's posts couldn't be used (%s): the game's own words" % _ai.last_error)
-	for post in posts:
-		var written: Dictionary = words.get(str(post["handle"]), {})
-		if not written.is_empty():
-			post["text"] = str(written["text"])
-			post["tags"] = (written["tags"] as Array).duplicate()
-		post["by"] = by if not written.is_empty() else "game"
-		counts["words_ai" if post["by"] == "ai" else "words_game"] += 1
+	WindDown.put_words(posts, words, by, counts)
 	DebugLog.say("Socials", "words: the AI's %d, the game's %d%s" % [int(counts["words_ai"]), int(counts["words_game"]),
 		" (offline)" if _ai.offline else ("" if Hooks.socials else " (the AI's posts are off)")])
 
@@ -2793,17 +2729,12 @@ func _viewers_comment(entry: Dictionary) -> void:
 		return
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash("%s night %d viewers" % [Game.bar.get("id", ""), _night_number])
-	var plants := _stats.plants()
-	var taken: Array = plants.keys().filter(func(card): return int(plants[card][2]) > 0)
 	var info := {"rung": str(ratings.get("rung", _rung())), "score": float(ratings.get("rating", 0.0)), "record": bool(ratings.get("record", false)),
-		"owner": str(_owner.get("name", "")), "cat": str(_cat.get("name", "")), "taken_cards": taken, "clip": PinCut.best(entry.get("clips", []))}
+		"owner": str(_owner.get("name", "")), "cat": str(_cat.get("name", "")), "taken_cards": WindDown.taken_cards(_stats.plants()), "clip": PinCut.best(entry.get("clips", []))}
 	if not _requests_followed.is_empty():  # (the first followed tonight: whoever asked cheers)
 		info["request"] = {"viewer": str(_requests_followed[0]["viewer"]), "who": str(_requests_followed[0]["who"]), "cheer": Leads.cheer(_requests_followed[0], dice)}
 	var board := Viewers.pick(_events.timeline, info, dice)
-	var still_in := {}
-	for guest in _guests:
-		still_in[str(guest.customer["name"])] = guest.served.duplicate()
-	var facts := Viewers.check_facts(_events.timeline, info, Socials.served_tonight(_events.timeline, still_in))
+	var facts := Viewers.check_facts(_events.timeline, info, Socials.served_tonight(_events.timeline, WindDown.still_in(_guests)))
 	var counts := {"words_ai": 0, "words_game": 0, "ai_turned_down": 0, "dropped": 0}
 	var words := {}
 	var by := "game"
@@ -2820,26 +2751,7 @@ func _viewers_comment(entry: Dictionary) -> void:
 		counts["ai_turned_down"] = (reply.get("turned_down", []) as Array).size() if not reply.is_empty() else board["comments"].size()
 		if reply.is_empty():
 			DebugLog.say("Viewers", "the AI's comments couldn't be used (%s): the game's own words" % _ai.last_error)
-	var kept: Array = []
-	for comment in board["comments"]:
-		if words.has(str(comment["viewer"])):
-			comment["text"] = str(words[str(comment["viewer"])])
-			comment["by"] = by
-		var problem := Viewers.check(comment, facts)
-		if problem != "":
-			counts["dropped"] += 1
-			DebugLog.say("Viewers", "not shown (%s): %s" % [problem, Viewers.log_text(board, comment)])
-			continue
-		comment.erase("said")
-		counts["words_ai" if comment["by"] == "ai" else "words_game"] += 1
-		kept.append(comment)
-		DebugLog.say("Viewers", "%s: %s" % [board["place"], Viewers.log_text(board, comment)])
-	if _baited_last and not kept.is_empty():  # (last night's teaser was bait: someone calls it out, near the top)
-		var called := {"viewer": "fished_again", "about": "bait", "who": "", "mood": "", "dish": "", "by": "game", "likes": int(int(kept[0].get("likes", 0)) * 0.9),
-			"text": NextTime.bait_comment(dice.randf())}
-		kept.insert(1, called)
-		counts["words_game"] += 1
-		DebugLog.say("Viewers", "%s: %s (last night's bait teaser)" % [board["place"], Viewers.log_text(board, called)])
+	var kept := WindDown.kept_comments(board, words, by, facts, counts, _baited_last, dice.randf())  # (last night's bait teaser: someone calls it out)
 	board["comments"] = kept
 	entry["viewers"] = board
 	_stats.socials["viewer_comments"] = kept.size()
