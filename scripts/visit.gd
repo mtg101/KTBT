@@ -303,7 +303,7 @@ var _setup := {}
 var _setup_by := "pd"  # who chose it: "pd", or "crew" (the autopilot, in a batch)
 var _setup_reopen := false  # the meeting opens by itself (the owner was just recast: _take_setup)
 var _owner_picks_used := {}  # the owner's picks they were made with (a change after: _recast_owner)
-var _age_badge: Label  # the content setting's age rating, in the stage's top right (ContentSetting.badge)
+var _age_badge: Label  # the content setting's age rating, in the picture's top right corner, the street above the tent (ContentSetting.badge)
 var _season_setup_button: Button  # on the summary after a finale: set up the next season
 var _setup_screen: Control  # (while it's open: the casting photos are shown on it as they come)
 var _said: Array:  # the lines said, as said: {"id", "speaker", "text", "at", "night"} (a line's 📌 pins it: see _said_line)
@@ -6828,10 +6828,10 @@ func _build_ui() -> void:
 	_age_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_age_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_age_badge.size = Vector2(66, 30)
-	_age_badge.position = Vector2(STAGE_SIZE.x - 66 - 24, 16)
+	_age_badge.position = _stage.position + Vector2(STAGE_SIZE.x - 66 - 12, 12 - STAGE_ROOM)  # (up in the street's corner, over the overpass: in the tent it sat among the bubbles, the user, 5 Dec; on the screen, as the stage clips)
 	_age_badge.z_index = 6
 	_age_badge.mouse_filter = Control.MOUSE_FILTER_STOP
-	_stage.add_child(_age_badge)
+	add_child(_age_badge)
 	_update_age_badge()
 
 	# Bottom left: what's being said, and in tabs beside it who's here now, the show, the diary and

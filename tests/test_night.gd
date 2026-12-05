@@ -539,6 +539,8 @@ func test_the_eighth_episode_is_the_finale_and_the_season_is_looked_back_on() ->
 	assert_int(int(Game.bar["show"]["episodes"])).is_equal(12)
 	assert_str(str(Game.bar["show"]["content"])).is_equal("family")
 	assert_str((runner.find_child("AgeBadge", true, false) as Label).text).is_equal("12세+")
+	var badge := runner.find_child("AgeBadge", true, false) as Label
+	assert_float(badge.position.y + badge.size.y - runner.scene()._stage.position.y).override_failure_message("the age badge is down in the tent, among the bubbles").is_less_equal(0.0)  # (up in the street's corner, the user, 5 Dec)
 	assert_str(_transcript(runner)).contains("The PD set up season 2: 12-night season, Family (12+).")
 	# The next night's the new season's first.
 	Hooks.run_clock = false
