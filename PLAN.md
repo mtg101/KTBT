@@ -45,8 +45,8 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
 
 
 - **More Claude things:**
-  - skills are an obvious one
-  - connectors? MCPs? others?
+  - **More skills, if they help:** "an autoplay batch" (fitting the options to what's checked: START-HERE's Autoplay batches), once the batches start again.
+  - **Claude seeing the game:** an autoplay option that uses the replay recorder (the clips for Share ▸) to save a still every half second or so over a stretch of the night, for Claude to look at: the picture (layout, overlaps, what's drawn over what, how the piggyback or a mouth looks) and the timing. Godot draws nothing minimized, so those runs open in front (said first). Recommended as the next of these: it's the one thing the tests and logs can't show.
 
 ### Tech
 
@@ -63,12 +63,8 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
 
 - **Recordings instead of made-in-code sounds** 
   - (once the made-in-code ones have settled how the sounds work, sound step 1's kit): CC0 recordings and real arrangements of the public-domain tunes (Kenney's packs, Musopen), each cue using a recording when there is one and its made-in-code sound otherwise; every file in LICENSE-ASSETS.md.
-**popout windows** 
-  - be able to popout chat or who's here or other info windows into their own windows you can resize
-  - let's the PD set up their control desk how they like :)
 - **More local AI:**
   - **The voices' last beat:** about half the lines wait 0.9 seconds for their voice (DEVLOG, 5 Dec), mostly the AI writing them. The next line could be written before this one's shown, so its voice starts sooner; but it risks a line that misses what just happened (a PD's card, someone at the door, the line before). Only if the pause starts to bother.
-  - **English with a Korean accent** (the Korean words are said right now: DEVLOG, 5 Dec): accents need tuning: a Korean voice reading the English as written, the English written out in Hangul (Konglish), or rules swapping the sounds of an English voice (risks sounding like a caricature). Download, don't ship: players fetch the model themselves, as with Ollama's.
   - Speech-to-text (Whisper, faster-whisper or whisper.cpp). The player could talk to NPCs out loud. It handles Korean as well as English, so it pairs well with the voice plan. It also helps with testing, because you can transcribe your own playthroughs.
   - Small classifiers for emotion or sentiment. Tag each NPC line with a mood so you can drive portrait expressions, music shifts or relationship stats. Your LLM can do this too, but a dedicated small model is much faster and gives the same answer every time.
   - Portrait animation (LivePortrait, SadTalker-style lip sync). Takes your ComfyUI portraits and makes them blink, nod or lip-sync to the TTS audio. Baking a few loops ahead of time is more practical than doing it live.
