@@ -1563,6 +1563,8 @@ static func after_closing_text(after: Dictionary) -> String:
 		if int(after.get("moods_waiting", 0)) > 0:
 			parts.append("%d faces of their own still the calm face in every mood" % int(after["moods_waiting"]))
 		return " · ".join(PackedStringArray(parts))
+	if after.has("owner"):  # (an owner who'd never had one: bar/faces.gd cast_owner_after)
+		parts.append("the owner's: their own" if str(after["owner"]) == "own" else "the owner's: none came out, tried again next time")
 	if after.has("own") or after.has("library"):
 		parts.append(regulars_faces_text(after))
 	if after.get("moods", {}) is Dictionary and not (after.get("moods", {}) as Dictionary).is_empty():

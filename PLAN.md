@@ -4,12 +4,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-**Low-hanging fruit, four stages** (the user's pick, 5 Dec, in this order; from Richer play; the first two, making a bar and the weather, are in the DEVLOG). Each a part of its own in `scripts/bar/` or `scripts/ui/`, wired by visit.gd, with its own tests, counted and logged. The long run below waits till they're done.
-
-**Stage 3: older saves kept up to date.**
-- Now: checked against the 18 bars saved on this PC (5 Dec): all at version 1 (`save_store.gd` VERSION, never read), and all have a cat (the "bars saved before cats have none" case is gone from this PC, but the code still allows it). What older bars lack against a new one (the owner's and regulars' voices, the owner's kind, the show's content setting and season length, the menu's changes, faces on bars made with faces off) is all read with a default or filled in the first time it's needed, so nothing's broken; the upgrades just go by what's missing, with no record of what a bar's been through.
-- Build: upgrades by version (`save_upgrades.gd`: today's by-what's-missing becomes the step to version 2; each new upgrade a numbered step after it, the bar saved with its version); a cat for a bar without one (`ai_needs` "cat", as `_name_cat`); and a test that takes a bar as each past version left it (from the saves' shapes, nothing of their content) up to a new bar's keys.
-- Decided (the user, 5 Dec): an owner with no face of their own (bars made with faces off, as autoplay's are) gets one after closing, with the regulars' (the summary page's shoot).
+**Low-hanging fruit, four stages** (the user's pick, 5 Dec, in this order; from Richer play; the first three, making a bar, the weather and older saves, are in the DEVLOG). Each a part of its own in `scripts/bar/` or `scripts/ui/`, wired by visit.gd, with its own tests, counted and logged. The long run below waits till they're done.
 
 **Stage 4: chasing pins** (the user: "the transcript moves really fast, so if you want to pin a line you always have to scroll up and find it").
 - Now: a line's pinned by its 📌 at its end in the transcript; the transcript follows the latest line, so a busy tent scrolls it away from under the mouse; Talk, search and "↓ new lines" help find it again.

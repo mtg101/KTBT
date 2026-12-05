@@ -748,7 +748,9 @@ func _open_saved_bar() -> void:
 	_owner_working = true  # busy until it's done (it may ask the AI)
 	# What an older bar still needs the AI for, once (see SaveUpgrades).
 	var needs := SaveUpgrades.ai_needs(Game.bar, Hooks.bar_menus, Hooks.founding_regulars)
-	if needs.has("hangul"):
+	if needs.has("cat") and not _stopped:
+		await _name_cat()  # a bar from before cats: one now, named as a new bar's is
+	if needs.has("hangul") and not _stopped:
 		await _fill_in_hangul()  # names from before they had Hangul, or whose first try didn't fit
 	if needs.has("founding_regulars") and not _stopped:
 		await _regulars_here.make_founding_regulars()  # a bar from before regulars: its two
@@ -761,7 +763,7 @@ func _open_saved_bar() -> void:
 	if _closed():
 		_owner_working = false
 		return
-	if not Game.bar.get("cat", {}).is_empty():  # bars saved before cats have none, for now
+	if not Game.bar.get("cat", {}).is_empty():  # (none only if the bar closed while it was being named)
 		_show_cat()
 	_update_info()
 	if Hooks.recaps and int(Game.bar.get("nights", 0)) > 0:

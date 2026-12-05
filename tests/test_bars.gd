@@ -388,6 +388,12 @@ func test_the_pd_picks_another_casting_photo_and_has_three_more_taken() -> void:
 
 ## Faces of their own for the regulars too (the setting's "owner_and_regulars"; the test's
 ## pictures, and how cleanly they must split: INF any, -INF none).
+## The owner's face the library's for good, so faces after closing are the regulars' only (an
+## owner who's never had one gets theirs then too: bar/faces.gd cast_owner_after).
+func _owner_faced() -> void:
+	Game.bar["owner"]["face"] = {"key": "", "why": "the test's: the regulars' faces only"}
+
+
 func _faces_for_regulars(clean_enough: float, scene = null) -> void:
 	AiSettings.override["faces"] = "owner_and_regulars"
 	if scene != null:
@@ -422,6 +428,7 @@ func test_after_closing_regulars_without_a_face_get_one_or_keep_the_librarys() -
 	Hooks.founding_regulars = true
 	var runner := await _open_visit()  # (offline: no photos as the bar's made)
 	var scene = runner.scene()
+	_owner_faced()
 	assert_bool(await _wait_until(func(): return scene._night_open)).is_true()
 	assert_array(scene._faces.regulars_without_faces()).has_size(2)
 	await scene._faces.faces_after_closing()  # (the setting's the owner's only: nothing)
@@ -453,11 +460,28 @@ func test_after_closing_regulars_without_a_face_get_one_or_keep_the_librarys() -
 ## and the regulars kept the library's faces for good. Now a picture stuck has ComfyUI restarted,
 ## once; stuck again and the shoot's over for the gap. A regular none of whose photos came out is
 ## tried again next night (FACE_NIGHTS at most), and the notes say why fewer were made than planned.
+func test_after_closing_an_owner_who_never_had_a_face_gets_one() -> void:
+	var runner := await _open_visit()  # (offline: no photos as the bar's made, as a bar made with faces off)
+	var scene = runner.scene()
+	assert_bool(await _wait_until(func(): return scene._night_open)).is_true()
+	assert_bool(scene._faces.owner_without_face()).is_true()
+	_faces_for_regulars(INF, scene)
+	await scene._faces.faces_after_closing()
+	var face: Dictionary = Game.bar["owner"].get("face", {})
+	assert_str(str(face.get("key", ""))).is_not_empty()
+	assert_str(str(face["by"])).is_equal("game")
+	assert_str(str(SaveStore.load_bar(str(Game.bar["id"]))["owner"]["face"]["key"])).is_equal(str(face["key"]))  # (saved)
+	assert_str(scene._stats.panel_text(0, 0)).contains("Faces of their own after closing: the owner's: their own")
+	assert_bool(scene._faces.owner_without_face()).is_false()
+	assert_bool(scene._faces.maker == null).override_failure_message("the image model's still held").is_true()
+
+
 func test_after_closing_a_stuck_comfyui_ends_the_shoot_and_the_regulars_wait() -> void:
 	Hooks.founding_regulars = true
 	Hooks.own_moods = false
 	var runner := await _open_visit()  # (offline: no photos as the bar's made)
 	var scene = runner.scene()
+	_owner_faced()
 	assert_bool(await _wait_until(func(): return scene._night_open)).is_true()
 	_faces_for_regulars(INF, scene)
 	Hooks.fake_comfy = ["stuck", "stuck"]
@@ -494,6 +518,7 @@ func test_after_closing_the_faces_wait_for_the_titles_before_ollama_lets_go() ->
 	Hooks.own_moods = false
 	var runner := await _open_visit()  # (offline: no photos as the bar's made)
 	var scene = runner.scene()
+	_owner_faced()
 	assert_bool(await _wait_until(func(): return scene._night_open)).is_true()
 	_faces_for_regulars(INF, scene)
 	DebugLog.everything_to_console = true
@@ -529,6 +554,7 @@ func test_after_closing_do_it_another_time_keeps_whats_done_and_the_rest_wait() 
 	Hooks.own_moods = false
 	var runner := await _open_visit()  # (offline: no photos as the bar's made)
 	var scene = runner.scene()
+	_owner_faced()
 	assert_bool(await _wait_until(func(): return scene._night_open)).is_true()
 	_faces_for_regulars(INF, scene)
 	scene._summary.visible = true  # (3am's page)
@@ -580,6 +606,7 @@ func test_after_closing_faces_of_their_own_get_their_tv_moods() -> void:
 	Hooks.founding_regulars = true
 	var runner := await _open_visit()  # (offline: no photos as the bar's made)
 	var scene = runner.scene()
+	_owner_faced()
 	assert_bool(await _wait_until(func(): return scene._night_open)).is_true()
 	_faces_for_regulars(INF, scene)
 	Hooks.own_moods = true
@@ -982,6 +1009,7 @@ func test_close_the_bar_at_3am_waits_for_the_faces_after_closing_regression() ->
 	Hooks.founding_regulars = true
 	var runner := await _open_visit()  # (offline: no photos as the bar's made)
 	var scene = runner.scene()
+	_owner_faced()
 	var id := str(Game.bar["id"])
 	_faces_for_regulars(INF, scene)
 	Hooks.own_moods = true
@@ -1137,8 +1165,22 @@ func test_a_bar_saved_before_hangul_names_gets_them() -> void:
 	assert_str(str(SaveStore.load_bar(bar["id"])["owner"].get("hangul", ""))).is_equal("김성호")  # saved, so it's only asked once
 
 
+func test_a_bar_saved_before_cats_gets_one_as_it_opens() -> void:
+	var bar := SaveStore.new_bar("Golmok Pocha", "A test tent", OWNER_DATA.duplicate())
+	bar.erase("cat")  # (from before cats: none at all)
+	bar["version"] = 1
+	SaveStore.save_bar(bar)
+	Game.bar = SaveStore.load_bar(bar["id"])
+	var runner := await _open_visit()
+	assert_str(str(Game.bar.get("cat", {}).get("name", ""))).is_not_empty()
+	assert_str(str(SaveStore.load_bar(bar["id"]).get("cat", {}).get("name", ""))).is_equal(str(Game.bar["cat"]["name"]))  # (saved: once)
+	assert_int(int(SaveStore.load_bar(bar["id"])["version"])).is_equal(SaveStore.VERSION)
+	assert_bool(runner.scene()._cat_node.visible).is_true()
+
+
 func test_a_bar_saved_before_owners_had_a_life_gets_one_once() -> void:
 	var bar := SaveStore.new_bar("Golmok Pocha", "A test tent", OWNER_DATA.duplicate())
+	bar["version"] = 1  # (saved before versions were read: SaveUpgrades.to_2)
 	SaveStore.save_bar(bar)
 	Game.bar = SaveStore.load_bar(bar["id"])
 	CannedAi.scripted = [{"should": "never be used"}]  # the game picks it: no AI

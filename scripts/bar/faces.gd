@@ -342,6 +342,27 @@ func face_tag(person: Dictionary) -> String:
 
 ## The regulars still to get a face of their own: no "face" yet. (One whose photos didn't come
 ## out keeps the library's, {"key": "", "why"}, and isn't tried again: the PD can recast them.)
+## Whether the owner has never had a face of their own made (a bar made with faces off, or
+## offline, or whose casting photos all failed): not one that's the library's for good.
+func owner_without_face() -> bool:
+	var face: Variant = Game.bar.get("owner", {}).get("face", null)
+	return not (face is Dictionary and not (face as Dictionary).is_empty())
+
+
+## After closing: the owner's casting photos, the game's pick their face (as a new bar's are,
+## without the PD's say: they can reshoot when they next set the show up). "own", or "library"
+## (none came out: tried again next time).
+func cast_owner_after() -> String:
+	shoot_who = str(night.owner.get("name", "the owner"))
+	tell_backstage()
+	casting_photos = []
+	casting_pick = -1
+	await shoot_owner()
+	var got := "own" if casting_pick >= 0 else "library"
+	DebugLog.say("Faces", "after closing, the owner's face: %s" % ("their own, from the casting photos" if got == "own" else "none came out, the library's till next time"))
+	return got
+
+
 func regulars_without_faces() -> Array:
 	return (regulars.call() as Array).filter(func(each): return not (each.get("face", {}) is Dictionary and not (each.get("face", {}) as Dictionary).is_empty()))
 
@@ -443,7 +464,8 @@ func shoot_regular(person: Dictionary) -> String:
 func faces_after_closing() -> void:
 	var setting := str(night.ai.settings.get("faces", "owner_and_regulars"))
 	var people := regulars_without_faces() if setting == "owner_and_regulars" else []
-	if (people.is_empty() and faces_wanting_moods().is_empty()) or closed.call():
+	var owner_too := owner_without_face() and setting != "off"  # (a bar made with faces off, as autoplay's are: the owner's too, first)
+	if (people.is_empty() and not owner_too and faces_wanting_moods().is_empty()) or closed.call():
 		return
 	var why := why_no_faces()
 	if why != "":
@@ -454,7 +476,7 @@ func faces_after_closing() -> void:
 	at_3am.writing_up = true
 	for button in summary_buttons.call():
 		button.disabled = true
-	backstage_plan = {"total": planned_pictures(people), "done": 0, "since": 0}
+	backstage_plan = {"total": planned_pictures(people) + (3 if owner_too else 0), "done": 0, "since": 0}
 	clear_shoot()
 	show_put_off(true)
 	_say_typing("The image model's being set up for the make-up artist...")
@@ -477,8 +499,13 @@ func faces_after_closing() -> void:
 		backstage_plan["since"] = Time.get_ticks_msec()
 		tell_backstage()
 		if problem == "" and not closed.call() and not put_off:
-			if not people.is_empty():
+			var owner_story := ""
+			if owner_too:
+				owner_story = await cast_owner_after()
+			if not people.is_empty() and not closed.call() and not put_off:
 				story = await cast_regulars(people)
+			if owner_story != "":
+				story["owner"] = owner_story
 			var moody := faces_wanting_moods()  # (tonight's new faces too, once they're made)
 			if not moody.is_empty() and not closed.call() and maker != null and not put_off:
 				story["moods"] = await make_moods(moody)

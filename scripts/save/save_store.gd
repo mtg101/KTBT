@@ -13,7 +13,7 @@ extends RefCounted
 const ShowSeasons = preload("res://scripts/rules/show_seasons.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 
-const VERSION := 1
+const VERSION := 2  # (each step to it in save/save_upgrades.gd: 1 the bars from before versions were read, 5 Dec)
 const HISTORY_LIMIT := 100
 const NIGHT_LOG_LIMIT := 100
 const DIARY_LIMIT := 200  # diary entries kept (the oldest go): about seven months of nights
