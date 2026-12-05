@@ -1,6 +1,6 @@
 extends Control
 ## The edit bay (편집실): the PD steps in to cut last night's episode before "Previously on…" airs
-## (from the loading screen, mid-recap, or early in the night: see visit.gd _step_in). Full
+## (from the loading screen, mid-recap, or early in the night: see bar/next_episode.gd step_in). Full
 ## screen, with the writers' cut already picked, so the PD only changes what they want. Laid out
 ## as the agreed mockup (docs/mockups/edit-bay.html), in three columns:
 ## - left: the episode's title (three the AI drafted, or their own) and the cliffhanger (two or

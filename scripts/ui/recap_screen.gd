@@ -12,7 +12,7 @@ extends Control
 ## slammed on beside it under 네티즌 반응 NETIZENS REACT, as on the diary page, instead of a
 ## face. Last time's next-episode teaser (rules/next_time.gd) is paid off after the beats, under
 ## 예고 그대로 AS PROMISED, or owned up to, under 낚시 인정 WE OWN UP. Skip ends it any time.
-## (See visit.gd _play_recap.)
+## (See bar/next_episode.gd play_recap.)
 
 signal finished
 signal step_in  ## the PD stepping in to cut it (see show_step_in)
@@ -369,7 +369,7 @@ func end() -> void:
 	fade.tween_callback(queue_free)
 
 
-## The PD can step in and cut it (see visit.gd _step_in): a button in the corner, and a TV
+## The PD can step in and cut it (see bar/next_episode.gd step_in): a button in the corner, and a TV
 ## pop-up saying so as it starts. Never stops anything: pressed (or Enter, in the tent), it ends
 ## here, and plays again once it's cut.
 func show_step_in() -> void:

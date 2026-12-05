@@ -117,6 +117,7 @@ const ThreeAm = preload("res://scripts/bar/three_am.gd")
 const RegularsHere = preload("res://scripts/bar/regulars_here.gd")
 const OnTv = preload("res://scripts/bar/on_tv.gd")
 const VoicesHere = preload("res://scripts/bar/voices_here.gd")
+const NextEpisode = preload("res://scripts/bar/next_episode.gd")
 const VOICE_GAP := VoicesHere.VOICE_GAP  # after a line's said, before the next (real seconds)
 const CutChoice = preload("res://scripts/ui/cut_choice.gd")
 const NextTime = preload("res://scripts/rules/next_time.gd")
@@ -282,7 +283,7 @@ var _owner: Dictionary:  # Who's here and what the owner's doing
 var _guests: Array = []  # Guest: whoever's on a stool
 var _camera := PdCamera.new()  # the PD's camera: who the show's following tonight (scripts/bar/camera.gd)
 const CAMERA_RED := PdDesk.CAMERA_RED  # the camera's REC (the shock caption's red)
-# The edit: the PD stepping in to cut last night's episode (see _step_in).
+# The edit: the PD stepping in to cut last night's episode (see _next_episode.step_in).
 ## Setting up the show (ui/show_setup.gd): offered while a new bar's being made; the bar waits
 ## while the PD's in there; what they chose (rules/setup_choices.gd), applied once the bar's
 ## saved. Again at 3am after a finale, for the next season (_open_season_setup).
@@ -312,13 +313,6 @@ var _recast_photos: Array = []  # the regular's three: [{"seed", "picture", "spl
 var _recast_id := ""  # whose
 var _recast_shooting := false
 var _recast_story := {}  # what the PD did, for the next night's stats (_before_night["faces_recast"])
-var _step_in_open := false  # they can, now: from the loading screen until "Previously on…" has aired
-var _step_in_wanted := false  # ...and have (it opens as soon as it can)
-var _step_in_when := ""  # when they did: "loading" or "recap" (for the stats; "night" in older nights' stats)
-var _editing := false  # the edit suite's open
-var _recap_screen: Control  # "Previously on…", while it's playing
-const RECAP_MUSIC_WHY := "Previously on…"  # (what brought the recap's music in: Music.over_why begins with it)
-var _writers_recap := {}  # last night's recap as the writers cut it (the PD's cut is made from it)
 var _said: Array:  # the lines said, as said: {"id", "speaker", "text", "at", "night"} (a line's 📌 pins it: see _said_line)
 	get:
 		return _night.said
@@ -329,7 +323,11 @@ var _bgm: BgmDesk  # the PD's BGM 선곡 on the desk, across its bottom (scripts
 var _soundboard: Soundboard  # the PD's soundboard (효과음) on the desk, beside the pins (scripts/bar/soundboard.gd)
 var _pd: PdDesk  # the PD's desk: tonight's hand, the writing box, the edit, the REC corner (scripts/bar/pd_desk.gd)
 var _planted_regular := ""  # the regular the PD rang tonight, until they're in (their id)
-var _booking := {}  # the PD's booking for the coming night (the edit suite's, or the meeting's: Guests), until the night opens
+var _booking: Dictionary:  # the PD's booking for the coming night (the edit suite's, or the meeting's: Guests), until the night opens
+	get:
+		return _night.booking
+	set(value):
+		_night.booking = value
 var _booked_regular := ""  # tonight's booked regular, until they're in (their id)
 var _star := {}  # tonight's booked star: {"star", "at", "came", "revealed", "reveal_at", "guest"} ({}: none)
 var _greeting_star := false  # the one being greeted is tonight's star
@@ -474,7 +472,11 @@ var _opening_steps := {}  # a new bar: seconds each step of making it took, in o
 var _step_from := 0.0  # real seconds when the step going now began
 ## How tonight opened (loading time, the recap's style and who wrote it), noted before the
 ## night's stats exist, and handed to them when it starts (NightStats.story).
-var _before_night := {}
+var _before_night: Dictionary:  # (kept by the night)
+	get:
+		return _night.before_night
+	set(value):
+		_night.before_night = value
 var _look_offer: Dictionary = {}  # the colours and shapes a new bar is offered
 const STROLL_Y := Layout.STROLL_Y
 ## When the last line shown will have been read (Time.get_ticks_msec()). The AI works on the
@@ -484,6 +486,7 @@ var _read_until := 0
 var _night := Night.new()
 var _voices_here := VoicesHere.new(_night)  # each line heard: babbled, or said in the speaker's AI voice (scripts/bar/voices_here.gd)
 var _on_tv := OnTv.new(_night)  # the show on screen: captions, the AI's reaction check and the edit, the faces on them (scripts/bar/on_tv.gd)
+var _next_episode := NextEpisode.new(_night)  # last night's episode: "Previously on…", the PD's edit, its titles (scripts/bar/next_episode.gd)
 var _three_am := ThreeAm.new(_night)  # 3am: the cut, the teaser, the ratings, the end card, the diary and its posts (scripts/bar/three_am.gd)
 ## Tonight's debug stats (see night_stats.gd), shown in the stats panel and logged at the end (kept by the night).
 var _stats: NightStats:
@@ -506,7 +509,11 @@ var busy: bool:
 		return _owner_working or not _guests.is_empty() or not _waiting.is_empty()
 
 # The night
-var _night_open := false
+var _night_open: bool:  # (kept by the night)
+	get:
+		return _night.is_open
+	set(value):
+		_night.is_open = value
 var _night_number: int:  # (kept by the night)
 	get:
 		return _night.number
@@ -526,7 +533,11 @@ var _night_weather: String:  # (kept by the night)
 var _clock := float(NightRules.OPEN_MINUTES)  # game minutes since midnight at the start of the night
 var _hours := NightRules.usual_hours()  # tonight's opening hours ({"open", "close"}: _choose_hours)
 var _hours_by := "bar"  # ...whose: "bar" (its usual), "run" (autoplay's --hours) or "pd" (the edit suite)
-var _pd_hours := {}  # the PD's hours for tonight, from the edit suite before the night opens ({}: none)
+var _pd_hours: Dictionary:  # the PD's hours for tonight, from the edit suite before the night opens ({}: none)
+	get:
+		return _night.pd_hours
+	set(value):
+		_night.pd_hours = value
 var _next_arrival := 0.0
 var _night_visits := 0
 var _night_lines: Array = []  # what customers said tonight, for the summary
@@ -555,7 +566,6 @@ var _shoot_shown := 0
 var _put_off_button: Button
 var _put_off := false
 var _put_off_at := 0
-var _recap_said := ""  # tonight's "Previously on…"
 var _setup_ai: Array = []  # the AI's answers while a night's being got ready (the bar opening: its menu, own dishes, recap), counted in that night's stats; [purpose, problem, reply] for a rejected reply
 var _getting_ready := true  # the bar's opening, or the next night's being got ready (not yet open)
 ## Its cliffhanger (Story.CLIFFHANGERS): {"kind", "who", "teaser", "answered"}, if tonight can answer it.
@@ -605,7 +615,6 @@ var _autopilot: Autopilot = null
 var _crew: CrewControls  # "Let the crew run it" (autoplay in the game): the top bar's badge, the menu's row, Stop's question
 var _summary_leave: Button  # the summary page's "Close the bar" (hidden while the crew are running it)
 var _crew_between_nights := false  # the crew's pause on the summary page, before they open the next night
-var _titles_drafting := false  # the AI's drafting episode titles (_draft_titles: at 3am, in the background)
 var _titles_wait := {}  # how long the faces waited for those titles before Ollama let go ("titles_ms"), for the night stats
 var _night_written := false  # tonight's over and written up (the diary, the stats): the crew can take over from the summary page
 var _ratings_label: HoverCard  # 시청률: tonight's so far, the final at 3am, or last time's (see _update_ratings)
@@ -712,6 +721,7 @@ func _ready() -> void:
 	_wire_voices_here()
 	_wire_on_tv()
 	_wire_three_am()
+	_wire_next_episode()
 	_wire_regulars_here()
 	if _reading_toggle.button_pressed:
 		_voices_here.start_voices()  # (loading behind the loading screen, not babbling the first lines: the user, 5 Dec)
@@ -766,15 +776,15 @@ func _open_saved_bar() -> void:
 	_update_info()
 	if Hooks.recaps and int(Game.bar.get("nights", 0)) > 0:
 		_loading_note = "The editors are cutting \"Previously on…\""
-		_offer_step_in()
-		await _ensure_titles()
-		var recap := await _write_recap()
+		_next_episode.offer_step_in()
+		await _next_episode.ensure_titles()
+		var recap := await _next_episode.write_recap()
 		_loading_note = ""
 		if _closed():
 			_owner_working = false
 			return
 		await _end_loading()
-		await _air_episode(recap)
+		await _next_episode.air_episode(recap)
 	else:
 		_end_loading()
 	_owner_working = false
@@ -1001,7 +1011,7 @@ func _invent_owner() -> void:
 	await _end_loading()
 	if Hooks.recaps:
 		_before_night["recap_by"] = "game"  # (a series opener's always the game's)
-		await _play_recap(Story.series_opener(_recap_facts()), true)  # a new series: its first episode
+		await _next_episode.play_recap(Story.series_opener(_next_episode.recap_facts()), true)  # a new series: its first episode
 		_step_done("recap")
 		if _closed():
 			return
@@ -2474,7 +2484,7 @@ func _wire_three_am() -> void:
 	part.minute_name = _minute_name
 	part.autopilot_did = _autopilot_did
 	part.owner_display = _owner_display
-	part.draft_titles = _draft_titles
+	part.draft_titles = _next_episode.draft_titles
 	part.night_quote = _night_quote
 	part.tv_face = _on_tv.tv_face
 	part.sync_feed = _sync_feed
@@ -2566,46 +2576,6 @@ func _diary_facts() -> Dictionary:
 		"menu_change": _menu_change.duplicate(),
 		"cliffhanger": {} if _cliffhanger.is_empty() else {"teaser": _cliffhanger["teaser"], "kind": _cliffhanger["kind"], "answered": _cliffhanger["answered"]},
 	})
-
-
-## "Previously on…": what the recap's written from (see StoryKeeper.recap_facts), and the post
-## or comment the writers end on ("online": Story.online_pick, from dice of last night's own, so
-## it's the same each time it's asked for).
-func _recap_facts() -> Dictionary:
-	var facts := StoryKeeper.recap_facts(Game.bar, _owner, _regulars(), _scenery_dice)
-	var diary: Array = Game.bar.get("diary", [])
-	var last: Dictionary = diary[-1] if not diary.is_empty() else {}
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash("%s night %d online" % [Game.bar.get("id", ""), int(last.get("night", 0))])
-	var roll := dice.randf()
-	facts["online"] = Story.online_pick(last, Hooks.online_roll if Hooks.online_roll >= 0.0 else roll, dice.randi())
-	return facts
-
-
-## The recap for tonight: the AI's, checked, or the game's own from the same facts.
-## scenes: the PD's, from the edit suite (Story.scene_options): the beats are those, one each.
-func _write_recap(scenes: Array = []) -> Dictionary:
-	var facts := _recap_facts()
-	facts["scenes"] = scenes
-	if not scenes.is_empty():
-		facts["online"] = {}  # (the PD's scenes are the beats: any post or comment is one of them)
-	var reply: Dictionary = await _ai.ask_json(Prompts.recap_messages(facts), _validate_recap.bind(facts), {"temperature": 0.85},
-		{"purpose": "recap", "facts": facts, "tries": 2})  # (two goes, then the game's own: it's on the loading screen)
-	if _closed():  # (the bar closed while it was waiting)
-		return {}
-	_before_night["recap_by"] = "game" if reply.is_empty() else "ai"
-	if reply.is_empty():
-		reply = Story.stitched_recap(facts)
-	if str(reply.get("payoff", "")) != "":  # (last time's next-episode teaser, paid off or owned up to)
-		_before_night["payoff_by"] = str(reply.get("payoff_by", "game"))
-		DebugLog.say("Recap", "last time's teaser, %s: «%s» (the %s)" % ["owned up to" if bool(facts.get("last", {}).get("next_time", {}).get("bait", false)) else "paid off",
-			reply["payoff"], "AI's" if str(reply.get("payoff_by", "")) == "ai" else "game's"])
-	reply["online"] = Story.online_beats(reply.get("beats", []), scenes, facts.get("online", {}))  # (each beat's post or comment, for its card)
-	return reply
-
-
-func _validate_recap(data: Variant, facts: Dictionary) -> String:
-	return Story.validate_recap(data, facts)
 
 
 # --- The show's setup: a relative cast, a channel booked ----------------------------------------
@@ -2802,201 +2772,27 @@ func _apply_setup() -> void:
 		ContentSetting.name_of(str(_setup["content"])), ("; " + SetupChoices.changes_text(_setup)) if SetupChoices.changes_text(_setup) != "" else ""])
 
 
-# --- The edit: the PD steps in ------------------------------------------------------------------
+# --- Last night's episode (bar/next_episode.gd: "Previously on…", the PD's edit, the titles) ---
 
 
-## The PD can step in and cut last night's episode, from now until "Previously on…" has aired
-## (watched or skipped): said on the loading screen, and on "Previously on…" as it plays. (Until
-## 3 Dec the desk offered it again until the first customer: "the deck still shows step in".)
-func _offer_step_in() -> void:
-	_step_in_open = true
-	_step_in_wanted = false
-	_step_in_when = ""
-	if _loading != null and _loading.visible:
-		var crew := Game.autoplay != null
-		var button: Button = _loading.show_step_in(("✂  The writers are cutting %s…  (the crew decide whether to step in)" if crew else "✂  The writers are cutting %s…  Step in as the PD (Enter)") % _last_episode_words())
-		button.disabled = crew
-		button.pressed.connect(func():
-			if Game.autoplay == null:
-				_step_in())
-	if _autopilot != null and _autopilot.steps_in():
-		_autopilot.counts["stepped_in"] = "yes"
-		_step_in.call_deferred()
-
-
-## The PD steps in (Enter, or a click): the edit suite opens as soon as it can (once loading's
-## done; or at once mid-recap, which stops to play again once it's cut).
-## Never waits on them: not stepping in, everything runs straight through.
-func _step_in() -> void:
-	if not _step_in_open or _editing or _step_in_wanted:
-		return
-	_step_in_wanted = true
-	if _recap_screen != null and is_instance_valid(_recap_screen):
-		_step_in_when = "recap"
-		_recap_screen.end()  # (it plays again with the cut: see _air_episode)
-	else:
-		_step_in_when = "loading"
-
-
-## "Previously on…" goes out: the writers' cut, unless the PD steps in (before, or while it
-## plays: then it plays again with theirs).
-func _air_episode(recap: Dictionary) -> void:
-	_writers_recap = Story.apply_cut(recap, {"title": _writers_title()})
-	var airing := _writers_recap
-	while true:
-		if _step_in_wanted:
-			airing = await _cut_episode()
-			if _closed():
-				return
-		await _play_recap(airing, false)
-		if not _step_in_wanted:
-			break
-	_step_in_open = false  # (it's aired: the PD's chance to cut it is over)
-
-
-## The edit suite on last night's episode; returns the recap with the PD's cut in (the
-## writers', if they leave it). Kept with the episode's diary entry, and counted.
-func _cut_episode() -> Dictionary:
-	_step_in_wanted = false
-	_editing = true
-	var entry: Dictionary = Game.bar.get("diary", [])[-1]
-	var suite := EditSuite.new()
-	add_child(suite)
-	var offered := Story.scene_options(entry.get("facts", {}), entry.get("socials", []), entry.get("viewers", {}))  # (with last night's posts and comments)
-	var can_set_hours := not _night_open and Game.autoplay == null  # (tonight's hours: only before it opens, and not while the crew run it)
-	var offer := _booking_offer() if not _night_open and _booking.is_empty() else {}  # (booking a guest: only before it opens, once)
-	suite.tick_pins = not Story.cut_pins(entry.get("facts", {})).is_empty()  # (the cut picked at 3am: the PD's pins ticked, or the writers' to choose)
-	suite.open(ShowSeasons.words(ShowSeasons.of(entry)), entry.get("titles", []), str(_writers_recap.get("teaser", "")), Story.cliffhanger_options(entry.get("facts", {})),
-		offered, entry.get("faces", {}), NightRules.bar_hours(Game.bar) if can_set_hours else {}, offer)
-	var scene_faces := [suite.scenes_with_faces, offered.size()]  # (scenes with faces, of all: for the stats)
-	DebugLog.say("Keepsakes", "the edit suite: %d of %d scenes with faces (%d faces kept with the entry)" % [suite.scenes_with_faces, offered.size(), (entry.get("faces", {}) as Dictionary).size()])
-	DebugLog.say("Socials", "the edit suite offers %s as scenes" % (Story.online_counts(offered) if Story.online_counts(offered) != "" else "no posts or comments"))
-	if _autopilot != null:
-		_autopilot_cuts.call_deferred(suite, entry.get("titles", []).size(), Story.cliffhanger_options(entry.get("facts", {})).size(), offered.size(), offer)
-	var cut: Dictionary = await suite.finished
-	var used: Dictionary = suite.used() if is_instance_valid(suite) else {}  # (the filters, and ticks from the strip or the list)
-	DebugLog.say("Edit", "the edit suite closes (%s): %s" % ["cut" if not cut.is_empty() else "left to the writers", NightStats.edit_use_text(used)])
-	var base := _writers_recap
-	var rewrite := {}
-	if cut.has("scenes"):  # (the PD's scenes: the recap's rewritten from them, with the show going on meanwhile)
-		var started := Time.get_ticks_msec()
-		var screen := _editing_screen()
-		var scenes: Array = cut["scenes"]
-		base = await _write_recap(scenes)
-		if is_instance_valid(screen):
-			screen.queue_free()
-		if _closed():
-			_editing = false
-			return {}
-		base["quotes"] = scenes.map(func(s): return s.get("quote", {}))  # (a pinned line, quoted under its beat)
-		rewrite = {"scenes": scenes.size(), "kept": Story.scenes_kept(base.get("beats", []), scenes), "seconds": snappedf((Time.get_ticks_msec() - started) / 1000.0, 0.1),
-			"online": Story.online_counts(scenes)}
-		entry["scenes"] = scenes.map(func(s): return {"kind": s["kind"], "at": s["at"], "text": s["text"]})
-	_editing = false
-	if not cut.has("title"):
-		cut["title"] = _writers_title()
-	var airing := Story.apply_cut(base, cut)
-	entry["title"] = airing.get("title", {}).duplicate()
-	entry["cut_by"] = {"title": str(cut.get("title_by", "writers")), "cliffhanger": str(cut.get("cliffhanger_by", "writers")), "scenes": str(cut.get("scenes_by", "writers"))}
-	if cut.has("booking") and not _night_open:  # (booking a guest: the night brings them)
-		_book(cut["booking"], "autopilot" if _autopilot != null else "pd")
-	if cut.has("hours") and not _night_open:  # (tonight's hours, the PD's: the night opens on them)
-		_pd_hours = cut["hours"].duplicate()
-		DebugLog.say("Night", "the PD sets tonight's hours in the edit suite: %s" % NightRules.hours_text(_pd_hours))
-	Game.save()
-	var noted := {"stepped_in": _step_in_when, "title_by": str(cut.get("title_by", "writers")), "cliffhanger_by": str(cut.get("cliffhanger_by", "writers")),
-		"scenes_by": str(cut.get("scenes_by", "writers")), "rewrite": rewrite, "hours": NightRules.hours_text(cut["hours"]) if cut.has("hours") else "",
-		"own_teaser": bool(cut.get("own_teaser", false)), "left_to_writers": not cut.has("title_by"), "title": Story.title_text(airing.get("title", {})),
-		"scene_faces": scene_faces, "used": used}
-	if _night_open:
-		_stats.story["edit"] = noted
-	else:
-		_before_night["edit"] = noted
-	_show("[i][color=#%s]✂ The PD steps in: %s, %s%s.[/color][/i]\n\n" % [CAMERA_RED.to_html(false), ShowSeasons.words(ShowSeasons.of(entry)),
-		_esc("\"%s\"" % Story.title_text(airing.get("title", {}))), " (left to the writers)" if not cut.has("title_by") else (", cliffhanger «%s»" % _esc(airing.get("teaser", "")))])
-	return airing
-
-
-## While the recap's rewritten from the PD's scenes: the show goes on, TV pop-ups about the
-## edit drifting over the night, never a dead screen.
-const EDIT_LINES := [
-	["편집 중…", "PYEONJIP JUNG… EDITING", "✂", "ff4f6d"],
-	["재편집!", "JAEPYEONJIP! RE-CUT!", "🎬", "ffd27f"],
-	["PD 등판!", "THE PD STEPS IN", "📣", "7ee8c8"],
-	["작가 멘붕", "JAKGA MENBUNG: THE WRITERS PANIC", "😱", "ff7eb6"],
-	["밤샘 편집", "BAMSAEM PYEONJIP: AN ALL-NIGHT EDIT", "☕", "c79bff"],
-]
-
-
-func _editing_screen() -> Control:
-	var screen := Control.new()
-	screen.name = "EditingScreen"
-	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	screen.mouse_filter = Control.MOUSE_FILTER_STOP
-	screen.z_index = 40
-	var dim := ColorRect.new()
-	dim.color = Color(Ktv.BACKGROUND, 0.96)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	screen.add_child(dim)
-	var note := Ktv.label("✂  Cutting your episode…  the writers are on it", 34, Ktv.CREAM, 8)
-	note.position = Vector2(0, 500)
-	note.size = Vector2(SCREEN.x, 60)
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	screen.add_child(note)
-	var reel := CaptionReel.new()
-	reel.size = SCREEN
-	reel.lines = EDIT_LINES
-	reel.areas = [Rect2(120, 140, 600, 300), Rect2(1200, 140, 600, 300), Rect2(300, 640, 1300, 300)]
-	screen.add_child(reel)
-	add_child(screen)
-	return screen
-
-
-## The title the writers give last night's episode: the first drafted.
-func _writers_title() -> Dictionary:
-	var diary: Array = Game.bar.get("diary", [])
-	var titles: Array = [] if diary.is_empty() else diary[-1].get("titles", [])
-	return {} if titles.is_empty() else titles[0]
-
-
-## Last night's episode's titles, if it hasn't any yet (the game closed before they were
-## drafted at 3am, or a bar from before titles): drafted now, on the loading screen.
-func _ensure_titles() -> void:
-	var diary: Array = Game.bar.get("diary", [])
-	for entry in diary:  # (titles' Korean explains itself, as it did when they were drafted)
-		for title in entry.get("titles", []):
-			if str(title.get("hangul", "")) != "":
-				Glossary.remember(str(title["hangul"]), "%s: %s" % [title["hangul"], title["english"]])
-	if diary.is_empty() or not diary[-1].get("titles", []).is_empty():
-		return
-	await _draft_titles(diary[-1])
-
-
-## Three titles for an episode (its diary entry): the AI's, checked, or the game's own. Their
-## Korean is told to the glossary, so it explains itself on screen. Kept with the entry.
-func _draft_titles(entry: Dictionary) -> void:
-	_titles_drafting = true
-	var facts: Dictionary = entry.get("facts", {})
-	var titles: Array = []
-	var dropped: Array = []  # Korean the AI wrote that isn't Korean the game knows (Story.korean_title_problem)
-	if Hooks.titles:
-		var reply: Dictionary = await _ai.ask_json(Prompts.title_messages(facts), Story.validate_titles.bind(facts), {"temperature": 0.9},
-			{"purpose": "titles", "facts": facts, "tries": 2})
-		titles = reply.get("titles", [])
-		dropped = reply.get("dropped_hangul", [])
-		if not dropped.is_empty():  # (Korean that wasn't: those titles go out in English only)
-			DebugLog.say("Titles", "dropped Korean that isn't words the game knows: %s" % ", ".join(PackedStringArray(dropped)))
-	var by := "ai" if not titles.is_empty() else "game"
-	if titles.is_empty():
-		titles = Story.stitched_titles(facts)
-	_stats.story["titles"] = {"titles": titles.map(func(t): return Story.title_text(t)), "by": by, "dropped_hangul": dropped.duplicate()}
-	for title in titles:
-		if str(title.get("hangul", "")) != "":
-			Glossary.remember(str(title["hangul"]), "%s: %s" % [title["hangul"], title["english"]])
-	entry["titles"] = titles
-	entry["title"] = titles[0]
-	_titles_drafting = false
-	Game.save()
+## The next episode's part handed the scene's parts and doings, once they're made.
+func _wire_next_episode() -> void:
+	var part := _next_episode
+	part.screens = self
+	part.ambience = _ambience
+	part.music = _music
+	part.loading = _loading
+	part.scenery_dice = _scenery_dice
+	part.autopilot = func(): return _autopilot
+	part.is_closed = _closed
+	part.regulars = _regulars
+	part.booking_offer = _booking_offer
+	part.book = _book
+	part.show_text = _show
+	part.last_ratings_text = _last_ratings_text
+	part.scaled = _scaled
+	part.screen_speed = _screen_speed
+	part.autopilot_cuts = _autopilot_cuts
 
 
 ## Asks Ollama to let the GPU go for the faces, once any episode titles the AI's still drafting
@@ -3006,119 +2802,17 @@ func _draft_titles(entry: Dictionary) -> void:
 ## second, and Netflix stuttered). The wait's noted and kept for the night stats (_titles_wait).
 func _let_ai_go() -> bool:
 	_titles_wait = {}
-	if _titles_drafting:
+	if _next_episode.titles_drafting:
 		var since := Time.get_ticks_msec()
 		DebugLog.say("Faces", "waiting for the AI's episode titles before Ollama lets go of the GPU")
-		while _titles_drafting and not _closed() and is_inside_tree():
+		while _next_episode.titles_drafting and not _closed() and is_inside_tree():
 			await get_tree().process_frame
 		_titles_wait = {"titles_ms": Time.get_ticks_msec() - since}
 		DebugLog.say("Faces", "the titles done after %.1fs" % (int(_titles_wait["titles_ms"]) / 1000.0))
 	return await _ai.let_go()
 
 
-# --- The recap ("Previously on..."), the diary and the next night -------------------------------
-
-
-## Plays a recap full screen and waits for it to finish (or be skipped).
-## The recap's stings, and the show's theme under it (counted for tonight's stats: the opening).
-func _recap_sting(sound: String, opener: bool) -> void:
-	if sound == "theme" or sound == "bumper":
-		var heard: Array = _before_night.get("theme", [])
-		heard.append("%s (%s)" % [sound, "the series opener" if opener else "Previously on…'s title card"])
-		_before_night["theme"] = heard
-	if sound == "theme" and not opener:
-		_recap_music_out("the title card: the show's theme")
-	_ambience.cue(sound, 1.0, 0.0, "the series opener" if opener else "Previously on…")
-
-
-## The music under "Previously on…" (Story.RECAP_STYLES' "music": a tune over the night's
-## music, Music.over), in as it starts; for the stats ("canon (melodrama)") and the log.
-func _recap_music_in(style: String) -> void:
-	var tune := str(Story.RECAP_STYLES.get(style, {}).get("music", ""))
-	if tune == "" or _music == null:
-		DebugLog.say("Recap", "no music under the %s recap%s" % [style, "" if tune != "" else " (the style has none)"])
-		return
-	var started := _music.over(tune, "%s %s" % [RECAP_MUSIC_WHY, style], Music.RECAP_BOOST)
-	_before_night["recap_music"] = "%s (%s)%s" % [tune, style, "" if started else " (already playing)"]
-	DebugLog.say("Recap", "music under the %s recap: %s%s" % [style, tune, "" if started else ", already playing"])
-
-
-## Hands the night's music back from the recap's own (the title card's theme, or it ended
-## early: Skip, or the PD stepping in): only if it's still the recap's tune that's over it.
-func _recap_music_out(why: String) -> void:
-	if _music == null or not _music.over_why.begins_with(RECAP_MUSIC_WHY):
-		return
-	_music.back(why)
-
-
-func _play_recap(recap: Dictionary, opener: bool) -> void:
-	var cliff: Dictionary = recap.get("cliffhanger", {})
-	_cliffhanger = {} if opener or str(cliff.get("kind", "other")) == "other" else {"kind": cliff["kind"], "who": cliff.get("who", []), "teaser": str(recap.get("teaser", "")), "answered": false}
-	var screen := RecapScreen.new()
-	screen.time_scale = _scaled(1.0) / _screen_speed()
-	screen.sting = func(sound: String): _recap_sting(sound, opener)
-	add_child(screen)
-	_recap_screen = screen
-	screen.step_in.connect(_step_in)
-	var facts := _recap_facts()
-	# A different K-TV style each time (Story.RECAP_STYLES), from last time's biggest moment.
-	var style := Story.pick_recap_style(facts["last"], str(Game.bar.get("last_recap_style", "")), randf())
-	Game.bar["last_recap_style"] = style
-	_before_night["recap_style"] = style
-	if not opener:  # (the series opener: the show's theme under it is its music)
-		_recap_music_in(style)
-	var extras := {"people": facts["hangul"], "moments": facts["last"].get("moments", []), "weather": str(facts["last"].get("weather", "")), "style": style,
-		"quotes": [] if opener else recap.get("quotes", Story.cut_pins(facts["last"])),
-		"episode_title": "" if opener or recap.get("title", {}).is_empty() else "%s · %s" % [ShowSeasons.tag(ShowSeasons.of(Game.bar.get("diary", [{}])[-1])), Story.title_text(recap["title"])],
-		"step_in": not opener and _step_in_open,
-		"ratings": "" if opener else _last_ratings_text(),
-		"place": ShowSeasons.tonight(Game.bar.get("show", ShowSeasons.fresh())),
-		"online": [] if opener else recap.get("online", []), "bar_id": str(Game.bar.get("id", "")),
-		"payoff": {} if opener or str(recap.get("payoff", "")) == "" else {"text": str(recap["payoff"]), "bait": bool(facts["last"].get("next_time", {}).get("bait", false))}}
-	var last_entry: Dictionary = Game.bar.get("diary", [{}])[-1] if not Game.bar.get("diary", []).is_empty() else {}
-	if not opener:  # (last night's faces, as its diary entry kept them: none from before 22 Nov)
-		extras["faces"] = last_entry.get("faces", {})
-		extras["photos"] = last_entry.get("photos", [])
-	else:  # (a new show: the owner's face, just made for them (or the library's), beside their beat and on the card)
-		var owner_name := str(_owner.get("name", ""))
-		if _faces_kept.has(owner_name):
-			var kept: Dictionary = _faces_kept[owner_name]
-			extras["faces"] = {owner_name: kept.duplicate(true)}
-			extras["photos"] = [{"name": owner_name, "mood": "calm", "key": str(kept["key"]), "look": (kept["look"] as Dictionary).duplicate(true)}]
-	if not opener and not Story.cut_pins(facts["last"]).is_empty():
-		_before_night["recap_pins"] = Story.pins_in_recap(Story.cut_pins(facts["last"]), recap.get("beats", []))  # (for the stats: tonight's start in them)
-	screen.play(recap.get("beats", []), str(recap.get("teaser", "")), int(extras["place"]["episode"]), str(Game.bar.get("name", "")), opener, extras)
-	await screen.finished
-	_recap_screen = null
-	_recap_music_out("Previously on… ended")
-	# (the faces shown, the series opener's too: the owner's)
-	var shown := {"beats": screen.beat_faces.duplicate(), "card": screen.card_faces.duplicate(), "kept": (extras.get("faces", {}) as Dictionary).size()}
-	if opener:
-		shown["own"] = PortraitRules.is_own(str(extras.get("photos", [{}])[0].get("key", ""))) if not extras.get("photos", []).is_empty() else false
-	var online := ", ".join(PackedStringArray(screen.online_shown))  # (the posts and comments it cut to: "post minji_eats")
-	if _night_open:  # (played once the night's open: the stats are tonight's)
-		_stats.story["recap_faces"] = shown
-		_stats.story["recap_online"] = online
-	else:
-		_before_night["recap_faces"] = shown
-		_before_night["recap_online"] = online
-	if online != "":
-		DebugLog.say("Socials", "Previously on…: cut to %s" % online)
-	DebugLog.say("Keepsakes", "%s: faces beside the beats %s; on the card %s (%d faces %s)" % ["Series opener" if opener else "Previously on…",
-		", ".join(PackedStringArray(screen.beat_faces)) if not screen.beat_faces.is_empty() else "none",
-		", ".join(PackedStringArray(screen.card_faces)) if not screen.card_faces.is_empty() else "none", (extras.get("faces", {}) as Dictionary).size(),
-		("given: the owner's, %s" % ("their own" if shown.get("own", false) else "the library's")) if opener else "kept with last night's entry"])
-	if _step_in_wanted:
-		return  # (stopped for the PD to cut it: what airs is logged when it plays again)
-	var titled := "" if recap.get("title", {}).is_empty() else " (%s)" % Story.title_text(recap["title"])
-	_recap_said = "%s%s %s %s" % ["Series opener:" if opener else "Previously on…", titled, " ".join(PackedStringArray(recap.get("beats", []))), recap.get("teaser", "")]
-	_show("[i][color=#%s]%s[/color][/i]\n\n" % [MUTED.to_html(false), _esc(_recap_said)])
-
-
-## Last night's episode in words, for cutting it: "season 1, episode 4" (from its diary entry).
-func _last_episode_words() -> String:
-	var diary: Array = Game.bar.get("diary", [])
-	return ShowSeasons.words(ShowSeasons.of(diary[-1])) if not diary.is_empty() else "last night's episode"
+# --- The diary book, the AI's answers counted, and the next night -------------------------------
 
 
 ## The owner's diary as a book, full size over everything (the night carries on behind it): the
@@ -3815,7 +3509,7 @@ func _start_transcript() -> void:
 		"AI: %s%s (%s), reading pauses %s%s." % [_ai.settings.get("backend", ""), model, "offline" if _ai.offline else "online",
 			"on" if _reading_toggle.button_pressed else "off", "; autoplay, " + Game.autoplay.progress_text() if Game.autoplay != null else ""],
 	])
-	_recap_said = ""
+	_next_episode.recap_said = ""
 	var debug_path := DebugLog.start_night(str(Game.bar.get("id", "bar")), _night_number)  # (tonight's notes: debug_log.gd)
 	if path != "" and Hooks.print_paths:
 		DebugLog.say("Night transcript", ProjectSettings.globalize_path(path))
@@ -3839,8 +3533,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_setup()
 		get_viewport().set_input_as_handled()
 		return
-	if key != null and key.pressed and not key.echo and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER) and _step_in_open and not _editing and Game.autoplay == null:
-		_step_in()
+	if key != null and key.pressed and not key.echo and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER) and _next_episode.step_in_open and not _next_episode.editing and Game.autoplay == null:
+		_next_episode.step_in()
 		get_viewport().set_input_as_handled()
 		return
 	if key != null and key.pressed and not key.echo and _pd != null and _pd.edit_up() and key.keycode >= KEY_1 and key.keycode <= KEY_3 and Game.autoplay == null:

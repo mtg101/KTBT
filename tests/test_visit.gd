@@ -3038,15 +3038,15 @@ func test_the_recap_has_music_under_it() -> void:
 	scene._music.back("the test")
 	DebugLog.everything_to_console = true
 	DebugLog.printed = []
-	scene._recap_music_in("melodrama")
+	scene._next_episode.recap_music_in("melodrama")
 	DebugLog.everything_to_console = false
 	assert_str(scene._music.over_tune).is_equal("canon")
 	assert_str(str(scene._before_night["recap_music"])).is_equal("canon (melodrama)")
 	assert_bool(DebugLog.printed.any(func(l): return str(l).contains("music under the melodrama recap: canon"))).is_true()
-	scene._recap_sting("theme", false)  # (the title card)
+	scene._next_episode.recap_sting("theme", false)  # (the title card)
 	assert_str(scene._music.over_tune).is_equal("")
 	scene._music.over("nocturne", "the PD's pick")
-	scene._recap_music_out("Previously on… ended")
+	scene._next_episode.recap_music_out("Previously on… ended")
 	assert_str(scene._music.over_tune).is_equal("nocturne")  # (not the recap's: left playing)
 	scene._music.back("the test")
 

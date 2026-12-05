@@ -35,3 +35,7 @@ var requests_followed: Array = []  # tonight's viewer requests followed (the 3am
 var baited_last := false  # last night's teaser was bait: the viewers call it out at 3am
 var cliffhanger := {}  # last time's cliffhanger, watched for tonight: {"kind", "who", "teaser", "answered"} ({}: none)
 var rush_shown := false  # tonight's after-work rush has been and gone (its caption: once a night)
+var is_open := false  # the night's open (the tent's up and the clock running; false while it's being got ready and after 3am)
+var before_night := {}  # what happened while the night was got ready (the loading screen, the recap, the edit): for its stats once it opens
+var pd_hours := {}  # the PD's hours for tonight, from the edit suite before the night opens ({}: none)
+var booking := {}  # the PD's booking for the coming night (the edit suite's, or the meeting's: Guests), until the night opens

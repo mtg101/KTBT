@@ -499,7 +499,7 @@ func test_after_closing_the_faces_wait_for_the_titles_before_ollama_lets_go() ->
 	DebugLog.everything_to_console = true
 	DebugLog.printed = []
 	DebugLog.printed_most = 1000  # (regression, 1 Dec: on GitHub the cat's captions and sounds pushed the note out of the last 20)
-	scene._titles_drafting = true  # (as if 3am's titles were still with the AI)
+	scene._next_episode.titles_drafting = true  # (as if 3am's titles were still with the AI)
 	scene._faces_after_closing()
 	for _k in 10:
 		await get_tree().process_frame
@@ -507,7 +507,7 @@ func test_after_closing_the_faces_wait_for_the_titles_before_ollama_lets_go() ->
 	assert_array(scene._regulars_without_faces()).has_size(2)
 	assert_str("\n".join(PackedStringArray(DebugLog.printed))).contains("Faces: waiting for the AI's episode titles before Ollama lets go of the GPU").not_contains("after closing: Ollama")
 	DebugLog.printed = []
-	scene._titles_drafting = false
+	scene._next_episode.titles_drafting = false
 	assert_bool(await _wait_until(func(): return scene._maker != null)).is_true()
 	var notes := "\n".join(PackedStringArray(DebugLog.printed))
 	assert_str(notes).contains("Faces: the titles done after ").contains("after closing: Ollama")
@@ -515,8 +515,8 @@ func test_after_closing_the_faces_wait_for_the_titles_before_ollama_lets_go() ->
 	assert_bool(await _wait_until(func(): return scene._regulars_without_faces().is_empty() and scene._maker == null)).is_true()
 	assert_str(scene._stats.panel_text(0, 0)).contains(" · waited ").contains("s for the AI's titles first")
 	# Titles drafted (offline: the game's own) leave nothing waiting; nothing to wait for, nothing said.
-	await scene._draft_titles(Game.bar["diary"][-1] if not Game.bar.get("diary", []).is_empty() else {"facts": {}})
-	assert_bool(scene._titles_drafting).is_false()
+	await scene._next_episode.draft_titles(Game.bar["diary"][-1] if not Game.bar.get("diary", []).is_empty() else {"facts": {}})
+	assert_bool(scene._next_episode.titles_drafting).is_false()
 	DebugLog.printed = []
 	await scene._let_ai_go()
 	assert_dict(scene._titles_wait).is_empty()
@@ -832,7 +832,7 @@ func test_the_pd_steps_in_and_cuts_last_nights_episode() -> void:
 	step_in.text = "✂  The writers are cutting episode 10…  Step in as the PD (Enter): a much longer label than it really has"
 	await await_idle_frame()
 	assert_float(step_in.get_global_rect().end.x).is_less_equal(1920.0)  # (it ran off the edge, 19 Nov)
-	scene._step_in()
+	scene._next_episode.step_in()
 	assert_bool(await _wait_until(func(): return runner.find_child("EditSuite") != null, 10000)).override_failure_message("the edit suite never opened").is_true()
 	var suite = runner.find_child("EditSuite")
 	suite.own_title.text = "Salt and Overtime"
@@ -848,9 +848,9 @@ func test_the_pd_steps_in_and_cuts_last_nights_episode() -> void:
 	assert_dict(Game.bar["diary"][-1]["cut_by"]).is_equal({"title": "pd", "cliffhanger": "pd", "scenes": "writers"})
 	assert_str(scene._stats.panel_text(0, 0)).contains("Last night's episode: cut by the PD (stepped in while loading) · title the PD's · cliffhanger the PD's")
 	# It's aired: the chance to step in is over, and the desk doesn't offer it again (3 Dec).
-	assert_bool(scene._step_in_open).is_false()
+	assert_bool(scene._next_episode.step_in_open).is_false()
 	assert_str((runner.find_child("PdDeskText") as RichTextLabel).get_parsed_text()).not_contains("Step in")
-	scene._step_in()  # (too late: nothing)
+	scene._next_episode.step_in()  # (too late: nothing)
 	assert_object(runner.find_child("EditSuite")).is_null()
 
 
@@ -867,7 +867,7 @@ func test_the_pd_chooses_the_scenes_and_it_is_rewritten() -> void:
 	Game.bar = SaveStore.load_bar(bar["id"])
 	var runner := scene_runner(VISIT)
 	var scene = runner.scene()
-	scene._step_in()
+	scene._next_episode.step_in()
 	assert_bool(await _wait_until(func(): return runner.find_child("EditSuite") != null, 10000)).override_failure_message("the edit suite never opened").is_true()
 	var suite = runner.find_child("EditSuite")
 	assert_array(suite.ticked_scenes().map(func(s): return s["kind"])).is_equal(["pin"])  # (the PD's pin, ticked to start with)
@@ -919,7 +919,7 @@ func test_the_pd_cuts_to_a_viewers_comment() -> void:
 	_bar_with_posts(true)
 	var runner := scene_runner(VISIT)
 	var scene = runner.scene()
-	scene._step_in()
+	scene._next_episode.step_in()
 	assert_bool(await _wait_until(func(): return runner.find_child("EditSuite") != null, 10000)).override_failure_message("the edit suite never opened").is_true()
 	var suite = runner.find_child("EditSuite")
 	assert_array(suite._scenes.map(func(s): return s["kind"])).is_equal(["moment", "post", "comment"])
@@ -942,10 +942,10 @@ func test_the_pd_steps_in_mid_recap_and_it_plays_again() -> void:
 	Game.bar = SaveStore.load_bar(bar["id"])
 	var runner := scene_runner(VISIT)
 	var scene = runner.scene()
-	assert_bool(await _wait_until(func(): return scene._recap_screen != null, 10000)).override_failure_message("the recap never played").is_true()
+	assert_bool(await _wait_until(func(): return scene._next_episode.recap_screen != null, 10000)).override_failure_message("the recap never played").is_true()
 	assert_object(runner.find_child("RecapStepIn", true, false)).is_not_null()  # (it says you can)
-	assert_str(scene._recap_screen.episode_title_text()).is_equal("S1 · EP 4 · She Quit?!")  # (the writers' title)
-	scene._step_in()  # (mid-recap: it stops, for the suite)
+	assert_str(scene._next_episode.recap_screen.episode_title_text()).is_equal("S1 · EP 4 · She Quit?!")  # (the writers' title)
+	scene._next_episode.step_in()  # (mid-recap: it stops, for the suite)
 	assert_bool(await _wait_until(func(): return runner.find_child("EditSuite") != null, 10000)).override_failure_message("the edit suite never opened").is_true()
 	runner.find_child("EditSuite").leave_it()
 	assert_bool(await _wait_until(func(): return scene._night_number == 5, 10000)).override_failure_message("the night never started").is_true()

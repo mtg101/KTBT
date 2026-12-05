@@ -191,7 +191,7 @@ static func stitched_diary(facts: Dictionary) -> String:
 
 ## Opening a bar from the title screen plays a K-drama recap of last time before the night
 ## starts: two or three beats and a teaser, in a TV narrator's voice, from the last diary's
-## facts and the regulars (see visit.gd _recap_facts); a new bar's first night gets a series
+## facts and the regulars (see bar/next_episode.gd recap_facts); a new bar's first night gets a series
 ## opener instead. The AI writes it, the game checks it and stitches one if it can't.
 const MAX_RECAP_BEAT := 160
 

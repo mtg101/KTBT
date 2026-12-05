@@ -579,7 +579,7 @@ func _heart(radius: float) -> PackedVector2Array:
 	return points
 
 
-## The PD can step in and cut last night's episode (see visit.gd _step_in), or set up a new
+## The PD can step in and cut last night's episode (see bar/next_episode.gd step_in), or set up a new
 ## bar's show (_open_setup): a button along the bottom, saying so. Returns it, for the tent to connect.
 func show_step_in(text: String, button_name: String = "LoadingStepIn") -> Button:
 	var button := Button.new()

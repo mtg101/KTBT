@@ -1175,7 +1175,7 @@ Reply with ONLY a JSON object: {"line": "..."}""" % [facts.get("bar", ""), liste
 
 
 ## Opening a bar: the "Previously on…" recap of last time, in a K-drama narrator's voice, from
-## the last diary's facts (see visit.gd _recap_facts).
+## the last diary's facts (see bar/next_episode.gd recap_facts).
 static func recap_messages(facts: Dictionary) -> Array:
 	var last: Dictionary = facts.get("last", {})
 	var lines := PackedStringArray()
