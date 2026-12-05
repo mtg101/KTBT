@@ -129,6 +129,8 @@ const NightEvents = preload("res://scripts/bar/night_events.gd")
 const Snapshots = preload("res://scripts/bar/snapshots.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
 const SocialFeed = preload("res://scripts/ui/social_feed.gd")
+const SummaryPage = preload("res://scripts/ui/summary_page.gd")
+const TopBar = preload("res://scripts/ui/top_bar.gd")
 const Viewers = preload("res://scripts/rules/viewers.gd")
 const Leads = preload("res://scripts/rules/leads.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
@@ -149,7 +151,6 @@ const OWNER_TEXT := Ktv.YELLOW
 # Screen layout (pixels, at the project's 1920x1080; Godot scales it to the window).
 const SCREEN := Vector2(1920, 1080)
 const COUNTER_ART_AT := Vector2(99, 249)  # the counter's pixel art's corner on the stage (tools/art/tent.py COUNTER: on the grid's lines)
-const TOP_GRAPH_SIZE := Vector2(170, 30)  # the minute line in the top bar, beside the 시청률 (a glance: its hover has the figures)
 const STAGE_ROOM := 81.0  # the street above the tent's stage (the overpass, the tops of the blocks: street_art.gd)
 const PANELS_TOP := 533.0  # The two panels (the transcript and its tabs, the PD's desk) fill the screen below the tent (60 + STAGE_ROOM + 380 + 12).
 const PANEL_WIDTH := (SCREEN.x - 3 * 24.0) / 2.0  # the two panels under the tent, half each: the transcript and its tabs on the left, the PD's desk on the right
@@ -572,7 +573,7 @@ var _requests_followed: Array:  # tonight's requests followed (for the 3am comme
 	set(value):
 		_night.requests_followed = value
 var _lead_dice := RandomNumberGenerator.new()  # the leads' and requests' own (they never shift the night's rolls)
-var _summary: PanelContainer
+var _summary: SummaryPage
 
 # UI
 var _try_again: Button  # only shown if the owner couldn't be invented
@@ -6066,7 +6067,7 @@ func _cast_regulars(people: Array) -> Dictionary:
 const FACE_NIGHTS := 3
 const REGULARS_A_GAP := 3  # regulars' faces made in one gap (each about 20 seconds: three pictures and their splits)
 const SHOOT_EARLIER := 8  # the shoot's earlier pictures kept beside the newest
-const SHOOT_BIG := Vector2(96, 120)  # (the newest picture: the model's are 768 x 960)
+const SHOOT_BIG := SummaryPage.SHOOT_BIG  # (the newest picture made after closing)
 const SHOOT_SMALL := Vector2(40, 50)
 
 
@@ -6287,13 +6288,7 @@ func _show_shoot(picture: Image, person: String, mood: String) -> void:
 
 ## One of the shoot's pictures: a texture at a size, whose and what on hover.
 func _shoot_picture(texture: Texture2D, at_size: Vector2, tip: String) -> TextureRect:
-	var shown := TextureRect.new()
-	shown.texture = texture
-	shown.custom_minimum_size = at_size
-	shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	shown.tooltip_text = Text.tip(tip)
-	return shown
+	return SummaryPage.picture(texture, at_size, tip)
 
 
 ## The shoot emptied for a new gap's pictures, and hidden until the first comes out.
@@ -7714,66 +7709,19 @@ func _build_ui() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	# Top bar
-	var bar := HBoxContainer.new()
-	bar.position = Vector2(24, 10)
-	bar.size = Vector2(SCREEN.x - 48, 44)
-	bar.add_theme_constant_override("separation", 18)
+	# The top bar (ui/top_bar.gd); visit's own names for its pieces, as before.
+	var bar := TopBar.new()
+	bar.build(SCREEN)
 	add_child(bar)
-
-	_title_label = Label.new()
-	_title_label.name = "BarName"
-	_title_label.text = "KTBT  ·  A new bar"
-	_title_label.add_theme_font_size_override("font_size", 22)
-	_title_label.add_theme_color_override("font_color", ACCENT)
-	_title_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_title_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	bar.add_child(_title_label)
-
-	# Shown only in offline mode, so canned characters are never mistaken for the AI.
-	_mode_label = Label.new()
-	_mode_label.name = "ModeLabel"
-	_mode_label.add_theme_color_override("font_color", Color.BLACK)
-	_mode_label.add_theme_stylebox_override("normal", _badge(OWNER_TEXT))
-	_mode_label.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_mode_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_mode_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	_mode_label.visible = false
-	bar.add_child(_mode_label)
-
-	_moment_label = HoverCard.new()
-	_moment_label.name = "MomentLabel"
-	_moment_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_moment_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_moment_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_moment_label.clip_text = true
-	_moment_label.mouse_filter = Control.MOUSE_FILTER_STOP  # (for its hover: the rest of the night's facts)
-	_moment_label.shown.connect(func(): _stats.top_bar_hovered("moment") if _stats != null else null)
-	bar.add_child(_moment_label)
-
-	_ratings_label = HoverCard.new()
-	_ratings_label.shown.connect(func(): _stats.top_bar_hovered("ratings") if _stats != null else null)
-	_ratings_label.name = "RatingsLabel"
-	_ratings_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_ratings_label.mouse_filter = Control.MOUSE_FILTER_STOP  # (for its hover, and a click: the side panel's The show)
-	_ratings_label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_ratings_label.gui_input.connect(func(event):
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_show_the_show())
-	_ratings_label.visible = false
-	bar.add_child(_ratings_label)
-
-	# The minute-by-minute line beside it (29 Nov: it was on the desk too, as a second number in
-	# the same units): the night so far at a glance, its last point now and its red dot the peak;
-	# the hover has the figures (a card: MinuteRatings.card).
-	_minutes_graph = MinuteGraph.new()
-	_minutes_graph.name = "TopMinutesGraph"
-	_minutes_graph.custom_minimum_size = TOP_GRAPH_SIZE
-	_minutes_graph.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_minutes_graph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_minutes_graph.visible = false  # (till a night's open)
-	_minutes_graph.shown.connect(func(): _stats.top_bar_hovered("graph") if _stats != null else null)
-	bar.add_child(_minutes_graph)
+	bar.hovered.connect(func(what: String): _stats.top_bar_hovered(what) if _stats != null else null)
+	bar.ratings_clicked.connect(_show_the_show)
+	bar.try_again_pressed.connect(_on_try_again_pressed)
+	_title_label = bar.title_label
+	_mode_label = bar.mode_label
+	_moment_label = bar.moment_label
+	_ratings_label = bar.ratings_label
+	_minutes_graph = bar.minutes_graph
+	_try_again = bar.try_again
 
 	# The menu (Esc, or its own button top right), the same on every screen (ui/game_menu.gd): over
 	# everything, Resume, then the bar's own Commands (closing the bar, the crew's row: only once the
@@ -7797,15 +7745,6 @@ func _build_ui() -> void:
 	_sound_toggle = _options.sound
 	_music_toggle = _options.music
 
-	_try_again = Button.new()
-	_try_again.name = "TryAgainButton"
-	_try_again.text = "Try again"
-	_try_again.tooltip_text = Text.tip("Ask the AI for the owner again.")
-	_try_again.custom_minimum_size = Vector2(150, 40)
-	_try_again.visible = false
-	_try_again.pressed.connect(_on_try_again_pressed)
-	bar.add_child(_try_again)
-
 	_leave_button = Button.new()
 	_leave_button.name = "LeaveButton"
 	_leave_button.text = "Close the bar"
@@ -7815,11 +7754,6 @@ func _build_ui() -> void:
 	_leave_button.pressed.connect(_on_leave_pressed)
 	_menu_buttons.add_child(_leave_button)
 
-	var menu_room := Control.new()  # (where the menu's own button sits, over the top bar: ui/game_menu.gd)
-	menu_room.name = "MenuButtonRoom"
-	menu_room.custom_minimum_size = Vector2(GameMenu.BUTTON_SIZE.x, 40)
-	menu_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.add_child(menu_room)
 	_options_button = _menu.button
 
 	# "Let the crew run it" (autoplay in the game): a badge on the top bar while they are, and its
@@ -7827,7 +7761,7 @@ func _build_ui() -> void:
 	_crew = CrewControls.new()
 	_crew.name = "Crew"
 	add_child(_crew)
-	_crew.build(bar, _menu_buttons.get_parent(), _badge(Ktv.MINT))  # (its row goes in Commands, after closing the bar)
+	_crew.build(bar, _menu_buttons.get_parent(), TopBar.badge(Ktv.MINT))  # (its row goes in Commands, after closing the bar)
 	_crew.start_asked.connect(_on_crew_start)
 	_crew.stop_chosen.connect(_on_crew_stop)
 	_crew.quit_chosen.connect(_on_crew_quit)
@@ -7917,121 +7851,37 @@ func _build_ui() -> void:
 	left_box.add_child(_stats_text)
 	_layout_panels()
 
-	# End-of-night summary, shown over everything at 3am.
-	_summary = _panel(Vector2((SCREEN.x - 880) / 2, 110), Vector2(880, 0))
-	_summary.name = "NightSummary"
-	_summary.z_index = 25  # over everything on the stage (the cat, name tags, bubbles, captions), under Options
-	_summary.visible = false
+	# End-of-night summary, shown over everything at 3am (ui/summary_page.gd); visit's own names
+	# for its pieces, as before.
+	_summary = SummaryPage.new()
+	_summary.build(SCREEN)
 	add_child(_summary)
-	var summary_col := VBoxContainer.new()
-	summary_col.add_theme_constant_override("separation", 20)
-	_summary.add_child(summary_col)
-	# The owner's diary is the end of the night (the numbers are in the side panel's Stats tab).
-	_diary_page = DiaryPage.new()
-	_diary_page.name = "DiaryPage"
-	_diary_page.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	summary_col.add_child(_diary_page)
-	_clips_row = ClipsRow.new()  # (tonight's clips, under the page: rules/pin_cut.gd)
-	summary_col.add_child(_clips_row)
+	_diary_page = _summary.diary_page
+	_clips_row = _summary.clips_row
+	_season_page = _summary.season_page
+	_backstage = _summary.backstage
+	_shoot = _summary.shoot
+	_shoot_latest = _summary.shoot_latest
+	_shoot_caption = _summary.shoot_caption
+	_shoot_strip = _summary.shoot_strip
+	_put_off_button = _summary.put_off_button
+	_season_button = _summary.season_button
+	_season_setup_button = _summary.season_setup_button
+	_recast_button = _summary.recast_button
+	_summary_leave = _summary.leave_button
+	_summary_buttons = [_summary.next_night, _recast_button]
+	_summary.next_night_pressed.connect(_on_next_night_pressed)
+	_summary.season_toggled.connect(_on_season_toggled)
+	_summary.season_setup_pressed.connect(_open_season_setup)
+	_summary.recast_pressed.connect(_open_recast)
+	_summary.put_off_pressed.connect(_put_off_faces)
+	_summary.leave_pressed.connect(_on_leave_pressed)
 	_feed = SocialFeed.new()  # (the posts round the page: over the whole window)
 	_feed.z_index = 25  # (as the summary: the page and its posts together)
 	_feed.visible = false
 	add_child(_feed)
 	_summary.visibility_changed.connect(_sync_feed)
 	_diary_page.visibility_changed.connect(_sync_feed)
-	_season_page = SeasonPage.new()  # (after a finale, in the diary's place)
-	_season_page.name = "SeasonPage"
-	_season_page.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_season_page.visible = false
-	summary_col.add_child(_season_page)
-	_backstage = Label.new()  # (what's going on backstage while the faces after closing are made)
-	_backstage.name = "BackstageNote"
-	_backstage.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_backstage.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_backstage.custom_minimum_size = Vector2(440, 0)
-	_backstage.add_theme_font_size_override("font_size", 16)
-	_backstage.add_theme_color_override("font_color", MUTED)
-	_backstage.visible = false
-	var backstage_row := HBoxContainer.new()  # (the note beside the shoot, not above it: the page, the shoot and the buttons fit the window)
-	backstage_row.name = "BackstageRow"
-	backstage_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	backstage_row.add_theme_constant_override("separation", 24)
-	backstage_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	summary_col.add_child(backstage_row)
-	backstage_row.add_child(_backstage)
-	_shoot = HBoxContainer.new()  # (each picture as it's made after closing: _show_shoot)
-	_shoot.name = "BackstageShoot"
-	_shoot.alignment = BoxContainer.ALIGNMENT_CENTER
-	_shoot.add_theme_constant_override("separation", 16)
-	_shoot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shoot.visible = false
-	backstage_row.add_child(_shoot)
-	_shoot_latest = _shoot_picture(null, SHOOT_BIG, "")
-	_shoot_latest.name = "ShootLatest"
-	_shoot.add_child(_shoot_latest)
-	var shoot_col := VBoxContainer.new()
-	shoot_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	shoot_col.add_theme_constant_override("separation", 6)
-	shoot_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shoot.add_child(shoot_col)
-	_shoot_caption = Label.new()
-	_shoot_caption.name = "ShootCaption"
-	_shoot_caption.add_theme_font_size_override("font_size", 16)
-	_shoot_caption.add_theme_color_override("font_color", MUTED)
-	shoot_col.add_child(_shoot_caption)
-	_shoot_strip = HBoxContainer.new()
-	_shoot_strip.name = "ShootStrip"
-	_shoot_strip.add_theme_constant_override("separation", 6)
-	_shoot_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shoot_col.add_child(_shoot_strip)
-	_put_off_button = Button.new()  # (the faces after closing stopped after this picture: _put_off_faces)
-	_put_off_button.name = "PutOffFacesButton"
-	_put_off_button.text = "Do it another time"
-	_put_off_button.custom_minimum_size = Vector2(200, 48)
-	_put_off_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_put_off_button.tooltip_text = Text.tip("Stop making faces for tonight: the picture being made is finished, and every face and mood done so far is kept. Whoever's not done yet gets theirs after another night.")
-	_put_off_button.visible = false
-	_put_off_button.pressed.connect(_put_off_faces)
-	var summary_buttons := HBoxContainer.new()
-	summary_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	summary_buttons.add_theme_constant_override("separation", 20)
-	summary_col.add_child(summary_buttons)
-	summary_buttons.add_child(_put_off_button)  # (in the buttons' row, there before the first picture's out)
-	var next_night := Button.new()
-	next_night.name = "NextNightButton"
-	next_night.text = "Open for another night"
-	next_night.custom_minimum_size = Vector2(260, 48)
-	next_night.pressed.connect(_on_next_night_pressed)
-	_season_button = Button.new()
-	_season_button.name = "SeasonButton"
-	_season_button.custom_minimum_size = Vector2(140, 48)
-	_season_button.tooltip_text = Text.tip("The season looked back on, or the diary.")
-	_season_button.visible = false
-	_season_button.pressed.connect(_on_season_toggled)
-	summary_buttons.add_child(_season_button)
-	_season_setup_button = Button.new()
-	_season_setup_button.name = "SeasonSetupButton"
-	_season_setup_button.custom_minimum_size = Vector2(220, 48)
-	_season_setup_button.tooltip_text = Text.tip("The production meeting for the next season: its length and the content setting (the rest belong to the bar).")
-	_season_setup_button.visible = false
-	_season_setup_button.pressed.connect(_open_season_setup)
-	summary_buttons.add_child(_season_setup_button)
-	_recast_button = Button.new()
-	_recast_button.name = "RecastButton"
-	_recast_button.text = "📷  Recast a face"
-	_recast_button.custom_minimum_size = Vector2(220, 48)
-	_recast_button.tooltip_text = Text.tip("Have new casting photos taken of a regular (about half a minute), and pick one for their face on the show. Only now, while the image model has the GPU between nights.")
-	_recast_button.visible = false
-	_recast_button.pressed.connect(_open_recast)
-	summary_buttons.add_child(_recast_button)
-	summary_buttons.add_child(next_night)
-	_summary_buttons = [next_night, _recast_button]
-	_summary_leave = Button.new()
-	_summary_leave.name = "SummaryLeaveButton"
-	_summary_leave.text = "Close the bar"
-	_summary_leave.custom_minimum_size = Vector2(200, 48)
-	_summary_leave.pressed.connect(_on_leave_pressed)
-	summary_buttons.add_child(_summary_leave)
 
 
 ## The age badge as the content setting is now (ContentSetting.level): its number and colour
@@ -8049,9 +7899,6 @@ func _update_age_badge() -> void:
 	_age_badge.add_theme_stylebox_override("normal", style)
 	_age_badge.tooltip_text = Text.tip(ContentSetting.hover(level))
 
-
-func _badge(colour: Color) -> StyleBoxTexture:
-	return PixelFrame.style([colour, colour.darkened(0.35), colour.lightened(0.15), colour.darkened(0.12)], Vector2(9, 6))  # (in pixels: pixel_frame.gd)
 
 
 ## The menu opened or closed (its button, Esc, Resume, a click outside): as it opens, the bar's
