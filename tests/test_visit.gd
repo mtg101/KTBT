@@ -738,7 +738,7 @@ func test_the_cat_has_its_face_in_its_hover_and_on_its_captions() -> void:
 	assert_int(int(scene._stats.portraits.get("cat_face", 0))).is_equal(1)
 	assert_int(int(scene._stats.portraits.get("cat_seen", 0))).is_equal(1)
 	# Going out: just its face.
-	var out: Array = scene._tv_faces("cat_out", {"cat": cat["name"]}, scene._cat_node)
+	var out: Array = scene._on_tv.tv_faces("cat_out", {"cat": cat["name"]}, scene._cat_node)
 	assert_int(out.size()).is_equal(1)
 	assert_str(str(out[0]["name"])).is_equal(str(cat["name"]))
 	assert_str(str(out[0]["how"])).is_equal("cat")
@@ -747,7 +747,7 @@ func test_the_cat_has_its_face_in_its_hover_and_on_its_captions() -> void:
 	_crowd(scene, 1)
 	assert_bool(await _wait_until(func(): return not scene._guests.is_empty() and scene._guests[0].node.get_node("Hover").portrait != null)).is_true()
 	var guest = scene._guests[0]
-	var lap: Array = scene._tv_faces("cat_lap", {"cat": cat["name"], "name": guest.customer["name"]}, guest.node)
+	var lap: Array = scene._on_tv.tv_faces("cat_lap", {"cat": cat["name"], "name": guest.customer["name"]}, guest.node)
 	assert_array(lap.map(func(f): return str(f["name"]))).is_equal([str(cat["name"]), str(guest.customer["name"])])
 	assert_str(str(lap[0]["mood"])).is_equal("sweet")
 
@@ -992,7 +992,7 @@ func test_the_door_the_chorus_and_the_double_take() -> void:
 	assert_int(int(scene._stats.event_counts.get("cheered_on", 0))).is_equal(1)  # (only when it's said)
 	# A shock: everyone else who heard it is stunned for their next line.
 	var said_it := str(first.customer["name"])
-	scene._stun_listeners(said_it, [said_it, str(second.customer["name"]), str(scene._owner["name"])])
+	scene._on_tv.stun_listeners(said_it, [said_it, str(second.customer["name"]), str(scene._owner["name"])])
 	assert_str(second.stunned).contains("hardly believe")
 	assert_str(scene._owner_stunned).contains("hardly believe")
 	assert_str(first.stunned).is_empty()
@@ -1529,14 +1529,14 @@ func test_last_times_cliffhanger_comes_true() -> void:
 	var scene = runner.scene()
 	scene._cliffhanger = {"kind": "comes_back", "who": ["Kim Jin-seok"], "teaser": "Will Jin-seok come back?", "answered": false}
 	var flashes: int = scene._captions_part.red_flashes
-	scene._watch_cliffhanger("sat_down", {"name": "Lee Ha-na"}, null, Vector2.ZERO)
+	scene._on_tv.watch_cliffhanger("sat_down", {"name": "Lee Ha-na"}, null, Vector2.ZERO)
 	assert_bool(scene._cliffhanger["answered"]).is_false()  # (someone else)
-	scene._watch_cliffhanger("sat_down", {"name": "Kim Jin-seok"}, null, Vector2.ZERO)
+	scene._on_tv.watch_cliffhanger("sat_down", {"name": "Kim Jin-seok"}, null, Vector2.ZERO)
 	assert_bool(scene._cliffhanger["answered"]).is_true()
 	assert_str(_transcript(runner)).contains("Last time's cliffhanger, answered: \"Will Jin-seok come back?\"")
 	assert_int(int(scene._stats.captions.get("cliffhanger", 0))).is_equal(1)
 	assert_int(scene._captions_part.red_flashes).is_equal(flashes + 1)  # the red light
-	scene._watch_cliffhanger("sat_down", {"name": "Kim Jin-seok"}, null, Vector2.ZERO)
+	scene._on_tv.watch_cliffhanger("sat_down", {"name": "Kim Jin-seok"}, null, Vector2.ZERO)
 	assert_int(int(scene._stats.captions.get("cliffhanger", 0))).is_equal(1)  # (once)
 	assert_str(scene._diary_facts()["cliffhanger"]["teaser"]).is_equal("Will Jin-seok come back?")
 
@@ -2741,7 +2741,7 @@ func test_noteworthy_moments_get_tv_captions() -> void:
 	assert_int(scene._captions_part.red_flashes).override_failure_message("no red light for an emergency").is_greater_equal(1)  # (six orders at once can pile up on the stove too: a second emergency)
 	# Drawn: Hangul over the English, by the tent (at normal speed, so it's still up to look at).
 	Hooks.pause_scale_override = 1.0
-	scene._caption("stove")
+	scene._on_tv.show_caption("stove")
 	Hooks.pause_scale_override = 0.01
 	var caption: Control = scene._captions_part.shown
 	assert_object(caption).is_not_null()
@@ -2776,16 +2776,16 @@ func test_a_big_moment_gets_a_tv_reaction() -> void:
 	var names := ["Kim Ji-ho", owner_name]
 	var lines := [{"speaker": "Kim Ji-ho", "text": "I quit my job today."}, {"speaker": owner_name, "text": "You did what?"}]
 	CannedAi.scripted = [{"size": 5, "mood": "shock", "who": "Ji-ho", "caption": "she quit her job?!"}]
-	await scene._react(lines, names, [])
+	await scene._on_tv.react(lines, names, [])
 	assert_str(_transcript(runner)).contains("SHE QUIT HER JOB?!")
 	assert_int(int(scene._stats.reactions_shown.get("shock", 0))).is_equal(1)
 	assert_array(Captions.REACTIONS["shock"]["hangul"]).contains([(scene._captions_part.shown.find_child("Hangul", true, false) as Label).text])
 	# Nothing special: no caption. A bad answer: dropped, not asked again.
 	CannedAi.scripted = [{"mood": "none"}]
-	await scene._react(lines, names, [])
+	await scene._on_tv.react(lines, names, [])
 	assert_int(scene._stats.reactions_none).is_equal(1)
 	CannedAi.scripted = [{"size": 4, "mood": "angry", "who": "Kim Ji-ho", "caption": "GRR"}, {"size": 4, "mood": "funny", "who": "Kim Ji-ho", "caption": "NOT ASKED"}]
-	await scene._react(lines, names, [])
+	await scene._on_tv.react(lines, names, [])
 	assert_int(scene._stats.reactions_dropped).is_equal(1)
 	assert_int(CannedAi.scripted.size()).is_equal(1)  # only one try
 	assert_str(_transcript(runner)).not_contains("NOT ASKED")
@@ -2806,7 +2806,7 @@ func test_big_moments_and_captions_have_their_faces_slapped_on() -> void:
 	var lines := [{"speaker": who, "text": "I quit my job today."}, {"speaker": owner_name, "text": "You did what?"}]
 	# The night's first big moment: the zoom, their shocked face on its caption over the whole window.
 	# (Aired straight from the AI's answer: the reaction check itself is test_a_big_moment_gets_a_tv_reaction's.)
-	scene._air_moment(0, [{"mood": "shock", "caption": "THEY QUIT?!"}], {"who": who, "topic": ""}, lines, [who, owner_name], 0.0)
+	scene._on_tv.air_moment(0, [{"mood": "shock", "caption": "THEY QUIT?!"}], {"who": who, "topic": ""}, lines, [who, owner_name], 0.0)
 	var zoomed = scene._captions_part.shown
 	assert_bool(scene._captions_part.shown_zoom != null and scene._captions_part.shown_zoom.get_parent() == scene).is_true()
 	assert_object(zoomed.sticker).is_not_null()
@@ -2814,15 +2814,15 @@ func test_big_moments_and_captions_have_their_faces_slapped_on() -> void:
 	var key := str(guest.node.get_node("Hover").picked_key)
 	assert_object(zoomed.sticker.find_child("Picture", true, false).texture).is_equal(PeopleArt.portrait(guest.customer["look"], key, "shock"))
 	# The next: on its caption, over the stage.
-	scene._air_moment(0, [{"mood": "sad", "caption": "OH NO"}], {"who": who, "topic": ""}, lines, [who, owner_name], 0.0)
+	scene._on_tv.air_moment(0, [{"mood": "sad", "caption": "OH NO"}], {"who": who, "topic": ""}, lines, [who, owner_name], 0.0)
 	assert_object(scene._captions_part.shown_zoom).is_null()
 	assert_object(scene._captions_part.shown.sticker).is_not_null()
 	assert_bool(scene._captions_part.shown.get_parent() == scene._caption_layer).is_true()
 	# A game caption about the owner: the owner's face, in its mood.
-	scene._caption("stove", scene._owner_node, {"dishes": 4})
+	scene._on_tv.show_caption("stove", scene._owner_node, {"dishes": 4})
 	assert_str(str(scene._captions_part.shown.sticker.find_child("Name", true, false).text)).is_equal(owner_name)
 	# One about the bar as a whole: no face.
-	scene._caption("dawn")
+	scene._on_tv.show_caption("dawn")
 	assert_object(scene._captions_part.shown.sticker).is_null()
 	assert_int(int(scene._stats.stings.get("zoom", 0))).is_equal(1)
 	assert_int(int(scene._stats.stings.get("beside", 0))).is_greater_equal(2)  # (and any routine caption about someone, as the night goes on)
@@ -2846,7 +2846,7 @@ func test_the_camera_decides_how_a_big_moment_airs() -> void:
 	# The camera on someone else: caught on the B-cam, smaller, no face, a smaller bump.
 	scene._camera_on(other)
 	assert_str(scene._shot_of(who)).is_equal("b_cam")
-	scene._air_moment(0, [{"mood": "shock", "caption": "THEY QUIT?!"}], {"who": who, "topic": "", "size": 3}, lines, [who, owner_name], 0.0)
+	scene._on_tv.air_moment(0, [{"mood": "shock", "caption": "THEY QUIT?!"}], {"who": who, "topic": "", "size": 3}, lines, [who, owner_name], 0.0)
 	assert_str(str(scene._events.of_kind("big_moment")[-1]["shot"])).is_equal("b_cam")
 	assert_object(scene._captions_part.shown_zoom).is_null()
 	assert_object(scene._captions_part.shown.sticker).is_null()
@@ -2856,7 +2856,7 @@ func test_the_camera_decides_how_a_big_moment_airs() -> void:
 	# The camera on them: the full caption, their face, the bigger bump.
 	scene._camera_on(one)
 	assert_str(scene._shot_of(who)).is_equal("camera")
-	scene._air_moment(0, [{"mood": "sad", "caption": "OH NO"}], {"who": who, "topic": "", "size": 3}, lines, [who, owner_name], 0.0)
+	scene._on_tv.air_moment(0, [{"mood": "sad", "caption": "OH NO"}], {"who": who, "topic": "", "size": 3}, lines, [who, owner_name], 0.0)
 	assert_str(str(scene._events.of_kind("big_moment")[-1]["shot"])).is_equal("camera")
 	assert_object(scene._captions_part.shown.sticker).is_not_null()
 	assert_bool(bool(scene._minutes.bumps[-1]["camera"])).is_true()
@@ -2935,10 +2935,10 @@ func test_a_reaction_check_waits_for_the_owner_instead_of_being_lost() -> void:
 	scene._owner_working = true  # (so the owner doesn't get to it before we've looked)
 	scene._waiting.append(scene._clock)
 	scene._waiting_who.append("")
-	await scene._react(lines, names, [])
+	await scene._on_tv.react(lines, names, [])
 	assert_int(scene._stats.reactions_put_off).is_equal(1)
 	assert_int(scene._stats.reactions_asked).is_equal(0)
-	assert_dict(scene._reaction_pending).is_not_empty()
+	assert_dict(scene._on_tv.reaction_pending).is_not_empty()
 	# Once she's free, it's the next thing she does.
 	scene._waiting.clear()
 	scene._waiting_who.clear()
@@ -2946,10 +2946,10 @@ func test_a_reaction_check_waits_for_the_owner_instead_of_being_lost() -> void:
 	scene._owner_working = false
 	assert_bool(await _wait_until(func(): return scene._stats.reactions_asked == 1)).override_failure_message("the put-off check was never asked").is_true()
 	assert_bool(await _wait_until(func(): return _transcript(runner).contains("SHE QUIT HER JOB?!"))).is_true()
-	assert_dict(scene._reaction_pending).is_empty()
+	assert_dict(scene._on_tv.reaction_pending).is_empty()
 	# Too long ago: dropped, not asked.
 	scene._owner_working = true
-	scene._reaction_pending = {"lines": lines, "names": names, "items": [], "at": scene._clock - Captions.REACTION_STALE_MINUTES - 5.0}
+	scene._on_tv.reaction_pending = {"lines": lines, "names": names, "items": [], "at": scene._clock - Captions.REACTION_STALE_MINUTES - 5.0}
 	await scene._ask_pending_reaction()
 	assert_int(scene._stats.reactions_asked).is_equal(1)
 	assert_int(scene._stats.reactions_skipped).is_equal(1)

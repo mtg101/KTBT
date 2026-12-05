@@ -115,6 +115,7 @@ const PinCut = preload("res://scripts/rules/pin_cut.gd")
 const WindDown = preload("res://scripts/bar/wind_down.gd")
 const ThreeAm = preload("res://scripts/bar/three_am.gd")
 const RegularsHere = preload("res://scripts/bar/regulars_here.gd")
+const OnTv = preload("res://scripts/bar/on_tv.gd")
 const CutChoice = preload("res://scripts/ui/cut_choice.gd")
 const NextTime = preload("res://scripts/rules/next_time.gd")
 const NextTimeScreen = preload("res://scripts/ui/next_time_screen.gd")
@@ -437,7 +438,11 @@ var _music_toggle: CheckBox
 var _options_button: Button  # the top bar's Options button...
 var _options_panel: PanelContainer  # ...and the panel it drops down
 var _captions_part: CaptionsOnScreen  # TV captions on screen: pacing, popping, the red light (scripts/bar/captions_on_screen.gd)
-var _rush_shown := false  # tonight's after-work rush has been and gone
+var _rush_shown: bool:  # tonight's after-work rush has been and gone
+	get:
+		return _night.rush_shown
+	set(value):
+		_night.rush_shown = value
 var _dawn_shown := false  # ...and 2am feelings
 ## Tonight's specials (menu ids, rules/specials.gd): marked on the menu customers see. (What's
 ## sold out tonight is Menu.sold_out.)
@@ -456,9 +461,6 @@ var _owner_stunned: String:  # a Talk.stunned_moment for the owner's next line (
 		return _night.owner_stunned
 	set(value):
 		_night.owner_stunned = value
-## A reaction check put off because the owner was needed ({lines, names, items, at}: the latest
-## one only), asked as soon as she's free (see _next_task).
-var _reaction_pending := {}
 var _bubbles_toggle: CheckBox
 var _sound_toggle: CheckBox
 var _music: Music  # Arirang, now and then
@@ -479,6 +481,7 @@ const STROLL_Y := Layout.STROLL_Y
 var _read_until := 0
 ## Tonight: what the tent's parts share (scripts/bar/night.gd).
 var _night := Night.new()
+var _on_tv := OnTv.new(_night)  # the show on screen: captions, the AI's reaction check and the edit, the faces on them (scripts/bar/on_tv.gd)
 var _three_am := ThreeAm.new(_night)  # 3am: the cut, the teaser, the ratings, the end card, the diary and its posts (scripts/bar/three_am.gd)
 ## Tonight's debug stats (see night_stats.gd), shown in the stats panel and logged at the end (kept by the night).
 var _stats: NightStats:
@@ -554,7 +557,11 @@ var _recap_said := ""  # tonight's "Previously on…"
 var _setup_ai: Array = []  # the AI's answers while a night's being got ready (the bar opening: its menu, own dishes, recap), counted in that night's stats; [purpose, problem, reply] for a rejected reply
 var _getting_ready := true  # the bar's opening, or the next night's being got ready (not yet open)
 ## Its cliffhanger (Story.CLIFFHANGERS): {"kind", "who", "teaser", "answered"}, if tonight can answer it.
-var _cliffhanger := {}
+var _cliffhanger: Dictionary:  # (kept by the night)
+	get:
+		return _night.cliffhanger
+	set(value):
+		_night.cliffhanger = value
 var _leads: Array = []  # tonight's leads on the desk (rules/leads.gd: {"kind", "who", "words", "why"})
 var _leads_next := 0.0  # game minutes: when to look for leads again
 var _request := {}  # a viewer's request up on the desk (Leads.request), {} for none
@@ -700,6 +707,7 @@ func _ready() -> void:
 	_music = Game.start_music()
 	_build_ui()
 	_build_loading()
+	_wire_on_tv()
 	_wire_three_am()
 	_wire_regulars_here()
 	if _reading_toggle.button_pressed:
@@ -1201,8 +1209,8 @@ func _show_cat() -> void:
 	_tent_cat.paint(_cat_label())
 	_put_card(_cat_node as PortraitHover, _cat_card(), "cat", str(_cat.get("name", "")))
 	var hover := _cat_node as PortraitHover
-	if not hover.shown.is_connected(_cat_face_seen):
-		hover.shown.connect(_cat_face_seen)
+	if not hover.shown.is_connected(_on_tv.cat_face_seen):
+		hover.shown.connect(_on_tv.cat_face_seen)
 	_narrate("%s, the tent's %s cat, is %s." % [_cat["name"], _cat["coat"], CatRules.CAT_PERSONALITIES.get(_cat["personality"], _cat["personality"]).get_slice(":", 0)])
 
 
@@ -1632,12 +1640,12 @@ func _start_night() -> void:
 	Game.error_notes.start_night()  # (tonight's errors and freezes, counted afresh: handed in by _save_stats)
 	Game.watchdog.start_night()
 	_stats.sound["files"] = SoundFiles.counts  # (the sounds read from their files, or made: since the game started)
-	_zoomed_tonight = false
+	_on_tv.new_night()
 	var owner_hover := (_owner_node.get_node_or_null("Hover") as PortraitHover) if is_instance_valid(_owner_node) else null
 	if owner_hover != null and owner_hover.picked_how != "":  # (their face came as the bar opened, before tonight's stats: counted in them too)
 		_stats.portraits[owner_hover.picked_how] = int(_stats.portraits.get(owner_hover.picked_how, 0)) + 1
 		DebugLog.say("Portraits", "the owner's face counted in tonight's stats (%s)" % owner_hover.picked_how)
-	_count_cat_face()
+	_on_tv.count_cat_face()
 	_stats.transcript_use = {"size": _transcript_view.font_size, "compact": _transcript_view.compact}  # (how it's set as the night opens)
 	if Game.autoplay != null:  # (a night the crew open: in its stats)
 		_stats.crew_run = {"from": Game.autoplay.started_from(), "nights": Game.autoplay.nights, "night": Game.autoplay.progress_text()}
@@ -1664,8 +1672,8 @@ func _start_night() -> void:
 	_events.happened.connect(_stats.record_event)
 	_events.happened.connect(_ambience.event)  # (each event's sound in the tent: SoundCues.EVENTS)
 	_events.happened.connect(_music.event)  # (songs as reactions: SoundCues.SONGS)
-	_events.happened.connect(_caption_for_event)
-	_events.happened.connect(_watch_cliffhanger)
+	_events.happened.connect(_on_tv.caption_for_event)
+	_events.happened.connect(_on_tv.watch_cliffhanger)
 	_events.happened.connect(_snap_for_posts)
 	_snaps = Snapshots.new()
 	_snaps.host = self
@@ -2465,7 +2473,7 @@ func _wire_three_am() -> void:
 	part.owner_display = _owner_display
 	part.draft_titles = _draft_titles
 	part.night_quote = _night_quote
-	part.tv_face = _tv_face
+	part.tv_face = _on_tv.tv_face
 	part.sync_feed = _sync_feed
 	part.diary_facts = _diary_facts
 
@@ -3358,7 +3366,7 @@ func _next_task() -> void:
 	if payer != null:
 		_settle_up(payer)
 		return
-	if not _reaction_pending.is_empty():
+	if not _on_tv.reaction_pending.is_empty():
 		_ask_pending_reaction()
 		return
 	var chance := BUSY_CHAT_CHANCE if _guests.size() >= People.BUSY_COUNTER else CHAT_CHANCE
@@ -4363,7 +4371,7 @@ func _talk(guest: Guest) -> void:
 	if _guests.has(guest) and guest.line - guest.reacted_at >= Captions.REACT_EVERY:
 		guest.reacted_at = guest.line
 		var spoken: Array = guest.transcript.filter(func(e): return e.has("text")).slice(-Captions.REACT_EVERY)
-		await _react(spoken, [str(_owner["name"]), str(guest.customer["name"])], guest.order, guest.topic)
+		await _on_tv.react(spoken, [str(_owner["name"]), str(guest.customer["name"])], guest.order, guest.topic)
 	_task_done()
 
 
@@ -4727,7 +4735,7 @@ func _counter_chat() -> void:
 		var ordered: Array = []
 		for guest in chat.people:
 			ordered.append_array(guest.order)
-		await _react(spoken, talking, ordered, chat.topic)
+		await _on_tv.react(spoken, talking, ordered, chat.topic)
 	chat.owner_in = false  # the owner goes back to work after the spell
 	_task_done()
 
@@ -5385,7 +5393,7 @@ func _give_time_to_read(text: String, _bubble_seconds: float = 0.0) -> void:
 	_read_until = Time.get_ticks_msec() + wait_ms
 
 
-# --- Events, TV captions and the faces on them --------------------------------------------------
+# --- Events, and the show on screen (bar/on_tv.gd: captions, the reaction check, the faces) ---
 
 
 ## Announces something that happened tonight (see night_events.gd), with its facts; about and
@@ -5401,253 +5409,49 @@ func _click_for(node: Node) -> void:
 		(node as BaseButton).pressed.connect(func(): _ambience.cue("click", 1.0, 0.0, "button " + str(node.name)))
 
 
-## The captions' listener: the caption an event gets (Captions.for_event), if any.
-func _caption_for_event(kind: String, facts: Dictionary, about: Variant, spot: Vector2) -> void:
-	var asked := facts
-	if kind == "sat_down":
-		asked = facts.duplicate()
-		asked["rush_open"] = not _rush_shown
-	var caption := Captions.for_event(kind, asked)
-	if caption.is_empty():
-		return
-	if str(caption["kind"]) == "rush":
-		_rush_shown = true  # (once a night)
-	_caption(str(caption["kind"]), about, caption["fill"], spot)
-
-
-## A TV caption (Captions.CAPTIONS) for something noteworthy: popped up over whoever it's about
-## (or the middle of the tent), with its sound sting, and for an emergency the red border
-## flashing. Paced so they stay a treat (Captions.caption_allowed); each one shown goes in the
-## transcript and the stats. fill: the words' blanks (gender, term, cat).
-## spot: where to put it instead (stage coordinates), e.g. the stool someone's walking to.
-## about is untyped: whoever it's about may have walked off (and their node been freed) by
-## the time it's called, and then it goes in the middle.
-func _caption(kind: String, about: Variant = null, fill: Dictionary = {}, spot: Vector2 = Vector2(-1, -1)) -> void:
-	if not Hooks.captions or _captions_toggle == null or not _captions_toggle.button_pressed or not Captions.CAPTIONS.has(kind):
-		return
-	fill = fill.duplicate()
-	if not fill.has("owner") and not _owner.is_empty():
-		fill["owner"] = _owner["name"]
-	if not fill.has("seated"):
-		fill["seated"] = _guests.size()
-	if not fill.has("cat") and not _cat.is_empty():
-		fill["cat"] = _cat["name"]
-	if _weather_kind in ["drizzle", "rain"]:
-		fill["weather"] = "rain"
-	_captions_part.show_caption(kind, fill, about, spot, _tv_faces(kind, fill, about))
-
-
-## The faces slapped onto a caption (Captions.faces_for: whose, in what mood): the owner's, the one or
-## two people it names, or whoever it's over; [] for a kind with none, or nobody here with a
-## face (counted as "none").
-func _tv_faces(kind: String, fill: Dictionary, about: Variant) -> Array:
-	var wanted := Captions.faces_for(kind, fill)
-	if wanted.is_empty():
-		return []
-	var names: Array = wanted["names"]
-	if bool(wanted["owner"]):
-		names = [str(_owner.get("name", ""))]
-	elif names.is_empty() and not bool(wanted["cat"]):
-		names = [_name_of_node(about)]
-	var faces: Array = []
-	if bool(wanted["cat"]):
-		var cat_face := _cat_face(str(wanted["mood"]))
-		if not cat_face.is_empty():
-			faces.append(cat_face)
-	for person_name in names:
-		var face := _tv_face(str(person_name), str(wanted["mood"]))
-		if not face.is_empty():
-			faces.append(face)
-	if faces.is_empty():
-		_stats.stings["none"] = int(_stats.stings.get("none", 0)) + 1
-		DebugLog.say("Sting", "no face for the %s caption (%s)" % [kind, ", ".join(PackedStringArray(names))])
-	return faces
-
-
-## Someone's face for a caption, in a mood ("calm": their plain portrait): {"texture", "name", "mood",
-## "how": "mood", "calm", or "stood_in" (the plain one, without a face for that mood)}, or {}
-## without a portrait (or nobody by that name here: a full name or a given name will do).
-func _tv_face(person_name: String, mood: String) -> Dictionary:
-	if person_name == "":
-		return {}
-	var person: Dictionary = {}
-	var node: Control = null
-	if person_name == str(_owner.get("name", "")):
-		person = _owner
-		node = _owner_node
-	else:
-		var guest: Guest = _guest_named(person_name)
-		if guest == null:
-			for g in _guests:
-				if Names.given_name(str(g.customer["name"])) == person_name:
-					guest = g
-		if guest == null:
-			return _face_kept(person_name, mood)  # (gone home: their face kept from tonight)
-		person = guest.customer
-		node = guest.node
-	var hover := (node.get_node_or_null("Hover") as PortraitHover) if is_instance_valid(node) else null
-	if hover == null or hover.portrait == null or hover.picked_key == "":
-		return {}
-	var how := "calm"
-	var texture: Texture2D = hover.portrait
-	if mood != "calm":
-		var moody := PeopleArt.portrait(person.get("look", {}), hover.picked_key, mood)
-		how = "mood" if moody != null else "stood_in"
-		if moody != null:
-			texture = moody
-	return {"texture": texture, "name": str(person.get("name", "")), "mood": mood, "how": how, "node": node}  # (node: for the clipart on stage)
-
-
-## The cat's face for a caption (CAT_FACES): its one portrait, whatever the mood ("how": "cat"), no node
-## (the edit's clipart is for people); {} without a cat, or a portrait for its coat.
-func _cat_face(mood: String) -> Dictionary:
-	if _cat.is_empty() or _tent_cat.node == null:
-		return {}
-	var hover := _cat_node as PortraitHover
-	if hover == null or hover.portrait == null:
-		return {}
-	return {"texture": hover.portrait, "name": str(_cat["name"]), "mood": mood, "how": "cat", "node": null}
-
-
-## The cat's face in tonight's stats (it came as the bar opened, before them): "cat_face" or "cat_none".
-func _count_cat_face() -> void:
-	if _cat.is_empty() or _tent_cat.node == null:
-		return
-	var hover := _cat_node as PortraitHover
-	var key := "cat_face" if hover != null and hover.portrait != null else "cat_none"
-	_stats.portraits[key] = 1
-	DebugLog.say("Portraits", "the cat's face counted in tonight's stats (%s)" % key)
-
-
-## The cat's hover opened with its face: counted.
-func _cat_face_seen() -> void:
-	_stats.portraits["cat_seen"] = int(_stats.portraits.get("cat_seen", 0)) + 1
-
-
-## The face of someone who's left, from the portraits kept tonight (_faces_kept: a full name or
-## a given name will do), in a mood as _tv_face's, without a node; {} for nobody kept.
-func _face_kept(person_name: String, mood: String) -> Dictionary:
-	var whose := Keepsakes.whose(person_name, _faces_kept)
-	if whose == "":
-		return {}
-	var kept: Dictionary = _faces_kept[whose]
-	var texture := PeopleArt.portrait(kept["look"], str(kept["key"]), "" if mood == "calm" else mood)
-	var how := "calm" if mood == "calm" else ("mood" if texture != null else "stood_in")
-	if texture == null:
-		texture = PeopleArt.portrait(kept["look"], str(kept["key"]))
-	if texture == null:
-		return {}
-	return {"texture": texture, "name": whose, "mood": mood, "how": how, "node": null}
-
-
-## Whose node it is: the owner's or a customer's name ("" for anyone else, or nobody).
-func _name_of_node(node: Variant) -> String:
-	if not (node is Control) or not is_instance_valid(node):
-		return ""
-	if node == _owner_node:
-		return str(_owner.get("name", ""))
-	for guest in _guests:
-		if guest.node == node:
-			return str(guest.customer["name"])
-	return ""
-
-
 # --- Reactions in the tent (the cheers, the spoon mic, a tornado...) ----------------------------
 
 
-## A TV reaction: asks the AI whether anything in the latest lines was a big moment (usually
-## not), and if so pops up its caption over whoever it's about, with the Hangul, look and
-## sound from its mood (Captions.REACTIONS). If someone's waiting for the owner, it's put off
-## until she's free, not skipped (the AI's one voice is hers: a busy night used to lose almost
-## every check). An answer that fails the checks is dropped, not retried. names: who's talking;
-## items: what they've ordered (a caption can't mention anything else).
-func _react(lines: Array, names: Array, items: Array, topic: String = "") -> void:
-	if not Hooks.reactions or not Hooks.captions or _captions_toggle == null or not _captions_toggle.button_pressed or lines.is_empty():
-		return
-	if _urgent():
-		if not _reaction_pending.is_empty():
-			_stats.reactions_skipped += 1  # (a newer one replaces it: only the latest waits)
-		_reaction_pending = {"lines": lines.duplicate(true), "names": names.duplicate(), "items": items.duplicate(), "topic": topic, "at": _clock}
-		_stats.reactions_put_off += 1
-		return
-	if not _captions_part.reaction_ready():
-		return
-	_stats.reactions_asked += 1
-	var reply: Dictionary = await _ai.ask_json(Prompts.reaction_messages(lines.slice(-Captions.REACTION_LINES), names, Talk.reaction_note(topic)),
-		_validate_reaction.bind(names, items), {"temperature": 0.7}, {"purpose": "reaction", "names": names, "tries": 1})
-	if _stopped:
-		return
-	if reply.is_empty():
-		_stats.reactions_dropped += 1
-		return
-	reply["topic"] = topic  # (for the stats: light talk, and the moments it made)
-	var how_big := str(clampi(int(reply.get("size", 0)), 1, 5))
-	_stats.reaction_sizes[how_big] = int(_stats.reaction_sizes.get(how_big, 0)) + 1
-	var mood := str(reply["mood"])
-	if mood == "none":
-		_stats.reactions_none += 1
-		return
-	_captions_part.reaction_shown()  # (routine captions wait while it's up, and their usual gap after)
-	# The PD's edit: a moment to pick its spin (the AI's own, the flip, or a roast); none
-	# picked, the AI's goes out. Never pauses anything: the night runs on meanwhile.
-	var spins: Array = [{"mood": mood, "caption": str(reply["caption"])}]
-	if str(reply.get("flip_caption", "")) != "" and Captions.FLIPS.has(mood):
-		spins.append({"mood": str(Captions.FLIPS[mood]), "caption": str(reply["flip_caption"])})
-	if str(reply.get("roast_caption", "")) != "":
-		spins.append({"mood": "roast", "caption": str(reply["roast_caption"])})
-	var roll := randf()  # (the caption's Hangul: the game's dice, as ever)
-	if spins.size() > 1 and _pd != null and _pd.panel != null:
-		_pd.offer_edit(spins, reply, lines, names, roll)
-		if _autopilot != null:
-			var k := _autopilot.spin_for(spins.size())
-			if k >= 0:
-				_autopilot_did("picks the edit's spin: %s, «%s»" % [spins[k]["mood"], spins[k]["caption"]])
-				_pd.air_edit.call_deferred(k)
-	else:
-		_air_moment(0, [spins[0]], reply, lines, names, roll)
+## The TV part (bar/on_tv.gd) handed the scene's parts, live state and doings.
+func _wire_on_tv() -> void:
+	var part := _on_tv
+	part.captions = _captions_part
+	part.pd = _pd
+	part.guests = func(): return _guests
+	part.cat = func(): return _cat
+	part.cat_node = func(): return _tent_cat.node
+	part.owner_node = func(): return _owner_node
+	part.clock = func(): return _clock
+	part.autopilot = func(): return _autopilot
+	part.is_stopped = func(): return _stopped
+	part.captions_on = _captions_on
+	part.urgent = _urgent
+	part.shot_of = _shot_of
+	part.guest_named = _guest_named
+	part.moment_on_stage = _moment_on_stage
+	part.camera_now = _camera_now
+	part.narrate = _narrate
+	part.event = _event
+	part.autopilot_did = _autopilot_did
+
+## A big moment on stage: the owner over to them for one that's worth the walk (then back), and
+## their pose (laughing, slumped, jolted, a nod, a fidget). about: their node, still here.
+func _moment_on_stage(who: String, mood: String, about: Control) -> void:
+	var guest_here: Guest = _guest_named(who) if who != str(_owner["name"]) else null
+	if guest_here != null and MOMENTS_WORTH_THE_WALK.has(mood) and _owner_with(guest_here):
+		_errand(guest_here, "moment", _scaled(MOMENT_SECONDS))  # (over for this one, then back)
+	_people_view.pose(about, mood)
+	_stats.poses += 1
 
 
-## A big moment goes out: its event (the mood the AI judged, for the diary, and what aired), the
-## caption over whoever it's about, and a shock's double-take.
-func _air_moment(k: int, spins: Array, reply: Dictionary, lines: Array, names: Array, roll: float) -> void:
-	if _stopped:
-		return
-	var mood := str(spins[k]["mood"])
-	var caption := str(spins[k]["caption"])
-	var who := str(reply["who"])
-	var theirs: Array = lines.filter(func(e): return str(e.get("speaker", "")) == who)
-	var words := Captions.reaction_words(mood, caption, roll)
-	var shot := _shot_of(who)  # (the camera on them, on nobody, or on someone else: the B-cam)
-	# (its size, and the Hangul it aired with: for 3am's end card, Keepsakes.biggest_moment)
-	_event("big_moment", {"who": who, "mood": mood, "ai_mood": str(spins[0]["mood"]), "edited": k > 0, "caption": caption, "topic": str(reply.get("topic", "")),
-		"said": str(theirs[-1]["text"]) if not theirs.is_empty() else "", "size": clampi(int(reply.get("size", 0)), 0, 5), "hangul": str(words.get("hangul", "")), "shot": shot})  # (its caption's popped here, below: the AI's words)
-	var about: Variant = _owner_node  # (untyped: someone's node may be gone by now)
-	if who != str(_owner["name"]):
-		var guest: Guest = _guest_named(who)
-		about = guest.node if guest != null else null
-	if mood == "shock":
-		_stun_listeners(who, names)
-	if about is Control and is_instance_valid(about):
-		var guest_here: Guest = _guest_named(who) if who != str(_owner["name"]) else null
-		if guest_here != null and MOMENTS_WORTH_THE_WALK.has(mood) and _owner_with(guest_here):
-			_errand(guest_here, "moment", _scaled(MOMENT_SECONDS))  # (over for this one, then back)
-		_people_view.pose(about, mood)  # (laughing, slumped, jolted, a nod, a fidget)
-		_stats.poses += 1
-	var data: Dictionary = Captions.REACTIONS[mood]
-	if shot == "b_cam":  # (smaller, tagged, no face box or zoom: the camera was on someone else)
-		_narrate("Caught on the B-cam: %s, «%s»." % [Names.given_name(who), caption])
-		DebugLog.say("Camera", "%s's big moment caught on the B-cam (the camera on %s)" % [who, _camera_name(_camera.following if _camera.following != null else ("owner" if _camera.on_owner else "cat"))])
-		_captions_part.pop(words, str(data["icon"]), str(data["colour"]), str(data["sound"]), false, about, Vector2(-1, -1), Captions.REACTION_SECONDS, [], false, "", true)
-		return
-	var face := _tv_face(who, mood)
-	var zoom := not face.is_empty() and not _zoomed_tonight  # (the night's first big moment: over the whole window)
-	if face.is_empty():
-		_stats.stings["none"] = int(_stats.stings.get("none", 0)) + 1
-		DebugLog.say("Sting", "no face for %s's big moment" % who)
-	_zoomed_tonight = _zoomed_tonight or zoom
-	_captions_part.pop(words, str(data["icon"]), str(data["colour"]), str(data["sound"]), false, about, Vector2(-1, -1), Captions.REACTION_SECONDS,
-		[] if face.is_empty() else [face], zoom)
+## Who the camera's on, in words (for the notes).
+func _camera_now() -> String:
+	return _camera_name(_camera.following if _camera.following != null else ("owner" if _camera.on_owner else "cat"))
 
+
+## Whether the TV captions are on (Options).
+func _captions_on() -> bool:
+	return _captions_toggle != null and _captions_toggle.button_pressed
 
 ## The door: as someone ducks in, the owner calls out to them, polite for a stranger and casual
 ## for an old friend (Talk.door_welcome): a quick bubble and a line in the transcript, and
@@ -5763,50 +5567,16 @@ func _kya(guest: Guest) -> void:
 				_narrate("\"Kya~!\" %s sighs over the first glass." % Names.given_name(str(guest.customer["name"]))))
 
 
-## Last time's cliffhanger, watched for all night: the event that answers it (Story.cliffhanger_answered)
-## is the biggest moment a night can have, on TV with the red light and the siren.
-func _watch_cliffhanger(kind: String, facts: Dictionary, about: Variant, _spot: Vector2) -> void:
-	if _cliffhanger.is_empty() or bool(_cliffhanger["answered"]) or not Story.cliffhanger_answered(_cliffhanger, kind, facts):
-		return
-	_cliffhanger["answered"] = true
-	_stats.story["cliffhanger_answered"] = true
-	var who: Array = _cliffhanger["who"]
-	_narrate("Last time's cliffhanger, answered: \"%s\"" % _cliffhanger["teaser"])
-	for person in who:
-		var guest: Guest = _guest_named(str(person))
-		if guest != null:
-			guest.transcript.append({"action": "Everyone's been wondering about this since last time (\"%s\"), and here it is." % _cliffhanger["teaser"]})
-	_event("cliffhanger_answered", {"kind": _cliffhanger["kind"], "cliffhanger": _cliffhanger["kind"], "name": str(who[0]) if not who.is_empty() else ""}, about)
-
-
-## A shock (a TV reaction said so): everyone else who heard it is stunned, for their next line.
-func _stun_listeners(who: String, names: Array) -> void:
-	var stunned := Talk.stunned_moment(who)
-	for person in names:
-		if str(person) == who:
-			continue
-		if not _owner.is_empty() and str(person) == str(_owner["name"]):
-			_owner_stunned = stunned
-		else:
-			var guest: Guest = _guest_named(str(person))
-			if guest != null:
-				guest.stunned = stunned
-
-
 ## The owner's free: the reaction check that was put off, if it's still fresh.
 func _ask_pending_reaction() -> void:
 	_owner_working = true
-	var pending := _reaction_pending
-	_reaction_pending = {}
+	var pending := _on_tv.reaction_pending
+	_on_tv.reaction_pending = {}
 	if _clock - float(pending["at"]) <= Captions.REACTION_STALE_MINUTES:
-		await _react(pending["lines"], pending["names"], pending["items"], str(pending.get("topic", "")))
+		await _on_tv.react(pending["lines"], pending["names"], pending["items"], str(pending.get("topic", "")))
 	else:
 		_stats.reactions_skipped += 1  # too late: the moment's gone
 	_task_done()
-
-
-func _validate_reaction(data: Variant, names: Array, items: Array) -> String:
-	return Captions.validate_reaction(data, names, items)
 
 
 # --- Speech bubbles, the reader's pace, waits and the tent's time -------------------------------
@@ -6898,7 +6668,6 @@ var _faces_kept: Dictionary:  # name -> {"key", "look"}: everyone's portrait as 
 		return _night.faces_kept
 	set(value):
 		_night.faces_kept = value
-var _zoomed_tonight := false  # the night's first big moment's had the zoom (its caption and face over the whole window)
 
 
 func _hover_text(guest: Guest) -> String:
@@ -7936,7 +7705,7 @@ func _build_ui() -> void:
 	_pd.cat = func(): return _cat
 	_pd.owner_called = func(): return _owner_display()
 	_pd.happens = _card_happens
-	_pd.airs = _air_moment
+	_pd.airs = _on_tv.air_moment
 	_pd.camera = _camera
 	_pd.link = _on_transcript_link  # (a pinned line clicked on the desk: let it go)
 	_pd.follow = _follow_lead  # (a lead clicked on the desk: the camera follows them)

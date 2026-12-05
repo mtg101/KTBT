@@ -610,7 +610,7 @@ func test_after_closing_faces_of_their_own_get_their_tv_moods() -> void:
 	var who := str(regulars[0]["name"])
 	var key := str(regulars[0]["face"]["key"])
 	scene._faces_kept[who] = {"key": key, "look": regulars[0]["look"]}
-	assert_str(str(scene._tv_face(who, "sad")["how"])).is_equal("mood")
+	assert_str(str(scene._on_tv.tv_face(who, "sad")["how"])).is_equal("mood")
 	# Read back as a saved bar opens: from the bar's pictures into Art.own.
 	for mood in Captions.REACTIONS:
 		Art.own.erase("reaction/%s_%s" % [key, mood])
@@ -635,7 +635,7 @@ func test_after_closing_faces_of_their_own_get_their_tv_moods() -> void:
 	assert_int(scene._faces_wanting_moods().size()).is_equal(0)
 	(regulars[1]["face"] as Dictionary).erase("mood_tries")  # (tried again from here on)
 	scene._faces_kept[str(regulars[1]["name"])] = {"key": str(regulars[1]["face"]["key"]), "look": regulars[1]["look"]}
-	assert_str(str(scene._tv_face(str(regulars[1]["name"]), "shock")["how"])).is_equal("stood_in")
+	assert_str(str(scene._on_tv.tv_face(str(regulars[1]["name"]), "shock")["how"])).is_equal("stood_in")
 	# Three to do: the owner first, two a gap, the third the night after.
 	var owner_face: Dictionary = (regulars[0]["face"] as Dictionary).duplicate(true)
 	owner_face["key"] = PortraitRules.own_key(id, "owner", int(owner_face["seed"]))

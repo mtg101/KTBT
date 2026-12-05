@@ -120,8 +120,8 @@ func test_the_night_s_biggest_moment_gets_an_end_card_and_the_diary_its_polaroid
 	var who := str(scene._guests[0].customer["name"])
 	var owner_name := str(Game.bar["owner"]["name"])
 	var lines := [{"speaker": who, "text": "I quit my job today."}, {"speaker": owner_name, "text": "You did what?"}]
-	scene._air_moment(0, [{"mood": "warm", "caption": "SMALL WIN"}], {"who": owner_name, "topic": "", "size": 4}, lines, [who, owner_name], 0.0)
-	scene._air_moment(0, [{"mood": "shock", "caption": "THEY QUIT?!"}], {"who": who, "topic": "", "size": 5}, lines, [who, owner_name], 0.0)
+	scene._on_tv.air_moment(0, [{"mood": "warm", "caption": "SMALL WIN"}], {"who": owner_name, "topic": "", "size": 4}, lines, [who, owner_name], 0.0)
+	scene._on_tv.air_moment(0, [{"mood": "shock", "caption": "THEY QUIT?!"}], {"who": who, "topic": "", "size": 5}, lines, [who, owner_name], 0.0)
 	var aired: Array = scene._events.of_kind("big_moment")
 	assert_int(int(aired[-1]["size"])).is_equal(5)
 	assert_array(Captions.REACTIONS["shock"]["hangul"]).contains([str(aired[-1]["hangul"])])  # (the words it aired with, for the card)

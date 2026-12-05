@@ -33,3 +33,5 @@ var faces_kept := {}  # name -> {"key", "look"}: everyone's portrait as given, k
 var voices_tonight := {}  # name -> who they are, as the game made them (Socials.voice): their posts' voice at 3am
 var requests_followed: Array = []  # tonight's viewer requests followed (the 3am comments' cheer)
 var baited_last := false  # last night's teaser was bait: the viewers call it out at 3am
+var cliffhanger := {}  # last time's cliffhanger, watched for tonight: {"kind", "who", "teaser", "answered"} ({}: none)
+var rush_shown := false  # tonight's after-work rush has been and gone (its caption: once a night)
