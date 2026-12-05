@@ -250,6 +250,12 @@ const WAIT_LINES := ["retaking some lines", "the writers are rewriting a scene",
 const WAIT_ASIDE_SECONDS := 10
 
 
+## Anything the AI (or a player) wrote, safe to show as BBCode: its "[" can't start a tag. Every
+## line written that goes into a RichTextLabel goes through this.
+static func esc(value: Variant) -> String:
+	return str(value).replace("[", "[lb]")
+
+
 ## Hover text, wrapped to TIP_WIDTH (each line of it, keeping any line breaks it has). Every
 ## tooltip in the game goes through this.
 static func tip(text: String, width: int = TIP_WIDTH) -> String:

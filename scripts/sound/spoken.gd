@@ -485,10 +485,4 @@ func _fail(why: String) -> void:
 ## slider). Made after Voices (a bus only sends to one before it).
 static func _bus() -> int:
 	Babble._bus()
-	var index := AudioServer.get_bus_index(BUS)
-	if index == -1:
-		AudioServer.add_bus()
-		index = AudioServer.bus_count - 1
-		AudioServer.set_bus_name(index, BUS)
-		AudioServer.set_bus_send(index, Babble.BUS)
-	return index
+	return SoundCues.bus(BUS, Babble.BUS)

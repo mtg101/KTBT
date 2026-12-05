@@ -2261,6 +2261,18 @@ func _scripts(folder: String) -> Array:
 	return found
 
 
+## Anything written, safe as BBCode (Text.esc): its "[" can't start a tag, the rest as it was.
+func test_written_words_are_safe_as_bbcode() -> void:
+	assert_str(Text.esc("[b]Ji-ho[/b] said [TV]")).is_equal("[lb]b]Ji-ho[lb]/b] said [lb]TV]")
+	assert_str(Text.esc("No tags here.")).is_equal("No tags here.")
+	assert_str(Text.esc(42)).is_equal("42")
+	var shown := RichTextLabel.new()
+	shown.bbcode_enabled = true
+	shown.text = Text.esc("[color=red]boo[/color]")
+	assert_str(shown.get_parsed_text()).is_equal("[color=red]boo[/color]")
+	shown.free()
+
+
 func test_every_hover_is_a_sensible_width() -> void:
 	var wrapped := Text.tip("Closes up early: nobody new comes in, whoever's here finishes at their own pace, and the owner writes up the night.\nThen you can open the next night.")
 	for line in wrapped.split("\n"):

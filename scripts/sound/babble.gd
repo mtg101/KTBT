@@ -106,10 +106,4 @@ func _play(player: Variant, syllable: Dictionary, voice: Dictionary, db: float) 
 ## The Voices bus: every voice plays through it (its own tick box and slider), never muffled or
 ## ducked.
 static func _bus() -> int:
-	var index := AudioServer.get_bus_index(BUS)
-	if index == -1:
-		AudioServer.add_bus()
-		index = AudioServer.bus_count - 1
-		AudioServer.set_bus_name(index, BUS)
-		AudioServer.set_bus_send(index, "Master")
-	return index
+	return SoundCues.bus(BUS, "Master")

@@ -528,30 +528,15 @@ func _process(delta: float) -> void:
 ## The Ambience bus: everything plays through it, so the toggle mutes it, and its low-pass
 ## filter (off unless it's snowing or foggy) muffles it.
 static func _bus() -> int:
-	Cues.under_bus()
-	var index := AudioServer.get_bus_index(BUS)
-	if index == -1:
-		AudioServer.add_bus()
-		index = AudioServer.bus_count - 1
-		AudioServer.set_bus_name(index, BUS)
-		AudioServer.set_bus_send(index, AudioServer.get_bus_name(Cues.under_bus()))  # (so a sting can dip it)
-		var muffle := AudioEffectLowPassFilter.new()
-		muffle.cutoff_hz = 1100.0
-		AudioServer.add_bus_effect(index, muffle)
-		AudioServer.set_bus_effect_enabled(index, 0, false)
-	return index
+	var muffle := AudioEffectLowPassFilter.new()
+	muffle.cutoff_hz = 1100.0
+	return Cues.bus(BUS, AudioServer.get_bus_name(Cues.under_bus()), [[muffle, false]])  # (into Under, so a sting can dip it)
 
 
 ## The Effects bus: the stings and clicks play through it (its own slider and tick box), never
 ## muffled or ducked.
 static func _effects_bus() -> int:
-	var index := AudioServer.get_bus_index(EFFECTS_BUS)
-	if index == -1:
-		AudioServer.add_bus()
-		index = AudioServer.bus_count - 1
-		AudioServer.set_bus_name(index, EFFECTS_BUS)
-		AudioServer.set_bus_send(index, "Master")
-	return index
+	return Cues.bus(EFFECTS_BUS, "Master")
 
 
 ## Makes the sounds (a frame apart, so the loading screen keeps moving), then starts the loops.

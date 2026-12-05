@@ -18,6 +18,7 @@ const Art = preload("res://scripts/ui/art.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const ZOOM_DIM := Color(0.04, 0.03, 0.1, 0.72)  # the zoom's window, behind the caption
 const DebugLog = preload("res://scripts/debug_log.gd")
+const Text = preload("res://scripts/rules/text.gd")
 
 var night: Night  # tonight (its stats)
 var layer: Control  # TV captions, over everything
@@ -89,7 +90,7 @@ func reaction_shown() -> void:
 ## reaction, which has only its mood); b_cam: caught on the B-cam (the camera on someone else):
 ## smaller, tagged, and never a face or a zoom.
 func pop(words: Dictionary, icon: String, colour: String, sound: String, emergency: bool, about: Variant, spot: Vector2, hold: float, faces: Array = [], zoom := false, kind := "", b_cam := false) -> void:
-	transcript.call("[center][b][color=#%s]%s[/color][/b][/center]\n\n" % [colour, ("[%s] %s %s" % ["B-CAM" if b_cam else "TV", words["hangul"], words["english"]]).replace("[", "[lb]")])
+	transcript.call("[center][b][color=#%s]%s[/color][/b][/center]\n\n" % [colour, Text.esc("[%s] %s %s" % ["B-CAM" if b_cam else "TV", words["hangul"], words["english"]])])
 	if b_cam:
 		faces = []
 		zoom = false

@@ -632,12 +632,12 @@ func refresh() -> void:
 	var camera_help := "Camera: click someone at the counter, the cat or the owner to follow them: their story gets the airtime. Click again to stop."
 	if camera != null and camera.on_cat:
 		var with: Variant = camera.subject()
-		t += "[color=#%s]%s[/color] %s" % [red, Text.hint(camera_help, "● REC"), _esc(Text.shorten("%s, the cat%s" % [cat.call().get("name", ""),
+		t += "[color=#%s]%s[/color] %s" % [red, Text.hint(camera_help, "● REC"), Text.esc(Text.shorten("%s, the cat%s" % [cat.call().get("name", ""),
 			(", with %s" % Names.given_name(str(with.customer["name"]))) if with != null else ", on its own"], CAMERA_MOST))]
 	elif camera != null and camera.on_owner:
-		t += "[color=#%s]%s[/color] %s" % [red, Text.hint(camera_help, "● REC"), _esc(Text.shorten("%s, the owner" % (owner_called.call() if owner_called.is_valid() else "the owner"), CAMERA_MOST))]
+		t += "[color=#%s]%s[/color] %s" % [red, Text.hint(camera_help, "● REC"), Text.esc(Text.shorten("%s, the owner" % (owner_called.call() if owner_called.is_valid() else "the owner"), CAMERA_MOST))]
 	elif camera != null and camera.following != null:
-		t += "[color=#%s]%s[/color] %s" % [red, Text.hint(camera_help, "● REC"), _esc(Text.shorten(str(camera.following.customer["name"]), CAMERA_MOST))]
+		t += "[color=#%s]%s[/color] %s" % [red, Text.hint(camera_help, "● REC"), Text.esc(Text.shorten(str(camera.following.customer["name"]), CAMERA_MOST))]
 	else:
 		t += "[color=#%s]%s[/color]" % [muted, Text.hint(camera_help, "camera: not on anyone, click someone")]
 	var coming := (" · next %s" % NightRules.clock_text(int(next_deal))) if next_deal <= last_deal else ""
@@ -663,13 +663,13 @@ func _refresh_leads() -> void:
 		var tag := "● LIVE" if live else "💬"
 		var tip := "%s (%s): %s asks for this. Follow it within %d seconds (the camera, or a card on them) and the viewers cheer at 3am. Click: the camera follows them." % [
 			request["hangul"], request["english"], request["viewer"], int(Leads.FOLLOW_SECONDS)]
-		parts.append("[url=request]%s[/url]" % Text.hint(tip, "[color=#%s][b]%s[/b][/color] [color=#%s]%s:[/color] %s" % [LIVE_RED.to_html(false), tag, muted, _esc(str(request["viewer"])),
-			_esc(Text.shorten(str(request["text"]), REQUEST_MOST))]))
+		parts.append("[url=request]%s[/url]" % Text.hint(tip, "[color=#%s][b]%s[/b][/color] [color=#%s]%s:[/color] %s" % [LIVE_RED.to_html(false), tag, muted, Text.esc(str(request["viewer"])),
+			Text.esc(Text.shorten(str(request["text"]), REQUEST_MOST))]))
 	for k in leads.size():
 		var lead: Dictionary = leads[k]
 		var kind: Dictionary = Leads.KINDS.get(str(lead["kind"]), {"tag": "LEAD", "colour": muted})
 		var click := " Click: the camera follows them." if str(lead["who"]) != "" else ""
-		parts.append("[url=lead:%d]%s[/url]" % [k, Text.hint(str(lead["why"]) + click, "[color=#%s][b]%s[/b][/color] %s" % [kind["colour"], kind["tag"], _esc(str(lead["words"]))])])
+		parts.append("[url=lead:%d]%s[/url]" % [k, Text.hint(str(lead["why"]) + click, "[color=#%s][b]%s[/b][/color] %s" % [kind["colour"], kind["tag"], Text.esc(str(lead["words"]))])])
 	if parts.is_empty():
 		t += "[color=#%s]nothing yet: they come as the night does[/color]" % muted
 	else:
@@ -1082,5 +1082,3 @@ static func viewfinder_off(node: Variant) -> void:
 		marks.queue_free()
 
 
-static func _esc(value: Variant) -> String:
-	return str(value).replace("[", "[lb]")

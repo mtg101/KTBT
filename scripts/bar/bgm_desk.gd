@@ -109,7 +109,7 @@ func refresh() -> void:
 	if heading == null or music == null:
 		return
 	var playing := music.over_tune
-	var now_text := "[color=#%s]▶ %s[/color]" % [Ktv.PINK.to_html(false), _esc(Tunes.TUNES[playing]["title"])] if Tunes.TUNES.has(playing) else "[color=#%s]the night's music[/color]" % Ktv.MUTED.to_html(false)
+	var now_text := "[color=#%s]▶ %s[/color]" % [Ktv.PINK.to_html(false), Text.esc(Tunes.TUNES[playing]["title"])] if Tunes.TUNES.has(playing) else "[color=#%s]the night's music[/color]" % Ktv.MUTED.to_html(false)
 	heading.text = Glossary.explain_hangul("[b]%s[/b]  %s" % [Text.hint(MEANS, "BGM 선곡"), now_text])
 	var making := 0
 	for button in buttons.get_children():
@@ -186,5 +186,3 @@ func _count(what: String) -> void:
 	music.counts["picks"] = picks
 
 
-static func _esc(value: Variant) -> String:
-	return str(value).replace("[", "[lb]")

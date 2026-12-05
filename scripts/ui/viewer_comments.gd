@@ -66,7 +66,7 @@ func _title(board: Dictionary, look: Dictionary) -> Control:
 	title.add_theme_font_size_override("normal_font_size", 15)
 	title.add_theme_color_override("default_color", (look["ink"] as Color).lerp(look["card"], 0.3))
 	var live := "[color=#%s]● LIVE[/color]  " % RED if place == "live" else ""
-	title.text = live + Glossary.explain_hangul(Viewers.title(board).replace("[", "[lb]"))
+	title.text = live + Glossary.explain_hangul(Text.esc(Viewers.title(board)))
 	title.tooltip_text = Text.tip("%s %s: where the show's viewers comment on %s. %s" % [data["hangul"], data["english"],
 		"the live stream" if place == "live" else ("each episode" if place == "board" else "each episode's video"), Glossary.hangul_tip(str(data["hangul"]))])
 	return title
@@ -84,8 +84,8 @@ func _row(board: Dictionary, comment: Dictionary, look: Dictionary) -> Control:
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_theme_font_size_override("normal_font_size", 16)
 	row.add_theme_color_override("default_color", look["ink"])
-	var viewer := str(comment.get("viewer", "")).replace("[", "[lb]")
-	var said := Glossary.explain(str(comment.get("text", "")).replace("[", "[lb]"), [], str(look["word"]))
+	var viewer := Text.esc(comment.get("viewer", ""))
+	var said := Glossary.explain(Text.esc(comment.get("text", "")), [], str(look["word"]))
 	var likes := Viewers.likes_text(board, comment)
 	if place == "board":
 		row.text = Glossary.explain_hangul("%s\n[color=#%s][font_size=13]%s · %s[/font_size][/color]" % [said, look["handle"], viewer, likes])

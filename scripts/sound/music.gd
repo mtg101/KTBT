@@ -402,15 +402,7 @@ static func _pluck(out: PackedFloat32Array, start: int, f: float, amp: float, ri
 
 
 static func _bus() -> int:
-	var under := SoundCues.under_bus()  # (the tent's and the music's, so a sting can dip both)
-	var index := AudioServer.get_bus_index(BUS)
-	if index == -1:
-		AudioServer.add_bus()
-		index = AudioServer.bus_count - 1
-		AudioServer.set_bus_name(index, BUS)
-		AudioServer.set_bus_send(index, AudioServer.get_bus_name(under))
-		var room := AudioEffectReverb.new()  # a little room around it, as if from a radio across the street
-		room.room_size = 0.5
-		room.wet = 0.25
-		AudioServer.add_bus_effect(index, room)
-	return index
+	var room := AudioEffectReverb.new()  # a little room around it, as if from a radio across the street
+	room.room_size = 0.5
+	room.wet = 0.25
+	return SoundCues.bus(BUS, AudioServer.get_bus_name(SoundCues.under_bus()), [[room, true]])  # (into Under, the tent's and the music's, so a sting can dip both)

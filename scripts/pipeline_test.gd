@@ -6,6 +6,7 @@ extends Control
 
 const OllamaClient = preload("res://scripts/ai/ollama_client.gd")
 const Prompts = preload("res://scripts/ai/prompts.gd")
+const Text = preload("res://scripts/rules/text.gd")
 
 const MAX_ATTEMPTS := 3
 const MIN_AGE := 19  # Korea's legal drinking age: the game enforces it, not the AI.
@@ -136,22 +137,17 @@ func _validate_customer(data: Variant) -> String:
 
 func _show_customer(data: Dictionary) -> void:
 	var t := "[font_size=34][b]%s[/b][/font_size]   [color=#%s]%s, %s[/color]\n\n" % [
-		_esc(data["name"]), MUTED.to_html(false), str(data["age"]), _esc(data["job"])]
+		Text.esc(data["name"]), MUTED.to_html(false), str(data["age"]), Text.esc(data["job"])]
 	t += _row("Mood", data["mood"])
 	t += _row("Why tonight", data["reason"])
 	t += _row("How they talk", data["speech_style"])
 	t += _row("Looks like", data["appearance"])
-	t += "\n[i][color=#ffd27f]\"%s\"[/color][/i]" % _esc(data["opening_line"])
+	t += "\n[i][color=#ffd27f]\"%s\"[/color][/i]" % Text.esc(data["opening_line"])
 	_profile.text = t
 
 
 func _row(label: String, value: Variant) -> String:
-	return "[color=#%s][b]%s:[/b][/color]  %s\n" % [ACCENT.to_html(false), label, _esc(value)]
-
-
-## Stop anything the AI writes from being read as BBCode formatting.
-func _esc(value: Variant) -> String:
-	return str(value).replace("[", "[lb]")
+	return "[color=#%s][b]%s:[/b][/color]  %s\n" % [ACCENT.to_html(false), label, Text.esc(value)]
 
 
 func _on_raw_toggled(on: bool) -> void:

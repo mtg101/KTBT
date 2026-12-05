@@ -1444,7 +1444,7 @@ func _say_closing() -> void:
 	await _wait_for_reader()
 	await _voices_here.voice_ready(_owner_node, _closing_said)
 	var to := "" if _guests.is_empty() else " to everyone"
-	_show("[color=#%s][b]%s%s:[/b][/color] %s\n\n" % [OWNER_TEXT.to_html(false), _esc(_owner_label()), to, Glossary.explain(_esc(_closing_said), _names_here())])
+	_show("[color=#%s][b]%s%s:[/b][/color] %s\n\n" % [OWNER_TEXT.to_html(false), Text.esc(_owner_label()), to, Glossary.explain(Text.esc(_closing_said), _names_here())])
 	_stats.record_line(_closing_said, [owner_name])
 	var listener: Control = null
 	for guest in _guests:
@@ -2070,8 +2070,8 @@ func _show_season_page() -> void:
 		said.append("EP %d %s%s%s" % [int(row["episode"]), Ladder.short(float(row["rating"]), str(_season_ended["rung"])), (" «%s»" % str(row["title"])) if str(row["title"]) != "" else "",
 			(" \"%s\" (%s)" % [quote["text"], quote["speaker"]]) if not quote.is_empty() else ""])
 	_stats.story["show"]["looked_back"] = rows.size()
-	_show("[i][color=#%s]Season %d, looked back on: %s. %s %s[/color][/i]\n\n" % [MUTED.to_html(false), int(_season_ended["season"]), _esc(" · ".join(said)),
-		_esc(str(_season_ended["stamp"])), _esc(str(_season_ended["words"]))])
+	_show("[i][color=#%s]Season %d, looked back on: %s. %s %s[/color][/i]\n\n" % [MUTED.to_html(false), int(_season_ended["season"]), Text.esc(" · ".join(said)),
+		Text.esc(str(_season_ended["stamp"])), Text.esc(str(_season_ended["words"]))])
 
 
 ## The bar's setup as it stands (SetupChoices), for the meeting at a new season: what's
@@ -2206,7 +2206,7 @@ func _autopilot_cuts(suite: EditSuite, titles: int, options: int, scenes: int, o
 
 ## What the autopilot did, in the transcript (so it's told apart from a player's) and the stats.
 func _autopilot_did(what: String) -> void:
-	_show("[i][color=#%s](Autopilot PD %s.)[/color][/i]\n\n" % [MUTED.to_html(false), _esc(what)])
+	_show("[i][color=#%s](Autopilot PD %s.)[/color][/i]\n\n" % [MUTED.to_html(false), Text.esc(what)])
 	if _stats != null:
 		_stats.autopilot = _autopilot.counts.duplicate(true)
 
@@ -3005,7 +3005,7 @@ func _crew_hand_back(auto) -> void:
 		if not _stats.crew_run.has("stopped"):
 			_stats.crew_run["stopped"] = why
 		_stats.crew_run["handed_back"] = NightRules.clock_text(int(_clock)) if _night_open else "after night %d" % _night_number
-	_show("[i][color=#%s](The crew hand the bar back: %s.)[/color][/i]\n\n" % [MUTED.to_html(false), _esc(why)])
+	_show("[i][color=#%s](The crew hand the bar back: %s.)[/color][/i]\n\n" % [MUTED.to_html(false), Text.esc(why)])
 	DebugLog.say("Autoplay", "the crew hand the bar back (%s, %d of %d nights played). Summary: %s" % [why, auto.played.size(), auto.nights, ProjectSettings.globalize_path(path)])
 	Game.end_autoplay()
 	_autopilot = null
@@ -3485,10 +3485,10 @@ func _on_transcript_link(meta: Variant) -> void:
 	if happened.has("pinned"):
 		var dropped: Dictionary = happened.get("dropped", {})
 		_minute_pin(line)
-		_show("[i][color=#%s]📌 Pinned for the episode: %s%s[/color][/i]\n\n" % [CAMERA_RED.to_html(false), _esc(said),
-			(_esc(" (%s's line drops off: three a night)" % dropped["speaker"])) if not dropped.is_empty() else ""])
+		_show("[i][color=#%s]📌 Pinned for the episode: %s%s[/color][/i]\n\n" % [CAMERA_RED.to_html(false), Text.esc(said),
+			(Text.esc(" (%s's line drops off: three a night)" % dropped["speaker"])) if not dropped.is_empty() else ""])
 	else:
-		_show("[i][color=#%s]📌 Unpinned: %s[/color][/i]\n\n" % [MUTED.to_html(false), _esc(said)])
+		_show("[i][color=#%s]📌 Unpinned: %s[/color][/i]\n\n" % [MUTED.to_html(false), Text.esc(said)])
 
 
 ## The night's quote, for the summary and the diary: the first line the PD pinned, or (with
@@ -4522,7 +4522,7 @@ func _chat_line(chat: Chat, speaker: String, addressee: String, first: bool) -> 
 		guest.to_camera = false
 		_show_to_camera(guest, line)
 	else:
-		_show("[color=#%s][b]%s to %s:[/b][/color] %s\n\n" % [colour.to_html(false), _esc(who), _esc(to), Glossary.explain(_esc(line), names)], _said_line(speaker, line))
+		_show("[color=#%s][b]%s to %s:[/b][/color] %s\n\n" % [colour.to_html(false), Text.esc(who), Text.esc(to), Glossary.explain(Text.esc(line), names)], _said_line(speaker, line))
 	_cheer_along(guest, line, names)
 	_cat_hears(line, chat.transcript)
 	_table_game_taken(chat, guest, line)
@@ -5053,7 +5053,7 @@ func _say(guest: Guest, owner_speaks: bool, text: String) -> void:
 		guest.to_camera = false
 		_show_to_camera(guest, text)
 	else:
-		_show("[color=#%s][b]%s:[/b][/color] %s\n\n" % [colour.to_html(false), _esc(who), Glossary.explain(_esc(text), [_owner["name"], guest.customer["name"]])],
+		_show("[color=#%s][b]%s:[/b][/color] %s\n\n" % [colour.to_html(false), Text.esc(who), Glossary.explain(Text.esc(text), [_owner["name"], guest.customer["name"]])],
 			_said_line(str(_owner["name"]) if owner_speaks else str(guest.customer["name"]), text))
 	_cheer_along(null if owner_speaks else guest, text, [_owner["name"], guest.customer["name"]])
 	_cat_hears(text, guest.transcript)
@@ -5067,7 +5067,7 @@ func _say(guest: Guest, owner_speaks: bool, text: String) -> void:
 
 
 func _narrate(text: String) -> void:
-	_show("[i][color=#%s]%s[/color][/i]\n\n" % [MUTED.to_html(false), Glossary.explain(_esc(text), _names_here())])
+	_show("[i][color=#%s]%s[/color][/i]\n\n" % [MUTED.to_html(false), Glossary.explain(Text.esc(text), _names_here())])
 
 
 ## After a line is shown, the next one waits until there's been time to read it (longer
@@ -5442,11 +5442,6 @@ func _owner_label() -> String:
 	if symbol == "":
 		return _owner_display()
 	return "%s %s (%s)" % [_with_hangul(_owner), symbol, _owner["title"]]
-
-
-## Stop anything the AI writes from being read as BBCode formatting.
-func _esc(value: Variant) -> String:
-	return str(value).replace("[", "[lb]")
 
 
 # --- Portraits and hovers -----------------------------------------------------------------------
@@ -6632,7 +6627,7 @@ func _lead_tick() -> void:
 		if not _request.is_empty():
 			_stats.requests["made"] = int(_stats.requests.get("made", 0)) + 1
 			DebugLog.say("Leads", "a viewer asks: " + Leads.log_text(_request))
-			_show("[i][color=#%s](%s %s: %s «%s»)[/color][/i]\n\n" % [MUTED.to_html(false), _request["hangul"], _request["english"], _request["viewer"], _esc(str(_request["text"]))])
+			_show("[i][color=#%s](%s %s: %s «%s»)[/color][/i]\n\n" % [MUTED.to_html(false), _request["hangul"], _request["english"], _request["viewer"], Text.esc(str(_request["text"]))])
 			_show_leads()
 	if _clock < _leads_next:
 		return
@@ -6818,7 +6813,7 @@ func _deal_tick() -> void:
 		_stats.record_dealt(card, _clock, str(dealt["why"]))
 		Game.bar["last_hand"] = _pd.hand.duplicate()
 		DebugLog.say("Plants", "a new card on the desk at %s: %s%s" % [NightRules.clock_text(int(_clock)), card, (" (dealt because: %s)" % dealt["why"]) if str(dealt["why"]) != "" else ""])
-		_show("[i][color=#%s](A new card on the PD's desk: %s%s.)[/color][/i]\n\n" % [MUTED.to_html(false), _esc(Plants.CARDS[card]["title"]), (": " + _esc(str(dealt["why"]))) if str(dealt["why"]) != "" else ""])
+		_show("[i][color=#%s](A new card on the PD's desk: %s%s.)[/color][/i]\n\n" % [MUTED.to_html(false), Text.esc(Plants.CARDS[card]["title"]), (": " + Text.esc(str(dealt["why"]))) if str(dealt["why"]) != "" else ""])
 		if _autopilot != null:
 			_autopilot.dealt(card, _clock)
 			_autopilot_writes_ahead(card)
@@ -6901,7 +6896,7 @@ func _card_happens(card: String, text: String, aimed: Array, what: String) -> vo
 			happened_words = Plants.happened(card, who, "", what, gender, for_ai)
 			_own_card(target, card, happened_words)
 			if text != "":
-				_show("[color=#%s][b]%s[/b][/color] [i]%s[/i]\n\n" % [CAMERA_RED.to_html(false), _esc("[PD]"), Glossary.explain(_esc(Plants.shown(card, who, what, gender, text)), _names_here())])
+				_show("[color=#%s][b]%s[/b][/color] [i]%s[/i]\n\n" % [CAMERA_RED.to_html(false), Text.esc("[PD]"), Glossary.explain(Text.esc(Plants.shown(card, who, what, gender, text)), _names_here())])
 			else:
 				_narrate(Plants.shown(card, who, what, gender))
 			# A cue card is their conversation's topic for a while; a big moment (the ex walking past)
@@ -7037,7 +7032,7 @@ func _blind_date_sits(guest: Guest) -> void:
 func _show_to_camera(guest: Variant, line: String) -> void:
 	var colour: Color = guest.color.lightened(0.35)
 	_show("[indent][color=#%s][b]● INTERVIEW[/b][/color]  [color=#%s][b]%s[/b], to camera:[/color] [i]%s[/i][/indent]\n\n" % [CAMERA_RED.to_html(false),
-		colour.to_html(false), _esc(_name_label(guest.customer)), Glossary.explain(_esc(line), _names_here())], _said_line(str(guest.customer["name"]), line))
+		colour.to_html(false), Text.esc(_name_label(guest.customer)), Glossary.explain(Text.esc(line), _names_here())], _said_line(str(guest.customer["name"]), line))
 
 
 ## The sponsor's product on someone's table (the PPL card): drawn small, label out, with its hover.
@@ -7288,14 +7283,14 @@ func _update_info() -> void:
 	var t := ""
 	if not _owner.is_empty():
 		t += "[color=#%s][b]THE OWNER[/b][/color]\n" % accent
-		t += "[b]%s[/b], %s\n" % [_esc(_owner_label()), _owner["age"]]
-		t += "%s\n" % _esc(_owner["archetype"])
-		t += "[color=#%s]%s[/color]\n" % [muted, _esc(_owner["personality"])]
-		t += "[i][color=#%s]Secret: %s[/color][/i]\n" % [muted, _esc(_owner["secret"])]
+		t += "[b]%s[/b], %s\n" % [Text.esc(_owner_label()), _owner["age"]]
+		t += "%s\n" % Text.esc(_owner["archetype"])
+		t += "[color=#%s]%s[/color]\n" % [muted, Text.esc(_owner["personality"])]
+		t += "[i][color=#%s]Secret: %s[/color][/i]\n" % [muted, Text.esc(_owner["secret"])]
 	if not _cat.is_empty():
 		t += "\n[color=#%s][b]THE CAT[/b][/color]\n" % accent
-		t += "[b]%s[/b], %s, %s\n" % [_esc(_cat_label()), _cat["coat"], _cat["personality"]]
-		t += "[color=#%s]%s[/color]\n" % [muted, _esc(CatRules.cat_text(str(_cat["name"]), _cat_spot, _tent_cat.with_name()))]
+		t += "[b]%s[/b], %s, %s\n" % [Text.esc(_cat_label()), _cat["coat"], _cat["personality"]]
+		t += "[color=#%s]%s[/color]\n" % [muted, Text.esc(CatRules.cat_text(str(_cat["name"]), _cat_spot, _tent_cat.with_name()))]
 	var seated := _guests.duplicate()
 	seated.sort_custom(func(a, b): return a.seat < b.seat)
 	if not seated.is_empty():
@@ -7304,10 +7299,10 @@ func _update_info() -> void:
 		_update_hover(guest)
 		var c: Dictionary = guest.customer
 		var hover := _remembered_text(c.get("regular", {}))
-		var named := "[b]%s[/b]" % _esc(_name_label(c))
+		var named := "[b]%s[/b]" % Text.esc(_name_label(c))
 		if hover != "":
 			named = Text.hint(hover, named)  # hover: what the owner remembers
-		t += "[color=#%s]%s[/color], %s, %s  [color=#%s](stool %d)[/color]\n" % [guest.color.lightened(0.35).to_html(false), named, c["age"], _esc(c["job"]), muted, guest.seat + 1]
+		t += "[color=#%s]%s[/color], %s, %s  [color=#%s](stool %d)[/color]\n" % [guest.color.lightened(0.35).to_html(false), named, c["age"], Text.esc(c["job"]), muted, guest.seat + 1]
 		var known: Dictionary = c.get("regular", {})
 		if not known.is_empty():
 			var status := "%s %s · %s visit" % [Regulars.closeness_mark(known), Regulars.closeness_word(known), Regulars.ordinal(int(known["visits"]) + 1)]
@@ -7317,17 +7312,17 @@ func _update_info() -> void:
 				status += " · last in %s" % Regulars.nights_ago_text(int(known["nights_ago"]))
 			if not known.get("usual", []).is_empty():
 				status += " · usual: %s" % Orders.item_names(known["usual"])
-			t += "[color=#%s]%s[/color]\n" % [OWNER_TEXT.to_html(false), Glossary.explain(_esc(status))]
-		t += "[color=#%s]%s · %s · %s[/color]\n" % [muted, COMPANY_LABEL.get(guest.company, ""), _esc(c["mood"]), _esc(c["reason"])]
+			t += "[color=#%s]%s[/color]\n" % [OWNER_TEXT.to_html(false), Glossary.explain(Text.esc(status))]
+		t += "[color=#%s]%s · %s · %s[/color]\n" % [muted, COMPANY_LABEL.get(guest.company, ""), Text.esc(c["mood"]), Text.esc(c["reason"])]
 		var chat := _chat_of(guest)
 		if chat != null:
 			var others: Array = chat.people.filter(func(g): return g != guest).map(func(g): return str(g.customer["name"]))
-			t += "[color=#%s]Talking with %s[/color]\n" % [muted, _esc(", ".join(PackedStringArray(others)))]
+			t += "[color=#%s]Talking with %s[/color]\n" % [muted, Text.esc(", ".join(PackedStringArray(others)))]
 		if not guest.order.is_empty():
-			t += "Table: %s" % Glossary.explain(_esc(Orders.item_names(guest.served) if not guest.served.is_empty() else "banchan"))
+			t += "Table: %s" % Glossary.explain(Text.esc(Orders.item_names(guest.served) if not guest.served.is_empty() else "banchan"))
 			var coming := _kitchen_part.food_coming(guest)
 			if not coming.is_empty():
-				t += "  ·  [color=#%s]cooking: %s[/color]" % [accent, Glossary.explain(_esc(Orders.item_names(coming)))]
+				t += "  ·  [color=#%s]cooking: %s[/color]" % [accent, Glossary.explain(Text.esc(Orders.item_names(coming)))]
 			t += "  ·  %s\n" % Menu.format_won(Orders.bill(guest.order))
 	var queueing := _waiting.size() - _free_seats().size()
 	if queueing > 0:
@@ -7901,7 +7896,7 @@ func _book(booking: Dictionary, by: String) -> void:
 	_booking["by"] = by
 	_show("[i][color=#%s]📞 The PD books %s for tonight.[/color][/i]
 
-" % [CAMERA_RED.to_html(false), _esc(Guests.words(_booking))])
+" % [CAMERA_RED.to_html(false), Text.esc(Guests.words(_booking))])
 	DebugLog.say("Booking", "the PD (%s) books %s for the coming night" % [by, Guests.words(_booking)])
 
 

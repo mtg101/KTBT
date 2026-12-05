@@ -25,6 +25,7 @@ const ShowSeasons = preload("res://scripts/rules/show_seasons.gd")
 const PortraitRules = preload("res://scripts/rules/portraits.gd")
 const Hooks = preload("res://scripts/test_hooks.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
+const Text = preload("res://scripts/rules/text.gd")
 const MUTED := Ktv.MUTED  # (the transcript's lines about the night, not in it)
 const CAMERA_RED := PdDesk.CAMERA_RED  # (the transcript's lines about the edit)
 const SCREEN := Vector2(1920, 1080)
@@ -75,9 +76,6 @@ var autopilot_cuts: Callable  # (suite, titles, options, scenes, offer): the cre
 func _init(the_night: Night) -> void:
 	night = the_night
 
-
-static func _esc(value: Variant) -> String:
-	return str(value).replace("[", "[lb]")
 
 ## "Previously on…": what the recap's written from (see StoryKeeper.recap_facts), and the post
 ## or comment the writers end on ("online": Story.online_pick, from dice of last night's own, so
@@ -227,7 +225,7 @@ func _cut_episode() -> Dictionary:
 	else:
 		night.before_night["edit"] = noted
 	show_text.call("[i][color=#%s]✂ The PD steps in: %s, %s%s.[/color][/i]\n\n" % [CAMERA_RED.to_html(false), ShowSeasons.words(ShowSeasons.of(entry)),
-		_esc("\"%s\"" % Story.title_text(airing.get("title", {}))), " (left to the writers)" if not cut.has("title_by") else (", cliffhanger «%s»" % _esc(airing.get("teaser", "")))])
+		Text.esc("\"%s\"" % Story.title_text(airing.get("title", {}))), " (left to the writers)" if not cut.has("title_by") else (", cliffhanger «%s»" % Text.esc(airing.get("teaser", "")))])
 	return airing
 
 
@@ -396,7 +394,7 @@ func play_recap(recap: Dictionary, opener: bool) -> void:
 		return  # (stopped for the PD to cut it: what airs is logged when it plays again)
 	var titled := "" if recap.get("title", {}).is_empty() else " (%s)" % Story.title_text(recap["title"])
 	recap_said = "%s%s %s %s" % ["Series opener:" if opener else "Previously on…", titled, " ".join(PackedStringArray(recap.get("beats", []))), recap.get("teaser", "")]
-	show_text.call("[i][color=#%s]%s[/color][/i]\n\n" % [MUTED.to_html(false), _esc(recap_said)])
+	show_text.call("[i][color=#%s]%s[/color][/i]\n\n" % [MUTED.to_html(false), Text.esc(recap_said)])
 
 
 ## Last night's episode in words, for cutting it: "season 1, episode 4" (from its diary entry).

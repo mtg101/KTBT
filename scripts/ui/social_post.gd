@@ -144,8 +144,8 @@ func _words(post: Dictionary) -> Control:
 	words.mouse_filter = Control.MOUSE_FILTER_PASS  # (for the hovers; clicks go through)
 	words.add_theme_font_size_override("normal_font_size", 17)
 	words.add_theme_color_override("default_color", INK)
-	var said := Glossary.explain(str(post.get("text", "")).replace("[", "[lb]"), [str(post.get("poster", ""))], WORD_INK)
-	var tags := " ".join(PackedStringArray((post.get("tags", []) as Array).map(func(tag): return str(tag).replace("[", "[lb]"))))
+	var said := Glossary.explain(Text.esc(post.get("text", "")), [str(post.get("poster", ""))], WORD_INK)
+	var tags := " ".join(PackedStringArray((post.get("tags", []) as Array).map(func(tag): return Text.esc(tag))))
 	words.text = Glossary.explain_hangul("%s\n[color=#%s]%s[/color]" % [said, TAG_INK, tags])
 	return words
 

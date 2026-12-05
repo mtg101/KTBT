@@ -183,7 +183,7 @@ func show_entry(entry: Dictionary, whose: String) -> void:
 	_pen.visible = false
 	_writing.visible = false
 	_show_photos(entry.get("photos", []))
-	_body.text = Glossary.explain_hangul(Glossary.explain(str(entry.get("text", "")).replace("[", "[lb]"), _names_in(entry), WORD_INK))
+	_body.text = Glossary.explain_hangul(Glossary.explain(Text.esc(entry.get("text", "")), _names_in(entry), WORD_INK))
 	_body.visible = true
 	_body.scroll_to_line(0)
 	_show_ratings(entry.get("ratings", {}))

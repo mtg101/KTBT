@@ -10,6 +10,8 @@ const DebugLog = preload("res://scripts/debug_log.gd")
 const Story = preload("res://scripts/rules/story.gd")
 const Tunes = preload("res://scripts/sound/tunes.gd")
 const RecapScreen = preload("res://scripts/ui/recap_screen.gd")
+const Babble = preload("res://scripts/sound/babble.gd")
+const Spoken = preload("res://scripts/sound/spoken.gd")
 
 
 ## Every PD card, TV caption kind and reaction names a sting that's made and mixed; every
@@ -108,3 +110,26 @@ func test_every_recap_style_has_music_under_it() -> void:
 		var tune := str(Story.RECAP_STYLES[style].get("music", ""))
 		assert_bool(Tunes.TUNES.has(tune)).override_failure_message("%s has no tune (%s)" % [style, tune]).is_true()
 		assert_float(Tunes.seconds_of(tune)).override_failure_message("%s's %s is shorter than a recap" % [style, tune]).is_greater_equal(longest - 1.0)
+
+
+## Every bus made one way (SoundCues.bus): found if it's there, or made sending where it should,
+## its effects added once (on or off as asked); and the game's own each sending where they did.
+func test_a_bus_is_made_once() -> void:
+	var count := AudioServer.bus_count
+	var muffle := AudioEffectLowPassFilter.new()
+	var index := SoundCues.bus("TestBus", "Master", [[muffle, false]])
+	assert_int(AudioServer.bus_count).is_equal(count + 1)
+	assert_str(AudioServer.get_bus_name(index)).is_equal("TestBus")
+	assert_str(str(AudioServer.get_bus_send(index))).is_equal("Master")
+	assert_int(AudioServer.get_bus_effect_count(index)).is_equal(1)
+	assert_bool(AudioServer.is_bus_effect_enabled(index, 0)).is_false()
+	assert_int(SoundCues.bus("TestBus", "Master", [[AudioEffectReverb.new(), true]])).is_equal(index)  # (there already: as it was)
+	assert_int(AudioServer.bus_count).is_equal(count + 1)
+	assert_int(AudioServer.get_bus_effect_count(index)).is_equal(1)
+	AudioServer.remove_bus(index)
+	assert_int(SoundCues.under_bus()).is_equal(1)
+	var sends := {"Ambience": "Under", "Music": "Under", "Effects": "Master", "Voices": "Master", "Spoken": "Voices"}
+	var made := {"Ambience": Ambience._bus(), "Music": Music._bus(), "Effects": Ambience._effects_bus(), "Voices": Babble._bus(), "Spoken": Spoken._bus()}
+	for bus_name in sends:
+		assert_str(AudioServer.get_bus_name(made[bus_name])).is_equal(bus_name)
+		assert_str(str(AudioServer.get_bus_send(made[bus_name]))).override_failure_message("%s sends to %s" % [bus_name, AudioServer.get_bus_send(made[bus_name])]).is_equal(sends[bus_name])

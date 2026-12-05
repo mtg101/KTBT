@@ -94,10 +94,6 @@ func new_night() -> void:
 	teaser_switch = ""
 
 
-static func _esc(value: Variant) -> String:
-	return str(value).replace("[", "[lb]")
-
-
 ## 3am: tonight's episode gets its ratings (Ratings.score), from what happened, the PD's cards
 ## taken up and a little luck from its own dice; a new best or a hit gets a banner on the diary
 ## page. Counted in the stats and logged.
@@ -158,7 +154,7 @@ func pick_cut() -> void:
 		"yours_would_be": PinCut.yours(pins), "writers": PinCut.WRITERS}
 	DebugLog.say("Edit", "3am: tonight goes out with %s" % PinCut.log_text(night_cut))
 	if not pins.is_empty():
-		show_text.call("[i][color=#%s]✂ Tonight goes out with %s.[/color][/i]\n\n" % [CAMERA_RED.to_html(false), _esc(str(night_cut["words"]))])
+		show_text.call("[i][color=#%s]✂ Tonight goes out with %s.[/color][/i]\n\n" % [CAMERA_RED.to_html(false), Text.esc(str(night_cut["words"]))])
 
 
 ## 3am, once the cut's picked: the next-episode teaser (rules/next_time.gd, ui/next_time_screen.gd),
@@ -201,7 +197,7 @@ func play_next_time() -> void:
 	night.stats.next_time = {"bait": bait, "by": str(decided["by"]), "switch": teaser_switch, "clips": made.size(), "line_by": screen.line_by, "skipped": screen.skipped,
 		"words": screen.line}
 	DebugLog.say("Edit", "3am: the next-episode teaser, %s%s" % [NextTime.log_text(next_time), " (skipped)" if screen.skipped else ""])
-	show_text.call("[i][color=#%s]🎬 Next time (%s): %s%s[/color][/i]\n\n" % [CAMERA_RED.to_html(false), NextTime.WORD, _esc(screen.line), " 🎣 (bait)" if bait else ""])
+	show_text.call("[i][color=#%s]🎬 Next time (%s): %s%s[/color][/i]\n\n" % [CAMERA_RED.to_html(false), NextTime.WORD, Text.esc(screen.line), " 🎣 (bait)" if bait else ""])
 
 
 ## The teaser's narrator line from the AI, while the clips play: handed to the screen if it's
@@ -282,14 +278,14 @@ func write_diary() -> void:
 	feed.show_posts(entry.get("socials", []), str(Game.bar.get("id", "")), entry.get("viewers", {}))
 	clips_row.show_clips(entry.get("clips", []), _clip_face)
 	sync_feed.call()
-	show_text.call("[i][color=#%s]%s's diary, %s: %s[/color][/i]\n\n" % [MUTED.to_html(false), night.owner["name"], ShowSeasons.words(night.show_place), _esc(text)])
+	show_text.call("[i][color=#%s]%s's diary, %s: %s[/color][/i]\n\n" % [MUTED.to_html(false), night.owner["name"], ShowSeasons.words(night.show_place), Text.esc(text)])
 	if not entry.get("socials", []).is_empty():
 		show_text.call("[i][color=#%s]On %s %s tonight: %s[/color][/i]\n\n" % [MUTED.to_html(false), Socials.APP, Socials.APP_ENGLISH,
-			_esc(" · ".join(PackedStringArray(entry["socials"].map(func(post): return "%s %s %s" % [post["handle"], post["text"], " ".join(PackedStringArray(post["tags"]))]))))])
+			Text.esc(" · ".join(PackedStringArray(entry["socials"].map(func(post): return "%s %s %s" % [post["handle"], post["text"], " ".join(PackedStringArray(post["tags"]))]))))])
 	var viewers: Dictionary = entry.get("viewers", {})
 	if not (viewers.get("comments", []) as Array).is_empty():
-		show_text.call("[i][color=#%s]Viewers, %s: %s[/color][/i]\n\n" % [MUTED.to_html(false), _esc(Viewers.title(viewers)),
-			_esc(" · ".join(PackedStringArray(viewers["comments"].map(func(comment): return "%s: %s (%s)" % [comment["viewer"], comment["text"], Viewers.likes_text(viewers, comment)]))))])
+		show_text.call("[i][color=#%s]Viewers, %s: %s[/color][/i]\n\n" % [MUTED.to_html(false), Text.esc(Viewers.title(viewers)),
+			Text.esc(" · ".join(PackedStringArray(viewers["comments"].map(func(comment): return "%s: %s (%s)" % [comment["viewer"], comment["text"], Viewers.likes_text(viewers, comment)]))))])
 	writing_up = false
 	for button in summary_buttons:
 		button.disabled = Game.autoplay != null  # (the crew open the next night, while they're running it)

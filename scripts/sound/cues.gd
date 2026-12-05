@@ -194,10 +194,20 @@ static func duck_db(now: float, until: float, depth: float) -> float:
 ## The bus the tent and the music both play into, so a sting can dip them together. Made
 ## before either's own (a bus only sends to one before it in Godot's list).
 static func under_bus() -> int:
-	var index := AudioServer.get_bus_index("Under")
+	return bus("Under", "Master", [], 1)
+
+
+## A bus by its name: found, or made (at the end of Godot's list, or at `at`), sending into
+## send_to, with its effects added as it's made (each [effect, on]). Every sound's bus is made
+## this way: the tent's, the effects', the music's, the voices'.
+static func bus(bus_name: String, send_to: String, effects: Array = [], at: int = -1) -> int:
+	var index := AudioServer.get_bus_index(bus_name)
 	if index == -1:
-		AudioServer.add_bus(1)
-		index = 1
-		AudioServer.set_bus_name(index, "Under")
-		AudioServer.set_bus_send(index, "Master")
+		AudioServer.add_bus(at)
+		index = at if at >= 0 else AudioServer.bus_count - 1
+		AudioServer.set_bus_name(index, bus_name)
+		AudioServer.set_bus_send(index, send_to)
+		for each in effects:
+			AudioServer.add_bus_effect(index, each[0])
+			AudioServer.set_bus_effect_enabled(index, AudioServer.get_bus_effect_count(index) - 1, bool(each[1]))
 	return index
