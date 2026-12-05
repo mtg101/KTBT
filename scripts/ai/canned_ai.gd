@@ -238,6 +238,8 @@ func reply(request: Dictionary) -> Variant:
 			var cat_name := CatRules.fallback_cat_name(randf(), request.get("taken", []), str(request.get("coat", "")))
 			return {"name": cat_name, "hangul": Names.CAT_HANGUL.get(cat_name, "")}
 		"order":
+			if bool(request.get("for_two", false)):
+				return _order_for_two(title)
 			return _order(title, int(request.get("max_mains", 1)), int(request.get("max_drinks", 1)))
 		"extra_order":
 			return _extra_order(title, request.get("table", []))
@@ -307,6 +309,19 @@ func _order(title: String, max_mains: int, max_drinks: int) -> Dictionary:
 	if items.size() < 4 and randf() < 0.4:
 		items.append(sides.pick_random())
 	var templates := ["%s, %s, please.", "Evening, %s. I'll have %s.", "%s! %s for me tonight."]
+	return {"items": items, "line": templates.pick_random() % [title, _spoken(items)]}
+
+
+## Ordering for two (Groups.for_two_note): a drink each, a main to share, maybe a side.
+func _order_for_two(title: String) -> Dictionary:
+	var drinks := _ids(func(item): return item["kind"] == "drink")
+	var mains := _ids(func(item): return item.get("portion", "") == "main")
+	var sides := _ids(func(item): return item.get("portion", "") == "side" and not item.get("extra_only", false))
+	var drink: String = drinks.pick_random()
+	var items: Array = [drink, drink, mains.pick_random()]
+	if randf() < 0.5:
+		items.append(sides.pick_random())
+	var templates := ["%s, two of us tonight: %s, please.", "Evening, %s! %s, for the two of us.", "%s! We'll share: %s."]
 	return {"items": items, "line": templates.pick_random() % [title, _spoken(items)]}
 
 

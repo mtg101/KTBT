@@ -7,6 +7,8 @@ extends RefCounted
 ## (Part of the game's rules: tables only. See ARCHITECTURE.md.)
 
 const MEANINGS := {
+	# "Previously on…" for a new season (ui/recap_screen.gd)
+	"지난 시즌": "jinan sijeun: last season (the whole of it, recapped as a new season starts)",
 	# The year's animals on a customer's card (rules/fave_tropes.gd)
 	"쥐띠": "jwi-tti: born in the year of the rat", "소띠": "so-tti: born in the year of the ox", "호랑이띠": "horangi-tti: born in the year of the tiger",
 	"토끼띠": "tokki-tti: born in the year of the rabbit", "용띠": "yong-tti: born in the year of the dragon", "뱀띠": "baem-tti: born in the year of the snake",

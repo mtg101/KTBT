@@ -59,6 +59,8 @@ static var menu_change_roll := -1.0
 static var regular_roll_override := -1.0
 ## false: nobody comes in with someone (Groups: a new customer now and then, close regulars).
 static var groups := true
+## >= 0: a fixed roll for whether a pair orders together (Groups.orders_together: 0.0 always, 1.0 never).
+static var order_together_roll := -1.0
 ## false: no after-visit memory (the game's own verdict is used).
 static var memories := true
 ## true: write-in plant cards can be played in offline mode (where they're greyed out, since the
@@ -218,6 +220,7 @@ static func restore() -> void:
 	prepare_customers = true
 	founding_regulars = true
 	groups = true
+	order_together_roll = -1.0
 	bar_menus = true
 	menu_change_roll = -1.0
 	regular_roll_override = -1.0

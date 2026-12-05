@@ -581,9 +581,22 @@ func record_group_bill(how: String) -> void:
 	groups["paid_" + how] = int(groups.get("paid_" + how, 0)) + 1
 
 
+## A pair welcomed in with one welcome ("two of you?"), and one who ordered for both.
+func record_group_welcome() -> void:
+	groups["welcomed_together"] = int(groups.get("welcomed_together", 0)) + 1
+
+
+func record_group_order() -> void:
+	groups["ordered_together"] = int(groups.get("ordered_together", 0)) + 1
+
+
+const GROUP_TALLIES := ["welcomed_together", "ordered_together"]
+
+
 func groups_text() -> String:
-	var kinds := " · ".join(PackedStringArray(groups.keys().filter(func(k): return not str(k).begins_with("paid_")).map(func(k): return "%s %d" % [k, int(groups[k])])))
-	return "Came in together: %s · paid: one for both %d, a bill fight %d, split %d" % [kinds if kinds != "" else "nobody",
+	var kinds := " · ".join(PackedStringArray(groups.keys().filter(func(k): return not str(k).begins_with("paid_") and not GROUP_TALLIES.has(str(k))).map(func(k): return "%s %d" % [k, int(groups[k])])))
+	return "Came in together: %s · welcomed as a pair %d, one ordered for both %d · paid: one for both %d, a bill fight %d, split %d" % [kinds if kinds != "" else "nobody",
+		int(groups.get("welcomed_together", 0)), int(groups.get("ordered_together", 0)),
 		int(groups.get("paid_one_pays", 0)), int(groups.get("paid_fight", 0)), int(groups.get("paid_split", 0))]
 
 
@@ -1284,8 +1297,8 @@ func panel_text(seated: int, cooking: int) -> String:
 			(" · stopped: %s" % crew_run["stopped"]) if crew_run.has("stopped") else "",
 			(" · handed back %s" % (("at " + str(crew_run["handed_back"])) if not str(crew_run["handed_back"]).begins_with("after") else str(crew_run["handed_back"]))) if crew_run.has("handed_back") else ""])
 	if not autopilot.is_empty():
-		lines.append("Autopilot PD (an autoplay batch): cards played %d · camera moves %d · BGM picks %d · sound effects %d · pinned %d · spins picked %d · stepped in: %s%s" % [int(autopilot.get("cards", 0)),
-			int(autopilot.get("camera", 0)), int(autopilot.get("music", 0)), int(autopilot.get("sfx", 0)), int(autopilot.get("pins", 0)), int(autopilot.get("spins", 0)), str(autopilot.get("stepped_in", "")) if str(autopilot.get("stepped_in", "")) != "" else "no",
+		lines.append("Autopilot PD (an autoplay batch): cards played %d · camera moves %d · BGM picks %d · sound effects %d · menu read %d · pinned %d · spins picked %d · stepped in: %s%s" % [int(autopilot.get("cards", 0)),
+			int(autopilot.get("camera", 0)), int(autopilot.get("music", 0)), int(autopilot.get("sfx", 0)), int(autopilot.get("menu", 0)), int(autopilot.get("pins", 0)), int(autopilot.get("spins", 0)), str(autopilot.get("stepped_in", "")) if str(autopilot.get("stepped_in", "")) != "" else "no",
 			(" · booked: %s" % (str(autopilot["booked"]) if str(autopilot["booked"]) != "" else "nobody")) if autopilot.has("booked") else ""])
 	lines.append(bgm_text(sound.get("music", {})))
 	lines.append(soundboard_text(sound.get("soundboard", {}), [int(hints_given.get("crew_sound", 0)), int(hints_taken.get("crew_sound", 0))]))

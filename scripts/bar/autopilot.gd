@@ -41,6 +41,9 @@ const SFX_EVERY := 30.0  # game minutes between thoughts about the soundboard (f
 const SFX_CHANCE := 0.3  # ... that it fires one of its effects
 const REPLAY_EVERY := 45.0  # game minutes between thoughts about the desk's replay button
 const REPLAY_CHANCE := 0.25  # ... that it presses it (bar/replays.gd)
+const MENU_EVERY := 60.0  # game minutes between thoughts about the menu board (from FIRST_CARD to GIVE_UP_AT)
+const MENU_CHANCE := 0.3  # ... that it opens it, as a player reading the menu would (0 in 46 nights before, 5 Dec)
+const MENU_OPEN_SECONDS := 3.0  # and how long it's left open, in real seconds
 const SETUP_CHANCE := 0.5  # the production meeting: each choice changed from the game's pick (or left)
 const CONTENT_WEIGHTS := {"family": 0.25, "standard": 0.5, "late_night": 0.25}  # ... the content setting, when it's changed or not
 const AHEAD_CHANCE := 0.5  # a write-in dealt: written ahead there and then (and played later, as written)
@@ -80,12 +83,14 @@ var sfx_dice := RandomNumberGenerator.new()  # the soundboard's own (so it never
 var setup_dice := RandomNumberGenerator.new()  # the production meeting's own (so its picks never shift the night's)
 var teaser_dice := RandomNumberGenerator.new()  # the next-episode teaser's own (so its flips never shift the night's)
 var booking_dice := RandomNumberGenerator.new()  # booking a guest's own (so it never shifts the edit's picks)
+var menu_dice := RandomNumberGenerator.new()  # the menu board's own (so it never shifts anything else's)
+var menu_next := float(FIRST_CARD)  # game minutes: when it next thinks about the menu board
 var sfx_next := float(FIRST_CARD)  # game minutes: when it next thinks about the soundboard
 var replay_next := float(FIRST_CARD)  # ... and the replay button (its dice: sfx_dice)
 var camera_next := 0.0  # game minutes: when it next thinks about the camera
 ## What it's done tonight, for the stats: how many cards played, camera moves, pins, spins
 ## picked, and whether it stepped in (and how) the next day.
-var counts := {"cards": 0, "camera": 0, "pins": 0, "spins": 0, "music": 0, "sfx": 0, "replays": 0, "leads": 0, "stepped_in": "", "cut": {}}
+var counts := {"cards": 0, "camera": 0, "pins": 0, "spins": 0, "music": 0, "sfx": 0, "replays": 0, "menu": 0, "leads": 0, "stepped_in": "", "cut": {}}
 
 
 ## seed_text: the bar and night ("bar-1 night 3"), for its own dice.
@@ -97,6 +102,7 @@ func _init(seed_text: String = "") -> void:
 	setup_dice.seed = hash("autopilot setup " + seed_text)
 	teaser_dice.seed = hash("autopilot teaser " + seed_text)
 	booking_dice.seed = hash("autopilot booking " + seed_text)
+	menu_dice.seed = hash("autopilot menu " + seed_text)
 
 
 ## Tonight's hours ({"open", "close"}: NightRules): the cards, the BGM and the soundboard from
@@ -110,6 +116,7 @@ func set_hours(hours: Dictionary) -> void:
 	music_next = float(first_card)
 	sfx_next = float(first_card)
 	replay_next = float(first_card)
+	menu_next = float(first_card)
 
 
 ## The night's opening: when to play each card in the hand, spread over the evening (or, when
@@ -229,6 +236,18 @@ func replay_due(minutes: float) -> bool:
 	if sfx_dice.randf() >= REPLAY_CHANCE:
 		return false
 	counts["replays"] = int(counts["replays"]) + 1
+	return true
+
+
+## Now and then (every MENU_EVERY game minutes, at MENU_CHANCE): whether to open the menu board
+## (ui/menu_board.gd), as a player clicking it would. Counted.
+func menu_due(minutes: float) -> bool:
+	if minutes < menu_next or minutes >= give_up_at:
+		return false
+	menu_next = minutes + MENU_EVERY
+	if menu_dice.randf() >= MENU_CHANCE:
+		return false
+	counts["menu"] = int(counts["menu"]) + 1
 	return true
 
 

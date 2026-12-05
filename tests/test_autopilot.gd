@@ -4,6 +4,46 @@ extends GdUnitTestSuite
 
 const Autopilot = preload("res://scripts/bar/autopilot.gd")
 const Plants = preload("res://scripts/rules/plants.gd")
+const NightStats = preload("res://scripts/bar/night_stats.gd")
+
+
+
+## The menu board (Stage 8: 0 in 46 nights): read now and then through the night, never before the
+## first card's time or after closing, counted, and the same for the same night.
+func test_it_reads_the_menu_board_now_and_then() -> void:
+	var pilot := Autopilot.new("bar-1 night 3")
+	assert_bool(pilot.menu_due(float(Autopilot.FIRST_CARD) - 1.0)).is_false()
+	var read := []
+	var minutes := float(Autopilot.FIRST_CARD)
+	while minutes < Autopilot.GIVE_UP_AT + 60:
+		if pilot.menu_due(minutes):
+			assert_bool(minutes < Autopilot.GIVE_UP_AT).is_true()
+			read.append(minutes)
+		minutes += 10.0
+	assert_int(int(pilot.counts["menu"])).is_equal(read.size())
+	var again := Autopilot.new("bar-1 night 3")
+	var read_again := []
+	minutes = float(Autopilot.FIRST_CARD)
+	while minutes < Autopilot.GIVE_UP_AT + 60:
+		if again.menu_due(minutes):
+			read_again.append(minutes)
+		minutes += 10.0
+	assert_array(read_again).is_equal(read)
+	# Over a week of nights, it's read on most.
+	var nights_read := 0
+	for night in 7:
+		var crew := Autopilot.new("bar-1 night %d" % night)
+		var was_read := false
+		minutes = float(Autopilot.FIRST_CARD)
+		while minutes < Autopilot.GIVE_UP_AT:
+			was_read = crew.menu_due(minutes) or was_read
+			minutes += 10.0
+		nights_read += 1 if was_read else 0
+	assert_int(nights_read).is_greater_equal(4)
+	# In the stats' line for the crew.
+	var stats := NightStats.new()
+	stats.autopilot = {"menu": 2}
+	assert_str(stats.panel_text(0, 0)).contains("menu read 2")
 
 
 func test_its_cards_are_spread_over_the_evening_and_the_same_for_the_same_night() -> void:

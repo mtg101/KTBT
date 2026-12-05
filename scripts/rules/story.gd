@@ -6,6 +6,7 @@ extends RefCounted
 const Menu = preload("res://scripts/rules/menu.gd")
 const Names = preload("res://scripts/rules/names.gd")
 const People = preload("res://scripts/rules/people.gd")
+const Groups = preload("res://scripts/rules/groups.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const Orders = preload("res://scripts/rules/orders.gd")
 const Talk = preload("res://scripts/rules/talk.gd")
@@ -358,7 +359,33 @@ static func unknown_name(text: String, names: Array) -> String:
 
 
 ## The game's own recap, from the same facts: {"beats", "teaser"}.
+## A new season's premiere, the game's own: last season's best-rated episodes, two or three beats
+## (their titles, or their quotes), and a teaser for the new season.
+static func season_recap(last_season: Dictionary) -> Dictionary:
+	var rows: Array = last_season.get("rows", []).duplicate()
+	rows.sort_custom(func(a, b): return float(a.get("rating", 0.0)) > float(b.get("rating", 0.0)))
+	var beats: Array = []
+	for row in rows:
+		if beats.size() >= 3:
+			break
+		var quote: Dictionary = row.get("quote", {})
+		var beat := ""
+		if not quote.is_empty():
+			beat = "%s said it: \"%s\"" % [Names.given_name(str(quote.get("speaker", ""))), str(quote.get("text", "")).left(MAX_RECAP_BEAT - 30)]
+		elif str(row.get("title", "")) != "":
+			beat = "Episode %d: %s." % [int(row["episode"]), str(row["title"]).left(MAX_RECAP_BEAT - 20)]
+		if beat != "":
+			beats.append(beat)
+	if beats.size() < 2:
+		beats.append("A whole season under the overpass: the pots kept on, the soju went round.")
+	if beats.size() < 2:
+		beats.append("Season %d ended, and the tarp came down for the last time that season." % int(last_season.get("season", 1)))
+	return {"beats": beats, "teaser": "A new season: who'll duck under the tarp first?", "cliffhanger": {"kind": "other", "who": []}}
+
+
 static func stitched_recap(facts: Dictionary) -> Dictionary:
+	if not facts.get("last_season", {}).is_empty() and facts.get("scenes", []).is_empty():
+		return season_recap(facts["last_season"])
 	if int(facts.get("episode", 1)) <= 1 or facts.get("last", {}).is_empty():
 		return series_opener(facts)
 	var last: Dictionary = facts["last"]
@@ -475,6 +502,7 @@ static func diary_facts(events: Array, context: Dictionary) -> Dictionary:
 	var thefts: Array = []  # whose odeng the cat stole
 	var happenings: Array = []  # other things that happened, for the PD's "Previously on…" scenes: {"at", "text", "who"}
 	var walked_on := 0
+	var came_with := {}  # who came in with whom (both ways): {name: {"with", "kind"}}
 	var peak := 0
 	var peak_at := -1
 	for event in events:
@@ -523,9 +551,19 @@ static func diary_facts(events: Array, context: Dictionary) -> Dictionary:
 			"walked_on":
 				walked_on += 1
 			"sat_down":
+				var with_whom := str(event.get("with", ""))
+				if with_whom != "" and str(event.get("together", "")) != "":
+					var kind := str(event["together"])
+					came_with[str(event.get("name", ""))] = {"with": with_whom, "kind": kind}
+					came_with[with_whom] = {"with": str(event.get("name", "")), "kind": kind}
+					happenings.append({"at": int(event.get("at", -1)), "text": Groups.story_text(kind, with_whom, str(event.get("name", ""))), "who": [with_whom, str(event.get("name", ""))]})
 				if int(event.get("seated", 0)) > peak:
 					peak = int(event["seated"])
 					peak_at = int(event.get("at", 0))
+	for person in people:
+		if came_with.has(str(person["name"])):
+			person["came_with"] = str(came_with[str(person["name"])]["with"])
+			person["together"] = str(came_with[str(person["name"])]["kind"])
 	var here: Array = people.map(func(p): return str(p["name"]))
 	var missing: Array = []
 	var not_here: Array = []
@@ -549,6 +587,7 @@ static func diary_facts(events: Array, context: Dictionary) -> Dictionary:
 		"moments": moments, "friendlier": friendlier, "new_regulars": new_regulars,
 		"cat": str(context.get("cat", "")), "cat_laps": laps, "cat_thefts": thefts, "walked_on": walked_on,
 		"line": context.get("line", {}).duplicate(), "ordered": ordered,
+		"show_story": str(context.get("show_story", "")),  # (where the show's been, once it's moved channel: Channels.history_text)
 		"pinned": context.get("pinned", []).duplicate(true),  # the lines the PD kept for the episode ({"speaker", "text", "at"}), oldest first
 		"next_time": context.get("next_time", {}).duplicate(true),  # the next-episode teaser at 3am ({"clips", "line", "bait", "by"}), for "Previously on…" to pay off (rules/next_time.gd)
 		"cut": str(context.get("cut", "pd")),  # how tonight went out at 3am: "pd" (built on the pins) or "writers" (rules/pin_cut.gd, cut_pins)

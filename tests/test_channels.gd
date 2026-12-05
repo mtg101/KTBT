@@ -80,8 +80,10 @@ func test_whos_filming_is_in_the_prompts() -> void:
 	assert_str(Talk.camera_moment("Lee Min-jun", crew)).is_equal("Ji-woo, the owner's niece, filming on her phone, has just turned it on Min-jun, and they've noticed.")
 	assert_str(Talk.camera_happened("Lee Min-jun", crew)).is_equal("Ji-woo, the owner's niece, filming on her phone, turns it on Lee Min-jun.")
 	show["rung"] = "network"
-	assert_str(Talk.camera_moment("Lee Min-jun", Channels.camera_crew(show))).is_equal("The show's camera crew have just turned their camera on Min-jun, and they've noticed.")
-	show["rung"] = "video"
+	assert_str(Talk.camera_moment("Lee Min-jun", Channels.camera_crew(show))).is_equal("The show's camera crew, with Ji-woo, the owner's niece (now the show's PD) have just turned their camera on Min-jun, and they've noticed.")
+	show["rung"] = "video"  # (they go up with the show: a junior PD at the channel)
+	assert_str(Channels.camera_crew(show)).is_equal("Ji-woo, the owner's niece, a junior PD at the channel now, filming with its camera,")
+	show.erase("pd")  # (a bar from before the niece or nephew)
 	assert_str(Channels.camera_crew(show)).is_equal("The channel's camera")
 
 

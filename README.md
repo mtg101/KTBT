@@ -41,7 +41,7 @@ Night after night, the bar fills with characters who fit the hour: salarymen fle
 - **The mood of a night:** lighter before midnight (teasing between friends, the owner's nagging, food fights, embarrassing stories, the fave tropes: MBTI and the zodiac (everyone has a type, on their card), "ye, jeonha" sarcasm, age teased the variety-show way, "Gogi gogi!" as the meat arrives), more open after it, and teasing that stays warm (see [CONCEPT.md](CONCEPT.md), "Cheeky, not 'bants'").
 - **Voices:** everyone's lines babbled as they're said, each in a voice of their own from who they are (deeper and slower for an old ajusshi, quicker for someone quick and teasing, wobbling after a few drinks; a regular's the same every visit): the people on camera at full, everyone else a murmur, with its own Voices slider. **With Reading pauses on, every line is said** by MOSS-TTS-Nano, a small local voice model on the CPU that speaks Korean as well as English (set up as [TOOLCHAIN.md](TOOLCHAIN.md#6d-voices-moss-tts-nano-optional) says; the game starts it), one at a time, each person in a voice copied from one of 16 clips by gender and age, the Korean words in Korean, at the Voice speed (1.5x to start with, as a podcast app speeds up); babble if MOSS isn't there.
 - **Offline mode:** runs without the AI too.
-- **For testing:** a debug stats panel, nightly stats logs and night transcripts, and 1351 automated tests (rules, prompts, asking the AI, offline mode, saves, stats, and whole visits, bars and nights played by clicking).
+- **For testing:** a debug stats panel, nightly stats logs and night transcripts, and 1359 automated tests (rules, prompts, asking the AI, offline mode, saves, stats, and whole visits, bars and nights played by clicking).
 
 The bar runs itself; you play its PD. Talking to customers yourself comes later.
 
@@ -177,7 +177,7 @@ The bar runs itself; you play its PD. Talking to customers yourself comes later.
 | `scripts/ui/bubble.gd` | A speech bubble: over the speaker, who it's to, a line to the listener, and long lines a page at a time; a talk line's pinned from it (hovered, its 📌 shows; a click pins it) |
 | `scripts/ui/caption.gd` | A Korean TV caption: Hangul over a coloured English tag, popping in and fading |
 | `scripts/ui/caption_reel.gd` | Captions popping up by themselves, for the title and loading screens |
-| `scripts/ui/diary_book.gd` | The owner's diary as a book: a page at a time, older and newer |
+| `scripts/ui/diary_book.gd` | The owner's diary as a book: a page at a time, older and newer, each ended season's page after its last episode |
 | `scripts/ui/diary_page.gd` | A page of the owner's diary: the episode, the day, the entry and a stamp, and the night's polaroids if it has them |
 | `scripts/ui/polaroid.gd` | A polaroid on the diary page: someone's portrait in a white frame, taped down at a tilt, their name written under it |
 | `scripts/ui/social_post.gd` | A customer's post on 달밤 (Dalbam, the game's own feed app): their handle, the snapshot in a phone photo's frame (or one drawn), the words and hashtags |

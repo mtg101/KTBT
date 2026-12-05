@@ -349,12 +349,15 @@ func play_recap(recap: Dictionary, opener: bool) -> void:
 	night.before_night["recap_style"] = style
 	if not opener:  # (the series opener: the show's theme under it is its music)
 		recap_music_in(style)
+	var premiere: bool = not opener and not facts.get("last_season", {}).is_empty()  # (last night's quotes, title and ratings aren't the season's)
 	var extras := {"people": facts["hangul"], "moments": facts["last"].get("moments", []), "weather": str(facts["last"].get("weather", "")), "style": style,
-		"quotes": [] if opener else recap.get("quotes", Story.cut_pins(facts["last"])),
-		"episode_title": "" if opener or recap.get("title", {}).is_empty() else "%s · %s" % [ShowSeasons.tag(ShowSeasons.of(Game.bar.get("diary", [{}])[-1])), Story.title_text(recap["title"])],
+		"quotes": [] if opener or premiere else recap.get("quotes", Story.cut_pins(facts["last"])),
+		"episode_title": "" if opener or premiere or recap.get("title", {}).is_empty() else "%s · %s" % [ShowSeasons.tag(ShowSeasons.of(Game.bar.get("diary", [{}])[-1])), Story.title_text(recap["title"])],
 		"step_in": not opener and step_in_open,
-		"ratings": "" if opener else last_ratings_text.call(),
+		"ratings": "" if opener or premiere else last_ratings_text.call(),
 		"place": ShowSeasons.tonight(Game.bar.get("show", ShowSeasons.fresh())),
+		"channel": LoadingScreen.channel_text(Game.bar),  # (where it goes out: on the episode card, "on 달빛TV")
+		"premiere": premiere,  # (a new season: the whole of last season, 지난 시즌)
 		"online": [] if opener else recap.get("online", []), "bar_id": str(Game.bar.get("id", "")),
 		"payoff": {} if opener or str(recap.get("payoff", "")) == "" else {"text": str(recap["payoff"]), "bait": bool(facts["last"].get("next_time", {}).get("bait", false))}}
 	var last_entry: Dictionary = Game.bar.get("diary", [{}])[-1] if not Game.bar.get("diary", []).is_empty() else {}

@@ -274,6 +274,38 @@ static func recap_rows(nights: Array, ratings: Array, diary: Array) -> Array:
 	return rows
 
 
+## A new season's premiere (episode 1 of season 2 on): the season before, for "Previously on…" to
+## recap whole (the season on TV, Finishing basics of the ladder, 5 Dec): {"season", "rows"
+## (recap_rows), "words" (the channel's verdict), "stamp"}, or {} on any other night.
+static func last_season(show: Dictionary, diary: Array) -> Dictionary:
+	var tonight_place := tonight(show)
+	var seasons: Array = show.get("seasons", [])
+	if int(tonight_place.get("episode", 0)) != 1 or int(tonight_place.get("season", 1)) < 2 or seasons.is_empty():
+		return {}
+	var kept: Dictionary = seasons[-1]
+	var rows := recap_rows(kept.get("nights", []), kept.get("ratings", []), diary)
+	if rows.is_empty():
+		return {}
+	return {"season": int(kept.get("season", int(tonight_place["season"]) - 1)), "rows": rows, "words": str(kept.get("words", "")), "stamp": str(kept.get("stamp", ""))}
+
+
+## The last season's episodes for the recap's prompt, a line each: "- Episode 3, «A Bittersweet
+## Night» (rated 6.4%): Mi-ran said «I'll keep your corner seat»".
+static func last_season_text(last: Dictionary) -> String:
+	var lines := PackedStringArray()
+	for row in last.get("rows", []):
+		var line := "- Episode %d" % int(row["episode"])
+		if str(row.get("title", "")) != "":
+			line += ", «%s»" % row["title"]
+		var quote: Dictionary = row.get("quote", {})
+		if not quote.is_empty():
+			line += ": %s said «%s»" % [quote.get("speaker", "someone"), quote.get("text", "")]
+		lines.append(line)
+	if str(last.get("words", "")) != "":
+		lines.append("- How the season went: %s" % last["words"])
+	return "\n".join(lines)
+
+
 ## How the verdict's decided, for its hover: how the season went, and the rung's rule.
 static func hover(judged: Dictionary) -> String:
 	var rung := str(judged.get("rung", Ladder.OLDER))

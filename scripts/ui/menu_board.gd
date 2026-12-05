@@ -96,6 +96,13 @@ func open() -> void:
 		opened.emit()
 
 
+
+## Closes the whole menu, if it's open (the crew's, after reading it).
+func shut() -> void:
+	if panel != null:
+		panel.hide()
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		open()

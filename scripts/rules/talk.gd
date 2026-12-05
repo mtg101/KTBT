@@ -754,6 +754,8 @@ const KYA_CHANCE := 0.5  # "Kya~!" after the first drink of someone's night
 ## The door: what the owner calls out as someone ducks in, by how close they are (a
 ## Regulars.closeness_mark): polite for a stranger, casual for an old friend. Romanised, like
 ## any Korean said (it explains itself on hover: see the glossary).
+## Two strangers coming in together: one welcome for both ("two of you?").
+const PAIR_WELCOME := "Eoseo oseyo! Du bun-iseyo?"
 const DOOR_WELCOME := {"": "Eoseo oseyo!", "☆": "Tto osyeonneyo!", "★": "Tto osyeonneyo!", "★★": "Wasseo?"}
 
 ## And on the way out: the customer's thanks (now and then), and the owner's goodbye.
@@ -768,6 +770,11 @@ const DOOR_WELCOME_WRITTEN := 0.3
 
 static func door_welcome(mark: String) -> String:
 	return str(DOOR_WELCOME.get(mark, DOOR_WELCOME[""]))
+
+
+## A pair's one welcome: "two of you?" for strangers; for a regular, how close they are says it.
+static func pair_welcome(mark: String) -> String:
+	return PAIR_WELCOME if mark == "" else door_welcome(mark)
 
 
 static func door_goodbye(mark: String) -> String:

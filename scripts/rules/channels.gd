@@ -211,12 +211,80 @@ static func hover(channel: Dictionary) -> String:
 
 
 ## Who's behind the camera, for the prompts: on the phone stream, the niece or nephew on their
-## phone; on the channel, its camera; on TV, the show's crew.
+## phone; on the channel, still them, a junior PD there now, with its camera; on TV, the show's
+## crew, with them as the show's PD (they go with the show as it climbs: Finishing basics of the
+## ladder, 5 Dec). A bar from before the niece or nephew: the channel's camera, the show's crew.
+## (One person ends with a comma: Talk.camera_moment says "has just turned it on".)
 static func camera_crew(show: Dictionary) -> String:
 	var rung := str(show.get("rung", Ladder.OLDER))
 	var relative: Dictionary = show.get("pd", {})
-	if rung == "phone" and not relative.is_empty():
-		return "%s, the owner's %s, filming on %s phone," % [Names.given_name(str(relative["name"])), relative.get("relation", "niece"), "her" if str(relative.get("relation", "niece")) == "niece" else "his"]
+	var who := ""
+	if not relative.is_empty():
+		who = "%s, the owner's %s" % [Names.given_name(str(relative["name"])), relative.get("relation", "niece")]
+	if rung == "phone" and who != "":
+		return "%s, filming on %s phone," % [who, "her" if str(relative.get("relation", "niece")) == "niece" else "his"]
 	if rung == "video":
-		return "The channel's camera"
-	return "The show's camera crew"
+		return ("%s, a junior PD at the channel now, filming with its camera," % who) if who != "" else "The channel's camera"
+	return ("The show's camera crew, with %s (now the show's PD)" % who) if who != "" else "The show's camera crew"
+
+
+## The niece or nephew's job now, for the show's panel: "The show's PD, on their own phone stream
+## (@jiwoo_pocha_live)", "A junior PD at the channel now...", "The show's PD on TV now...".
+static func pd_job(show: Dictionary) -> String:
+	var relative: Dictionary = show.get("pd", {})
+	if relative.is_empty():
+		return ""
+	var handle := "@" + str(relative.get("handle", ""))
+	match str(show.get("rung", Ladder.OLDER)):
+		"phone":
+			return "The show's PD, on their own phone stream (%s)." % handle
+		"video":
+			return "A junior PD at the channel now: it started as their own phone stream (%s)." % handle
+	return "The show's PD on TV now: it started on their phone (%s)." % handle
+
+
+## The seasons on each channel the show's been on, in order: [{"channel", "from", "to"}] (to: the
+## last season on it; the current channel's runs to this season).
+static func seasons_on(show: Dictionary) -> Array:
+	var history: Array = show.get("channels", [])
+	var out: Array = []
+	for k in history.size():
+		var from := int(history[k].get("from_season", 1))
+		var to := (int(history[k + 1].get("from_season", from + 1)) - 1) if k + 1 < history.size() else int(show.get("season", from))
+		out.append({"channel": history[k], "from": from, "to": maxi(from, to)})
+	return out
+
+
+## The show's story so far, for the diary and the prompts ("" on its first channel): "season 1 on
+## @jiwoo_pocha_live (a phone stream), then seasons 2 to 3 on 포차로그 (Pocha Log, an online
+## video channel); now season 4, on 달빛TV (Moonlight TV, network TV)".
+static func history_text(show: Dictionary) -> String:
+	var runs := seasons_on(show)
+	if runs.size() < 2:
+		return ""
+	var parts := PackedStringArray()
+	for k in runs.size():
+		var run: Dictionary = runs[k]
+		var channel: Dictionary = run["channel"]
+		var named := full_name(channel)
+		var where := str(Ladder.rung(str(channel.get("rung", Ladder.OLDER)))["name"])
+		named = ("%s, %s)" % [named.trim_suffix(")"), where]) if named.ends_with(")") else "%s (%s)" % [named, where]
+		var seasons := ("season %d" % int(run["from"])) if int(run["from"]) == int(run["to"]) else "seasons %d to %d" % [int(run["from"]), int(run["to"])]
+		if k == runs.size() - 1:
+			parts.append("now season %d, on %s" % [int(show.get("season", run["to"])), named])
+		else:
+			parts.append("%s on %s" % [seasons, named])
+	return "%s; %s" % [", then ".join(parts.slice(0, parts.size() - 1)), parts[-1]]
+
+
+## The channels before this one, short, for the title screen ("" if none): "before: @jiwoo_pocha_live
+## (S1), Pocha Log (S2-3)".
+static func before_text(show: Dictionary) -> String:
+	var runs := seasons_on(show)
+	if runs.size() < 2:
+		return ""
+	var parts := PackedStringArray()
+	for run in runs.slice(0, runs.size() - 1):
+		var seasons := ("S%d" % int(run["from"])) if int(run["from"]) == int(run["to"]) else "S%d-%d" % [int(run["from"]), int(run["to"])]
+		parts.append("%s (%s)" % [display_name(run["channel"]), seasons])
+	return "before: " + ", ".join(parts)

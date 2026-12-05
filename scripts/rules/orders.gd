@@ -42,7 +42,8 @@ const MORE_WORDS := ["more", "another", "also", "too", "again", "extra", "add", 
 ## Every order has at least one drink and one food (nobody drinks on an empty stomach),
 ## at most max_mains main dishes (1 normally, 2 for a customer the game made hungry) and
 ## at most max_drinks drinks (1 normally, 2 for a customer the game decided is having a rough night).
-static func validate_order(data: Variant, max_mains: int = 1, max_drinks: int = 1) -> String:
+## max_items: MAX_ORDER_ITEMS, or more for a pair ordering together (Groups.PAIR_MAX_ITEMS).
+static func validate_order(data: Variant, max_mains: int = 1, max_drinks: int = 1, max_items: int = MAX_ORDER_ITEMS) -> String:
 	if typeof(data) != TYPE_DICTIONARY:
 		return "it wasn't a JSON object"
 	if not data.has("items") or typeof(data["items"]) != TYPE_ARRAY:
@@ -50,8 +51,8 @@ static func validate_order(data: Variant, max_mains: int = 1, max_drinks: int = 
 	var raw: Array = data["items"]
 	if raw.is_empty():
 		return "they didn't order anything"
-	if raw.size() > MAX_ORDER_ITEMS:
-		return "they ordered %d items, and the most is %d" % [raw.size(), MAX_ORDER_ITEMS]
+	if raw.size() > max_items:
+		return "they ordered %d items, and the most is %d" % [raw.size(), max_items]
 	var ids: Array = []
 	for entry in raw:
 		var id := Menu.resolve(str(entry))
@@ -72,7 +73,7 @@ static func validate_order(data: Variant, max_mains: int = 1, max_drinks: int = 
 	# What they say must match what they get: no mentioning dishes they didn't order. A side
 	# they ask for but left out of "items" ("...and a bowl of rice") is added: the line wins.
 	var asked_for := ids.size()
-	add_mentioned_sides(line, ids, MAX_ORDER_ITEMS, func(more: Array): return check_order_shape(more, max_mains, max_drinks) == "")
+	add_mentioned_sides(line, ids, max_items, func(more: Array): return check_order_shape(more, max_mains, max_drinks) == "")
 	data["added_sides"] = ids.size() - asked_for  # (for the stats)
 	# And what they get must be what they asked for: anything in "items" the line never asks
 	# for is taken off, if the order still keeps the rules without it (the line wins, again).

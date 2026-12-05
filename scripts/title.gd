@@ -3,6 +3,7 @@ extends Control
 ## button top right) is the game's own (ui/game_menu.gd), cut down to what applies before a bar's
 ## open: Resume, Quit game, the Options and Testing.
 
+const Channels = preload("res://scripts/rules/channels.gd")
 const Text = preload("res://scripts/rules/text.gd")
 const SaveStore = preload("res://scripts/save/save_store.gd")
 const ShowSeasons = preload("res://scripts/rules/show_seasons.gd")
@@ -67,7 +68,7 @@ func _on_diary_pressed(bar: Dictionary) -> void:
 	DebugLog.say("Title", "the diary of %s opened" % str(bar.get("id", "")))
 	var book := DiaryBook.new()
 	add_child(book)
-	book.open(bar.get("diary", []), "%s's diary" % bar.get("owner", {}).get("name", ""), -1, str(bar.get("id", "")))
+	book.open(bar.get("diary", []), "%s's diary" % bar.get("owner", {}).get("name", ""), -1, str(bar.get("id", "")), bar.get("show", {}).get("seasons", []), str(bar.get("name", "")))
 
 
 func _on_delete_pressed(id: String) -> void:
@@ -147,6 +148,8 @@ func _bar_button(bar: Dictionary, index: int) -> Button:
 		if str(channel.get("rung", "")) == ShowSeasons.rung_of(aired):
 			on += " (%s)" % channel.get("english", "")  # (the channel it's booked on)
 		button.text += "  ·  season %d on %s, %d of %d aired" % [int(aired.get("season", 1)), on, int(aired.get("aired", 0)), ShowSeasons.episodes(aired)]
+		if Channels.before_text(aired) != "":
+			button.text += "  ·  " + Channels.before_text(aired)  # (where it's been: the channels' history)
 	if bool(bar.get("autoplay", false)):
 		button.text += "  ·  played by autoplay"  # (a test bar: see autoplay.gd; until it's opened by hand, Game.open_bar)
 	button.add_theme_font_size_override("font_size", 18)

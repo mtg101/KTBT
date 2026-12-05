@@ -95,7 +95,21 @@ static func recap_facts(bar: Dictionary, owner_data: Dictionary, regulars: Array
 		names.append(str(person["name"]))
 		if not hangul.has(str(person["name"])) or str(hangul[str(person["name"])]) == "":
 			hangul[str(person["name"])] = str(person.get("hangul", ""))
+	# A new season's premiere: the whole of last season (its episodes, their titles and quotes, the
+	# verdict), and everyone in it may be named.
+	var season_before := ShowSeasons.last_season(bar.get("show", {}), diary)
+	if not season_before.is_empty():
+		for entry in diary:
+			if (bar.get("show", {}).get("seasons", [{}])[-1].get("nights", []) as Array).has(int(entry.get("night", 0))):
+				for person in entry.get("facts", {}).get("people", []):
+					names.append(str(person["name"]))
+					if not hangul.has(str(person["name"])) or str(hangul[str(person["name"])]) == "":
+						hangul[str(person["name"])] = str(person.get("hangul", ""))
+		for row in season_before["rows"]:
+			if not row.get("quote", {}).is_empty():
+				names.append(str(row["quote"].get("speaker", "")))
 	return {
+		"last_season": season_before,
 		"episode": int(bar.get("nights", 0)) + 1, "episode_label": ShowSeasons.words(tonight), "season": int(tonight["season"]), "season_episode": int(tonight["episode"]),
 		"bar": str(bar.get("name", "")), "owner": str(owner_data.get("name", "")),
 		"archetype": str(owner_data.get("archetype", "")), "owner_data": owner_data.duplicate(true), "cat": str(bar.get("cat", {}).get("name", "")),

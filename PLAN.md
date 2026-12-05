@@ -6,13 +6,6 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 **The long run** (below, in Checks waiting on a long run, parked), once the user's answered its three questions (Q1 to Q3). Tonight, before bed (the user, 5 Dec).
 
-**Before the long run: what it would measure** (the user: "let's get some things in before then that would benefit from a long run test"). Waiting on the user's pick; recommended: 1, 2, 3 and 5 (about 2½ hours), 4 if there's time. The user: "those are long times for 'quick fixes' - what about finishing up one of the areas?" Recommended instead: **finish Seasons and the platform ladder** (the niece or nephew higher up, the channels' history told, the season on TV): tonight's two seasons cross a season's end, so the run shows all three. Customers coming in together is the bigger area (threes and fours a mechanic of its own), for another day with a mockup.
-1. Stage 8's fix: the crew trying the menu board (below; the long run's Q1).
-2. Stage 4's cheap parts: the stock openers named from the start of the night, what's on the table beside the order, bad examples in the made-up-Korean rule (below).
-3. Speaking for the right person (Customers coming in together): the checks knowing every name in the chat.
-4. Greeted together, sometimes (Stage 7's bottleneck; Customers coming in together): one welcome for a pair. The biggest; dropped first if short of time.
-5. The niece or nephew, higher up (Seasons and the platform ladder): prompts only.
-
 ## Future ideas and improvements
 
 ### Issues
@@ -35,7 +28,6 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 Parked by the user on 3 Dec: no batch just for any one of these; when the user's ready, one long run (or two: the last needs embeddings off) checks them all, so fit it to them: real AI, carrying on a bar with regulars (Jeong-hee-ne Pocha has them), whole seasons for the ratings, `--faces=off --quick-screens`.
 
 **Reviewed 5 Dec, after PD controls 2-6, the voices, the refactor and the replays: all still to check, none overtaken.** The bar is `jeong-hee-ne-pocha-1796317382` (39 nights, 6 regulars; two newer bars share its name with 1 and 4 nights). Nothing built since feeds the ratings (a replay isn't one of `rules/ratings.gd`'s events), the callback line is still 0.38 (`rules/moments.gd`), picking again isn't built, and `embed_model` still turns embeddings off. Autoplay leaves Reading pauses off unless `--reading-pauses`, so the voices don't change the run. A minimized run draws nothing, so the recorder gets no frames: no replays or films in it (they're counted "no frames", harmless), and they aren't what it checks. The questions before it runs:
-- **Q1: Stage 8's fix (below) before the run?** Recommended: yes. It doesn't need a run to find, and the crew trying the menu board is then in the run to see.
 - **Q2: how long?** Recommended: 16 whole nights (two seasons) with the real AI, overnight, minimized, then the embeddings-off run as 8 short nights (`--hours=21-24`) on the same bar. Whole nights for the ratings and the owner's waits; two seasons so a crew season shows.
 - **Q3: Stage 3's casting-photo check (in the 30 Nov stage 5) left out?** Recommended: yes. It needs faces on, which would make the run hours longer; the faces have been reworked since (the portrait split, faces of their own), so it wants its own short faces-on check if it's still wanted.
 
@@ -59,9 +51,7 @@ Reviewed 5 Dec: all still open. The prompts have grown from what they were on 30
 - **Stage 5: an autoplay batch to check stages 1-4** (and the new logging: errors, the AI's failures, saves and freezes in the notes, HOW IT RAN in the stats) (overnight), compared against the baselines above (and Stage 3's: on 1 Dec 4 of 8 regulars' casting photos all scored over 0.30; the stats now give each one's best), before the balance stages
 - **Stage 7: the owner's the bottleneck:**
   - a customer waits 6.8 minutes on average to be greeted (longest 32) and 11 for a first drink (longest 35); the owner's waiting on lines 41% of the night, and 16 of 20 greetings are quick ones
-  - to look at: pouring and greeting not waiting on a line, a helper (a part-timer?) when it's busy, or bringing forward "Greeted and ordering together, sometimes" (Future ideas: Customers coming in together), one welcome for a pair
-- **Stage 8: smaller things:**
-  - the autoplay crew never opens the menu board (0 in 46 nights), so it's never tried in a batch
+  - to look at: pouring and greeting not waiting on a line, a helper (a part-timer?) when it's busy (a pair's now welcomed once, and sometimes one orders for both: the long run shows how much that helps)
 
 ### Ways of working
 
@@ -89,16 +79,9 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
 - **People talking over each other, sometimes** (once the AI voices are in: they take turns now, as Reading pauses has every line in the tent wait for the one before): real talk overlaps, so look into letting it. Someone cutting in on the last second of a line; two people starting at once and one giving way; a heated or drunk chat where they talk across each other; the owner calling over a chat; a whole table laughing together. Which lines may overlap (the AI could mark an interruption, or a rule from mood and drinks), how much, and what it does to the bubbles, the transcript and the camera's one-at-a-time.
 - Drinking too much: past three or four bottles, someone dozes face-down on the counter (the owner drapes something over them), someone heartbroken makes the 2am call to an ex (술김에?! on TV), and one of a pair piggybacks the other home. Drunkenness played for drama, so alongside the content setting, which is there now: at Family it stays light (merry, never drunk), at Late night it can go further. The setting only changes what the AI's told for now, so this would be its first mechanic.
 
-- **Finishing basics of Seasons and the platform ladder:**
-  - **The niece or nephew, higher up:** they film the phone stream (in the prompts as who's behind the camera); when the show moves up they go with it, a junior PD at the channel, then the show's PD on TV, and the prompts should say so (on the channel and TV, it's "the channel's camera" and "the show's camera crew" for now).
-  - **The channels' history, told:** the side panel's The show lists every channel the show's been on; the diary, "Previously on…" and the title screen could tell it too ("three seasons on 달빛TV"), and "Previously on…"'s card could show the channel (the loading screen does).
-  - **The season on TV:** the new season's premiere opening with "Previously on…" over the whole last season (the AI's, from the season page's rows), and the seasons in the diary book (each season's page between its episodes).
 - **Finishing basics of Customers coming in together:**
   - **Threes and fours:** three nurses off a night shift, a team after a hoesik; waiting for three stools or squeezing in; a three-way bill fight.
     - but we don't want to get clogged up when a party of 4 wants to come and there are only 2 spaces at the bar
-  - **Greeted and ordering together, sometimes:** the owner greets a pair with one welcome ("two of you tonight?"), and one orders for both ("two somaek and the pajeon to share", one line, both served), the game deciding when; the sharing moments (pouring for each other, ssam) made for them.
-  - **The story:** who came in with whom in the diary and "Previously on…".
-    - hmm doesn't this already happen?
   - **Speaking for the right person:** in a three- or four-way chat, small models are likelier to write someone else's line, or a whole exchange: the checks that strip "Name:" and cut off second lines should know every name in the chat.
 - **Recordings instead of made-in-code sounds** 
   - (once the made-in-code ones have settled how the sounds work, sound step 1's kit): CC0 recordings and real arrangements of the public-domain tunes (Kenney's packs, Musopen), each cue using a recording when there is one and its made-in-code sound otherwise; every file in LICENSE-ASSETS.md.

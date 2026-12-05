@@ -2236,6 +2236,10 @@ func _autopilot_tick() -> void:
 	if sfx != "" and _soundboard != null:
 		_autopilot_did("fires the soundboard's %s" % str(Soundboard.HEARD.get(sfx, sfx)).get_slice(",", 0))
 		_soundboard.fire(sfx, "crew")
+	if _menu_board != null and _autopilot.menu_due(_clock):
+		_autopilot_did("reads the menu board")
+		_menu_board.open()  # (as a click does: counted in the stats' menu_opened)
+		get_tree().create_timer(_autopilot.MENU_OPEN_SECONDS).timeout.connect(_menu_board.shut)
 	_stats.autopilot = _autopilot.counts.duplicate(true)
 
 
@@ -2339,7 +2343,7 @@ func _show_text() -> String:
 	if not relative.is_empty():
 		lines.append("%s%s, the owner's %s %s" % [(str(relative.get("hangul", "")) + " ") if str(relative.get("hangul", "")) != "" else "", relative["name"], relative.get("relation", "niece"),
 			"♀" if str(relative.get("relation", "")) == "niece" else "♂"])
-		lines.append("The show's PD. On the phone stream, it's their own: @%s." % relative.get("handle", ""))
+		lines.append(Channels.pd_job(the_show))
 	lines.append("Filming now: %s." % Channels.camera_crew(the_show).trim_suffix(","))
 	lines.append("")
 	lines.append(head.call("ON AIR"))
@@ -2347,6 +2351,8 @@ func _show_text() -> String:
 	var channel: Dictionary = the_show.get("channel", {})
 	if str(channel.get("rung", "")) == rung:
 		lines.append(Channels.hover(channel))
+	if Channels.history_text(the_show) != "":
+		lines.append("The story so far: %s." % Channels.history_text(the_show))
 	lines.append(str(Ladder.rung(rung)["about"]))
 	lines.append("")
 	lines.append(head.call("MOVING ON"))
@@ -2712,6 +2718,7 @@ func _sync_feed() -> void:
 func _diary_facts() -> Dictionary:
 	return Story.diary_facts(_events.timeline, {
 		"episode": _night_number, "episode_label": ShowSeasons.words(_show_place), "season": int(_show_place["season"]), "season_episode": int(_show_place["episode"]),
+		"show_story": Channels.history_text(Game.bar.get("show", {})),
 		"day": _night_day, "weather": _night_weather, "owner": str(_owner["name"]), "date": _date_words(),
 		"owner_gender": str(_owner.get("gender", "")), "customers": _night_visits,
 		"before": Game.bar.get("night_log", []).slice(0, -1).map(func(n): return int(n.get("customers", 0))),
@@ -2972,7 +2979,7 @@ func _open_diary() -> void:
 		return
 	var book := DiaryBook.new()
 	add_child(book)
-	book.open(Game.bar.get("diary", []), "%s's diary" % _owner.get("name", ""), -1, str(Game.bar.get("id", "")))
+	book.open(Game.bar.get("diary", []), "%s's diary" % _owner.get("name", ""), -1, str(Game.bar.get("id", "")), Game.bar.get("show", {}).get("seasons", []), str(Game.bar.get("name", "")))
 
 
 ## Every answer from the AI, for the stats: tonight's (and its diary, after), or, while the next
@@ -3786,9 +3793,12 @@ func _greet() -> void:
 	_greeting = false
 	_greeting_regular = ""
 	_attend(first, false)
-	await _takes_order(first, turned_up)
-	if second != null and not _closed() and _guests.has(second):
-		await _takes_order(second, turned_up)
+	if second != null and _guests.has(second) and Groups.orders_together(str(group["kind"]), Hooks.order_together_roll if Hooks.order_together_roll >= 0.0 else randf()):
+		await _takes_order(first, turned_up, second)  # (one orders for both: Groups.orders_together)
+	else:
+		await _takes_order(first, turned_up)
+		if second != null and not _closed() and _guests.has(second):
+			await _takes_order(second, turned_up)
 	if _closed():
 		return
 	# On a quiet night, a first word with the owner straight away. When it's busy, that
@@ -3917,7 +3927,10 @@ func _sits_down(guest: Guest, from_x: float, with: Guest) -> void:
 	var rushing: bool = regular.is_empty() and not _rush_shown and _guests.size() >= Captions.RUSH_SEATED
 	_event("sat_down", sat, null, Vector2(-1, -1) if rushing else at_stool)
 	_leads_next = minf(_leads_next, _clock)  # (look for leads as someone sits down, not only every 15 minutes)
-	_welcome_at_door(guest)
+	if with == null:
+		_welcome_at_door(guest, not group.is_empty() and int(group.get("called", 0)) == 2)
+	else:  # (the second of a pair: the one welcome was for both)
+		guest.transcript.append({"action": "%s welcomed the two of them in together." % _owner["name"]})
 	_waved_over(guest)
 	_blind_date_sits(guest)
 	if regular.is_empty():  # a regular's look is known by now
@@ -3928,7 +3941,9 @@ func _sits_down(guest: Guest, from_x: float, with: Guest) -> void:
 ## They say hello and order in one line, so what they say matches what they get, and it's
 ## served. The game decides who's extra hungry (two mains) or having a rough night (two drinks),
 ## and whether (and when) they'll order more later.
-func _takes_order(guest: Guest, turned_up: float) -> void:
+## with: the one they came in with, when they're ordering for both (Groups.orders_together):
+## one line, and the order shared out between them (Groups.share_out).
+func _takes_order(guest: Guest, turned_up: float, with: Guest = null) -> void:
 	var customer := guest.customer
 	var regular := guest.regular
 	_attend(guest, false)
@@ -3937,10 +3952,13 @@ func _takes_order(guest: Guest, turned_up: float) -> void:
 	var rough_night := randf() < ROUGH_NIGHT_CHANCE
 	var craving := Talk.craving(NightRules.weather_kind(_night_weather), rough_night, guest.company == "chatty", randf(), randf())
 	var situation := (Talk.order_moment(not regular.get("usual", []).is_empty(), regular.is_empty(), _late(), randf(), randf()) + " " + craving).strip_edges()
+	var for_two := Groups.for_two_note(str(guest.together.get("kind", "")), str(with.customer["name"])) if with != null else ""
+	var max_mains := Groups.PAIR_MAX_MAINS if with != null else (2 if hungry else 1)
+	var max_drinks := Groups.PAIR_MAX_DRINKS if with != null else (2 if rough_night else 1)
 	var order: Dictionary = await _ai.ask_json(
-		Prompts.order_messages(_owner, customer, _moment_now(guest), Menu.prompt_list(Menu.shuffled_ids(), _specials), guest.transcript, hungry, rough_night, situation),
-		_validate_order.bind(2 if hungry else 1, 2 if rough_night else 1), {"temperature": 0.7},
-		{"purpose": "order", "title": _owner["title"], "max_mains": 2 if hungry else 1, "max_drinks": 2 if rough_night else 1})
+		Prompts.order_messages(_owner, customer, _moment_now(guest), Menu.prompt_list(Menu.shuffled_ids(), _specials), guest.transcript, hungry, rough_night, situation, for_two),
+		_validate_order.bind(max_mains, max_drinks, Groups.PAIR_MAX_ITEMS if with != null else Orders.MAX_ORDER_ITEMS), {"temperature": 0.7},
+		{"purpose": "order", "title": _owner["title"], "max_mains": max_mains, "max_drinks": max_drinks, "for_two": with != null})
 	_typing_label.text = ""
 	if _closed():  # (the bar closed while it was waiting)
 		return
@@ -3957,6 +3975,23 @@ func _takes_order(guest: Guest, turned_up: float) -> void:
 		if craving != "":
 			_stats.cravings += 1
 		await _say(guest, false, str(order["line"]))
+	if with == null:
+		_served_first(guest, items, turned_up)
+		return
+	# Ordering for both: each has their share in front of them.
+	var halves := Groups.share_out(items)
+	_stats.record_group_order()
+	DebugLog.say("Together", "%s ordered for both of them: %s" % [customer["name"], ", ".join(PackedStringArray(items.map(func(id): return str(id))))])
+	if _closed() or not _guests.has(with):
+		_served_first(guest, items, turned_up)
+		return
+	with.transcript.append({"action": "%s ordered for both of them." % customer["name"]})
+	_served_first(guest, halves[0], turned_up)
+	_served_first(with, halves[1], turned_up)
+
+
+## Their first order's in: served (drinks now, food to the stove), and how often they'll order more.
+func _served_first(guest: Guest, items: Array, turned_up: float) -> void:
 	guest.order = items.duplicate()
 	guest.first_order = items.duplicate()
 	_serve(guest, items, true)
@@ -5336,9 +5371,12 @@ func _captions_on() -> bool:
 ## The door: as someone ducks in, the owner calls out to them, polite for a stranger and casual
 ## for an old friend (Talk.door_welcome): a quick bubble and a line in the transcript, and
 ## their conversation knows they've been welcomed.
-func _welcome_at_door(guest: Guest) -> void:
+## pair: the first of two coming in together, so the one welcome's for both (Talk.pair_welcome).
+func _welcome_at_door(guest: Guest, pair: bool = false) -> void:
 	var mark := Regulars.closeness_mark(guest.customer.get("regular", {}))
-	var welcome := Talk.door_welcome(mark)
+	var welcome := Talk.pair_welcome(mark) if pair else Talk.door_welcome(mark)
+	if pair:
+		_stats.record_group_welcome()
 	if mark != "" or _scenery_dice.randf() < Talk.DOOR_WELCOME_WRITTEN:  # (scenery's dice: the game's rolls don't shift)
 		_narrate("\"%s\" %s calls out%s." % [welcome, _owner_display(), " from the stove" if not _kitchen.is_empty() else ""])
 	_say_in_bubble(_owner_node, guest.node, "", guest.color.lightened(0.35), OWNER_TEXT, welcome)
@@ -6698,8 +6736,8 @@ func _validate_customer_details(data: Variant, age_range: String = "") -> String
 
 
 ## (And no made-up Korean in what they say as they order: "maesilju gajin, pajeon gajin".)
-func _validate_order(data: Variant, max_mains: int, max_drinks: int) -> String:
-	var problem := Orders.validate_order(data, max_mains, max_drinks)
+func _validate_order(data: Variant, max_mains: int, max_drinks: int, max_items: int = Orders.MAX_ORDER_ITEMS) -> String:
+	var problem := Orders.validate_order(data, max_mains, max_drinks, max_items)
 	return problem if problem != "" else Talk.made_up_korean(str(data.get("line", "")), _names_here())
 
 

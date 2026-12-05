@@ -1015,6 +1015,10 @@ func test_the_menu_board_opens_the_whole_menu() -> void:
 	assert_str(text).contains("떡볶이").contains("Tteokbokki").contains("₩").contains("DRINKS")
 	(board.panel.find_child("CloseMenu", true, false) as Button).pressed.emit()
 	assert_bool(board.panel.visible).is_false()
+	board.open()  # (the crew's: opened, then closed after reading it)
+	board.shut()
+	assert_bool(board.panel.visible).is_false()
+	assert_int(scene._stats.menu_opened).is_equal(2)
 	# Specials first, the favourite and sold out marked.
 	var written := MenuBoard.menu_text(Menu.board_order(["pajeon"]), ["pajeon"], ["sundae"], "tteokbokki", "Byeolbit Pocha")
 	assert_int(written.find("Pajeon")).is_less(written.find("Tteokbokki"))
@@ -3415,6 +3419,7 @@ func test_close_regulars_sit_together_wave_each_other_over_and_get_the_last_oden
 
 func test_two_people_come_in_together_sit_together_talk_and_settle_the_bill() -> void:
 	Hooks.stay_minutes_override = 600
+	Hooks.order_together_roll = 0.0  # (one orders for both)
 	var runner := await _open_bar()
 	var scene = runner.scene()
 	scene._arrive_together(scene._clock, "couple")
@@ -3427,6 +3432,13 @@ func test_two_people_come_in_together_sit_together_talk_and_settle_the_bill() ->
 	assert_int(absi(int(a.seat) - int(b.seat))).is_equal(1)  # side by side
 	assert_bool(scene._came_together(a, b)).is_true()
 	assert_bool(scene._close(a, b)).is_true()  # (a couple: close)
+	# Greeted and ordering together: one welcome, one line ordering for both, both served.
+	assert_bool(await _wait_until(func(): return not a.order.is_empty() and not b.order.is_empty())).override_failure_message("not both served").is_true()
+	assert_int(int(scene._stats.groups.get("welcomed_together", 0))).is_equal(1)
+	assert_int(int(scene._stats.groups.get("ordered_together", 0))).is_equal(1)
+	assert_bool(b.transcript.any(func(e): return str(e.get("action", "")).contains("ordered for both of them"))).is_true()
+	assert_bool(b.transcript.any(func(e): return str(e.get("action", "")).contains("welcomed the two of them"))).is_true()
+	assert_str(scene._stats.groups_text()).contains("welcomed as a pair 1, one ordered for both 1")
 	assert_str(_transcript(runner)).contains("Two people duck under the tarp together.").contains("a couple out together")
 	assert_bool(a.transcript.any(func(e): return str(e.get("action", "")).contains("came in with %s, their partner" % b.customer["name"]))).is_true()
 	assert_int(int(scene._stats.captions.get("couple", 0))).is_equal(1)  # 커플 등장! on TV

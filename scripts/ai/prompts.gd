@@ -2,8 +2,10 @@ extends RefCounted
 ## Prompt text sent to the local LLM.
 ## This is creative writing rather than code: CC BY-SA 4.0 (see LICENSE-ASSETS.md).
 
+const ShowSeasons = preload("res://scripts/rules/show_seasons.gd")
 const BarLook = preload("res://scripts/rules/bar_look.gd")
 const Captions = preload("res://scripts/rules/captions.gd")
+const Groups = preload("res://scripts/rules/groups.gd")
 const CatRules = preload("res://scripts/rules/cat_rules.gd")
 const Looks = preload("res://scripts/rules/looks.gd")
 const Memories = preload("res://scripts/rules/memories.gd")
@@ -383,9 +385,15 @@ Reply with ONLY a JSON object with exactly these keys:
 ## hungry and rough_night are decided by the game: a hungry customer may order two main
 ## dishes, and one having a rough night may order two drinks.
 ## situation: now and then, how they order tonight (Talk.order_moment), or "".
-static func order_messages(owner: Dictionary, customer: Dictionary, moment: Dictionary, menu_text: String, transcript: Array, hungry: bool = false, rough_night: bool = false, situation: String = "") -> Array:
+## for_two: Groups.for_two_note, when they're ordering for themselves and the one they came in with.
+static func order_messages(owner: Dictionary, customer: Dictionary, moment: Dictionary, menu_text: String, transcript: Array, hungry: bool = false, rough_night: bool = false, situation: String = "", for_two: String = "") -> Array:
 	var appetite := "%s is starving tonight, so they may order up to two main dishes." % customer["name"] if hungry else "%s isn't especially hungry: at most one main dish." % customer["name"]
 	var thirst := "It's a rough night for them, so they may order two drinks." if rough_night else "They'll order just one drink."
+	var how_many := "Order between 2 and 4 items."
+	if for_two != "":
+		appetite = for_two
+		thirst = ""
+		how_many = ""
 	var request := """%s
 
 %s
@@ -400,7 +408,7 @@ What's been said so far:
 TONIGHT'S MENU (use these exact ids):
 %s
 
-What does %s order? Think about who they are and why they're here tonight.%s Order between 2 and 4 items. Repeat an id to order more than one of something.
+What does %s order? Think about who they are and why they're here tonight.%s %s Repeat an id to order more than one of something.
 
 HOW PEOPLE ORDER HERE: everyone orders at least one drink and at least one food, because nobody drinks on an empty stomach. Most people order ONE main dish (marked "main" on the menu), maybe with a side (marked "side"), and ONE drink (one bottle goes a long way). Ordering two of the same main dish, or two drinks, is unusual. %s %s
 
@@ -410,7 +418,7 @@ Reply with ONLY a JSON object with exactly these keys:
 - "items": an array of menu ids
 - "line": what they say as they sit down and order: one or two short sentences""" % [
 		describe_moment(moment), describe_owner(owner), describe_customer(customer),
-		describe_relationship(owner, customer), transcript_text(transcript), menu_text, customer["name"], (" " + situation) if situation != "" else "", appetite, thirst]
+		describe_relationship(owner, customer), transcript_text(transcript), menu_text, customer["name"], (" " + situation) if situation != "" else "", how_many, appetite, thirst]
 	return [
 		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},
@@ -1086,6 +1094,8 @@ Reply with ONLY a JSON object: {"line": "what they say", "caption": "THE CAPTION
 static func diary_facts_text(facts: Dictionary) -> String:
 	var lines := PackedStringArray()
 	lines.append("- %s%s, %s." % [facts.get("day", ""), (" " + str(facts["date"])) if str(facts.get("date", "")) != "" else "", facts.get("weather", "")])
+	if str(facts.get("show_story", "")) != "":
+		lines.append("- The show's story so far (worth a mention now and then, as the owner sees it): %s." % facts["show_story"])
 	var people: Array = facts.get("people", [])
 	var who := PackedStringArray()
 	for person in people:
@@ -1094,6 +1104,8 @@ static func diary_facts_text(facts: Dictionary) -> String:
 		about.append(str(person.get("job", "")))
 		if str(person.get("regular", "")) != "":
 			about.append(str(person["regular"]))
+		if str(person.get("came_with", "")) != "":
+			about.append("came in with %s (%s)" % [person["came_with"], Groups.info(str(person.get("together", ""))).get("text", "together")])
 		if str(person.get("ordered", "")) != "":
 			about.append("had " + str(person["ordered"]))
 		who.append("%s (%s)" % [bits, ", ".join(about)])
@@ -1191,9 +1203,14 @@ static func recap_messages(facts: Dictionary) -> Array:
 		lines.append("What the game knows about last time:\n" + diary_facts_text(last))
 	for memory in facts.get("memories", []):
 		lines.append("- %s" % memory)
+	var season_before: Dictionary = facts.get("last_season", {})
+	var recap_of := "a recap of last time"
+	if not season_before.is_empty():  # (a new season's premiere: the whole of last season, as TV does)
+		recap_of = "a recap of the whole of last season (season %d), not just its last night" % int(season_before["season"])
+		lines.insert(0, "Last season, episode by episode:\n" + ShowSeasons.last_season_text(season_before))
 	var request := """%s
 
-You're the narrator of a K-drama about %s, a pojangmacha under a Seoul overpass. %s starts now, and opens with "Previously on…": a recap of last time, over moody shots of the tent.
+You're the narrator of a K-drama about %s, a pojangmacha under a Seoul overpass. %s starts now, and opens with "Previously on…": %s, over moody shots of the tent.
 
 Last time:
 %s
@@ -1204,7 +1221,7 @@ Only what's above: no other names, no numbers but the ones above, nothing invent
 
 Then say what the teaser asks, so the show knows if it comes true tonight: a "kind" from this list, and "who" (the full names it's about, if any): %s.
 
-%sReply with ONLY a JSON object: {"beats": ["...", "..."], "teaser": "...?", "cliffhanger": {"kind": "...", "who": ["..."]}%s}""" % [describe_owner(facts.get("owner_data", {})) if not facts.get("owner_data", {}).is_empty() else "", facts.get("bar", ""), _episode_words(facts).left(1).to_upper() + _episode_words(facts).substr(1), "\n".join(lines),
+%sReply with ONLY a JSON object: {"beats": ["...", "..."], "teaser": "...?", "cliffhanger": {"kind": "...", "who": ["..."]}%s}""" % [describe_owner(facts.get("owner_data", {})) if not facts.get("owner_data", {}).is_empty() else "", facts.get("bar", ""), _episode_words(facts).left(1).to_upper() + _episode_words(facts).substr(1), recap_of, "\n".join(lines),
 		_recap_scenes_text(facts.get("scenes", []), last, facts.get("online", {})),
 		str(facts.get("teaser_example", Story.RECAP_TEASER_EXAMPLES[0])), Story.cliffhanger_kinds_text(), _payoff_text(last.get("next_time", {})),
 		"" if last.get("next_time", {}).get("clips", []).is_empty() else ", \"payoff\": \"...\""]

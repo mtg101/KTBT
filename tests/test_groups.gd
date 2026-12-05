@@ -3,6 +3,12 @@ extends GdUnitTestSuite
 ## who they are, how they pay).
 
 const Groups = preload("res://scripts/rules/groups.gd")
+const Orders = preload("res://scripts/rules/orders.gd")
+const Talk = preload("res://scripts/rules/talk.gd")
+const Glossary = preload("res://scripts/rules/glossary.gd")
+const Story = preload("res://scripts/rules/story.gd")
+const Prompts = preload("res://scripts/ai/prompts.gd")
+const CannedAi = preload("res://scripts/ai/canned_ai.gd")
 
 
 func test_what_two_people_are_to_each_other() -> void:
@@ -39,3 +45,50 @@ func test_how_they_pay() -> void:
 	assert_int(Groups.payer("couple", 0.9)).is_equal(1)
 	assert_int(Groups.bill_fight_loser(0.2)).is_equal(0)
 	assert_int(Groups.bill_fight_loser(0.7)).is_equal(1)
+
+
+## Greeted and ordering together (Stage 7: the owner's the bottleneck): one welcome for a pair,
+## one of them ordering for both now and then (a sunbae nearly always), the order shared out.
+func test_greeted_and_ordering_together() -> void:
+	assert_str(Talk.pair_welcome("")).is_equal(Talk.PAIR_WELCOME)
+	assert_str(Talk.pair_welcome("★★")).is_equal(Talk.door_welcome("★★"))  # (a regular: how close they are says it)
+	assert_int(Glossary.words_in(Talk.PAIR_WELCOME).size()).is_equal(2)  # (eoseo oseyo, du bun: both explained on hover)
+	for kind in Groups.KINDS:
+		assert_bool(Groups.orders_together(kind, 0.0)).is_true()
+		assert_bool(Groups.orders_together(kind, 0.99)).is_false()
+	assert_bool(Groups.orders_together("sunbae", 0.7)).is_true()
+	assert_bool(Groups.orders_together("colleagues", 0.7)).is_false()
+	assert_str(Groups.for_two_note("couple", "Park Ji-ho")).contains("Park Ji-ho").contains("for both of them").contains("between 3 and 5")
+	# Shared out: a drink each, the food to the other first, so both have something.
+	assert_array(Groups.share_out(["soju", "soju", "tteokbokki", "gyeran_mari"])).is_equal([["soju", "gyeran_mari"], ["soju", "tteokbokki"]])
+	assert_array(Groups.share_out(["makgeolli", "pajeon"])).is_equal([["makgeolli"], ["pajeon"]])
+	# A pair's order may be bigger than one person's.
+	var five := {"items": ["soju", "soju", "tteokbokki", "pajeon", "gyeran_mari"], "line": "Two soju, tteokbokki, pajeon and gyeranmari to share, please."}
+	assert_str(Orders.validate_order(five.duplicate(true), 2, 2)).contains("most is 4")
+	assert_str(Orders.validate_order(five.duplicate(true), Groups.PAIR_MAX_MAINS, Groups.PAIR_MAX_DRINKS, Groups.PAIR_MAX_ITEMS)).is_empty()
+	# The canned AI's order for two passes the same check.
+	var canned := CannedAi.new()
+	for k in 20:
+		var order: Dictionary = canned._order_for_two("Imo")
+		assert_str(Orders.validate_order(order, Groups.PAIR_MAX_MAINS, Groups.PAIR_MAX_DRINKS, Groups.PAIR_MAX_ITEMS)).override_failure_message(str(order)).is_empty()
+	# The prompt's told.
+	var owner_data := {"name": "Park Mi-sook", "age": 58, "title": "Imo", "archetype": "a gruff ajumma", "appearance": "short grey perm", "personality": "blunt", "speech_style": "short", "secret": "a son abroad"}
+	var customer := {"name": "Kim Min-ji", "age": 30, "job": "nurse", "appearance": "tired", "mood": "tired", "reason": "a long shift", "speech_style": "quick", "gender": "woman"}
+	var asked := str(Prompts.order_messages(owner_data, customer, {"day": "Friday", "time": "9pm", "weather": "rain"}, "soju", [], false, false, "", Groups.for_two_note("couple", "Park Ji-ho"))[1]["content"])
+	assert_str(asked).contains("ordering for both of them").not_contains("Order between 2 and 4 items")
+
+
+## The story: who came in with whom, in the diary's facts and "Previously on…"'s scenes.
+func test_who_came_in_with_whom_in_the_story() -> void:
+	var events := [
+		{"kind": "sat_down", "name": "Kim Min-ji", "seated": 1, "at": 1200},
+		{"kind": "sat_down", "name": "Park Ji-ho", "seated": 2, "at": 1201, "together": "school_friends", "with": "Kim Min-ji"},
+		{"kind": "paid", "name": "Kim Min-ji", "gender": "woman", "job": "nurse", "ordered": "soju"},
+		{"kind": "paid", "name": "Park Ji-ho", "gender": "man", "job": "chef", "ordered": "pajeon"},
+	]
+	var facts := Story.diary_facts(events, {"day": "Friday", "weather": "rain", "customers": 2})
+	var people: Array = facts["people"]
+	assert_str(str(people[0].get("came_with", ""))).is_equal("Park Ji-ho")
+	assert_str(str(people[1].get("came_with", ""))).is_equal("Kim Min-ji")
+	assert_bool(facts["happenings"].any(func(h): return str(h["text"]) == "Kim Min-ji and Park Ji-ho came in together: old school friends catching up.")).is_true()
+	assert_str(Prompts.diary_facts_text(facts)).contains("came in with Park Ji-ho (old school friends catching up)")

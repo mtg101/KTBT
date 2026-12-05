@@ -264,12 +264,15 @@ func _init() -> void:
 ## {"speaker", "text"}: one under each beat, in order) and "ratings" (last time's, "RATINGS 6.4%",
 ## by the episode's title) and "place" (tonight's place in the seasons, ShowSeasons.tonight: the
 ## episode card says "시즌 2 · 제1화" and "S2 · EP 1"; without it, episode is season 1's).
+## A new season's premiere: the whole of last season, recapped (extras "premiere").
+const SEASON_TITLE := "지난 시즌 · LAST SEASON ON…"
+
 func play(beats: Array, teaser: String, episode: int, bar_name: String, opener: bool = false, extras: Dictionary = {}) -> void:
 	_apply_style(str(extras.get("style", "melodrama")))
-	(_title.get_child(0) as Label).text = "제1화 · THE FIRST EPISODE" if opener else str(_style["title"])
+	(_title.get_child(0) as Label).text = "제1화 · THE FIRST EPISODE" if opener else (SEASON_TITLE if bool(extras.get("premiere", false)) else str(_style["title"]))
 	var place: Dictionary = extras.get("place", {"season": 1, "episode": episode})  # (tonight's: numbered within its season)
 	_episode_ko.text = ShowSeasons.hangul(place)
-	_episode_en.text = "%s · %s%s" % [ShowSeasons.tag(place), bar_name, "  ·  THE FINALE" if bool(place.get("finale", false)) else ""]
+	_episode_en.text = "%s · %s%s%s" % [ShowSeasons.tag(place), bar_name, ("  ·  " + str(extras["channel"])) if str(extras.get("channel", "")) != "" else "", "  ·  THE FINALE" if bool(place.get("finale", false)) else ""]
 	var drift := str(_style["drift"])
 	if str(extras.get("weather", "")).to_lower().contains("snow"):
 		drift = "snow"
