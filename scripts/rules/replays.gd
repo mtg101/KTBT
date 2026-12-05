@@ -26,6 +26,50 @@ const MWOYA := ["뭐야?", "뭐야??", "뭐야???"]  # the triple's captions for
 const TITLE := "다시 보기 ▸ REPLAY"
 const MEANS := "다시 보기 (dasi bogi): watch it again: Korean TV's instant replay of a big moment, slowed and closer."
 
+## The camera's tropes (Stage 3: docs/mockups/replay-tropes.html): the same frames played
+## differently. A big moment's own replay takes the one its mood suits (style_for); three of the
+## night's moments get one of their own: someone's first dish (the first bite), the bill fight (a
+## freeze) and the cat's theft (CCTV). Each: its title card, what it means on hover, its sound.
+const TROPES := {
+	"replay": {"title": TITLE, "means": MEANS, "sound": "whoosh"},
+	"triple": {"title": TITLE, "means": MEANS, "sound": "whoosh"},
+	"first_bite": {"title": "첫 입 ▸ THE FIRST BITE", "sound": "tv_munch",
+		"means": "첫 입 (cheot ip): the first bite: the cooking shows' slow, steamy close-up of someone's first taste."},
+	"bite_triple": {"title": "첫 입 ▸ THE FIRST BITE", "sound": "tv_munch",
+		"means": "첫 입 (cheot ip): the first bite: the cooking shows' slow, steamy close-up of someone's first taste, three times for a great one."},
+	"freeze": {"title": "정지 ▸ FREEZE", "sound": "whoosh",
+		"means": "정지 (jeongji): stopped: the picture slowed to the moment and frozen there, as variety shows do to point at it."},
+	"reaction": {"title": "리액션 ▸ REACTION", "sound": "whoosh",
+		"means": "리액션 (riaeksyeon): reaction: the studio's reaction cam, the listener's face in a box while the line plays."},
+	"rewind": {"title": "◀◀ 방금 뭐라고?", "sound": "screen_tape",
+		"means": "방금 뭐라고? (banggeum mworago?): what did they just say?: the tape rewound and the line played again, for a line the show can't believe."},
+	"cctv": {"title": "관찰카메라 ▸ CCTV", "sound": "tv_tiptoe",
+		"means": "관찰카메라 (gwanchal kamera): the observation camera: the shows that watch people (and pets) on hidden cameras, grainy, with a timestamp."},
+}
+## Seconds of frames each plays (before slowing).
+const TROPE_SECONDS := {"replay": AUTO_SECONDS, "triple": AUTO_SECONDS, "first_bite": 2.0, "bite_triple": 2.0, "freeze": 2.0,
+	"reaction": AUTO_SECONDS, "rewind": 2.5, "cctv": 4.0}
+const TROPE_GAP := 60.0  # real seconds between any two the show plays by itself (one at a time, never two in a minute); the PD's button aside
+const MOST_EACH := 2  # first bites, bill-fight freezes and CCTVs a night, each
+const BITE_SPEED := 1.0 / 3.0  # the first bite: a third of the speed (8 frames a second: the cooking shows' stutter)
+const BITE_WAIT := 2.5  # real seconds after someone's first dish lands before its first bite plays (it's on the table, they've a spoon)
+const BITE_WINDOW := 15.0  # game minutes after someone's first dish that a big moment of theirs, a happy one, is that bite's (bite_triple)
+const BITE_MOODS := ["warm", "funny", "sweet"]  # a big moment these, just after their first dish: a great first bite
+const BITE_CAPTION := "첫 입…"
+const BITE_CAPTIONS := ["첫 입…", "음…!", "맛있다!!"]  # the great one's three
+const FREEZE_MOODS := ["funny"]  # a big moment that slows into a freeze frame
+const FREEZE_HOLD := 2.0  # seconds held frozen, greyed, the stamp on it
+const FREEZE_STAMP := "정지"
+const REWIND_MOODS := ["awkward"]  # a big moment rewound: 방금 뭐라고?
+const REWIND_SPEED := 4.0  # the tape rewinding: four times over
+const REWIND_CAPTION := "방금 뭐라고?"
+const BOX_CROP := Vector2i(40, 30)  # the reaction box: the listener's face, close (8 times: BOX_SCREEN)
+const BOX_SCREEN := Vector2i(320, 240)
+const FACE_UP := 25.0  # art pixels above someone's middle their face is (a person's 72 rows, head and neck the top 21: tools/art/people.py)
+const BOX_LAG := 0.5  # the listener's face a beat behind the line (seconds)
+const CCTV_WAIT := 1.0  # real seconds after the theft (the cat's in the frames, off with it)
+const CCTV_CAPTION := "관찰카메라"
+
 
 ## Whether a big moment (its event's facts) gets a replay by itself: "" if it does, or why not
 ## ("small": under a caption's size; "too_many": MOST_AUTO tonight already; "too_soon": within
@@ -76,9 +120,78 @@ static func to_art(point: Vector2, within: Vector2, pixel: int) -> Vector2:
 	return (point - within) / float(pixel)
 
 
-## How long a frame stays up at SLOW, for frames taken at fps a second.
-static func frame_seconds(fps: int) -> float:
-	return 1.0 / (maxf(float(fps), 1.0) * SLOW)
+## How long a frame stays up at a speed (SLOW unless said), for frames taken at fps a second.
+static func frame_seconds(fps: int, speed: float = SLOW) -> float:
+	return 1.0 / (maxf(float(fps), 1.0) * maxf(speed, 0.01))
+
+
+## Which trope a big moment's own replay plays as: a happy one just after their first dish, the
+## first bite's triple; a shock (or the biggest), the triple; awkward, rewound; funny, slowed into
+## a freeze; anyone listening, the reaction box; else the plain replay.
+static func style_for(facts: Dictionary, bitten_lately: bool, has_listener: bool) -> String:
+	var mood := str(facts.get("mood", ""))
+	if bitten_lately and BITE_MOODS.has(mood):
+		return "bite_triple"
+	if triple(facts):
+		return "triple"
+	if REWIND_MOODS.has(mood):
+		return "rewind"
+	if FREEZE_MOODS.has(mood):
+		return "freeze"
+	if has_listener:
+		return "reaction"
+	return "replay"
+
+
+## Why one the show plays by itself can't go now ("" if it can): another's played within TROPE_GAP
+## (real seconds: last_ms -1 for none yet), or this kind's had MOST_EACH tonight (played: how many).
+static func trope_refusal(played: int, last_ms: int, now_ms: int, gap_seconds: float = TROPE_GAP) -> String:
+	if last_ms >= 0 and now_ms - last_ms < int(gap_seconds * 1000.0):
+		return "too_close"
+	if played >= MOST_EACH:
+		return "too_many"
+	return ""
+
+
+## The night's clock as CCTV's timestamp: "2026-12-05 23:41:07" (past midnight, still 24:xx-free: 00:12:30).
+static func cctv_time(minutes: float, date: String) -> String:
+	var seconds := int(fposmod(minutes, 1440.0) * 60.0)
+	@warning_ignore("integer_division")
+	return "%s %02d:%02d:%02d" % [date, seconds / 3600, (seconds / 60) % 60, seconds % 60]
+
+
+## The beats a trope plays (see TROPES), from the frames held: each {"frames", "crop", "caption"}, and
+## as it needs: "speed" (SLOW unless said), "hold" (seconds frozen on the last frame, greyed, "stamp"
+## on it), "reverse" (played backwards: the tape rewinding), "look" ("vhs", "cctv"), "tag" (top right,
+## for the speed's; "" none), "sparkle" (the first bite's steam and sparkle), "big_line" (the line big), "box"
+## ({"crop", "lag" frames}: the listener's face from the same frames, a beat later). centre: whoever
+## it's about, in art pixels; listener: the one listening (Vector2) or null.
+static func trope_beats(trope: String, frames: Array, fps: int, facts: Dictionary, centre: Vector2, frame: Vector2i, listener: Variant = null) -> Array:
+	var last := func(seconds: float) -> Array: return frames.slice(maxi(frames.size() - roundi(seconds * fps), 0))
+	match trope:
+		"triple":
+			return beats(frames, fps, facts, centre, frame, true)
+		"first_bite":
+			return [{"frames": last.call(TROPE_SECONDS["first_bite"]), "crop": crop(centre, frame), "caption": BITE_CAPTION, "speed": BITE_SPEED, "sparkle": true}]
+		"bite_triple":
+			var out := []
+			for k in TRIPLE_CROPS.size():
+				out.append({"frames": last.call(TRIPLE_SECONDS), "crop": crop(centre, frame, TRIPLE_CROPS[k]), "caption": BITE_CAPTIONS[k], "speed": BITE_SPEED, "sparkle": true})
+			return out
+		"freeze":
+			return [{"frames": last.call(TROPE_SECONDS["freeze"]), "crop": crop(centre, frame, TRIPLE_CROPS[0]), "caption": "", "hold": FREEZE_HOLD, "stamp": FREEZE_STAMP}]
+		"rewind":
+			var tape: Array = last.call(TROPE_SECONDS["rewind"])
+			return [{"frames": tape, "crop": crop(centre, frame), "caption": "", "reverse": true, "speed": REWIND_SPEED, "look": "vhs", "tag": "◀◀ REW"},
+				{"frames": tape, "crop": crop(centre, frame), "caption": REWIND_CAPTION, "big_line": true}]
+		"reaction":
+			var beat := {"frames": last.call(TROPE_SECONDS["reaction"]), "crop": crop(centre, frame), "caption": str(facts.get("hangul", ""))}
+			if listener is Vector2:
+				beat["box"] = {"crop": crop(listener, frame, BOX_CROP), "lag": roundi(BOX_LAG * fps)}
+			return [beat]
+		"cctv":
+			return [{"frames": last.call(TROPE_SECONDS["cctv"]), "crop": crop(centre, frame, TRIPLE_CROPS[0]), "caption": "", "speed": 1.0, "look": "cctv", "tag": ""}]  # (its own ● REC over the picture)
+	return beats(frames, fps, facts, centre, frame, false)
 
 
 ## The beats a replay plays: [{"frames", "crop", "caption"}]. One, slowed and close, or for the
@@ -95,9 +208,10 @@ static func beats(frames: Array, fps: int, facts: Dictionary, centre: Vector2, f
 	return out
 
 
-## How long a replay plays (seconds, before any time scale): its beats' frames at SLOW.
+## How long a replay plays (seconds, before any time scale): its beats' frames at their speeds, and
+## any freeze held.
 static func length(beat_list: Array, fps: int) -> float:
-	var total := 0
+	var total := 0.0
 	for beat in beat_list:
-		total += (beat["frames"] as Array).size()
-	return total * frame_seconds(fps)
+		total += (beat["frames"] as Array).size() * frame_seconds(fps, float(beat.get("speed", SLOW))) + float(beat.get("hold", 0.0))
+	return total

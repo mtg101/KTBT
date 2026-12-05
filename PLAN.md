@@ -6,17 +6,13 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 **Instant replays and videos** (the user's pick, 5 Dec: "would be very impressive"; from Richer play's two ideas). The recorder's built (`bar/recorder.gd`, Stage 1, DEVLOG 5 Dec): the stage's last 8 seconds always held as frames, 624x127 (the art's own pixels), 24 a second, read back without the game waiting (it costs nothing measurable), about 46 MB. The replay's built too (Stage 2, DEVLOG 5 Dec): `bar/replays.gd`, the night held while it plays; Stage 3's tropes are the same frames played differently, so they go in it (or beside it), not in visit.gd (7,335 lines since the faces moved out, 5 Dec: room to wire it in). A video is some of the frames kept. **The mockups, agreed:** `docs/mockups/replay.html` (Stage 2), `replay-tropes.html` (Stage 3), `videos.html` (Stage 4), each with its 1920 x 1080 picture, drawn on real frames of the stage.
 
-- **Stage 3: the camera's tropes** (Korean variety's editing; the crash zoom, the B-cam, interviews to camera and the next-episode teaser are in already). Each a few seconds on the replay's frames, one at a time, counted:
-  - **The first bite:** a customer's first taste of the owner's dish, slowed, steam and sparkle, their face; a great one (the AI's reaction check) as a triple replay. The cooking shows' signature, and the tent's whole point.
-  - **Slow motion and a freeze frame:** a fall, a spill, a slammed glass slowed to the moment, then frozen with a record-scratch and a caption over it (정지).
-  - **The reaction box (picture in picture):** the listener's face in a box in the corner while the speaker's line plays: the studio's reaction cam.
-  - **Rewind (방금 뭐라고?):** "What did they just say?": the tape rewound with VHS lines, the line played again, slower.
-  - **CCTV (관찰카메라):** the cat's mischief, or the street, in grainy black and white with a timestamp, as the observation shows do.
-  - **Pupil earthquake (동공지진):** a zoom on someone's eyes, shaking, when they're caught out.
-  - **Mosaic and bleep (모자이크):** a rude word bleeped, a gesture or a label blurred: the show censoring its own guests.
-  - **After the break (잠시 후 공개):** cut away at the height of something, "revealed after the break", and back a minute on.
+- **Stage 3: the camera's tropes** (Korean variety's editing; the crash zoom, the B-cam, interviews to camera and the next-episode teaser are in already). The first five are built (DEVLOG 5 Dec: the first bite, slow motion and a freeze, the reaction box, rewind, CCTV). Still to do, in the decided order:
   - **NG outtakes (NG 모음):** at 3am, after the end card, the night's bloopers: the lines the AI wrote and the checks threw out (the stats keep them), read by whoever said them, with "NG" stamped on.
   - **The cookie (쿠키 영상):** a last few seconds after the credits: the cat on the empty counter, the owner alone with the last soju.
+  - **Pupil earthquake (동공지진):** a zoom on someone's eyes, shaking, when they're caught out (drawn in the mockup, not yet in the order: after the cookie).
+  - **Mosaic and bleep (모자이크):** a rude word bleeped, a gesture or a label blurred: the show censoring its own guests.
+  - **After the break (잠시 후 공개):** cut away at the height of something, "revealed after the break", and back a minute on.
+- **For the user (5 Dec, the first five tropes):** the mockup's freeze is "a fall, a spill, a slammed glass", but the night has none of those (no event for them). The freeze plays on the bill fight (frozen at rock-paper-scissors) and on a funny big moment instead. **Recommendation: keep it so.** Why: both are real moments the night already has; adding spills and falls is the night changing, the kind of work left for the last two tropes.
 - **Stage 4: videos.** 3am's clips moving instead of still; "Previously on…" beats with last night's moment playing behind them; the next-episode teaser cut from real clips; a customer's post with a video in place of the snapshot. Kept beside the bar's save as small frame strips (a few a night).
 - **Stage 5 (maybe): a real video file to share** (a GIF or an MP4 of a replay, or the night's best bits as a promo, Pretending to release it's "A promo video"): needs ffmpeg beside the game, so only if the rest earns it.
 

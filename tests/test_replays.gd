@@ -238,6 +238,189 @@ func test_the_crews_pd_presses_it_now_and_then() -> void:
 	assert_int(int(crew.counts["replays"])).is_equal(pressed)
 
 
+# --- The camera's tropes (Stage 3) ----------------------------------------------------------------
+
+func test_a_big_moment_plays_as_its_mood_suits() -> void:
+	assert_str(Replays.style_for(SHOCK, false, true)).is_equal("triple")
+	assert_str(Replays.style_for({"mood": "awkward", "size": 4}, false, true)).is_equal("rewind")
+	assert_str(Replays.style_for({"mood": "funny", "size": 4}, false, true)).is_equal("freeze")
+	assert_str(Replays.style_for(SAD, false, true)).is_equal("reaction")
+	assert_str(Replays.style_for(SAD, false, false)).is_equal("replay")
+	assert_str(Replays.style_for({"mood": "warm", "size": 4}, true, true)).is_equal("bite_triple")  # (just after their first dish)
+	assert_str(Replays.style_for(SAD, true, false)).is_equal("replay")  # (not a happy one: not the bite's)
+
+
+func test_one_at_a_time_never_two_in_a_minute_two_of_each() -> void:
+	assert_str(Replays.trope_refusal(0, -1, 5000)).is_equal("")
+	assert_str(Replays.trope_refusal(0, 1000, 30000)).is_equal("too_close")
+	assert_str(Replays.trope_refusal(0, 1000, 62000)).is_equal("")
+	assert_str(Replays.trope_refusal(2, -1, 5000)).is_equal("too_many")
+	assert_str(Replays.cctv_time(23 * 60 + 41.12, "2026-12-05")).is_equal("2026-12-05 23:41:07")
+	assert_str(Replays.cctv_time(24 * 60 + 12.5, "2026-12-05")).is_equal("2026-12-05 00:12:30")
+
+
+func test_each_trope_s_beats() -> void:
+	var frames := _frames(96)
+	var at := Vector2(300, 60)
+	var frame := Vector2i(624, 127)
+	var bite := Replays.trope_beats("first_bite", frames, 24, {}, at, frame)
+	assert_str(str(bite[0]["caption"])).is_equal(Replays.BITE_CAPTION)
+	assert_float(Replays.length(bite, 24)).is_equal_approx(6.0, 0.01)  # (2 seconds at a third)
+	var great := Replays.trope_beats("bite_triple", frames, 24, {}, at, frame)
+	assert_array(great.map(func(b): return b["caption"])).is_equal(Replays.BITE_CAPTIONS)
+	var freeze := Replays.trope_beats("freeze", frames, 24, {}, at, frame)
+	assert_str(str(freeze[0]["stamp"])).is_equal("정지")
+	assert_float(Replays.length(freeze, 24)).is_equal_approx(4.0 + Replays.FREEZE_HOLD, 0.01)  # (2 seconds at half, then held)
+	var rewind := Replays.trope_beats("rewind", frames, 24, {}, at, frame)
+	assert_int(rewind.size()).is_equal(2)
+	assert_bool(bool(rewind[0]["reverse"])).is_true()
+	assert_str(str(rewind[1]["caption"])).is_equal(Replays.REWIND_CAPTION)
+	assert_float(Replays.length(rewind, 24)).is_equal_approx(2.5 / 4.0 + 5.0, 0.01)  # (rewound at 4x, then at half)
+	var box := Replays.trope_beats("reaction", frames, 24, SAD, at, frame, Vector2(500, 60))
+	assert_that((box[0]["box"]["crop"] as Rect2i).size).is_equal(Replays.BOX_CROP)
+	assert_int(int(box[0]["box"]["lag"])).is_equal(12)
+	assert_str(str(box[0]["caption"])).is_equal("눈물주의")
+	assert_bool(Replays.trope_beats("reaction", frames, 24, SAD, at, frame)[0].has("box")).is_false()  # (nobody listening)
+	var cctv := Replays.trope_beats("cctv", frames, 24, {}, at, frame)
+	assert_str(str(cctv[0]["look"])).is_equal("cctv")
+	assert_float(Replays.length(cctv, 24)).is_equal_approx(4.0, 0.01)  # (at full speed)
+	assert_int(Replays.BOX_SCREEN.x % Replays.BOX_CROP.x).is_equal(0)  # (whole pixels)
+	assert_float(float(Replays.BOX_SCREEN.x) / Replays.BOX_CROP.x).is_equal(float(Replays.BOX_SCREEN.y) / Replays.BOX_CROP.y)  # (the same zoom both ways)
+
+
+func test_the_tropes_korean_explained() -> void:
+	var words: Array = [Replays.BITE_CAPTION, Replays.REWIND_CAPTION, Replays.CCTV_CAPTION, Replays.FREEZE_STAMP] + Replays.BITE_CAPTIONS
+	for trope in Replays.TROPES:
+		words.append(str(Replays.TROPES[trope]["title"]))
+	for each in words:
+		assert_str(Glossary.hangul_tips(str(each))).not_contains("Korean, in Hangul")
+
+
+func test_the_screen_rewinds_then_plays_again() -> void:
+	var screen := ReplayScreen.new()
+	screen.time_scale = 0.01
+	var frames := _frames(60)
+	screen.setup(Replays.trope_beats("rewind", frames, 24, {}, Vector2(300, 60), Vector2i(624, 127)), 24, "Ji-ho", "I'm a dentist.", "01:12", "rewind")
+	add_child(screen)
+	assert_str(screen.tag.text).is_equal("◀◀ REW")
+	assert_float(screen.picture.texture.get_image().get_pixel(0, 0).r).is_greater(0.9)  # (the newest frame first: backwards)
+	assert_str((screen.title.get_child(0) as Label).text).is_equal(Replays.TROPES["rewind"]["title"])
+	var ended := []
+	screen.finished.connect(func(skipped): ended.append(skipped))
+	assert_bool(await _until(func(): return not ended.is_empty() or screen.beat_now() == 1)).is_true()
+	if ended.is_empty():
+		assert_str(screen.caption.text).is_equal(Replays.REWIND_CAPTION)
+	assert_bool(await _until(func(): return not ended.is_empty())).is_true()
+
+
+func test_the_screen_freezes_with_its_stamp() -> void:
+	var screen := ReplayScreen.new()
+	screen.time_scale = 0.05
+	var sounds := []
+	screen.sting = func(sound: String): sounds.append(sound)
+	screen.setup(Replays.trope_beats("freeze", _frames(60), 24, {}, Vector2(300, 60), Vector2i(624, 127)), 24, "", "", "01:12", "freeze", {"line": "And that's when Ji-ho said it…"})
+	add_child(screen)
+	assert_str(screen.line.text).is_equal("And that's when Ji-ho said it…")
+	assert_bool(screen.stamp.visible).is_false()
+	assert_bool(await _until(func(): return not is_instance_valid(screen) or screen.frozen())).is_true()
+	if is_instance_valid(screen):
+		assert_bool(screen.stamp.visible).is_true()
+	assert_array(sounds).contains(["screen_stamp"])
+
+
+func test_the_screen_s_reaction_box_and_cctv() -> void:
+	var screen := ReplayScreen.new()
+	screen.setup(Replays.trope_beats("reaction", _frames(60), 24, SAD, Vector2(300, 60), Vector2i(624, 127), Vector2(500, 60)), 24, "Ji-ho", "I miss her.", "01:12", "reaction", {"box_name": "the owner"})
+	add_child(screen)
+	assert_bool(screen.box.get_parent().visible).is_true()
+	assert_that(screen.box.texture.get_size()).is_equal(Vector2(Replays.BOX_CROP))
+	assert_str(screen.box_name.text).is_equal("THE OWNER")
+	assert_bool(screen.cctv.visible).is_false()
+	screen.end(true)
+	var cam := ReplayScreen.new()
+	cam.setup(Replays.trope_beats("cctv", _frames(60), 24, {}, Vector2(300, 60), Vector2i(624, 127)), 24, "", "", "01:12", "cctv", {"timestamp": "2026-12-05 23:41:07", "line": ""})
+	add_child(cam)
+	assert_bool(cam.cctv.visible).is_true()
+	assert_str((cam.cctv.get_node("Timestamp") as Label).text).is_equal("2026-12-05 23:41:07")
+	assert_str(cam.tag.text).is_equal("")  # (its own ● REC, not twice)
+	assert_str((cam.cctv.get_node("Rec") as Label).text).is_equal("● REC")
+	assert_bool(cam.box.get_parent().visible).is_false()
+	cam.end(true)
+
+
+func test_someone_s_first_dish_gets_the_first_bite() -> void:
+	var part := _part(_recorder(120))
+	part.on_event("dish_served", {"name": "Kim Ji-ho", "dish": "tteokbokki", "food_served": 2}, null, Vector2(-1, -1))  # (not their first)
+	assert_array(_events).is_empty()
+	part.on_event("dish_served", {"name": "Kim Ji-ho", "dish": "tteokbokki", "food_served": 1}, null, Vector2(-1, -1))
+	assert_bool(await _until(func(): return part.playing != null)).is_true()
+	assert_str(str(_events[0][1]["trope"])).is_equal("first_bite")
+	assert_bool(part.playing.sparkle.visible).is_true()
+	assert_str(part.playing.line.text).is_equal("JI-HO · the first bite of the tteokbokki")
+	assert_array(_stings).contains(["tv_munch"])
+	assert_str(str(_lines[0])).starts_with("첫 입: Ji-ho's first bite of the tteokbokki")
+	assert_bool(await _until(func(): return part.playing == null)).is_true()
+	assert_int(int(part.night.stats.replays["first_bite"])).is_equal(1)
+	# Another within the minute: none, counted.
+	part.on_event("dish_served", {"name": "Lee Min-ho", "dish": "odeng", "food_served": 1}, null, Vector2(-1, -1))
+	assert_int(int(part.night.stats.replays["first_bite_too_close"])).is_equal(1)
+	assert_str(part.night.stats.replays_text()).contains("tropes: the first bite 1").contains("within the minute 1")
+
+
+func test_a_great_first_bite_three_times() -> void:
+	var part := _part(_recorder(120))
+	part._first_dish["Kim Ji-ho"] = _clock - 5.0
+	part.on_event("big_moment", {"who": "Kim Ji-ho", "mood": "warm", "size": 4, "hangul": "감동", "said": "This is my mum's recipe."}, null, Vector2(-1, -1))
+	assert_bool(await _until(func(): return part.playing != null)).is_true()
+	assert_str(str(_events[0][1]["trope"])).is_equal("bite_triple")
+	assert_int(part.playing.beats.size()).is_equal(3)
+	assert_str(part.playing.caption.text).is_equal("첫 입…")
+	part.playing.end(true)
+
+
+func test_big_moments_rewound_frozen_or_with_the_reaction_box() -> void:
+	for mood_trope in [["awkward", "rewind"], ["funny", "freeze"], ["sad", "reaction"]]:
+		_events.clear()
+		var part := _part(_recorder(120))
+		part.aim = _two_on_stage
+		part.on_event("big_moment", {"who": "Kim Ji-ho", "mood": mood_trope[0], "size": 4, "hangul": "어색…", "said": "I'm a dentist.", "with": ["Park Mi-sook"]}, null, Vector2(-1, -1))
+		assert_bool(await _until(func(): return part.playing != null)).is_true()
+		assert_str(str(_events[0][1]["trope"])).is_equal(mood_trope[1])
+		if mood_trope[1] == "reaction":
+			assert_str(part.playing.box_name.text).is_equal("THE OWNER")
+			assert_that((part.playing.beats[0]["box"]["crop"] as Rect2i).get_center()).is_equal(Vector2i(200, 50 - int(Replays.FACE_UP)))  # (close on their face)
+		if mood_trope[1] == "freeze":
+			assert_str(part.playing.line.text).is_equal("And that's when Ji-ho said it…")
+		part.playing.end(true)
+		assert_int(int(part.night.stats.replays[mood_trope[1]])).is_equal(1)
+
+
+func test_the_bill_fight_frozen_and_the_cat_on_cctv() -> void:
+	var part := _part(_recorder(120))
+	part.on_event("bill_fight", {"name": "Kim Ji-ho", "friend": "Lee Min-ho", "loser": "Lee Min-ho"}, null, Vector2(-1, -1))
+	assert_bool(await _until(func(): return part.playing != null)).is_true()
+	assert_str(str(_events[0][1]["trope"])).is_equal("freeze")
+	assert_str(part.playing.line.text).is_equal("And that's when Ji-ho and Min-ho both grabbed for the bill…")
+	part.playing.end(true)
+	var cat := _part(_recorder(120))
+	cat.on_event("cat_stole", {"cat": "Dubu", "name": "Kim Ji-ho", "dish": "odeng"}, null, Vector2(-1, -1))
+	assert_bool(await _until(func(): return cat.playing != null)).is_true()
+	assert_str(str(_events[-1][1]["trope"])).is_equal("cctv")
+	assert_bool(cat.playing.cctv.visible).is_true()
+	assert_str(str(_lines[-1])).is_equal("관찰카메라: Dubu caught on CCTV, on the way to Ji-ho's plate.")
+	assert_array(_stings).contains(["tv_tiptoe"])
+	cat.playing.end(true)
+
+
+## Ji-ho and the owner on stage (the window's points), nobody else.
+func _two_on_stage(who: String) -> Variant:
+	if who == "Kim Ji-ho":
+		return Vector2(324, 291)
+	if who == "Park Mi-sook":
+		return Vector2(624, 291)
+	return null
+
+
 func _until(condition: Callable) -> bool:
 	for _k in 300:
 		if condition.call():

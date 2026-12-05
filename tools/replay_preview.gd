@@ -1,8 +1,9 @@
 extends SceneTree
 ## A look at the instant replay's screen (ui/replay_screen.gd) without playing a night: frames cut
 ## from a strip the recorder saved (logs/recorder/*_async60.png, from -- --recorder-bench), played
-## as a big moment's replay and as the triple, and the window saved part-way through each into
-## logs/recorder/ (preview_single.png, preview_triple.png). Needs a window (it draws):
+## as a big moment's replay, the triple, and each of the camera's tropes (the first bite, a freeze,
+## the reaction box, rewind, CCTV), the window saved part-way through each into logs/recorder/
+## (preview_<name>.png). Needs a window (it draws):
 ##   godot --path . --script tools/replay_preview.gd
 
 const Replays = preload("res://scripts/rules/replays.gd")
@@ -32,19 +33,38 @@ func _run() -> void:
 	for k in rows * 2:
 		@warning_ignore("integer_division")
 		frames.append(sheet.get_region(Rect2i((k % 2) * FRAME.x, (k / 2) * FRAME.y, FRAME.x, FRAME.y)))
+	while not frames.is_empty() and _blank(frames[-1]):  # (an odd count leaves the sheet's last cell empty)
+		frames.pop_back()
 	var centre := Vector2(330, 75)
-	await _shot(Replays.beats(frames, 60, {"mood": "sad", "hangul": "눈물주의", "size": 4}, centre, FRAME, false), "Ji-ho", "I bought it two years ago. I still carry it.", 0, "single")
-	await _shot(Replays.beats(frames, 60, {"mood": "shock", "hangul": "헐!", "size": 4}, centre, FRAME, true), "Ji-ho", "You kept it? All this time?", 2, "triple")
+	var other := Vector2(420, 75)
+	var sad := {"mood": "sad", "hangul": "눈물주의", "size": 4}
+	await _shot(Replays.trope_beats("replay", frames, 60, sad, centre, FRAME), "replay", "Ji-ho", "I bought it two years ago. I still carry it.", 0, "single")
+	await _shot(Replays.trope_beats("triple", frames, 60, {"mood": "shock", "hangul": "헐!", "size": 4}, centre, FRAME), "triple", "Ji-ho", "You kept it? All this time?", 2, "triple")
+	await _shot(Replays.trope_beats("first_bite", frames, 60, {}, centre, FRAME), "first_bite", "Ji-ho", "", 0, "first_bite", {"line": "JI-HO · the first bite of the tteokbokki"})
+	await _shot(Replays.trope_beats("freeze", frames, 60, {}, centre, FRAME), "freeze", "", "", 0, "freeze", {"line": "And that's when Ji-ho and Min-ho both grabbed for the bill…"}, true)
+	await _shot(Replays.trope_beats("reaction", frames, 60, sad, centre, FRAME, other), "reaction", "Ji-ho", "I quit today. Just walked out.", 0, "reaction", {"box_name": "the owner"})
+	await _shot(Replays.trope_beats("rewind", frames, 60, {}, centre, FRAME), "rewind", "Ji-ho", "I'm a dentist. Well, I was.", 0, "rewind_tape", {}, false, 6)
+	await _shot(Replays.trope_beats("rewind", frames, 60, {}, centre, FRAME), "rewind", "Ji-ho", "I'm a dentist. Well, I was.", 1, "rewind_again")
+	await _shot(Replays.trope_beats("cctv", frames, 60, {}, centre, FRAME), "cctv", "", "", 0, "cctv", {"line": "", "timestamp": Replays.cctv_time(23 * 60 + 41.1, "2026-12-05")})
 	quit()
 
 
-func _shot(beat_list: Array, who: String, said: String, beat: int, name: String) -> void:
+func _blank(image: Image) -> bool:
+	for at in [Vector2i(100, 30), Vector2i(312, 63), Vector2i(500, 100)]:
+		if image.get_pixelv(at) != Color.BLACK:
+			return false
+	return true
+
+
+func _shot(beat_list: Array, trope: String, who: String, said: String, beat: int, name: String, extra: Dictionary = {}, when_frozen: bool = false, settle: int = 30) -> void:
 	var screen := ReplayScreen.new()
-	screen.setup(beat_list, 60, who, said, "1:12am")
+	screen.setup(beat_list, 60, who, said, "1:12am", trope, extra)
 	root.add_child(screen)
 	while is_instance_valid(screen) and screen.beat_now() < beat:
 		await process_frame
-	for _k in 30:  # (half a second in: the slams settled)
+	while when_frozen and is_instance_valid(screen) and not screen.frozen():
+		await process_frame
+	for _k in settle if not when_frozen else 20:  # (half a second in: the slams settled)
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var path := "res://logs/recorder/preview_%s.png" % name

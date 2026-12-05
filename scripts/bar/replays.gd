@@ -8,6 +8,10 @@ extends RefCounted
 ## rules/replays.gd, the screen ui/replay_screen.gd. Each one's an event ("replay": the minute line's
 ## small bump, the timeline), counted (night.stats.replays), logged and in the transcript. No frames
 ## (headless, as the tests run, or the night just opened): none, counted.
+## The camera's tropes (Stage 3) are the same frames played differently: a big moment's own replay
+## plays as its mood suits (Replays.style_for: the triple, rewound, a freeze, the reaction box), and
+## someone's first dish gets the first bite, the bill fight a freeze, the cat's theft CCTV, two of
+## each a night at most; any two the show plays by itself a minute apart (Replays.TROPE_GAP).
 
 const Night = preload("res://scripts/bar/night.gd")
 const Replays = preload("res://scripts/rules/replays.gd")
@@ -40,12 +44,16 @@ var button: HoverButton  # ▶ 리플레이 on the desk
 var playing: ReplayScreen  # the replay on screen, or null
 var _last_auto_at := -1.0
 var _desk_ready_ms := 0
+var _last_ms := -1  # when the last one started (real msec), for TROPE_GAP; -1 none yet tonight
+var _first_dish := {}  # name -> the clock when their first dish landed (a happy big moment soon after: their first bite's)
 
 
 ## A new night: none replayed yet.
 func new_night() -> void:
 	_last_auto_at = -1.0
 	_desk_ready_ms = 0
+	_last_ms = -1
+	_first_dish = {}
 	if playing != null and is_instance_valid(playing):
 		playing.end(true)
 
@@ -57,8 +65,22 @@ func _count(what: String, by: int = 1) -> void:
 ## The night's events' listener: a big moment gets its replay by itself (Replays.auto_refusal),
 ## once its caption's had its time (and the pose it set off is in the frames).
 func on_event(kind: String, facts: Dictionary, _about: Variant, _spot: Vector2) -> void:
-	if kind != "big_moment":
-		return
+	match kind:
+		"dish_served":
+			if int(facts.get("food_served", 0)) == 1:  # (their first food: the first bite)
+				_first_dish[str(facts.get("name", ""))] = float(clock.call())
+				_trope_after("first_bite", str(facts.get("name", "")), facts, Replays.BITE_WAIT)
+			return
+		"bill_fight":
+			_trope_after("freeze", str(facts.get("name", "")), facts, Captions.REACTION_SECONDS)
+			return
+		"cat_stole":
+			_trope_after("cctv", str(facts.get("name", "")), facts, Replays.CCTV_WAIT)
+			return
+		"big_moment":
+			pass
+		_:
+			return
 	var refusal := Replays.auto_refusal(facts, int(night.stats.replays.get("auto", 0)), _last_auto_at, clock.call())
 	if refusal != "":
 		_count(refusal)
@@ -68,7 +90,41 @@ func on_event(kind: String, facts: Dictionary, _about: Variant, _spot: Vector2) 
 	await host.get_tree().create_timer(scaled.call(Captions.REACTION_SECONDS)).timeout
 	if not is_instance_valid(host) or not host.is_inside_tree():
 		return
-	play("auto", str(facts.get("who", "")), facts, Replays.AUTO_SECONDS)
+	var who := str(facts.get("who", ""))
+	var bitten := _first_dish.has(who) and float(clock.call()) - float(_first_dish[who]) <= Replays.BITE_WINDOW
+	var style := Replays.style_for(facts, bitten, _listener(facts) != "")
+	play("auto", who, facts, float(Replays.TROPE_SECONDS[style]), style)
+
+
+## One of the night's own moments' tropes (the first bite, the bill fight's freeze, the cat on
+## CCTV), a moment after it: two of each a night, a minute after any other (counted if not).
+func _trope_after(trope: String, who: String, facts: Dictionary, wait: float) -> void:
+	var refusal := Replays.trope_refusal(int(night.stats.replays.get(trope, 0)), _last_ms, Time.get_ticks_msec(), scaled.call(Replays.TROPE_GAP))
+	if refusal != "":
+		_count(trope + "_" + refusal)
+		DebugLog.say("Replay", "no %s for %s: %s" % [trope, who, refusal])
+		return
+	await host.get_tree().create_timer(scaled.call(wait)).timeout
+	if not is_instance_valid(host) or not host.is_inside_tree():
+		return
+	play("auto", who, facts, float(Replays.TROPE_SECONDS[trope]), trope)
+
+
+## Whoever's listening to a big moment's speaker (its chat's others: the first on stage), or "".
+func _listener(facts: Dictionary) -> String:
+	for each in facts.get("with", []):
+		if str(each) != str(facts.get("who", "")) and aim.call(str(each)) is Vector2:
+			return str(each)
+	return ""
+
+
+## Someone's name as the screen says it: "the owner", or their given name.
+func _shown(who: String) -> String:
+	if who == "":
+		return ""
+	if not night.owner.is_empty() and who == str(night.owner["name"]):
+		return "the owner"
+	return Names.given_name(who)
 
 
 ## The desk's button pressed, by the PD ("pd") or the crew ("crew"): the last DESK_SECONDS on
@@ -97,44 +153,90 @@ func desk_press(by: String = "pd") -> bool:
 
 
 ## Plays a replay (how: "auto", "desk" or "crew") of the last seconds, on who, the night held
-## until it's done. False (counted) if there aren't the frames, or one's playing already.
-func play(how: String, who: String, facts: Dictionary, seconds: float) -> bool:
+## until it's done, as a trope (Replays.TROPES: "" for the plain replay, or the triple for a big
+## moment that's one by itself). False (counted) if there aren't the frames, one's playing already,
+## or (by itself) another started within the minute.
+func play(how: String, who: String, facts: Dictionary, seconds: float, trope: String = "") -> bool:
 	if playing != null and is_instance_valid(playing):
 		_count("busy")
 		return false
+	if how == "auto" and _last_ms >= 0 and Time.get_ticks_msec() - _last_ms < int(scaled.call(Replays.TROPE_GAP) * 1000.0):
+		_count("too_close")
+		DebugLog.say("Replay", "no %s of %s: another played within the minute" % [trope if trope != "" else "replay", who])
+		return false
+	if trope == "":
+		trope = "triple" if how == "auto" and Replays.triple(facts) else "replay"
 	var rec: Recorder = recorder.call()
 	var frames: Array = rec.last(seconds) if rec != null else []
 	if frames.size() < Replays.MIN_FRAMES:
 		_count("no_frames")
-		DebugLog.say("Replay", "no %s replay of %s: %d frames held" % [how, who if who != "" else "the tent", frames.size()])
+		DebugLog.say("Replay", "no %s %s of %s: %d frames held" % [how, trope, who if who != "" else "the tent", frames.size()])
 		return false
-	var spot: Variant = aim.call(who) if who != "" else null
-	var centre := Vector2(rec.size) / 2.0
-	if spot is Vector2:
-		centre = Replays.to_art(spot, stage_at.call(), Recorder.PIXEL) + Vector2(0, Replays.AIM_DOWN)
-	var three := how == "auto" and Replays.triple(facts)
-	var beat_list := Replays.beats(frames, rec.fps, facts, centre, rec.size, three)
-	var is_owner := not night.owner.is_empty() and who == str(night.owner["name"])
-	var shown_name := "the owner" if is_owner else (Names.given_name(who) if who != "" else "")
+	var centre := _art_spot(who, Vector2(rec.size) / 2.0)
+	var listener := _listener(facts) if trope == "reaction" else ""
+	var listener_at: Variant = null
+	if listener != "":
+		listener_at = _art_spot(listener, Vector2.ZERO) - Vector2(0, Replays.AIM_DOWN + Replays.FACE_UP)  # (the box close on their face)
+	var beat_list := Replays.trope_beats(trope, frames, rec.fps, facts, centre, rec.size, listener_at)
+	var shown_name := _shown(who)
+	var words := _trope_words(trope, who, facts, how)
 	playing = ReplayScreen.new()
 	playing.time_scale = scaled.call(1.0)
-	playing.setup(beat_list, rec.fps, shown_name, Replays.short_line(str(facts.get("said", ""))), NightRules.clock_text(int(clock.call())))
+	playing.sting = sting
+	var extra := {"box_name": _shown(listener), "timestamp": Replays.cctv_time(clock.call(), Time.get_date_string_from_system())}
+	if words.has("line"):
+		extra["line"] = words["line"]
+	playing.setup(beat_list, rec.fps, shown_name, Replays.short_line(str(facts.get("said", ""))), NightRules.clock_text(int(clock.call())), trope, extra)
 	host.add_child(playing)
 	night.held = true
-	sting.call("whoosh")
+	_last_ms = Time.get_ticks_msec()
+	sting.call(str(Replays.TROPES[trope]["sound"]))
 	_count(how)
-	if three:
-		_count("triple")
-	event.call("replay", {"who": who, "how": how, "triple": three, "mood": str(facts.get("mood", "")), "frames": frames.size(), "n": int(night.stats.replays.get(how, 0))})
-	narrate.call("다시 보기: %s, played again%s." % ["the tent" if shown_name == "" else ("the owner's moment" if is_owner else "%s's moment" % shown_name),
-		", three times over" if three else (" (the PD's replay)" if how == "desk" else (" (the crew's replay)" if how == "crew" else ""))])
-	DebugLog.say("Replay", "%s replay of %s: %d frames%s, %.1f s at %.1fx, centred at %d,%d" % [how, who if who != "" else "the tent", frames.size(),
-		", the triple" if three else "", Replays.length(beat_list, rec.fps), Replays.SLOW, int(centre.x), int(centre.y)])
+	if trope != "replay":
+		_count(trope)
+	event.call("replay", {"who": who, "how": how, "trope": trope, "triple": trope == "triple" or trope == "bite_triple", "mood": str(facts.get("mood", "")),
+		"frames": frames.size(), "n": int(night.stats.replays.get(how, 0))})
+	narrate.call(str(words["narration"]))
+	DebugLog.say("Replay", "%s %s of %s: %d frames, %.1f s, centred at %d,%d%s" % [how, trope, who if who != "" else "the tent", frames.size(),
+		Replays.length(beat_list, rec.fps), int(centre.x), int(centre.y), (", %s in the reaction box" % listener) if listener != "" else ""])
 	var from := Time.get_ticks_msec()
 	playing.finished.connect(_done.bind(from))
 	if OS.get_cmdline_user_args().has("--replay-shots"):  # (to look at: the window halfway through, in logs/recorder/)
 		_shoot(Replays.length(beat_list, rec.fps) * scaled.call(1.0) / 2.0, how)
 	return true
+
+
+## Someone's spot in the frames' art pixels (their face: AIM_DOWN below their middle), or else if
+## they're nowhere on stage.
+func _art_spot(who: String, otherwise: Vector2) -> Vector2:
+	var spot: Variant = aim.call(who) if who != "" else null
+	if spot is Vector2:
+		return Replays.to_art(spot, stage_at.call(), Recorder.PIXEL) + Vector2(0, Replays.AIM_DOWN)
+	return otherwise
+
+
+## A trope's words (played how: "auto", "desk", "crew"): the transcript's line ("narration"), and the line under it if not what they said ("line").
+func _trope_words(trope: String, who: String, facts: Dictionary, how: String = "auto") -> Dictionary:
+	var name := _shown(who)
+	var theirs := "the tent" if name == "" else ("the owner's" if name == "the owner" else name + "'s")
+	match trope:
+		"first_bite":
+			var dish := str(facts.get("dish", "food"))
+			return {"narration": "첫 입: %s first bite of the %s, slowed right down." % [theirs, dish], "line": "%s · the first bite of the %s" % [name.to_upper(), dish]}
+		"bite_triple":
+			return {"narration": "첫 입: %s first bite, three times over. 맛있다!" % theirs}
+		"freeze":
+			if facts.has("loser"):  # (the bill fight)
+				return {"narration": "정지: the bill fight, frozen at kawi, bawi, bo.", "line": "And that's when %s and %s both grabbed for the bill…" % [Names.given_name(str(facts.get("name", ""))), Names.given_name(str(facts.get("friend", "")))]}
+			return {"narration": "정지: %s moment, slowed and frozen." % theirs, "line": "And that's when %s said it…" % ("the owner" if name == "the owner" else name)}
+		"reaction":
+			return {"narration": "리액션: %s moment again, %s face in the corner." % [theirs, _shown(_listener(facts)) + "'s"]}
+		"rewind":
+			return {"narration": "방금 뭐라고?: %s line, rewound and played again." % theirs}
+		"cctv":
+			return {"narration": "관찰카메라: %s caught on CCTV, on the way to %s plate." % [str(facts.get("cat", "the cat")), theirs], "line": ""}
+	return {"narration": "다시 보기: %s, played again%s." % ["the tent" if name == "" else theirs + " moment",
+		", three times over" if trope == "triple" else str({"desk": " (the PD's replay)", "crew": " (the crew's replay)"}.get(how, ""))]}
 
 
 func _shoot(after: float, how: String) -> void:

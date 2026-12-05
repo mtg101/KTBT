@@ -1457,11 +1457,13 @@ func test_the_desks_replay_holds_the_night() -> void:
 	button.pressed.emit()
 	var screen: Control = scene.find_child("ReplayScreen", true, false)
 	assert_object(screen).is_not_null()
+	screen.time_scale = 1.0  # (at its own pace while it's checked: a frame drawn on GitHub's runs can outlast the tests' quick one)
 	assert_bool(scene._night.held).is_true()
 	var stay_then: float = guest.stay_left
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_float(guest.stay_left).is_equal(stay_then)  # (held: their stay isn't running down)
+	screen.end(false)
 	assert_bool(await _wait_until(func(): return not is_instance_valid(screen))).is_true()
 	assert_bool(scene._night.held).is_false()
 	assert_bool(await _wait_until(func(): return guest.stay_left < stay_then)).is_true()  # (and on again)

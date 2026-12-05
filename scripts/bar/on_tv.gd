@@ -274,7 +274,8 @@ func air_moment(k: int, spins: Array, reply: Dictionary, lines: Array, names: Ar
 	var shot: String = shot_of.call(who)  # (the camera on them, on nobody, or on someone else: the B-cam)
 	# (its size, and the Hangul it aired with: for 3am's end card, Keepsakes.biggest_moment)
 	event.call("big_moment", {"who": who, "mood": mood, "ai_mood": str(spins[0]["mood"]), "edited": k > 0, "caption": caption, "topic": str(reply.get("topic", "")),
-		"said": str(theirs[-1]["text"]) if not theirs.is_empty() else "", "size": clampi(int(reply.get("size", 0)), 0, 5), "hangul": str(words.get("hangul", "")), "shot": shot})  # (its caption's popped here, below: the AI's words)
+		"said": str(theirs[-1]["text"]) if not theirs.is_empty() else "", "size": clampi(int(reply.get("size", 0)), 0, 5), "hangul": str(words.get("hangul", "")), "shot": shot,
+		"with": names.filter(func(each): return str(each) != who)})  # (with: whoever was listening, for the replay's reaction box; its caption's popped here, below: the AI's words)
 	var about: Variant = owner_node.call()  # (untyped: someone's node may be gone by now)
 	if who != str(night.owner["name"]):
 		var guest = guest_named.call(who)

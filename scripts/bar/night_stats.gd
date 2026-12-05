@@ -1859,7 +1859,29 @@ func replays_text() -> String:
 	var played := int(r.get("auto", 0)) + int(r.get("desk", 0)) + int(r.get("crew", 0))
 	return "Replays: %d (by itself %d, the PD's %d, the crew's %d; triple %d, skipped %d), the night held %.0f s · none: no frames %d, too many %d, too soon %d, the button waiting %d" % [played,
 		int(r.get("auto", 0)), int(r.get("desk", 0)), int(r.get("crew", 0)), int(r.get("triple", 0)), int(r.get("skipped", 0)), int(r.get("held_ms", 0)) / 1000.0,
-		int(r.get("no_frames", 0)), int(r.get("too_many", 0)), int(r.get("too_soon", 0)), int(r.get("waiting", 0))]
+		int(r.get("no_frames", 0)), int(r.get("too_many", 0)), int(r.get("too_soon", 0)), int(r.get("waiting", 0))] + tropes_text()
+
+
+## The camera's tropes in the replays (bar/replays.gd, Stage 3): " · tropes: the first bite 1 (its
+## triple 0), freeze 1, reaction box 2, rewind 0, CCTV 1 · none: within the minute 1, first bites
+## past two 0...", or "" when there were none and none turned down.
+func tropes_text() -> String:
+	var r := replays
+	var kinds := [["first_bite", "the first bite"], ["bite_triple", "its triple"], ["freeze", "freeze"], ["reaction", "reaction box"], ["rewind", "rewind"], ["cctv", "CCTV"]]
+	var parts := PackedStringArray()
+	var any := 0
+	for kind in kinds:
+		parts.append("%s %d" % [kind[1], int(r.get(kind[0], 0))])
+		any += int(r.get(kind[0], 0))
+	var refused := int(r.get("too_close", 0))
+	var past_two := PackedStringArray()
+	for kind in ["first_bite", "freeze", "cctv"]:
+		refused += int(r.get(kind + "_too_close", 0))
+		if int(r.get(kind + "_too_many", 0)) > 0:
+			past_two.append("%s %d" % [kind.replace("_", " "), int(r[kind + "_too_many"])])
+	if any == 0 and refused == 0 and past_two.is_empty():
+		return ""
+	return " · tropes: %s · none: within the minute %d%s" % [", ".join(parts), refused, (", past two a night " + ", ".join(past_two)) if not past_two.is_empty() else ""]
 
 
 ## The viewers' comments, for socials_text: "3 (words: AI 2, game 1, AI's TURNED DOWN 1, NOT SHOWN 1)", or "0".
