@@ -1883,6 +1883,7 @@ func _process(delta: float) -> void:
 	_ambience.set_scene({"weather": _weather_kind, "people": _guests.size(), "cooking": not _kitchen.is_empty(),
 		"open": _night_open, "minutes": int(_clock)})
 	_voices_here.spoken_follow_camera()
+	_voices_here.mouths()
 	if not _night_open or _stopped or _night.held:  # (held: a replay's on TV)
 		return
 	var seconds_per_minute := _scaled(REAL_SECONDS_PER_GAME_MINUTE)
@@ -5477,6 +5478,7 @@ func _wire_voices_here() -> void:
 	part.reading_on = func(): return _reading_toggle != null and _reading_toggle.button_pressed
 	part.in_tree = is_inside_tree
 	part.drinks_had = _drinks_had
+	part.talking = _people_view.talking
 
 ## The TV part (bar/on_tv.gd) handed the scene's parts, live state and doings.
 func _wire_on_tv() -> void:

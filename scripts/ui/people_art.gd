@@ -16,6 +16,9 @@ const SEATED_DOWN := 2  # seated, from behind, they're drawn this many rows lowe
 const BREATHE_FROM := 28  # standing: the rows above this (head and shoulders) rise as they breathe
 const NECK_ROWS := 21  # the head and neck, to the shoulders' line (tools/art/people.py TOP)
 const STOOP := 2  # the oldest: their head this many rows lower, sunk a little into their shoulders
+## Facing us, their mouth open (talking: pixel_person.gd), on the grid: over the mouth's line
+## (tools/art/people.py head(): HEAD_Y + 13) and the row below it.
+const MOUTH := Rect2i(14, 14, 4, 2)
 const SCALE := 3
 
 ## What a layer's pixel is made of (its green, over 36), and, for FIXED, which (its blue, over 8).
@@ -263,6 +266,15 @@ static func _clear(picture: Image, area: Rect2i, over_torso: Rect2i = ARM_HAND) 
 ## of them comes down that far. (A look from before heights: average.)
 const HEIGHT_DROP := {"tall": 0, "average": 2, "short": 4}
 const SHORTEN_FROM := {"front": 62, "side": 61, "back": 33}  # the rows taken out start here (legs below a long coat; the back)
+
+
+## Where their mouth is, facing us (MOUTH), as their picture's drawn: lower for a shorter person
+## (drop_rows) and the oldest (STOOP). None (an empty rect) behind a star's face mask.
+static func mouth(look: Dictionary) -> Rect2i:
+	if bool(look.get("mask", false)):
+		return Rect2i()
+	var down := drop_rows(look) + (STOOP if str(look.get("age_range", "")) == "70s" else 0)
+	return Rect2i(MOUTH.position + Vector2i(0, down), MOUTH.size)
 
 
 static func drop_rows(look: Dictionary) -> int:

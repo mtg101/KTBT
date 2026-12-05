@@ -69,11 +69,8 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
   - **Stills from the rest:** the posts, the end card, the diary page, the season page, each with Share ▸.
   - **A promo:** the night's best bits cut together, up to about 30 seconds (Pretending to release's "A promo video").
   - **GIFs, maybe,** for wherever video isn't taken (MP4 may be enough).
-  - **ffmpeg with the game when it's exported:** beside the game (`Share.ffmpeg_places` looks there first), its licence in LICENSE-ASSETS (GPL, as the game's code; `tools/get_ffmpeg.py` fetches BtbN's build for the editor).
-- **Mouths moving while someone speaks** (once the AI voices are in): a simple open-and-shut on their portrait first; lip-sync from the audio, LivePortrait-style, only if the voices earn it.
 - **People talking over each other, sometimes** (once the AI voices are in: they take turns now, as Reading pauses has every line in the tent wait for the one before): real talk overlaps, so look into letting it. Someone cutting in on the last second of a line; two people starting at once and one giving way; a heated or drunk chat where they talk across each other; the owner calling over a chat; a whole table laughing together. Which lines may overlap (the AI could mark an interruption, or a rule from mood and drinks), how much, and what it does to the bubbles, the transcript and the camera's one-at-a-time.
-- Drinking too much, the rest (dozing and the 2am call to an ex are in, DEVLOG 5 Dec; never at Family): one of a pair piggybacks the other home. Drunkenness played for drama, so alongside the content setting, which is there now: at Family it stays light (merry, never drunk), at Late night it can go further. The setting only changes what the AI's told for now, so this would be its first mechanic.
-
+- **Drinking too much, the rest** (dozing and the 2am call to an ex are in, DEVLOG 5 Dec; never at Family): one of a pair piggybacks the other home. Drunkenness played for drama, so alongside the content setting, which is there now: at Family it stays light (merry, never drunk), at Late night it can go further. The setting only changes what the AI's told for now, so this would be its first mechanic.
 - **Recordings instead of made-in-code sounds** 
   - (once the made-in-code ones have settled how the sounds work, sound step 1's kit): CC0 recordings and real arrangements of the public-domain tunes (Kenney's packs, Musopen), each cue using a recording when there is one and its made-in-code sound otherwise; every file in LICENSE-ASSETS.md.
 **popout windows** 
@@ -100,6 +97,7 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
 - **required system specs:**
   - as well as GPU we're also using lots of memory so we'll need to list that
   - plus the normal sort of required/recommended specs you see on Steam
+- **ffmpeg with the game when it's exported:** beside the game (`Share.ffmpeg_places` looks there first), its licence in LICENSE-ASSETS (GPL, as the game's code; `tools/get_ffmpeg.py` fetches BtbN's build for the editor).
 - **A store page we never make public?**
   - can we sign up for Steam or itch.io and make a game page, and preview it
   - then never actually publish?

@@ -287,11 +287,22 @@ func _dress_in_pixels(person: Control, look: Dictionary, holding: String = "") -
 		var picture := PixelPerson.new(view[1], view[2], view[0] == "Front", PeopleArt.side_frames(look, holding) if view[0] == "Front" else [])  # (on the grid's lines, breathing, walking from the side)
 		picture.name = view[0]
 		outfit.add_child(picture)
+		if view[0] == "Front":
+			picture.set_mouth(PeopleArt.mouth(look))
 	outfit.get_node("Back").visible = false
 	var tag := person.get_node_or_null("Tag") as Control
 	if tag != null:
 		tag.position.y = TAG_Y + _drop(person)  # (a shorter person's name comes down with their head)
 	return true
+
+
+## Whether someone's talking now (bar/voices_here.gd mouths): facing us their mouth moves, from
+## behind they bob (pixel_person.gd talking). People drawn in shapes don't.
+func talking(person: Control, on: bool) -> void:
+	for view in ["Look/Front", "Look/Back"]:
+		var picture := person.get_node_or_null(view)
+		if picture is PixelPerson:
+			picture.talking = on
 
 
 ## Someone's big moment's mood, in their pose (pixel_person.gd POSES: a laugh, a slump, a jolt, a

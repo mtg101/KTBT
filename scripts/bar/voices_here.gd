@@ -41,6 +41,7 @@ var guests: Callable  # () -> Array: whoever's on a stool
 var reading_on: Callable  # () -> bool: Reading pauses on (the AI voices with them)
 var in_tree: Callable  # () -> bool: the tent's still up
 var drinks_had: Callable  # (guest) -> int: how many drinks they've had tonight
+var talking: Callable  # (node: Control, on: bool): someone's mouth moving, or not (people_view.gd talking)
 
 
 func _init(the_night: Night) -> void:
@@ -207,6 +208,24 @@ func spoken_follow_camera() -> void:
 		var pair: Array = spoken_who.get(key, [])
 		if pair.size() == 2 and voices.has(key):
 			spoken.set_db(key, Voices.spoken_db(_on_camera_now(pair[0]), _on_camera_now(pair[1]), _camera_on_anyone()) + float(voices[key].get("db", 0.0)))
+
+
+## Each frame: whoever's heard now (their voice, or their babble) talking, their mouth moving
+## (facing us) or their head bobbing (from behind); everyone else still.
+func mouths() -> void:
+	if not talking.is_valid():
+		return
+	var owner_at: Variant = owner_node.call()
+	if owner_at is Control and is_instance_valid(owner_at):
+		talking.call(owner_at, _heard("owner"))
+	for guest in guests.call():
+		if is_instance_valid(guest.node):
+			var id := str(guest.customer.get("regular_id", ""))
+			talking.call(guest.node, _heard(id if id != "" else str(guest.customer.get("name", ""))))
+
+
+func _heard(key: String) -> bool:
+	return (spoken != null and spoken.speaking(key)) or (babble != null and babble.speaking(key))
 
 
 ## Who a speech bubble's node is: {"key", "name", "person" (their facts), "guest" (a Guest, or

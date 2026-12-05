@@ -327,3 +327,49 @@ func test_seated_from_behind_their_legs_are_out_of_sight_not_over_the_stool() ->
 		for y in range(56, image.get_height()):  # (the stool's place: below the seat)
 			for x in image.get_width():
 				assert_int(image.get_pixel(x, y).a8).override_failure_message("%s at %d,%d" % [clothes, x, y]).is_less(128)
+
+
+func test_talking_facing_us_their_mouth_moves_and_from_behind_they_bob() -> void:
+	# The mouth, where it's drawn: lower for the shorter and the oldest; none behind a mask.
+	assert_object(PeopleArt.mouth(OWNER)).is_equal(PeopleArt.MOUTH)  # (tall: as the layers are)
+	var shorter := STUDENT.duplicate()
+	shorter["height"] = "short"
+	assert_int(PeopleArt.mouth(shorter).position.y).is_equal(PeopleArt.MOUTH.position.y + PeopleArt.drop_rows(shorter))
+	var oldest := OWNER.duplicate()
+	oldest["age_range"] = "70s"
+	assert_int(PeopleArt.mouth(oldest).position.y).is_equal(PeopleArt.MOUTH.position.y + PeopleArt.STOOP)
+	var masked := STUDENT.duplicate()
+	masked["mask"] = true
+	assert_object(PeopleArt.mouth(masked)).is_equal(Rect2i())
+	for look in [OWNER, shorter, oldest]:  # (on their face: skin under it)
+		var spot := PeopleArt.mouth(look)
+		assert_float(PeopleArt.texture(look, "front").get_image().get_pixelv(spot.position + Vector2i(1, 0)).a).is_greater(0.5)
+	# Talking: facing us the mouth opens and shuts; quiet, shut.
+	var view := PeopleView.new(RandomNumberGenerator.new())
+	var stage: Control = auto_free(Control.new())
+	add_child(stage)
+	var person := view.new_person(stage, Vector2.ZERO, Color.WHITE)
+	view.dress(person, OWNER)
+	var front = person.get_node("Look/Front")
+	var mouth: ColorRect = front.find_child("Mouth", true, false)
+	assert_object(mouth).is_not_null()
+	view.talking(person, true)
+	var seen := {}
+	for _i in 20:
+		await get_tree().create_timer(0.05).timeout
+		seen[mouth.visible] = true
+	assert_bool(seen.has(true) and seen.has(false)).override_failure_message("the mouth never moved").is_true()
+	view.talking(person, false)
+	await get_tree().create_timer(0.05).timeout
+	assert_bool(mouth.visible).is_false()
+	# From behind: no mouth, a bob.
+	view.turn(person, false)
+	var back = person.get_node("Look/Back")
+	assert_object(back.find_child("Mouth", true, false)).is_null()
+	view.talking(person, true)
+	var heights := {}
+	for _i in 20:
+		await get_tree().create_timer(0.05).timeout
+		heights[back._upper.position.y] = true
+	assert_int(heights.size()).is_greater(1)
+	view.talking(person, false)

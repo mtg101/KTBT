@@ -42,6 +42,13 @@ var _steps: Array = []  # a gesture: [picture, seconds], one after another, then
 var _step_left := 0.0
 var gesture := ""  # (for the tests: the picture showing now, "" for their own)
 var _lower: TextureRect
+## Talking (their voice or babble heard now: bar/voices_here.gd mouths): facing us, their mouth
+## opens and shuts; from behind, their head and shoulders bob, slower than a laugh's shake.
+var talking := false
+var mouth_open := false  # (for the tests)
+var _mouth: ColorRect
+const MOUTH_COLOUR := Color("3a1a1e")
+const TALK_NODS := 3.0  # from behind, bobs a second while talking
 var _next_breath := 0.0
 var _clock := 0.0
 
@@ -63,6 +70,25 @@ func _init(picture: Texture2D, rows_up: int, walks: bool = false, stride: Array 
 		_strides = not stride.is_empty()
 		_walker = _part(picture, Rect2(Vector2.ZERO, picture.get_size()))
 		_walker.visible = false
+
+
+## Where their mouth opens (PeopleArt.mouth: on the grid), facing us; an empty rect for none.
+func set_mouth(spot: Rect2i) -> void:
+	if _mouth != null:
+		_upper.remove_child(_mouth)
+		_mouth.queue_free()
+		_mouth = null
+	if spot.size == Vector2i.ZERO:
+		return
+	_mouth = ColorRect.new()
+	_mouth.name = "Mouth"
+	_mouth.color = MOUTH_COLOUR
+	_mouth.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mouth.use_parent_material = true  # (lit by the hour with the rest of them)
+	_mouth.position = Vector2(spot.position) * GRID
+	_mouth.size = Vector2(spot.size) * GRID
+	_mouth.visible = false
+	_upper.add_child(_mouth)
 
 
 func _part(picture: Texture2D, region: Rect2) -> TextureRect:
@@ -109,6 +135,11 @@ func _process(delta: float) -> void:
 				nudge.x = GRID * (1 if int(t * 8.0) % 2 == 0 else -1)
 		if _pose_left <= 0.0:
 			pose_mood = ""
+	if talking and _pose_left <= 0.0 and _mouth == null:  # (from behind: a bob)
+		upper_y = -GRID * float(int(_clock * TALK_NODS * 2.0) % 2)
+	mouth_open = talking and (sin(_clock * 17.0) + sin(_clock * 6.5) > -0.3)  # (open more than shut, unevenly: syllables)
+	if _mouth != null:
+		_mouth.visible = mouth_open
 	_upper.position = Vector2(lean_x(), upper_y)
 	_walk(delta)
 	snap()
