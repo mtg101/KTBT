@@ -10,6 +10,7 @@ const Ai = preload("res://scripts/ai/ai.gd")
 
 var weather_kind := ""  # tonight's weather, as NightRules.weather_kind says it ("rain", "snow"...)
 var stats := NightStats.new()  # tonight's debug stats (a new one each night)
+var held := false  # the night held while a replay plays on TV (bar/replays.gd): the clock and the talk wait
 var owner_stunned := ""  # a Talk.stunned_moment for the owner's next line (used once)
 var owner_cat_moment := ""  # the cat's up to something the owner has to deal with (used once)
 var crew_sound_moment := ""  # the crew's sound effect or music, heard at the counter: for the next line in the tent (used once: bar/soundboard.gd)

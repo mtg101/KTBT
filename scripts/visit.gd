@@ -131,6 +131,7 @@ const Hooks = preload("res://scripts/test_hooks.gd")
 const NightEvents = preload("res://scripts/bar/night_events.gd")
 const Snapshots = preload("res://scripts/bar/snapshots.gd")
 const Recorder = preload("res://scripts/bar/recorder.gd")
+const ReplaysPart = preload("res://scripts/bar/replays.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
 const SocialFeed = preload("res://scripts/ui/social_feed.gd")
 const SummaryPage = preload("res://scripts/ui/summary_page.gd")
@@ -639,6 +640,7 @@ var _regulars_here := RegularsHere.new(_night, _scenery_dice)  # the regulars: w
 var _ratings_dice := RandomNumberGenerator.new()
 var _snaps: Snapshots  # tonight's snapshots of the stage, for the customers' posts (bar/snapshots.gd)
 var _recorder: Recorder  # the stage's last 8 seconds, for the replays (bar/recorder.gd)
+var _replays: ReplaysPart  # the instant replays on TV, and the desk's ▶ 리플레이 (bar/replays.gd)
 var _feed: Control  # the posts round the 3am diary page (ui/social_feed.gd)
 ## How much busier tonight is, from the last few nights' ratings (Ratings.busier), and tonight's
 ## rating once it's in (Ratings.score, with "banner" and "record").
@@ -1699,6 +1701,8 @@ func _start_night() -> void:
 	_recorder = Recorder.new()
 	_recorder.counts = _stats.recorder  # (counted as it goes)
 	_recorder.start(self, _stage, _kept_out_of_shots)
+	_replays.new_night()
+	_events.happened.connect(_replays.on_event)
 	_stats.events = _events.timeline  # (saved in the night's log, so a night's timeline can be looked back over)
 	for answer in _setup_ai:  # (the AI's answers before tonight opened: the menu, the recap...)
 		if answer.size() == 3:  # (a rejected reply: purpose, problem, what it said)
@@ -1821,7 +1825,7 @@ func _process(delta: float) -> void:
 	_ambience.set_scene({"weather": _weather_kind, "people": _guests.size(), "cooking": not _kitchen.is_empty(),
 		"open": _night_open, "minutes": int(_clock)})
 	_voices_here.spoken_follow_camera()
-	if not _night_open or _stopped:
+	if not _night_open or _stopped or _night.held:  # (held: a replay's on TV)
 		return
 	var seconds_per_minute := _scaled(REAL_SECONDS_PER_GAME_MINUTE)
 	_time_speed = move_toward(_time_speed, NightRules.time_speed(_people_in()), delta * SPEED_CHANGE_RATE)
@@ -2413,6 +2417,8 @@ func _minute_bump(kind: String, facts: Dictionary, _about: Variant, _spot: Vecto
 			one = _minutes.add("new_regular", _clock, "%s becoming a regular" % _minute_name(newcomer), _on_camera_named(newcomer))
 		"request_followed":
 			one = _minutes.add("request", _clock, "the viewers' request, followed")
+		"replay":
+			one = _minutes.add("replay", _clock, "%s, replayed" % _minute_name(str(facts.get("who", ""))), false, 0, "replay:%s:%d" % [facts.get("how", ""), int(facts.get("n", 0))])
 		"sat_down":
 			if int(facts.get("seated", 0)) >= NightRules.SEATS:
 				one = _minutes.add("full_house", _clock, "a full house", false, 0, "full_house")
@@ -2543,6 +2549,30 @@ func _snap_aim(aim: String, who: String) -> Variant:
 	if aim == "food" and is_instance_valid(guest.food_row):
 		return guest.food_row.get_global_rect().get_center()
 	return guest.node.get_global_rect().get_center()
+
+
+## The instant replays (bar/replays.gd): what they need of the tent, and ▶ 리플레이 by the soundboard's heading.
+func _wire_replays() -> void:
+	_replays = ReplaysPart.new()
+	_replays.night = _night
+	_replays.host = self
+	_replays.recorder = func(): return _recorder
+	_replays.stage_at = func(): return _stage.global_position
+	_replays.aim = func(who: String) -> Variant:
+		if who == str(_night.owner.get("name", "")) and is_instance_valid(_owner_node):
+			return _owner_node.get_global_rect().get_center()
+		return _snap_aim("person", who)
+	_replays.camera_who = func() -> String:
+		if _camera.following != null:
+			return str(_camera.following.customer["name"])
+		return str(_night.owner.get("name", "")) if _camera.on_owner else ""
+	_replays.clock = func(): return _clock
+	_replays.event = func(kind: String, facts: Dictionary): _event(kind, facts)
+	_replays.narrate = _narrate
+	_replays.sting = func(sound: String): _ambience.cue(sound, 1.0, 0.0, "a replay")
+	_replays.scaled = _scaled
+	_replays.autopilot = func(): return _autopilot
+	_soundboard.add_beside_heading(_replays.make_button())
 
 
 ## What's never in a snapshot or the recorder's frames: the bubbles, captions, REC, the age badge,
@@ -5380,6 +5410,8 @@ func _closed() -> bool:
 ## freed), so does the wait, rather than coming back to a scene that's gone.
 func _pause(seconds: float) -> void:
 	await _timer(seconds).timeout
+	while _night.held and not _closed():  # (a replay's on TV: the talk waits for it)
+		await _frame_done
 
 
 ## A one-off timer that belongs to the tent (see _pause): connect to its timeout.
@@ -7552,6 +7584,7 @@ func _build_ui() -> void:
 	_soundboard.hover_seen = _desk_hovered
 	_soundboard.setup(_ambience, _night)
 	_pd.sound_slot.add_child(_soundboard)
+	_wire_replays()
 	_pd.hover_seen = _desk_hovered
 	_bgm.picked.connect(_soundboard.notice_tune)  # (now and then the counter hears a tune too)
 

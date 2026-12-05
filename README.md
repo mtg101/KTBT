@@ -38,7 +38,7 @@ Night after night, the bar fills with characters who fit the hour: salarymen fle
 - **The mood of a night:** lighter before midnight (teasing between friends, the owner's nagging, food fights, embarrassing stories), more open after it, and teasing that stays warm (see [CONCEPT.md](CONCEPT.md), "Cheeky, not 'bants'").
 - **Voices:** everyone's lines babbled as they're said, each in a voice of their own from who they are (deeper and slower for an old ajusshi, quicker for someone quick and teasing, wobbling after a few drinks; a regular's the same every visit): the people on camera at full, everyone else a murmur, with its own Voices slider. **With Reading pauses on, every line is said** by MOSS-TTS-Nano, a small local voice model on the CPU that speaks Korean as well as English (set up as [TOOLCHAIN.md](TOOLCHAIN.md#6d-voices-moss-tts-nano-optional) says; the game starts it), one at a time, each person in a voice copied from one of 16 clips by gender and age, the Korean words in Korean, at the Voice speed (1.5x to start with, as a podcast app speeds up); babble if MOSS isn't there.
 - **Offline mode:** runs without the AI too.
-- **For testing:** a debug stats panel, nightly stats logs and night transcripts, and 1222 automated tests (rules, prompts, asking the AI, offline mode, saves, stats, and whole visits, bars and nights played by clicking).
+- **For testing:** a debug stats panel, nightly stats logs and night transcripts, and 1236 automated tests (rules, prompts, asking the AI, offline mode, saves, stats, and whole visits, bars and nights played by clicking).
 
 The bar runs itself; you play its PD. Talking to customers yourself comes later.
 
@@ -124,6 +124,9 @@ The bar runs itself; you play its PD. Talking to customers yourself comes later.
 | `scripts/bar/night_events.gd` | The night's events, announced once each, for the stats, captions and diary |
 | `scripts/bar/snapshots.gd` | Real snapshots of the stage for the customers' posts, with no bubbles, captions or panels in them |
 | `scripts/bar/recorder.gd` | The stage's last 8 seconds kept as frames, for the instant replays (measured with `--recorder-bench`) |
+| `scripts/bar/replays.gd` | The instant replays (다시 보기): a big moment played again on TV from the recorder's frames, the night held while it plays; the desk's ▶ 리플레이 |
+| `scripts/rules/replays.gd` | The replays' rules: when, how many, how slow, how close, the triple replay |
+| `scripts/ui/replay_screen.gd` | The replay on TV: letterboxed, the title card, the frames slowed and close, Skip ▸ |
 | `scripts/bar/night_stats.gd` | The debug stats for a night: the stats panel and the nightly stats log |
 | `scripts/rules/` | The game's rules, one file per area (see [ARCHITECTURE.md](ARCHITECTURE.md)): pure functions and their tables, no scene or AI, so easy to test |
 | `scripts/rules/menu.gd` | The menu, prices and each dish's Hangul (the game's facts) |

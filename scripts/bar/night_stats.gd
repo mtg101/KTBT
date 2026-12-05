@@ -89,6 +89,9 @@ var keepsakes := {}
 var socials := {}
 ## The recorder (bar/recorder.gd counts: frames, read-back, memory; with --recorder-bench, "bench").
 var recorder := {}
+## The instant replays (bar/replays.gd): played ("auto", "desk", "crew"), "triple", "skipped", "held_ms" (the night held,
+## all told), and none: "no_frames", "busy", "waiting" (the button pressed before its minute), "small", "too_many", "too_soon".
+var replays := {}
 ## The ratings so far tonight (Ratings.score, before the luck: that's only known at 3am), kept
 ## up to date as things happen, and the last nights' ratings, for the panel's RATINGS section.
 var ratings_so_far := {}
@@ -1325,6 +1328,8 @@ func panel_text(seated: int, cooking: int) -> String:
 		lines.append(socials_text())
 	if not recorder.is_empty():
 		lines.append(recorder_text())
+	if not replays.is_empty():
+		lines.append(replays_text())
 	if art.get("street", {}) is Dictionary and not art.get("street", {}).is_empty():
 		var tonights: Dictionary = art["street"]
 		lines.append("Street: lamps %d · stars %d · moon %s · road %s" % [int(tonights.get("lamps", 0)), int(tonights.get("stars", 0)), str(tonights.get("moon", "?")), str(tonights.get("road", "?"))])
@@ -1847,6 +1852,16 @@ func recorder_text() -> String:
 		(" · FAILED %d" % int(recorder["failed"])) if int(recorder.get("failed", 0)) > 0 else "", " · the bench ran" if recorder.has("bench") else ""]
 
 
+## The replays, for the summary: "Replays: 3 (by itself 2, the PD's 1, the crew's 0; triple 1, skipped 0),
+## the night held 19 s · none: no frames 0, too many 1, too soon 0, the button waiting 2".
+func replays_text() -> String:
+	var r := replays
+	var played := int(r.get("auto", 0)) + int(r.get("desk", 0)) + int(r.get("crew", 0))
+	return "Replays: %d (by itself %d, the PD's %d, the crew's %d; triple %d, skipped %d), the night held %.0f s · none: no frames %d, too many %d, too soon %d, the button waiting %d" % [played,
+		int(r.get("auto", 0)), int(r.get("desk", 0)), int(r.get("crew", 0)), int(r.get("triple", 0)), int(r.get("skipped", 0)), int(r.get("held_ms", 0)) / 1000.0,
+		int(r.get("no_frames", 0)), int(r.get("too_many", 0)), int(r.get("too_soon", 0)), int(r.get("waiting", 0))]
+
+
 ## The viewers' comments, for socials_text: "3 (words: AI 2, game 1, AI's TURNED DOWN 1, NOT SHOWN 1)", or "0".
 func viewers_text() -> String:
 	var shown := int(socials.get("viewer_comments", 0))
@@ -1883,6 +1898,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"keepsakes": keepsakes.duplicate(),
 		"socials": socials.duplicate(true),
 		"recorder": recorder.duplicate(true),
+		"replays": replays.duplicate(),
 		"gestures": gestures.duplicate(),
 		"highlights": highlights(),
 		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", ""), "hours": story.get("hours", {}).duplicate()},

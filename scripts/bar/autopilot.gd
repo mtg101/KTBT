@@ -39,6 +39,8 @@ const MUSIC_EVERY := 45.0  # game minutes between thoughts about the BGM (from F
 const MUSIC_CHANCE := 0.35  # ... that it puts a tune under what's happening
 const SFX_EVERY := 30.0  # game minutes between thoughts about the soundboard (from FIRST_CARD to GIVE_UP_AT)
 const SFX_CHANCE := 0.3  # ... that it fires one of its effects
+const REPLAY_EVERY := 45.0  # game minutes between thoughts about the desk's replay button
+const REPLAY_CHANCE := 0.25  # ... that it presses it (bar/replays.gd)
 const SETUP_CHANCE := 0.5  # the production meeting: each choice changed from the game's pick (or left)
 const CONTENT_WEIGHTS := {"family": 0.25, "standard": 0.5, "late_night": 0.25}  # ... the content setting, when it's changed or not
 const AHEAD_CHANCE := 0.5  # a write-in dealt: written ahead there and then (and played later, as written)
@@ -79,10 +81,11 @@ var setup_dice := RandomNumberGenerator.new()  # the production meeting's own (s
 var teaser_dice := RandomNumberGenerator.new()  # the next-episode teaser's own (so its flips never shift the night's)
 var booking_dice := RandomNumberGenerator.new()  # booking a guest's own (so it never shifts the edit's picks)
 var sfx_next := float(FIRST_CARD)  # game minutes: when it next thinks about the soundboard
+var replay_next := float(FIRST_CARD)  # ... and the replay button (its dice: sfx_dice)
 var camera_next := 0.0  # game minutes: when it next thinks about the camera
 ## What it's done tonight, for the stats: how many cards played, camera moves, pins, spins
 ## picked, and whether it stepped in (and how) the next day.
-var counts := {"cards": 0, "camera": 0, "pins": 0, "spins": 0, "music": 0, "sfx": 0, "leads": 0, "stepped_in": "", "cut": {}}
+var counts := {"cards": 0, "camera": 0, "pins": 0, "spins": 0, "music": 0, "sfx": 0, "replays": 0, "leads": 0, "stepped_in": "", "cut": {}}
 
 
 ## seed_text: the bar and night ("bar-1 night 3"), for its own dice.
@@ -106,6 +109,7 @@ func set_hours(hours: Dictionary) -> void:
 	last_card = maxi(first_card, give_up_at - (GIVE_UP_AT - LAST_CARD))
 	music_next = float(first_card)
 	sfx_next = float(first_card)
+	replay_next = float(first_card)
 
 
 ## The night's opening: when to play each card in the hand, spread over the evening (or, when
@@ -214,6 +218,18 @@ func sfx_due(minutes: float) -> String:
 		return ""
 	counts["sfx"] = int(counts["sfx"]) + 1
 	return str(SoundCues.SOUNDBOARD[sfx_dice.randi_range(0, SoundCues.SOUNDBOARD.size() - 1)])
+
+
+## Now and then (every REPLAY_EVERY game minutes, at REPLAY_CHANCE): whether to press the desk's
+## replay button (bar/replays.gd).
+func replay_due(minutes: float) -> bool:
+	if minutes < replay_next or minutes >= give_up_at:
+		return false
+	replay_next = minutes + REPLAY_EVERY
+	if sfx_dice.randf() >= REPLAY_CHANCE:
+		return false
+	counts["replays"] = int(counts["replays"]) + 1
+	return true
 
 
 ## A line's just been said: whether to pin it (worth: worth keeping, PinCut.worth_keeping).

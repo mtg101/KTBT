@@ -1436,6 +1436,42 @@ func test_q_w_e_r_play_the_soundboard() -> void:
 	assert_str(scene._stats.panel_text(0, 0)).contains("by key 1")
 
 
+## The desk's ▶ 리플레이 (bar/replays.gd), beside the soundboard's heading: pressed, the recorder's
+## last seconds on TV over the tent (frames made up: headless there's no screen to record), the
+## night held while it plays (the clock stops), then on again; an event, the minute line's bump,
+## counted and in the transcript; a minute's wait before the next.
+func test_the_desks_replay_holds_the_night() -> void:
+	Hooks.stay_minutes_override = 600
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	_crowd(scene, 1)
+	assert_bool(await _wait_until(func(): return scene._guests.size() == 1)).is_true()
+	var guest = scene._guests[0]
+	var button: Button = scene.find_child("PdReplay", true, false)
+	assert_object(button).is_not_null()
+	assert_object(button.get_parent().find_child("PdSoundboardHeading", false, false)).is_not_null()
+	for k in 96:
+		var image := Image.create(624, 127, false, Image.FORMAT_RGB8)
+		image.fill(Color(k / 96.0, 0.3, 0.3))
+		scene._recorder.keep(image, 50.0 + k / 24.0)
+	button.pressed.emit()
+	var screen: Control = scene.find_child("ReplayScreen", true, false)
+	assert_object(screen).is_not_null()
+	assert_bool(scene._night.held).is_true()
+	var stay_then: float = guest.stay_left
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_float(guest.stay_left).is_equal(stay_then)  # (held: their stay isn't running down)
+	assert_bool(await _wait_until(func(): return not is_instance_valid(screen))).is_true()
+	assert_bool(scene._night.held).is_false()
+	assert_bool(await _wait_until(func(): return guest.stay_left < stay_then)).is_true()  # (and on again)
+	assert_int(int(scene._stats.replays["desk"])).is_equal(1)
+	assert_int(scene._events.of_kind("replay").size()).is_equal(1)
+	assert_bool(scene._minutes.bumps.any(func(b): return str(b.get("kind", "")) == "replay")).is_true()
+	assert_str(_transcript(runner)).contains("다시 보기:")
+	assert_str(scene._stats.panel_text(0, 0)).contains("Replays: 1")
+
+
 func test_more_of_the_pds_plant_cards() -> void:
 	Hooks.cat_wanders = false  # (the cat coming and going makes lines be asked for again, as in the other chat tests)
 	Hooks.stay_minutes_override = 600

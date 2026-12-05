@@ -326,9 +326,18 @@ func save_strip(mode: String) -> String:
 		@warning_ignore("integer_division")
 		sheet.blit_rect(clip[i], Rect2i(Vector2i.ZERO, size), Vector2i((i % columns) * size.x, (i / columns) * size.y))
 	var folder := "res://logs/recorder/" if OS.has_feature("editor") else "user://logs/recorder/"
-	DirAccess.make_dir_recursive_absolute(folder)
+	make_folder(folder)
 	var path := folder + "%s_%s.png" % [Time.get_datetime_string_from_system().replace(":", "").replace("T", "_"), mode.replace(" ", "")]
 	if sheet.save_png(path) != OK:
 		return ""
 	DebugLog.say("Recorder", "the last second at %s: %s (%d frames)" % [mode, ProjectSettings.globalize_path(path), clip.size()])
 	return path
+
+
+## The pictures' folder, made if it isn't there, with a .gdignore so Godot doesn't import them.
+static func make_folder(folder: String) -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	if not FileAccess.file_exists(folder + ".gdignore"):
+		var ignore := FileAccess.open(folder + ".gdignore", FileAccess.WRITE)
+		if ignore != null:
+			ignore.close()

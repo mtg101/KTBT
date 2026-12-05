@@ -92,6 +92,18 @@ func setup(player: Ambience, tonight: Night = null) -> void:
 	refresh()
 
 
+## Something put at the right of the heading's row (the desk's ▶ 리플레이: bar/replays.gd).
+func add_beside_heading(control: Control) -> void:
+	var row := HBoxContainer.new()
+	row.name = "PdSoundboardHeadingRow"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(row)
+	move_child(row, heading.get_index())
+	remove_child(heading)
+	row.add_child(heading)
+	row.add_child(control)
+
+
 ## The buttons as they are now: greyed out while the crew have the desk, each hover saying what it is.
 func refresh() -> void:
 	if buttons == null:

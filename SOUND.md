@@ -156,6 +156,7 @@ What each event in `bar/night_events.gd` sounds like in the tent itself (any cap
 | `guest_revealed` | 🔇 (its caption's fanfare) | — |
 | `request_followed` | 🔇 (the minute line's bump chime) | maybe a little chat ping, the live chat cheering |
 | `callback` | 🔇 | a regular bringing back a past night: maybe a soft "aww" from the crew, or the show's memory chime |
+| `replay` | 🔇 (the replay plays its own whoosh as it starts: bar/replays.gd) | the moment's own sting again, slowed down with it, or a tape-rewind zip before it |
 | `bill_fight` | 🔇 | — |
 | `menu_changed` | 🔇 | chalk on the board (2) |
 | `saved_for_them` | 🔇 | a ladle in the pot (2) |
