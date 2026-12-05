@@ -19,6 +19,7 @@ const DishArt = preload("res://scripts/rules/dish_art.gd")
 const Signatures = preload("res://scripts/rules/signatures.gd")
 const FIRST_SNOW := Seasons.FIRST_SNOW
 const Text = preload("res://scripts/rules/text.gd")
+const FaveTropes = preload("res://scripts/rules/fave_tropes.gd")
 const ContentSetting = preload("res://scripts/rules/content_setting.gd")
 const Regulars = preload("res://scripts/rules/regulars.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
@@ -49,6 +50,8 @@ Customer types that fit (riff on these, don't copy them):
 Who turns up should suit the hour: the after-work crowd early in the evening, night-shift workers and lonely stragglers in the small hours.
 
 Food is love here: Koreans love watching someone enjoy their food, and praising a good appetite, guessing a dish must be good from the look of it, or asking whether someone's eaten properly are all ways of caring.
+
+Sarcasm, the sageuk way: someone acting grand or bossy gets a royal title back, the joke in picking it: "Ye, jeonha" (Yes, Your Majesty) for a friend acting like a king; "jeoha" (only the crown prince) for a pompous older man playing the chaebol, knocked down a rank; "mama" for a woman; "daebi mama" (the Queen Dowager) or "daewang daebi mama" (the Grand Queen Dowager) for a rude older woman trying to act young. Between friends it's said to their face; at a rude stranger it's only muttered behind their back. It's about how they act, never how they look.
 
 Tone: warm, melodramatic, a little melancholy, with humour mixed in. Late-night honesty, unspoken feelings, "just one more bottle".
 
@@ -628,6 +631,9 @@ static func describe_person(customer: Dictionary) -> String:
 		customer["reason"], customer["speech_style"]]
 	if customer.has("company"):
 		text += " With other customers: %s." % People.COMPANY_TEXT.get(customer["company"], "")
+	var type := FaveTropes.prompt_text(customer)  # (their MBTI and year's animal: the user's fave tropes)
+	if type != "":
+		text += " " + type
 	if customer.has("appearance"):
 		text += " What anyone can see: %s" % Text.as_sentence(str(customer["appearance"]))
 	text += " (Nobody else knows their name, age, job or why they're here unless they've said it in the conversation: only what they can see.)"
@@ -936,7 +942,7 @@ Reply with ONLY a JSON object:
 - "who": who it's about, one of: %s
 - "caption": at most five words, in English capitals. Variety show editors tease: playful and cheeky even about sad things, never solemn or a summary. Like "SHE QUIT HER JOB?!", "HE'S NOT CRYING, IT'S THE ONIONS", "SOMEONE GET HIM A TISSUE", "SMOOTH, VERY SMOOTH"
 - "flip_caption": the same moment captioned the opposite way (if it's sad or a shock, make it funny; if it's funny or warm, make it touching; if it's awkward, make it sweet), at most five words, in English capitals ("" if "mood" is "none")
-- "roast_caption": the same moment as a cheeky roast, the editors teasing what they said or did (never their looks, body or anything that would really hurt), at most five words, in English capitals, like "NOBODY ASKED, BUT OK", "THE CONFIDENCE, THOUGH" ("" if "mood" is "none")
+- "roast_caption": the same moment as a cheeky roast, the editors teasing what they said or did (never their looks, body or anything that would really hurt), at most five words, in English capitals, like "NOBODY ASKED, BUT OK", "THE CONFIDENCE, THOUGH", "YES, YOUR MAJESTY" ("" if "mood" is "none")
 
 Only what was actually said: nothing invented.""" % [transcript_text(lines), ("\n" + about + "\n") if about != "" else "", Captions.REACTION_MIN_SIZE, Captions.REACTION_MIN_SIZE - 1, ", ".join(moods), ", ".join(PackedStringArray(names))]
 	return [

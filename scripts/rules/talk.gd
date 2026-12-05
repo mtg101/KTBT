@@ -32,12 +32,13 @@ const OWNER_TOPICS := {
 	"the_cat": "the tent's cat",
 	"last_time": "something the owner remembers from their last visit: ask how it turned out",
 	"jansori": "a bit of the owner's nagging, out of affection, the way family nags: eat properly, go home at a decent hour, call your mother",
-	"ribbing": "the owner teasing them a little, the way an aunt teases family: about something they did or keep doing, never their looks or anything that would really hurt, and they can give it back",
+	"ribbing": "the owner teasing them a little, the way an aunt teases family: about something they did or keep doing, never their looks or anything that would really hurt, and they can give it back. If one of them is acting bossy or grand, the other can give them a royal title back in sarcasm, as in the sageuk dramas: \"Ye, jeonha\" (Yes, Your Majesty), or \"Ye, mama\" to a woman.",
+	"mbti": "MBTI and the like, as Koreans love to: the owner guessing their type, blood types (A-type's timid, B-type's selfish), or the year's animal they were born in, or a saju reading: the owner has opinions",
 }
 
 
 const OWNER_TOPIC_WEIGHTS := {"food": 1.0, "their_day": 2.0, "on_their_mind": 3.0, "owner_story": 1.5, "the_night": 1.0, "owner_secret": 0.5, "advice": 1.5, "the_cat": 1.0, "last_time": 0.0,
-	"jansori": 1.0, "ribbing": 0.0}
+	"jansori": 1.0, "ribbing": 0.0, "mbti": 0.8}
 
 
 ## The owner only teases regulars (it's affection, and needs knowing someone first).
@@ -53,20 +54,25 @@ const CHAT_TOPICS := {
 	"life": "love, family, or where life is heading",
 	"small_talk": "small talk: where they live, what they do for fun",
 	"the_cat": "the tent's cat",
-	"ribbing": "a bit of teasing, the way close friends do: about something one of them did or keeps doing (a habit, a karaoke song, how they eat), never their looks, body or anything crude, and the other gives it back",
+	"ribbing": "a bit of teasing, the way close friends do: about something one of them did or keeps doing (a habit, a karaoke song, how they eat), never their looks, body or anything crude, and the other gives it back. If one of them is acting bossy or grand, the other can give them a royal title back in sarcasm, as in the sageuk dramas: \"Ye, jeonha\" (Yes, Your Majesty), or \"Ye, mama\" to a woman.",
 	"food_fight": "a silly, heated argument about food: sauce poured on or dipped, the right way to cook ramyeon, mint chocolate, what goes best with soju",
 	"embarrassing": "an embarrassing story one of them tells on themselves",
 	"one_up": "trying to top each other's stories, half joking: the worse boss, the longer commute, the stranger blind date",
+	"mbti": "MBTI and the like, as Koreans love to: asking each other's type and guessing it (\"you're such a T\"), blood types (A-type's timid, B-type's selfish), the year's animal they were born in (\"a tiger, of course you are\"), a saju reading",
+	"age_gap": "the gap in their ages, teased the way Korean variety shows do: the older one turning kkondae (\"back in my day...\"), an ajae gag (a terrible middle-aged pun, groaned at), the MZ generation and the older lot not getting each other, who's older and so who pours: about their age and how they act it, never how old anyone looks",
 }
 
 
 ## Teasing is between people who are close (see CONCEPT.md, "Cheeky, not 'bants'"): strangers
 ## don't, so it's 0 unless they are.
 const CHAT_TOPIC_WEIGHTS := {"why_here": 2.0, "work": 1.5, "the_night": 1.0, "food_drink": 1.0, "life": 2.0, "small_talk": 1.5, "the_cat": 1.0,
-	"ribbing": 0.0, "food_fight": 1.0, "embarrassing": 1.0, "one_up": 1.0}
+	"ribbing": 0.0, "food_fight": 1.0, "embarrassing": 1.0, "one_up": 1.0, "mbti": 1.0, "age_gap": 0.0}
 
 
 const CHAT_RIBBING_WEIGHT := 2.0
+## Age teasing only where there's a gap in the chat (AGE_GAP years or more between two of them).
+const AGE_GAP := 12
+const AGE_GAP_WEIGHT := 1.5
 
 
 ## The cat as a topic: never with no cat about, a little when it's in the tent, more with it on
@@ -77,7 +83,7 @@ const CAT_TOPIC_WEIGHTS := {"none": 0.0, "tent": 0.7, "with_them": 1.5}
 ## The night has a shape: before midnight it leans light (teasing, food, silly stories), after
 ## it, people open up. Weights for these are multiplied by the first number before midnight,
 ## the second after. (Nights were mostly sad: every big moment was a heavy one.)
-const LIGHT_TOPICS := ["ribbing", "food_fight", "embarrassing", "one_up", "small_talk", "food_drink", "jansori", "food"]
+const LIGHT_TOPICS := ["ribbing", "food_fight", "embarrassing", "one_up", "small_talk", "food_drink", "jansori", "food", "mbti", "age_gap"]
 const DEEP_TOPICS := ["why_here", "life", "on_their_mind", "owner_secret", "advice"]
 const LIGHT_SHAPE := [1.5, 0.7]
 const DEEP_SHAPE := [0.6, 1.5]
@@ -113,10 +119,13 @@ static func pick_owner_topic(roll: float, food_news: bool, cat: String, last: St
 
 ## close: everyone in the chat knows each other (close, or regulars who've chatted before):
 ## only then can it turn to teasing.
-static func pick_chat_topic(roll: float, cat: String, last: String = "", close: bool = false, late: bool = false) -> String:
+## age_gap: there's a gap of AGE_GAP years or more in the chat (see has_age_gap): then age can come up.
+static func pick_chat_topic(roll: float, cat: String, last: String = "", close: bool = false, late: bool = false, age_gap: bool = false) -> String:
 	var weights := CHAT_TOPIC_WEIGHTS.duplicate()
 	if close:
 		weights["ribbing"] = CHAT_RIBBING_WEIGHT
+	if age_gap:
+		weights["age_gap"] = AGE_GAP_WEIGHT
 	weights["the_cat"] = CAT_TOPIC_WEIGHTS.get(cat, 0.0)
 	return Text.pick_weighted(_shaped(weights, late), roll, last)
 
@@ -128,7 +137,14 @@ const CROSSES_THE_LINE := ["sex", "sexy", "sexual", "naked", "nude", "porn", "bo
 	"slut", "whore", "bitch", "hot body", "your body", "her body", "his body", "nice legs", "your legs", "her legs", "check her out", "check him out",
 	"youre fat", "shes fat", "hes fat", "you got fat", "youve got fat", "youre getting fat", "youve put on weight", "gained weight", "put on weight",
 	"lose weight", "lose some weight", "youre ugly", "shes ugly", "hes ugly", "so ugly", "no wonder youre single", "thats why youre single",
-	"why are you still single", "old maid"]
+	"why are you still single", "old maid",
+	"you look old", "she looks old", "he looks old", "looking old", "look your age", "your wrinkles", "her wrinkles", "his wrinkles"]  # (age teased: never how old someone looks)
+
+
+## Whether a chat's ages (as the customers have them) are AGE_GAP years or more apart.
+static func has_age_gap(ages: Array) -> bool:
+	var years: Array = ages.map(func(age): return str(age).to_int()).filter(func(age): return age > 0)
+	return years.size() >= 2 and int(years.max()) - int(years.min()) >= AGE_GAP
 
 
 ## The words that cross the line, or "" (see CROSSES_THE_LINE): at the content setting's level

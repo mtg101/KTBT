@@ -154,8 +154,14 @@ The tent isn't all sad: friends rib each other, the owner nags, people argue abo
 - **What you do, not who you are:** slurping noodles, losing the table game, the karaoke song, still not texting back. Never bodies, looks, weight, gender, sexuality, age as an insult, or anything sexual. Being single only if they brought it up.
 - **They can give it back:** if the target can't answer, it isn't teasing.
 - **The owner is the line:** when someone goes too far, the owner shuts it down.
+- **Age, the variety-show way:** with an age gap in a chat, the older one turning 꼰대 (kkondae: "back in my day..."), an 아재 (ajae) pun groaned at, the MZ lot and the older lot not getting each other, who's older and so who pours. About someone's age and how they act it, never how old they look (that's looks, and dropped).
+- **Royal titles, in sarcasm** (the sageuk way): someone acting grand gets "ye, jeonha" (Yes, Your Majesty); a pompous older man playing the chaebol "jeoha" (only the crown prince, a rank down); a woman "mama"; a rude older woman acting young "daebi mama" or "daewang daebi mama" (the Queen Dowager, the Grand Queen Dowager). To a friend's face as teasing; at a rude stranger, only behind their back, or in the editors' roast caption.
 
 This holds at every content setting, Late night (19+) included: it can have frank talk about adult things, between grown-ups who want them, but it still won't have people who use "it's just a joke" to justify hurting someone. A fuller Adult setting is a separate, bigger decision, not built.
+
+### The fave tropes
+
+The ways people talk in a pocha that the show loves (the user's own picks): **MBTI and the rest** (everyone has a type of their own, on their hover card with the year's animal they were born in, 띠, and talk can turn to guessing types, blood types, the zodiac or a saju reading); **the royal titles** and **age**, as teasing (above); and **doubled words** when they're excited ("Gogi gogi!" as the meat arrives, "Chijeu chijeu" over the corn cheese). Each is heard and counted in the night's stats.
 
 ### Real people, brands and shows
 

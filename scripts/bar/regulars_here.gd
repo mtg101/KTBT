@@ -8,6 +8,7 @@ extends RefCounted
 ## in bar/regulars_tonight.gd, the rules in scripts/rules/ (regulars, memories, moments, bonds).
 ## (Part 11 of splitting visit.gd: see DEVLOG.md, 5 December 2026.)
 
+const FaveTropes = preload("res://scripts/rules/fave_tropes.gd")
 const Night = preload("res://scripts/bar/night.gd")
 const RegularsTonight = preload("res://scripts/bar/regulars_tonight.gd")
 const CounterChats = preload("res://scripts/bar/counter_chats.gd")
@@ -278,8 +279,9 @@ func make_founding_regulars() -> void:
 			"usual_hour": randi_range(19 * 60, 23 * 60), "orders": [], "usual": usual,
 			"look": look, "introduced": false,
 		}
-		for key in ["name", "hangul", "gender", "age", "job", "speech_style", "appearance"]:
+		for key in ["name", "hangul", "gender", "age", "job", "speech_style", "appearance", "mbti", "tti"]:
 			regular[key] = reply.get(key, "")
+		FaveTropes.fill_in(regular, randf(), int(Time.get_date_dict_from_system()["year"]))
 		made.append(regular)
 		taken.append(str(reply["name"]))
 	# Founding regulars and the owner go back years (old friends, on first-name terms); the two of
@@ -325,7 +327,8 @@ func plan_regulars_tonight() -> void:
 ## A regular comes in: not reinvented, just asked what sort of night they're having.
 func regular_tonight(regular: Dictionary, guest) -> Dictionary:
 	var customer := {}
-	for key in ["name", "hangul", "gender", "age", "job", "speech_style", "appearance"]:
+	FaveTropes.fill_in(regular, randf(), int(Time.get_date_dict_from_system()["year"]))  # (a regular from before MBTIs gets one, kept from now on)
+	for key in ["name", "hangul", "gender", "age", "job", "speech_style", "appearance", "mbti", "tti"]:
 		customer[key] = regular.get(key, "")
 	if regular.get("face", {}) is Dictionary and not (regular.get("face", {}) as Dictionary).is_empty():
 		customer["face"] = (regular["face"] as Dictionary).duplicate()  # (a face of their own: _own_face)

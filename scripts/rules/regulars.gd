@@ -178,7 +178,7 @@ static func new_regular(customer: Dictionary, look: Dictionary, order: Array, ni
 		"orders": [order.duplicate()], "usual": [],
 		"look": look.duplicate(true),
 	}
-	for key in ["name", "hangul", "gender", "age", "job", "speech_style", "appearance"]:
+	for key in ["name", "hangul", "gender", "age", "job", "speech_style", "appearance", "mbti", "tti"]:
 		regular[key] = customer.get(key, "")
 	return regular
 

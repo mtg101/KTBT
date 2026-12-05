@@ -94,6 +94,7 @@ const Channels = preload("res://scripts/rules/channels.gd")
 const SeasonPage = preload("res://scripts/ui/season_page.gd")
 const ShowSetup = preload("res://scripts/ui/show_setup.gd")
 const Talk = preload("res://scripts/rules/talk.gd")
+const FaveTropes = preload("res://scripts/rules/fave_tropes.gd")
 const Text = preload("res://scripts/rules/text.gd")
 const SoundFiles = preload("res://scripts/sound/sound_files.gd")
 const Art = preload("res://scripts/ui/art.gd")
@@ -3591,6 +3592,8 @@ func _show(bbcode: String, pin: int = -1) -> void:
 func _said_line(speaker: String, text: String) -> int:
 	_said.append({"id": _said.size(), "speaker": speaker, "text": text, "at": int(_clock), "night": _night_number,
 		"on_camera": _night_open and _on_camera_named(speaker)})  # (a pin on a line said on camera is worth keeping: rules/pin_cut.gd)
+	if _night_open and _stats != null:
+		_stats.note_tropes(FaveTropes.spot(text))  # (the user's fave tropes, heard)
 	if _night_open and _films != null:
 		_films.line_said(speaker, text)  # (its film, cut a second on)
 	if _autopilot != null and _night_open and _autopilot.pins_it(PinCut.worth_keeping(PinCut.why(_said[-1], [], _card_lines))):
@@ -3858,6 +3861,7 @@ func _comes_in(regular: Dictionary, group: Dictionary, with: Guest) -> Guest:
 			_narrate("(%s's friend changes their mind at the tarp: %s.)" % [with.customer["name"], _ai.last_error])
 		return null
 	customer["look"] = look
+	FaveTropes.fill_in(customer, randf(), int(Time.get_date_dict_from_system()["year"]))  # (their MBTI and year's animal, if they've none yet: a regular keeps theirs)
 	guest.customer = customer
 	guest.regular = regular
 	return guest
@@ -4083,6 +4087,8 @@ func _serve(guest: Guest, items: Array, first_order: bool) -> void:
 		guest.drinks_row.add_child(_kitchen_part.banchan_shape())
 	if guest.food_moment == "":
 		guest.food_moment = Talk.served_moment(now, randf(), randf())
+	if guest.food_moment == "":
+		guest.food_moment = FaveTropes.doubled_moment(now, randf(), randf())  # ("Gogi gogi!": the user's fave tropes)
 	if not now.is_empty():  # (over to their stool to pour or set it down, then back: PLAN, "the owner works the stove")
 		_errand(guest, "pour" if now.any(func(id): return Menu.find(id).get("kind", "") == "drink") else "serve", _scaled(ERRAND_SECONDS))
 	if now.any(func(id): return Menu.find(id).get("kind", "") == "drink"):
@@ -4146,6 +4152,8 @@ func _carry_dish() -> void:
 	_narrate("%s brings the %s over to %s." % [_owner_display(), item_name, guest.customer["name"]])
 	if guest.food_moment == "":
 		guest.food_moment = Talk.served_moment([id], randf(), randf())
+	if guest.food_moment == "":
+		guest.food_moment = FaveTropes.doubled_moment([id], randf(), randf())
 	var food_served := guest.served.filter(func(served_id): return Menu.find(served_id).get("kind", "") == "food").size()
 	_event("dish_served", {"name": str(guest.customer["name"]), "dish": item_name, "food_served": food_served,
 		"wait": _clock - float(dish["ordered"])}, guest.node)
@@ -4314,7 +4322,7 @@ func _next_line(guest: Guest) -> void:
 		reply = await _ai.ask_json(
 			Prompts.dialogue_messages(_owner, guest.customer, _moment_now(guest), _table_text(guest), guest.transcript, owner_speaks, direction, _tent_cat.prompt()),
 			_validate_line.bind(speaker, alias, guest.order, [str(_owner["name"]), str(guest.customer["name"])], _tent_cat.fact(), address), {"temperature": 0.85},
-			{"purpose": "line", "who": speaker, "title": _owner["title"], "owner_speaks": owner_speaks, "first": i == 0, "last": false,
+			{"purpose": "line", "who": speaker, "title": _owner["title"], "owner_speaks": owner_speaks, "first": i == 0, "last": false, "topic": guest.topic,
 				"moment": str(guest.offered[0]["text"]) if i >= 2 and not guest.offered.is_empty() and not guest.called_back else ""})  # (the canned AI's callback)
 		if _closed():  # (the bar closed while it was waiting)
 			return
@@ -4527,7 +4535,8 @@ func _counter_chat() -> void:
 		_attending = chat.people[0]
 		_place_owner()
 	var cat_with_them := "none" if _cat_here(null) == "none" else ("with_them" if chat.people.has(_cat_with) else "tent")
-	chat.topic = Talk.pick_chat_topic(randf(), cat_with_them, chat.topic, Friendliness.know_each_other(Game.bar, chat.people) or (chat.people.size() == 2 and _came_together(chat.people[0], chat.people[1])), _late())
+	chat.topic = Talk.pick_chat_topic(randf(), cat_with_them, chat.topic, Friendliness.know_each_other(Game.bar, chat.people) or (chat.people.size() == 2 and _came_together(chat.people[0], chat.people[1])), _late(),
+		Talk.has_age_gap(chat.people.map(func(person): return person.customer.get("age", "")) + ([_owner.get("age", "")] if chat.owner_in else [])))
 	if (chat.people.any(func(g): return g.cat_moment != "") or (chat.owner_in and _owner_cat_moment != "")) and not chat.cat_talk_done:
 		chat.topic = "the_cat"  # (the cat's just come to one of them: see _talk; once a chat)
 		chat.cat_talk_done = true
@@ -4644,7 +4653,7 @@ func _chat_line(chat: Chat, speaker: String, addressee: String, first: bool) -> 
 		reply = await _ai.ask_json(
 			Prompts.counter_chat_messages(_owner, chat.owner_in, people, tables, _with_so_far(moment, _chat_since(chat)), chat.transcript, speaker, addressee, direction, _tent_cat.prompt()),
 			_validate_line.bind(speaker, str(_owner["title"]) if owner_speaks else "", items, names, _tent_cat.fact(), address), {"temperature": 0.85},
-			{"purpose": "chat_line", "who": speaker, "owner_speaks": owner_speaks, "first": first})
+			{"purpose": "chat_line", "who": speaker, "owner_speaks": owner_speaks, "first": first, "topic": chat.topic})
 		if _closed():  # (the bar closed while it was waiting)
 			return ""
 		if reply.is_empty() or _chat_version(chat) == version or attempt == 1:
@@ -5717,6 +5726,8 @@ func _hover_card(guest: Guest) -> Dictionary:
 	var rows := []
 	if str(c.get("mood", "")) != "":
 		rows.append(["Mood", str(c["mood"])])
+	if FaveTropes.card_text(c) != "":
+		rows.append(["Type", FaveTropes.card_text(c)])
 	rows.append(["Company", str(COMPANY_LABEL.get(guest.company, guest.company))])
 	if not guest.served.is_empty():
 		rows.append(["On the table", Orders.item_names(guest.served)])

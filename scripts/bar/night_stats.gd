@@ -5,6 +5,7 @@ extends RefCounted
 ## ends (or the bar's closed partway through), writes them to a log file in stats/ in the
 ## user data folder, one per night, to compare runs.
 
+const FaveTropes = preload("res://scripts/rules/fave_tropes.gd")
 const Text = preload("res://scripts/rules/text.gd")
 const Outtakes = preload("res://scripts/rules/outtakes.gd")
 const Talk = preload("res://scripts/rules/talk.gd")
@@ -249,6 +250,7 @@ const REPLY_MOST := 600
 var events: Array = []  # tonight's events (NightEvents.timeline), for the log
 var pins_made := 0  # lines the PD pinned for the episode tonight...
 var pins_dropped := 0  # ...a fourth dropping the oldest
+var fave_tropes := {}  # the user's fave tropes heard in lines said (rules/fave_tropes.gd KINDS): kind -> lines
 var pins_from_bubbles := 0  # ...of them (and unpins), clicked on a speech bubble rather than the transcript's 📌
 var pinned: Array = []  # ...and the ones kept at the end: {"speaker", "text"}
 var pin_bumps: Array = []  # ...each pin's bump on the minute line, by why it's worth keeping ("moment", "card", "camera", "ordinary": rules/pin_cut.gd)
@@ -485,6 +487,21 @@ func teaser_text() -> String:
 	if not teaser_paid.is_empty():
 		paid = "%s %+.1f (payoff the %s)" % [str(teaser_paid.get("words", "")), float(teaser_paid.get("points", 0.0)), "AI's" if str(teaser_paid.get("payoff_by", "")) == "ai" else "game's"]
 	return "Next-episode teaser: %s · last time's: %s" % [tonight, paid]
+
+
+## A line said: the fave tropes spotted in it (FaveTropes.spot), counted.
+func note_tropes(kinds: Array) -> void:
+	for kind in kinds:
+		fave_tropes[kind] = int(fave_tropes.get(kind, 0)) + 1
+
+
+## The fave tropes heard tonight, one line: "Fave tropes heard: MBTI 2 · royal titles 1 · age 0 · doubled words 3".
+func fave_tropes_text() -> String:
+	var names := {"mbti": "MBTI", "royal": "royal titles", "age": "age", "doubled": "doubled words"}
+	var parts := PackedStringArray()
+	for kind in FaveTropes.KINDS:
+		parts.append("%s %d" % [names[kind], int(fave_tropes.get(kind, 0))])
+	return "Fave tropes heard: " + " · ".join(parts)
 
 
 ## How many pin clicks came from a speech bubble rather than the transcript (chasing pins, 5 Dec): " · 2 clicks from a bubble".
@@ -1229,6 +1246,7 @@ func panel_text(seated: int, cooking: int) -> String:
 	lines.append("Owner free: %d times (a chat possible in %d)" % [free_turns, chat_chances])
 	var mix := topic_mix()
 	lines.append("Talk turned to: light %d · deep %d%s" % [mix[0], mix[1], (" · " + counts_text(topics, 8)) if not topics.is_empty() else ""])
+	lines.append(fave_tropes_text())
 	lines.append("Teasing that crossed the line (dropped): %d" % int(rejections.get("teasing that crossed the line", 0)))
 	var worn := worn_out()
 	lines.append("Said too often (%d+ lines, asked for another way; %d lines sent back for it, %d let through on a third try): %s" % [WORN_OUT, int(rejections.get("said too often", 0)), worn_let_through, " · ".join(PackedStringArray(worn.map(func(p): return "\"%s\" %d" % [p, int(phrases[p])]))) if not worn.is_empty() else "(nothing yet)"])
@@ -2029,7 +2047,7 @@ func summary(context: Dictionary) -> Dictionary:
 			"chat_chances": chat_chances, "chats_continued": chats_continued, "free_turns": free_turns,
 			"chat_percent": percent(chat_lines, owner_lines + chat_lines),
 			"worn_out": worn_out(10).map(func(p): return [p, int(phrases[p])]), "worn_let_through": worn_let_through,
-			"topics": topics.duplicate(), "topic_mix": topic_mix(), "crossed_the_line": int(rejections.get("teasing that crossed the line", 0)),
+			"topics": topics.duplicate(), "fave_tropes": fave_tropes.duplicate(), "topic_mix": topic_mix(), "crossed_the_line": int(rejections.get("teasing that crossed the line", 0)),
 			"hints_given": hints_given.duplicate(), "hints_taken": hints_taken.duplicate(), "korean_words": korean_words.duplicate(),
 			"openings": openings.duplicate(true), "order_situations": order_situations, "opener_situations": opener_situations,
 		},

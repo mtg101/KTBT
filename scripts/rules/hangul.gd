@@ -7,6 +7,11 @@ extends RefCounted
 ## (Part of the game's rules: tables only. See ARCHITECTURE.md.)
 
 const MEANINGS := {
+	# The year's animals on a customer's card (rules/fave_tropes.gd)
+	"쥐띠": "jwi-tti: born in the year of the rat", "소띠": "so-tti: born in the year of the ox", "호랑이띠": "horangi-tti: born in the year of the tiger",
+	"토끼띠": "tokki-tti: born in the year of the rabbit", "용띠": "yong-tti: born in the year of the dragon", "뱀띠": "baem-tti: born in the year of the snake",
+	"말띠": "mal-tti: born in the year of the horse", "양띠": "yang-tti: born in the year of the sheep", "원숭이띠": "wonsungi-tti: born in the year of the monkey",
+	"닭띠": "dak-tti: born in the year of the rooster", "개띠": "gae-tti: born in the year of the dog", "돼지띠": "dwaeji-tti: born in the year of the pig",
 	# The cat answering to its name (rules/cat_rules.gd)
 	"야옹": "ya-ong: meow (a Korean cat's)",
 	# TV captions (rules/captions.gd)

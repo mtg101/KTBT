@@ -28,6 +28,7 @@ const Viewers = preload("res://scripts/rules/viewers.gd")
 const Catalogue = preload("res://scripts/rules/catalogue.gd")
 const Signatures = preload("res://scripts/rules/signatures.gd")
 const Text = preload("res://scripts/rules/text.gd")
+const FaveTropes = preload("res://scripts/rules/fave_tropes.gd")
 
 static var scripted: Array = []
 
@@ -214,6 +215,8 @@ func reply(request: Dictionary) -> Variant:
 		"customer":
 			return _fit_look(_customer_details(str(request.get("name", "")), str(request.get("gender", ""))), request, People.MIN_DRINKING_AGE)
 		"chat_line":
+			if _trope_line(request) != "":
+				return {"line": _trope_line(request)}
 			if bool(request.get("owner_speaks", false)):
 				return {"line": OWNER_LINES.pick_random()}
 			return {"line": CHAT_OPENERS.pick_random() if bool(request.get("first", false)) else CHAT_LINES.pick_random()}
@@ -241,6 +244,8 @@ func reply(request: Dictionary) -> Variant:
 		"line":
 			if str(request.get("moment", "")) != "" and randf() < CALLBACK_CHANCE:
 				return {"line": callback_line(str(request["moment"]), bool(request.get("owner_speaks", true)))}
+			if not bool(request.get("first", false)) and _trope_line(request) != "":
+				return {"line": _trope_line(request)}
 			return {"line": _line(title, bool(request.get("owner_speaks", true)), bool(request.get("first", false)), bool(request.get("last", false)))}
 	return {}
 
@@ -356,6 +361,18 @@ func _moments_from(lines: Array) -> Array:
 	if longest.length() < 24 or randf() > MOMENT_CHANCE:
 		return []
 	return [{"text": "They said: \"%s\"" % longest.left(140), "kind": "other", "weight": 1}]
+
+
+## Now and then (TROPE_CHANCE), a line for a topic that has its own (rules/fave_tropes.gd: MBTI,
+## age, the royal titles in teasing), else "". Picked once a request, so asking twice gives the same.
+const TROPE_CHANCE := 0.5
+var _trope_for: Dictionary = {}
+var _trope_said := ""
+func _trope_line(request: Dictionary) -> String:
+	if _trope_for != request:
+		_trope_for = request
+		_trope_said = FaveTropes.canned_line(str(request.get("topic", "")), randf()) if randf() < TROPE_CHANCE else ""
+	return _trope_said
 
 
 ## A canned callback to a moment from a past night (rules/moments.gd): its words, said again.
