@@ -695,7 +695,7 @@ func _refresh_pins() -> void:
 	if pins_text == null:
 		return
 	var muted := Ktv.MUTED.to_html(false)
-	pins_text.text = "📌 [b]%s[/b] %d/%d%s" % [Text.hint("Click a line's 📌 in the transcript to keep it for the episode: three a night, for \"Previously on…\" (a fourth drops the oldest). Click a pinned line here to let it go.", "Pinned"),
+	pins_text.text = "📌 [b]%s[/b] %d/%d%s" % [Text.hint("Click a line's 📌 in the transcript, or its speech bubble in the tent, to keep it for the episode: three a night, for \"Previously on…\" (a fourth drops the oldest). Click a pinned line here to let it go.", "Pinned"),
 		pins.size(), MAX_PINS, ("  [color=#%s]📌 a line[/color]" % muted) if pins.is_empty() else ""]
 	for k in pin_rows.size():
 		var row: HoverButton = pin_rows[k]

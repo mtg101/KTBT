@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KTBT mockup: pinning a line from its speech bubble</title>
+<!-- A layout mockup for PLAN's low-hanging fruit Stage 4, chasing pins (5 Dec 2026). The tent mid-night: hover a speech bubble and its 📌 shows in its corner; click the bubble to pin the line, as clicking its 📌 in the transcript does. Sample bar, people and lines are made up; grey boxes stand for people. Hover Korean for its meaning. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&amp;family=Noto+Sans+KR:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+.note{font-size:14px;color:#a9a6c2;margin:0;line-height:1.4}
+.note b{color:#d8d5ee}
+.person{position:absolute;width:80px;height:120px;background:#5a4a80;border-radius:30px 30px 4px 4px}
+.tag{position:absolute;font-family:Silkscreen,sans-serif;font-size:13px;color:#fff4e0;text-shadow:0 1px 0 #000;width:160px;text-align:center}
+.bubble{position:absolute;background:#f6ecd6;border:3px solid;border-radius:14px;padding:6px 12px 8px;box-shadow:2px 3px 0 rgba(0,0,0,0.3);color:#1a1840;box-sizing:border-box}
+.bubble .to{font-size:13px;margin-bottom:2px}
+.bubble .said{font-size:17px;line-height:1.35}
+.tail{position:absolute;width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;border-top:16px solid #f6ecd6}
+.pin{position:absolute;top:-16px;right:-14px;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:1px 2px 0 rgba(0,0,0,0.35)}
+.tip{position:absolute;background:#22203a;border:1px solid #4a4770;border-radius:4px;padding:6px 10px;font-size:14px;color:#d8d5ee;width:330px;line-height:1.35}
+.panel{position:absolute;top:533px;height:523px;background:#22203a;border-radius:6px;box-sizing:border-box;padding:14px 18px}
+.line{font-size:17px;line-height:1.5;margin:0 0 14px;color:#d8d5ee}
+.pinmark{color:#7f7c99;font-size:15px}
+.label{font-family:Silkscreen,sans-serif;font-size:13px;color:#a9a6c2;letter-spacing:1px}
+.pinrow{background:#2c2a48;border:1px solid #3a3760;border-radius:4px;padding:6px 10px;font-size:15px;color:#d8d5ee;margin-top:6px}
+.callout{position:absolute;border:2px dashed #4a4770;border-radius:6px;padding:10px 14px;background:rgba(20,19,42,0.85)}
+.arrow{position:absolute;color:#ffd27f;font-family:Silkscreen,sans-serif;font-size:13px}
+</style>
+</head>
+<body style="background:#14132a">
+<div style="width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden;color:#fff4e0;font-family:'Noto Sans KR',system-ui,sans-serif;background:#14132a">
+
+<!-- the top bar, as now (faded) -->
+<div style="position:absolute;left:24px;top:14px;font-family:Silkscreen,sans-serif;font-size:18px;color:#ff7eb6;opacity:0.5">S1 · EP 5 · 10:42pm · <span title="포장마차 (pojangmacha): a tent bar">포장마차</span> Mi-ran's</div>
+
+<!-- the tent, as now (faded: the stage) -->
+<div style="position:absolute;left:24px;top:60px;width:1872px;height:461px;border-radius:6px;background:linear-gradient(#1a1840,#3c2a5c);overflow:hidden">
+<div style="position:absolute;left:0;right:0;top:0;height:46px;background:repeating-linear-gradient(90deg,#e8833a 0 60px,#c9642a 60px 120px);opacity:0.55"></div>
+<div style="position:absolute;left:180px;right:180px;bottom:40px;height:46px;background:#4a3a2a;opacity:0.7;border-radius:3px"></div>
+</div>
+
+<!-- the people (grey boxes) and their name tags -->
+<div class="person" style="left:300px;top:351px;opacity:0.85"></div>
+<div class="tag" style="left:260px;top:478px">MI-RAN</div>
+<div class="person" style="left:760px;top:351px"></div>
+<div class="tag" style="left:720px;top:478px;color:#ffe9a8">JI-WOO</div>
+<div class="person" style="left:1140px;top:351px"></div>
+<div class="tag" style="left:1100px;top:478px">SOO-AH</div>
+<div class="person" style="left:1560px;top:371px;opacity:0.85"></div>
+<div class="tag" style="left:1520px;top:478px">THE RIDER</div>
+
+<!-- an older bubble: dimmed, already pinned (its 📌 stays lit, the paper tinted) -->
+<div style="opacity:0.55">
+<div class="bubble" style="left:225px;top:170px;width:330px;border-color:#ffd27f;background:#f6d9d6">
+<div class="to" style="color:#8a6a2a">→ Ji-woo</div>
+<div class="said">Same time tomorrow? I'll keep your corner seat.</div>
+<div class="pin" style="background:#ff4f6d">📌</div>
+</div>
+<div class="tail" style="left:328px;top:255px;border-top-color:#f6d9d6"></div>
+</div>
+
+<!-- the newest bubble, hovered: its 📌 shows in its corner, lit, the border brighter -->
+<div class="bubble" style="left:960px;top:115px;width:440px;border-color:#7ee8c8;outline:3px solid rgba(255,79,109,0.55);outline-offset:3px">
+<div class="to" style="color:#2f8a72">→ Mi-ran</div>
+<div class="said">I bought it two years ago, the week before he left. I still carry it. Isn't that stupid?</div>
+<div class="pin" style="background:#fff4e0;border:2px solid #ff4f6d">📌</div>
+</div>
+<div class="tail" style="left:1168px;top:202px"></div>
+<!-- the mouse, and the 📌's hover (the transcript's own words) -->
+<div style="position:absolute;left:1240px;top:200px;font-size:26px;transform:rotate(-12deg)">➚</div>
+<div class="tip" style="left:1000px;top:250px;width:290px">Pin this line for the episode: three a night, for "Previously on…" (a fourth drops the oldest; click again to unpin)</div>
+
+<!-- a welcome: not a line you can pin (no 📌, see-through to the mouse, as now) -->
+<div style="opacity:0.55">
+<div class="bubble" style="left:1435px;top:282px;width:330px;border-color:#ff7eb6">
+<div class="to" style="color:#a8326e">&nbsp;</div>
+<div class="said"><span title="어서 오세요 (eoseo oseyo): welcome, come in">어서 오세요!</span> Sit anywhere.</div>
+</div>
+<div class="tail" style="left:1588px;top:352px"></div>
+</div>
+
+<!-- callouts on the stage -->
+<div class="callout" style="left:600px;top:72px;width:330px">
+<p class="note"><b>Hovered:</b> the 📌 pops up in the bubble's corner, with a red ring round the bubble. Click anywhere on it: pinned (the pin sound, as from the transcript). It stays up while the mouse is on it.</p>
+</div>
+<div class="callout" style="left:40px;top:72px;width:520px;padding:8px 14px">
+<p class="note"><b>Pinned:</b> its 📌 stays on, red, and the paper's tinted, as a pinned line is in the transcript. Click again to let it go.</p>
+</div>
+<div class="callout" style="left:1500px;top:72px;width:370px;padding:8px 14px">
+<p class="note"><b>Welcomes, goodbyes, the chorus:</b> no 📌 and no hover. They're not lines you can pin in the transcript either.</p>
+</div>
+
+<!-- the transcript, as now: the same line, pinned from its bubble, shows as pinned here -->
+<div class="panel" style="left:24px;width:924px">
+<div class="label" style="margin-bottom:14px">TRANSCRIPT · <span style="color:#7f7c99">ALL · TALK · SEARCH</span></div>
+<p class="line"><b style="color:#ffd27f">Mi-ran to Ji-woo:</b> <span style="background:rgba(255,79,109,0.22)">Same time tomorrow? I'll keep your corner seat.</span> <span style="color:#ff4f6d">📌</span></p>
+<p class="line" style="font-style:italic;color:#ff4f6d">📌 Pinned for the episode: Mi-ran: «Same time tomorrow? I'll keep your corner seat.»</p>
+<p class="line"><b style="color:#ffd27f">Mi-ran to Soo-ah:</b> You still have that lighter? <span class="pinmark">📌</span></p>
+<p class="line"><b style="color:#7ee8c8">Soo-ah to Mi-ran:</b> I bought it two years ago, the week before he left. I still carry it. Isn't that stupid? <span class="pinmark">📌</span></p>
+<p class="line" style="color:#a9a6c2;font-style:italic">The rider comes in out of the rain.</p>
+<p class="line"><b style="color:#ff7eb6">Mi-ran to the rider:</b> <span title="어서 오세요 (eoseo oseyo): welcome, come in">어서 오세요!</span> Sit anywhere.</p>
+<div class="callout" style="left:540px;top:400px;width:340px;position:absolute">
+<p class="note"><b>Unchanged:</b> its 📌s work as before. A pin from a bubble shows here the same way, the line tinted and the same "📌 Pinned for the episode" note.</p>
+</div>
+</div>
+
+<!-- the PD's desk, as now: its pins, the hint naming the bubble too -->
+<div class="panel" style="left:972px;width:924px">
+<div class="label" style="margin-bottom:10px">THE PD'S DESK</div>
+<div style="opacity:0.35;font-size:15px;color:#d8d5ee;margin-bottom:18px">🎥 Camera · leads · cards · write-ins (as now)</div>
+<div style="font-size:16px;color:#d8d5ee">📌 <b style="border-bottom:1px dotted #a9a6c2">Pinned</b> 1/3</div>
+<div class="pinrow">Mi-ran: Same time tomorrow? I'll keep your corner…  ✕</div>
+<div class="pinrow" style="color:#7f7c99">·</div>
+<div class="pinrow" style="color:#7f7c99">·</div>
+<div class="tip" style="position:relative;margin-top:14px;width:520px">Click a line's 📌 in the transcript, <b style="color:#fff4e0">or its speech bubble in the tent</b>, to keep it for the episode: three a night, for "Previously on…" (a fourth drops the oldest). Click a pinned line here to let it go.</div>
+<div class="callout" style="position:relative;margin-top:22px;width:600px">
+<p class="note"><b>Unchanged:</b> three a night, a fourth drops the oldest, a pinned line's film kept, the crew's while autoplay runs (bubbles then take no clicks). Only the "Pinned" hover gains the bubble. Counted in the night's stats: pins from a bubble and from the transcript, each.</p>
+</div>
+</div>
+
+</div>
+</body>
+</html>

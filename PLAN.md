@@ -4,11 +4,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-**Low-hanging fruit, four stages** (the user's pick, 5 Dec, in this order; from Richer play; the first three, making a bar, the weather and older saves, are in the DEVLOG). Each a part of its own in `scripts/bar/` or `scripts/ui/`, wired by visit.gd, with its own tests, counted and logged. The long run below waits till they're done.
-
-**Stage 4: chasing pins** (the user: "the transcript moves really fast, so if you want to pin a line you always have to scroll up and find it").
-- Now: a line's pinned by its 📌 at its end in the transcript; the transcript follows the latest line, so a busy tent scrolls it away from under the mouse; Talk, search and "↓ new lines" help find it again.
-- Build: pin from the stage: hover a speech bubble and its 📌 shows on it, click to pin (decided, the user, 5 Dec: "as you're looking at the bubble so it'll be easier"). Mockup first. Not now: the transcript holding still under the mouse, or a key to pin the last line.
+**The long run** (below, in Checks waiting on a long run, parked), once the user's answered its three questions (Q1 to Q3).
 
 ## Future ideas and improvements
 

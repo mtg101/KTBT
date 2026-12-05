@@ -4682,13 +4682,14 @@ func _chat_line(chat: Chat, speaker: String, addressee: String, first: bool) -> 
 		_show_to_camera(guest, line)
 	else:
 		_show("[color=#%s][b]%s to %s:[/b][/color] %s\n\n" % [colour.to_html(false), Text.esc(who), Text.esc(to), Glossary.explain(Text.esc(line), names)], _said_line(speaker, line))
+	var said_id := _said.size() - 1  # (its bubble pins it too)
 	_cheer_along(guest, line, names)
 	_cat_hears(line, chat.transcript)
 	_table_game_taken(chat, guest, line)
 	_mind_your_elders(guest, addressed)
 	var listener_colour := OWNER_TEXT if addressed == null else addressed.color.lightened(0.35)
 	_give_time_to_read(line, _say_in_bubble(_owner_node if guest == null else guest.node, _owner_node if addressed == null else addressed.node,
-		_to_label(line, guest, addressed, to), listener_colour, colour, line))
+		_to_label(line, guest, addressed, to), listener_colour, colour, line, said_id))
 	if moment_term != "" and guest != null and addressed != null:
 		_make_close(guest, addressed, moment_term)
 	return line
@@ -5214,15 +5215,16 @@ func _say(guest: Guest, owner_speaks: bool, text: String) -> void:
 	else:
 		_show("[color=#%s][b]%s:[/b][/color] %s\n\n" % [colour.to_html(false), Text.esc(who), Glossary.explain(Text.esc(text), [_owner["name"], guest.customer["name"]])],
 			_said_line(str(_owner["name"]) if owner_speaks else str(guest.customer["name"]), text))
+	var said_id := _said.size() - 1  # (its bubble pins it too)
 	_cheer_along(null if owner_speaks else guest, text, [_owner["name"], guest.customer["name"]])
 	_cat_hears(text, guest.transcript)
 	# (Their node may have gone while the line was on its way, e.g. they've walked off: a freed
 	# node can't be passed as a Control, so it's null then, and the bubble skips or points nowhere.)
 	var them: Control = guest.node if is_instance_valid(guest.node) else null
 	if owner_speaks:
-		_give_time_to_read(text, _say_in_bubble(_owner_node, them, _to_label(text, null, guest, _name_label(guest.customer)), guest.color.lightened(0.35), colour, text))
+		_give_time_to_read(text, _say_in_bubble(_owner_node, them, _to_label(text, null, guest, _name_label(guest.customer)), guest.color.lightened(0.35), colour, text, said_id))
 	else:
-		_give_time_to_read(text, _say_in_bubble(them, _owner_node, _to_label(text, guest, null, _owner_label()), OWNER_TEXT, colour, text))
+		_give_time_to_read(text, _say_in_bubble(them, _owner_node, _to_label(text, guest, null, _owner_label()), OWNER_TEXT, colour, text, said_id))
 
 
 func _narrate(text: String) -> void:
@@ -5453,21 +5455,23 @@ func _ask_pending_reaction() -> void:
 
 ## Shows a line in a speech bubble over the speaker, a page at a time, with who it's to and
 ## a line to them. Returns how long it'll take (already scaled), or 0 with bubbles off.
+## pin: the line said (see _said_line), pinnable from its bubble; -1 for none (a welcome).
 ## speaker and listener are untyped: either may have walked off (and been freed) while the line
 ## was on its way, and a freed node can't be passed as a Control. Checked here instead.
-func _say_in_bubble(speaker: Variant, listener: Variant, to_label: String, to_colour: Color, colour: Color, text: String) -> float:
+func _say_in_bubble(speaker: Variant, listener: Variant, to_label: String, to_colour: Color, colour: Color, text: String, pin: int = -1) -> float:
 	_voices_here.babble_line(speaker, listener, text)  # (heard with the bubbles off too)
 	if not Hooks.bubbles or not _bubbles_toggle.button_pressed or speaker == null or not is_instance_valid(speaker):
 		return 0.0
 	# A speaker's new line replaces their last bubble; others' recent lines stay up, dimmed, so
 	# an exchange reads like a comic (and two conversations can show at once); older ones go.
-	_bubbles_shown = _bubbles_shown.filter(func(b): return is_instance_valid(b) and not b.is_queued_for_deletion())
+	# (A bubble told to go but hovered holds on till the mouse leaves it: Bubble.go.)
+	_bubbles_shown = _bubbles_shown.filter(func(b): return is_instance_valid(b) and not b.is_queued_for_deletion() and not b.going)
 	for old in _bubbles_shown:
 		if old.speaker == speaker:
-			old.queue_free()
-	_bubbles_shown = _bubbles_shown.filter(func(b): return not b.is_queued_for_deletion())
+			old.go(false)
+	_bubbles_shown = _bubbles_shown.filter(func(b): return not b.going)
 	while _bubbles_shown.size() > MAX_BUBBLES - 1:
-		_bubbles_shown.pop_front().queue_free()
+		_bubbles_shown.pop_front().go(false)
 	for old in _bubbles_shown:
 		old.dim()
 	var bubble := Bubble.new()
@@ -5476,6 +5480,10 @@ func _say_in_bubble(speaker: Variant, listener: Variant, to_label: String, to_co
 	bubble.listener = listener if listener != null and is_instance_valid(listener) else null
 	bubble.colour = colour
 	bubble.stage_width = STAGE_SIZE.x
+	if _pinnable(pin):
+		bubble.pin_id = pin
+		bubble.on_pin = _pin_from_bubble
+		bubble.is_pinned = func(k: int) -> bool: return _pd != null and _pd.pins.any(func(p): return int(p["id"]) == k)
 	_bubble_layer.add_child(bubble)
 	var pages := Talk.bubble_pages(text)
 	var longest := 0
@@ -5505,10 +5513,23 @@ func _page_through(bubble: Bubble, pages: PackedStringArray) -> void:
 		await _pause(_scaled(Talk.page_seconds(page)))
 	# Left up a while after the last page (dimmed once someone else speaks), then it fades.
 	await _pause(_scaled(6.0))
-	if is_instance_valid(bubble) and not bubble.is_queued_for_deletion():
-		var fade := bubble.create_tween()
-		fade.tween_property(bubble, "modulate:a", 0.0, 0.6)
-		fade.tween_callback(bubble.queue_free)
+	if is_instance_valid(bubble) and not bubble.is_queued_for_deletion() and not bubble.going:
+		bubble.go()  # (faded out, once the mouse is off it)
+
+
+## Whether a line said can be pinned from its bubble: tonight's, with the PD (not the crew) at the desk.
+func _pinnable(pin: int) -> bool:
+	return pin >= 0 and pin < _said.size() and _pd != null and Game.autoplay == null and int(_said[pin]["night"]) == _night_number
+
+
+## A speech bubble clicked: its line pinned (or unpinned), as its 📌 in the transcript does.
+func _pin_from_bubble(pin: int) -> void:
+	if not _pinnable(pin):
+		return
+	DebugLog.say("Transcript", "a line pinned from its bubble: %s" % _said[pin]["speaker"])
+	if _stats != null:
+		_stats.pins_from_bubbles += 1
+	_on_transcript_link("pin:%d" % pin)
 
 
 func _wait_for_reader() -> void:
