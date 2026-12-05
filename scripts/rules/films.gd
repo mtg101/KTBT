@@ -37,6 +37,21 @@ static func fps_of(recorder_fps: int) -> int:
 	return maxi(recorder_fps / STEP, 1)
 
 
+## The sound kept beside a film's strip (its file: the strip's name, as a WAV).
+static func sound_file(file: String) -> String:
+	return file.get_basename() + ".wav" if file != "" else ""
+
+
+## The stretch of the recorder's frames' times a film's cut from (its stamps: the recorder's last
+## SECONDS', as cut's frames), from its first frame to the end of its last: Vector2(from, to), or
+## Vector2.ZERO with none.
+static func heard_span(stamps: PackedFloat64Array, fps: int) -> Vector2:
+	var first := maxi(stamps.size() - roundi(SECONDS * fps), 0)
+	if first >= stamps.size():
+		return Vector2.ZERO
+	return Vector2(stamps[first], stamps[-1] + 1.0 / maxi(fps, 1))
+
+
 ## A film's frames as one strip (one under another), for the PNG.
 static func strip(frames: Array) -> Image:
 	if frames.is_empty():

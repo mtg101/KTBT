@@ -36,3 +36,6 @@ __pycache__/
 # This PC's own paths to Kokoro (only to remake the voices' clips: TOOLCHAIN.md 6c) and MOSS (the AI voices: 6d)
 /tools/kokoro_path.txt
 /tools/moss_path.txt
+
+# ffmpeg for Share's videos (python tools/get_ffmpeg.py fetches it: about 150 MB)
+/ffmpeg/

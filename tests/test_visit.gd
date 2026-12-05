@@ -1130,7 +1130,7 @@ func test_the_pds_camera_can_follow_the_cat() -> void:
 	var runner := await _open_bar()
 	var scene = runner.scene()
 	var rec := runner.find_child("CameraRec") as Label
-	assert_bool(rec.visible).is_false()
+	assert_str(rec.text).is_equal("● REC")  # (the wide shot: up, on nobody)
 	assert_str(scene._cat_node.tooltip_text).contains("Click to follow it with the camera")
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
@@ -1138,15 +1138,15 @@ func test_the_pds_camera_can_follow_the_cat() -> void:
 	scene._on_cat_clicked(press)
 	assert_bool(scene._camera.on_cat).is_true()
 	assert_object(scene._cat_node.get_node_or_null("CameraBadge")).is_not_null()
-	# The corner says so, over everything (never hidden behind a speech bubble).
+	# The top bar says so (never hidden behind a speech bubble).
 	assert_bool(rec.visible).is_true()
 	assert_str(rec.text).contains(str(scene._cat["name"]))
-	assert_int(rec.z_index).is_greater(scene._bubble_layer.z_index)
+	assert_object(runner.find_child("CameraSlot").find_child("CameraRec", true, false)).is_same(rec)  # (in the top bar, after the name: never behind a bubble)
 	assert_str(_transcript(runner)).contains("The camera follows %s, the cat." % scene._cat["name"])
 	# Clicked again, it stops.
 	scene._on_cat_clicked(press)
 	assert_bool(scene._camera.on_cat).is_false()
-	assert_bool(rec.visible).is_false()
+	assert_str(rec.text).is_equal("● REC")  # (back on the wide shot)
 	assert_array(scene._stats.events.filter(func(e): return str(e["kind"]).begins_with("camera_")).map(func(e): return str(e["kind"]))).is_equal(["camera_on", "camera_off"])
 
 
@@ -1449,7 +1449,7 @@ func test_the_desks_replay_holds_the_night() -> void:
 	var guest = scene._guests[0]
 	var button: Button = scene.find_child("PdReplay", true, false)
 	assert_object(button).is_not_null()
-	assert_object(button.get_parent().find_child("PdSoundboardHeading", false, false)).is_not_null()
+	assert_object(button.get_parent().find_child("CameraRec", false, false)).is_not_null()  # (beside ● REC, not the sound effects)
 	for k in 96:
 		var image := Image.create(624, 127, false, Image.FORMAT_RGB8)
 		image.fill(Color(k / 96.0, 0.3, 0.3))

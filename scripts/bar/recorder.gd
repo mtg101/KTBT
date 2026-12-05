@@ -16,6 +16,7 @@ extends RefCounted
 
 const DebugLog = preload("res://scripts/debug_log.gd")
 const Snapshots = preload("res://scripts/bar/snapshots.gd")
+const SoundRecorder = preload("res://scripts/bar/sound_recorder.gd")
 
 const SECONDS := 8.0  # how much is held: the last 8 seconds
 const PIXEL := 3  # screen pixels to an art pixel: the frames are at the art's own size
@@ -41,6 +42,7 @@ var async := true
 var frames: Array[Image] = []  # oldest first
 var stamps := PackedFloat64Array()  # each frame's time (seconds since the game started)
 var size := Vector2i.ZERO
+var heard := SoundRecorder.new()  # the game's sound, the last seconds of it, beside the frames
 
 var _camera: SubViewport
 var _rd: RenderingDevice
@@ -118,6 +120,9 @@ func start(scene: Control, tent: Control, kept_out: Callable, args: PackedString
 	_on = true
 	_last_us = Time.get_ticks_usec()
 	RenderingServer.frame_post_draw.connect(_drawn)
+	if not _bench:
+		heard.counts = counts  # (counted with the frames: "heard_seconds", "anchored", "pairs")
+		heard.start()
 	DebugLog.say("Recorder", "recording the stage: %dx%d, %s%s" % [size.x, size.y,
 		"the bench (%d modes, %d s each)" % [BENCH_MODES.size(), int(BENCH_SPELL)] if _bench else "%d a second" % fps,
 		"" if async else ", read back synchronously"])
@@ -140,6 +145,7 @@ func stop() -> void:
 		float(counts.get("readback_us", 0)) / maxf(float(counts.get("frames", 0)), 1.0) / 1000.0, float(counts.get("most_readback_us", 0)) / 1000.0, float(counts.get("held_bytes", 0)) / 1048576.0])
 	frames.clear()
 	stamps.clear()
+	heard.stop()
 
 
 ## A frame kept (the oldest let go past SECONDS' worth).
@@ -166,6 +172,18 @@ func last(seconds: float) -> Array[Image]:
 	for i in frames.size():
 		if stamps[i] >= from:
 			out.append(frames[i])
+	return out
+
+
+## The last seconds' frames' times (as last()'s frames, one each).
+func last_stamps(seconds: float) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	if stamps.is_empty():
+		return out
+	var from := stamps[-1] - seconds
+	for stamp in stamps:
+		if stamp >= from:
+			out.append(stamp)
 	return out
 
 

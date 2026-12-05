@@ -4,15 +4,12 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-**Instant replays and videos** (the user's pick, 5 Dec: "would be very impressive"; from Richer play's two ideas). Stages 1 to 4 are built (DEVLOG 5 Dec): the recorder (`bar/recorder.gd`: the stage's last 8 seconds always held as frames, 624x127, the art's own pixels, 24 a second, about 46 MB), the replay and its tropes (`bar/replays.gd`, `bar/outtakes.gd`, `rules/censor.gd`), and the videos (`bar/films.gd`: each line's two seconds cut close on the speaker, kept at 3am as strips beside the save, a season thinned to its best 10 when it ends). Stage 5 builds on those: a shared clip is a replay's or a film's frames, written out. visit.gd is at 7,379 lines (the limit's 8,200): Stage 5 goes in parts of its own. **The mockups, agreed:** `docs/mockups/replay.html` (Stage 2), `replay-tropes.html` (Stage 3), `videos.html` (Stage 4), `mosaic-and-break.html`, each with its 1920 x 1080 picture, drawn on real frames of the stage.
+**Instant replays and videos** (the user's pick, 5 Dec). Built (DEVLOG 5 Dec): the recorder, the replays and their tropes, the films, and Share ▸ (stills and MP4s with the night's own sound, branded, both shapes, each share in its own folder in Downloads\KTBT) with the side panel's ▶ Moments. What's left of Stage 5 (clips and stills to share, branded: the user, "great viral promotion"):
 
-- **Stage 5: clips and stills to share, branded** (the user, 5 Dec: no longer optional: "if this were a real game then providing video clips ready to be shared on socials, with the game's branding on them all, is great viral promotion"; stills too, the same way).
-  - **What's shared:** the replays and every trope (the first bite, the freeze, 동공지진, CCTV, the NG reel, the cookie, after the break), 3am's clips, and the night's best bits cut as a promo (Pretending to release's "A promo video"); as stills: the snapshots and posts, a freeze frame, the end card, the diary page, the season page.
-  - **Branded, every one:** the game's name and mark (KTBT: Korean Tent Bar Tropes) in a corner as a TV bug, beside the show's own (its channel, its title, the episode and night); the videos end on a second's card (the game's name, where to get it). Our own made-up names only, never a real brand or person.
-  - **Made for socials:** MP4, and GIF for wherever video isn't taken; short (a trope's few seconds; a promo up to about 30); 16:9 as the show airs and 9:16 vertical (shorts, reels), cropped on whoever it's about; stills as PNG in both. The recorder's frames are the stage at its own pixels (624 x 127), so scaled up by whole pixels, crisp. With its sound where it has one: the recorder keeps none, so it's remade from the night's cues (the sounds are pre-rendered: their WAVs mixed in at their times).
-  - **Where they go:** a folder of the bar's own (Shared, beside its save), and a Share ▸ on each (the replay screen, 3am's clips, the diary page) that saves it and opens the folder; an autoplay batch keeps a few to look at.
-  - **What it needs:** ffmpeg beside the game for MP4 (its LGPL build, its licence with it, in LICENSE-ASSETS); stills and GIFs the game can write itself, so they work without it.
-  - **To decide when it starts** (Claude's recommendations): *which first?* Stills, then GIFs of the replays, then MP4 with sound: stills need nothing new and settle the branding before anything moves. *The brand mark?* Mocked up first, as every screen is (the bug's place, size and words on a still, a vertical and a GIF's last frame). *Vertical from the start?* Yes: that's the shape clips travel in.
+- **Stills from the rest:** the posts, the end card, the diary page, the season page, each with Share ▸.
+- **A promo:** the night's best bits cut together, up to about 30 seconds (Pretending to release's "A promo video").
+- **GIFs, maybe,** for wherever video isn't taken (MP4 may be enough).
+- **ffmpeg with the game when it's exported:** beside the game (`Share.ffmpeg_places` looks there first), its licence in LICENSE-ASSETS (GPL, as the game's code; `tools/get_ffmpeg.py` fetches BtbN's build for the editor).
 
 ## Future ideas and improvements
 
@@ -20,7 +17,6 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 (none currently)
 
 #### Potential issues
-- **The graphics driver losing the screen (3 Dec, 19:34):** mid-batch the whole screen went black, no windows showing, and Godot crashed (Vulkan's `VK_ERROR_SURFACE_LOST_KHR`, then the device lost, in the NVIDIA driver); the user's seen it before, and thinks it's the graphics card's driver, not the game. The bar's save was fine up to the last finished night. If it keeps happening: a newer NVIDIA driver, or a batch with `--rendering-driver opengl3` to see if it's Vulkan's.
 - **floor over big popups?:**
   - when theres a big popups that goes outside the bar area on the screen
   - does a line from the floor show over the popup?
@@ -30,6 +26,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
   - I noticed it around shoulders on the intro to the night screens I think
   - And maybe it was before proper faces ad been made?
   - Need to find examples before we can fix...
+  - can we make them more cartoony? fix them in post? :)
 
 ### Checks waiting on a long run, parked
 

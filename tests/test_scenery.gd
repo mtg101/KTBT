@@ -46,7 +46,7 @@ func test_the_left_panel_has_five_tabs_and_the_stats_a_section_at_a_time() -> vo
 	var stats := NightStats.new()
 	stats.events = [{"kind": "cheered_on", "at": 21 * 60 + 58}]
 	panel.refresh(stats, 0, 0, 3, "[b]THE OWNER[/b]\nPark Mi-sook, 58", "[b]BEHIND THE CAMERA[/b]\nKim Ji-woo, the owner's niece")
-	assert_array(tabs.get_children().filter(func(c): return c is Button and not c is OptionButton).map(func(b): return (b as Button).text)).is_equal(["💬 Transcript", "Here now", "📺 The show", "📖 Diary", "Stats"])
+	assert_array(tabs.get_children().filter(func(c): return c is Button and not c is OptionButton).map(func(b): return (b as Button).text)).is_equal(["💬 Transcript", "Here now", "📺 The show", "📖 Diary", "▶ Moments", "Stats"])
 	# It opens on the transcript (the text hidden), then who's here now is the tent's own text.
 	assert_str(panel.tab).is_equal(StatsPanel.TRANSCRIPT)
 	assert_bool(text.visible).is_false()

@@ -9,6 +9,7 @@ const Films = preload("res://scripts/rules/films.gd")
 const FilmsPart = preload("res://scripts/bar/films.gd")
 const Replays = preload("res://scripts/rules/replays.gd")
 const Recorder = preload("res://scripts/bar/recorder.gd")
+const SoundRecorder = preload("res://scripts/bar/sound_recorder.gd")
 const Night = preload("res://scripts/bar/night.gd")
 const NightEvents = preload("res://scripts/bar/night_events.gd")
 const SaveStore = preload("res://scripts/save/save_store.gd")
@@ -179,7 +180,7 @@ func test_kept_with_the_bar_as_a_strip_and_played_back() -> void:
 	var part := _part()
 	part.cut(Films.key("Kim Ji-ho", "I quit today."), "Kim Ji-ho")
 	var kept := part.keep(Films.key("Kim Ji-ho", "I quit today."), "night3_film0")
-	assert_dict(kept).is_equal({"file": "night3_film0.png", "frames": 24, "fps": 12, "who": "Kim Ji-ho"})
+	assert_dict(kept).is_equal({"file": "night3_film0.png", "frames": 24, "fps": 12, "who": "Kim Ji-ho", "sound": ""})  # (nothing heard: no sound)
 	assert_bool(FileAccess.file_exists(SaveStore.pictures_folder("bar1").path_join("night3_film0.png"))).is_true()
 	assert_int(int(part.night.stats.films["kept"])).is_equal(1)
 	assert_dict(part.keep("nobody|nothing", "x")).is_empty()
@@ -189,6 +190,35 @@ func test_kept_with_the_bar_as_a_strip_and_played_back() -> void:
 	assert_object(FilmView.from_kept("bar1", {"file": "gone.png", "frames": 3})).is_null()
 	assert_object(FilmView.from_kept("", kept)).is_null()
 	assert_object(FilmView.from_kept("bar1", {})).is_null()
+
+
+func test_it_keeps_what_was_heard_while_it_was_filmed() -> void:
+	var heard := SoundRecorder.new()
+	heard.rate = 1000.0
+	var samples := PackedVector2Array()
+	for k in 3000:  # (heard from 10 s to 13 s, as the frames were: each sample its own time's value)
+		samples.append(Vector2(k / 10000.0, 0.0))
+	heard.keep(samples, 13.0)
+	_rec.heard = heard
+	var part := _part()
+	part.cut(Films.key("Kim Ji-ho", "I quit today."), "Kim Ji-ho")
+	var held := part.film("Kim Ji-ho", "I quit today.")
+	var span := Films.heard_span(_rec.last_stamps(Films.SECONDS + 0.05), 24)
+	assert_float(span.x).is_equal_approx(10.0 + 24 / 24.0, 0.001)  # (from its first frame: the last 2 seconds' of 3)
+	assert_float(span.y).is_equal_approx(10.0 + 72 / 24.0, 0.001)  # (to the end of its last)
+	assert_int((held["pcm"] as PackedByteArray).size()).is_equal(2000 * 4)  # (2 seconds, 16-bit, both sides)
+	assert_int((held["pcm"] as PackedByteArray).decode_s16(0)).is_equal(roundi(1000 / 10000.0 * 32767))  # (the sample heard as its first frame was)
+	var kept := part.keep(Films.key("Kim Ji-ho", "I quit today."), "night3_film0")
+	assert_str(str(kept["sound"])).is_equal("night3_film0.wav")
+	assert_str(Films.sound_file("night3_film0.png")).is_equal("night3_film0.wav")
+	var wav := FileAccess.open(SaveStore.pictures_folder("bar1").path_join("night3_film0.wav"), FileAccess.READ)
+	assert_object(wav).is_not_null()
+	wav.seek(24)
+	assert_int(int(wav.get_32())).is_equal(1000)  # (at the rate it was heard)
+	wav.close()
+	assert_int(int(part.night.stats.films["kept_sound"])).is_equal(1)
+	assert_str(part.night.stats.films_text()).contains("1 with its sound")
+	assert_object(Films.heard_span(PackedFloat64Array(), 24)).is_equal(Vector2.ZERO)  # (no frames: no stretch)
 
 
 func test_counted_in_the_night_s_stats() -> void:
@@ -375,6 +405,7 @@ func test_3am_after_a_finale_lets_the_rest_go() -> void:
 	for entry in diary:
 		for file in Films.films_of(entry):
 			SaveStore.save_picture("bar1", file, image)
+	SaveStore.save_sound("bar1", "night1_reel0.wav", SoundRecorder.as_wav(PackedByteArray([0, 0, 0, 0]), 48000))
 	Game.bar = {"id": "bar1", "diary": diary}
 	var night := Night.new()
 	night.events = NightEvents.new()
@@ -382,6 +413,7 @@ func test_3am_after_a_finale_lets_the_rest_go() -> void:
 	part._thin_films(1)
 	var folder := SaveStore.pictures_folder("bar1")
 	assert_bool(FileAccess.file_exists(folder.path_join("night1_reel0.png"))).is_false()  # (a short season: every clip's kept, the posts' reels not)
+	assert_bool(FileAccess.file_exists(folder.path_join("night1_reel0.wav"))).is_false()  # (its sound with it)
 	for file in ["night1_film0.png", "night1_film1.png", "night2_film0.png", "night2_reel0.png", "night3_film0.png"]:
 		assert_bool(FileAccess.file_exists(folder.path_join(file))).override_failure_message(file).is_true()  # (kept, or another season's)
 	assert_bool(Game.bar["diary"][0]["socials"][0].has("film")).is_false()

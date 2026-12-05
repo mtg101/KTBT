@@ -122,6 +122,16 @@ static func save_picture(id: String, file: String, image: Image) -> Error:
 	return image.save_png(pictures_folder(id).path_join(file))
 
 
+## Keeps a sound with a bar, beside its pictures (a WAV: a film's, bar/films.gd).
+static func save_sound(id: String, file: String, sound: AudioStreamWAV) -> Error:
+	if sound == null or id == "" or file == "" or file.contains("/") or file.contains(".."):
+		return ERR_INVALID_PARAMETER
+	var made := DirAccess.make_dir_recursive_absolute(pictures_folder(id))
+	if made != OK and not DirAccess.dir_exists_absolute(pictures_folder(id)):
+		return made
+	return sound.save_to_wav(pictures_folder(id).path_join(file))
+
+
 ## Lets one of a bar's pictures go (a season's films thinned: bar/three_am.gd). OK if it's gone.
 static func delete_picture(id: String, file: String) -> Error:
 	if id == "" or file == "" or file.contains("/") or file.contains(".."):

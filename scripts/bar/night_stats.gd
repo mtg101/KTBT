@@ -96,7 +96,8 @@ var replays := {}
 ## The NG outtakes (bar/outtakes.gd): "kept" (tonight's turned-down lines that are bloopers, as
 ## they're turned down: rules/outtakes.gd take), "shown", "skipped", "none".
 var outtakes := {}
-var films := {}  # the videos (bar/films.gd): "cut", "no_frames", "let_go" (held too long), "kept" (with the bar), "kept_failed"
+var shared := {}  # Share ▸ (bar/share.gd): "replay", "clip" (pressed), "files" (saved), "no_picture" (no screen), "no_film", "failed"
+var films := {}  # the videos (bar/films.gd): "cut", "no_frames", "let_go" (held too long), "kept" (with the bar), "kept_failed", "kept_sound" (its sound beside it), "kept_sound_failed"
 ## The ratings so far tonight (Ratings.score, before the luck: that's only known at 3am), kept
 ## up to date as things happen, and the last nights' ratings, for the panel's RATINGS section.
 var ratings_so_far := {}
@@ -1345,6 +1346,8 @@ func panel_text(seated: int, cooking: int) -> String:
 		lines.append(outtakes_text())
 	if not films.is_empty():
 		lines.append(films_text())
+	if not shared.is_empty():
+		lines.append(shared_text())
 	if art.get("street", {}) is Dictionary and not art.get("street", {}).is_empty():
 		var tonights: Dictionary = art["street"]
 		lines.append("Street: lamps %d · stars %d · moon %s · road %s" % [int(tonights.get("lamps", 0)), int(tonights.get("stars", 0)), str(tonights.get("moon", "?")), str(tonights.get("road", "?"))])
@@ -1864,7 +1867,15 @@ func recorder_text() -> String:
 	return "Recorder: %d frames of %s at %d a second (%s), read back %.2f ms each (most %.2f), %.1f MB held at most%s%s" % [taken, str(recorder.get("size", "?")),
 		int(recorder.get("fps", 0)), str(recorder.get("readback", "?")), float(recorder.get("readback_us", 0)) / maxf(taken, 1.0) / 1000.0,
 		float(recorder.get("most_readback_us", 0)) / 1000.0, float(recorder.get("held_bytes", 0)) / 1048576.0,
-		(" · FAILED %d" % int(recorder["failed"])) if int(recorder.get("failed", 0)) > 0 else "", " · the bench ran" if recorder.has("bench") else ""]
+		(" · FAILED %d" % int(recorder["failed"])) if int(recorder.get("failed", 0)) > 0 else "", " · the bench ran" if recorder.has("bench") else ""] + heard_text()
+
+
+## The recorder's sound (bar/sound_recorder.gd): how much was heard, and how often its count was set by the clock again.
+func heard_text() -> String:
+	if not recorder.has("heard_seconds"):
+		return ""
+	return " · its sound: %.0f s heard%s, timed afresh %d times" % [float(recorder["heard_seconds"]),
+		(" (the front pair of %d)" % int(recorder["pairs"])) if int(recorder.get("pairs", 1)) > 1 else "", int(recorder.get("anchored", 0))]
 
 
 ## The replays, for the summary: "Replays: 3 (by itself 2, the PD's 1, the crew's 0; triple 1, skipped 0),
@@ -1878,11 +1889,25 @@ func replays_text() -> String:
 
 
 ## The NG outtakes, for the summary: "Outtakes: 2 shown at 3am of 5 bloopers kept (skipped)", or "none".
-## The videos: "Films: 41 cut, 6 kept with the bar (2 let go, 0 no frames)"; after a finale, how
+## The videos: "Films: 41 cut, 6 kept with the bar, 6 with its sound (2 let go, 0 no frames)"; after a finale, how
 ## many of the season's were let go.
+## Share ▸: "Shared: 2 (1 replay, 1 clip), 4 files saved".
+func shared_text() -> String:
+	var problems := []
+	for what in ["no_picture", "no_film", "failed"]:
+		if int(shared.get(what, 0)) > 0:
+			problems.append("%d %s" % [int(shared[what]), {"no_picture": "not drawn (no screen)", "no_film": "no film", "failed": "not saved"}[what]])
+	var moments := ""  # (the Moments tab: kept to share later, watched again, shared from it)
+	if int(shared.get("kept", 0)) + int(shared.get("watched", 0)) + int(shared.get("moments", 0)) > 0:
+		moments = " · Moments: %d kept, %d watched again, %d shared from it" % [int(shared.get("kept", 0)), int(shared.get("watched", 0)), int(shared.get("moments", 0))]
+	return "Shared: %d (%d replay, %d clip), %d files saved%s%s" % [int(shared.get("replay", 0)) + int(shared.get("clip", 0)), int(shared.get("replay", 0)),
+		int(shared.get("clip", 0)), int(shared.get("files", 0)), (" · " + ", ".join(PackedStringArray(problems))) if not problems.is_empty() else "", moments]
+
+
 func films_text() -> String:
-	return "Films: %d cut, %d kept with the bar (%d let go, %d no frames%s)" % [int(films.get("cut", 0)), int(films.get("kept", 0)), int(films.get("let_go", 0)),
-		int(films.get("no_frames", 0)), ((", %d not saved" % int(films["kept_failed"])) if int(films.get("kept_failed", 0)) > 0 else "")
+	return "Films: %d cut, %d kept with the bar, %d with its sound (%d let go, %d no frames%s)" % [int(films.get("cut", 0)), int(films.get("kept", 0)), int(films.get("kept_sound", 0)),
+		int(films.get("let_go", 0)), int(films.get("no_frames", 0)), ((", %d not saved" % int(films["kept_failed"])) if int(films.get("kept_failed", 0)) > 0 else "")
+		+ ((", %d sounds not saved" % int(films["kept_sound_failed"])) if int(films.get("kept_sound_failed", 0)) > 0 else "")
 		+ ((", the season's thinned: %d let go" % int(films["thinned"])) if films.has("thinned") else "")]
 
 
@@ -1953,6 +1978,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"recorder": recorder.duplicate(true),
 		"replays": replays.duplicate(),
 		"films": films.duplicate(),
+		"shared": shared.duplicate(),
 		"outtakes": {"kept": (outtakes.get("kept", []) as Array).size(), "shown": int(outtakes.get("shown", 0)), "skipped": int(outtakes.get("skipped", 0))},
 		"gestures": gestures.duplicate(),
 		"highlights": highlights(),

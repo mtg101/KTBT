@@ -10,6 +10,7 @@ const Night = preload("res://scripts/bar/night.gd")
 const Films = preload("res://scripts/rules/films.gd")
 const Replays = preload("res://scripts/rules/replays.gd")
 const Recorder = preload("res://scripts/bar/recorder.gd")
+const SoundRecorder = preload("res://scripts/bar/sound_recorder.gd")
 const SaveStore = preload("res://scripts/save/save_store.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 
@@ -20,7 +21,7 @@ var aim: Callable  # (who) -> Vector2 on the window, or null (gone)
 var stage_at: Callable  # () -> Vector2: the stage's top left on the window
 var scaled: Callable = func(seconds: float) -> float: return seconds  # the tent's time scale (tests)
 var bar_id: Callable = func() -> String: return ""  # () -> the bar's id (where films are kept)
-var held := {}  # key (Films.key, or "snap:" + a snapshot's) -> {"who", "frames", "fps"}
+var held := {}  # key (Films.key, or "snap:" + a snapshot's) -> {"who", "frames", "fps", "pcm" (its sound, 16-bit; empty if none heard), "rate"}
 var _order: Array = []  # the keys held, oldest first
 var _pinned := {}  # keys held whatever their age
 
@@ -76,15 +77,21 @@ func cut(key: String, who: String, point: Variant = null) -> bool:
 	var rec: Recorder = recorder.call()
 	var spot: Variant = point if point is Vector2 else (aim.call(who) if who != "" else null)
 	var frames: Array = []
+	var pcm := PackedByteArray()
+	var rate := 0
 	if rec != null:
 		var centre := Vector2(rec.size) / 2.0
 		if spot is Vector2:
 			centre = Replays.to_art(spot, stage_at.call(), Recorder.PIXEL) + Vector2(0, Replays.AIM_DOWN if not point is Vector2 else 0.0)
 		frames = Films.cut(rec.last(Films.SECONDS + 0.05), rec.fps, centre, rec.size)
+		var stretch := Films.heard_span(rec.last_stamps(Films.SECONDS + 0.05), rec.fps)
+		if not frames.is_empty() and rec.heard != null and not rec.heard.chunks.is_empty() and stretch.y > stretch.x:  # (what was heard while its frames were: 5 Dec, for its Share ▸ video)
+			pcm = SoundRecorder.pcm16(rec.heard.span(stretch.x, stretch.y))
+			rate = int(rec.heard.rate)
 	if frames.is_empty():
 		_count("no_frames")
 		return false
-	held[key] = {"who": who, "frames": frames, "fps": Films.fps_of(rec.fps)}
+	held[key] = {"who": who, "frames": frames, "fps": Films.fps_of(rec.fps), "pcm": pcm, "rate": rate}
 	_order.erase(key)
 	_order.append(key)
 	_count("cut")
@@ -106,7 +113,8 @@ func film(speaker: String, text: String) -> Dictionary:
 
 
 ## Keeps a held film with the bar (key: Films.key or "snap:..."), as a strip named stub.png
-## beside its save: {"file", "frames", "fps", "who"}, or {} (none held, or not saved: counted).
+## beside its save, and its sound (if any was heard) as stub.wav (Films.sound_file): {"file", "frames",
+## "fps", "who", "sound" (the WAV's name, or "")}, or {} (none held, or not saved: counted).
 func keep(key: String, stub: String) -> Dictionary:
 	var one: Dictionary = held.get(key, {})
 	if one.is_empty():
@@ -117,8 +125,17 @@ func keep(key: String, stub: String) -> Dictionary:
 		DebugLog.say("Films", "couldn't keep the film %s (as %s)" % [key, file])
 		return {}
 	_count("kept")
-	DebugLog.say("Films", "kept %s's film (%d frames) as %s" % [one["who"], (one["frames"] as Array).size(), file])
-	return {"file": file, "frames": (one["frames"] as Array).size(), "fps": int(one["fps"]), "who": str(one["who"])}
+	var sound := ""
+	var pcm: PackedByteArray = one.get("pcm", PackedByteArray())
+	if not pcm.is_empty():
+		sound = Films.sound_file(file)
+		if SaveStore.save_sound(str(bar_id.call()), sound, SoundRecorder.as_wav(pcm, int(one["rate"]))) == OK:
+			_count("kept_sound")
+		else:
+			_count("kept_sound_failed")
+			sound = ""
+	DebugLog.say("Films", "kept %s's film (%d frames%s) as %s" % [one["who"], (one["frames"] as Array).size(), ", with its sound" if sound != "" else ", no sound", file])
+	return {"file": file, "frames": (one["frames"] as Array).size(), "fps": int(one["fps"]), "who": str(one["who"]), "sound": sound}
 
 
 func _trim() -> void:

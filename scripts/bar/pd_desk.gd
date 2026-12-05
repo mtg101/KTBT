@@ -2,7 +2,7 @@ extends RefCounted
 ## The PD's desk: what the player has to work with, beside the transcript. Tonight's hand of
 ## plant cards (dealt from their own dice, aimed at whoever the camera's on), the box a
 ## write-in card is typed in (on the desk, never a pop-up), the edit (a big moment's spins,
-## for two seconds), and the camera's "● REC" in the stage's corner with the viewfinder round
+## for two seconds), and the camera's "● REC" in the top bar with the viewfinder round
 ## whoever it's on. Nothing here pauses the night.
 ## The tent's scene decides what a card does to the night (the weather, an arrival, a round:
 ## given here as happens) and who's here; this keeps the hand, shows it, and takes the
@@ -107,6 +107,7 @@ var edit_tween: Tween
 var edit_pulse: Tween  # ... its frame pulsing while it's up
 var edit_seconds := 0.0  # ... how long it's up for
 var rec: Label  # "● REC" and who, in the stage's top corner
+var camera_corner: HBoxContainer  # the camera's place in the top bar: REC, and ▶ 리플레이 beside it
 
 
 func _init(tonight: Night) -> void:
@@ -402,15 +403,27 @@ func _on_link(meta: Variant) -> void:
 		link.call(meta)
 
 
-## "● REC" in the stage's top corner (never hidden: over the bubbles and captions).
-func build_rec(stage: Control) -> void:
-	rec = Ktv.label("", 20, CAMERA_RED, 6)
+## "● REC" in the top bar, after the bar's name (slot: ui/top_bar.gd's camera_slot), with ▶ 리플레이
+## beside it; never hidden. (On the stage's corner till 5 Dec: the user, "they should be in the top bar".)
+func build_rec(slot: Control) -> void:
+	camera_corner = HBoxContainer.new()
+	camera_corner.name = "CameraCorner"
+	camera_corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	camera_corner.add_theme_constant_override("separation", 12)
+	slot.add_child(camera_corner)
+	rec = Ktv.label("", 20, CAMERA_RED)
 	rec.name = "CameraRec"
-	rec.position = Vector2(28, 16)
-	rec.z_index = 6
 	rec.mouse_filter = Control.MOUSE_FILTER_PASS
+	rec.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	rec.visible = false
-	stage.add_child(rec)
+	camera_corner.add_child(rec)
+
+
+## Something beside ● REC in the top bar (the desk's ▶ 리플레이: bar/replays.gd): the
+## camera's own, so it's plainly about what the camera's on.
+func add_to_corner(control: Control) -> void:
+	if camera_corner != null:
+		camera_corner.add_child(control)
 
 
 # --- Tonight's hand --------------------------------------------------------------------------
@@ -1038,10 +1051,9 @@ func air_edit(k: int, timed_out: bool = false) -> void:
 func show_rec(who: String, tip: String) -> void:
 	if rec == null:
 		return
-	rec.text = "● REC  %s" % who
-	rec.visible = who != ""
-	if tip != "":
-		rec.tooltip_text = tip
+	rec.text = "● REC  %s" % who if who != "" else "● REC"  # (always up: the show's always rolling, and ▶ 리플레이 sits beside it; 5 Dec)
+	rec.visible = true
+	rec.tooltip_text = tip if tip != "" else Text.tip("The show's camera is on the wide shot: click someone to follow them.")
 
 
 ## The camera's viewfinder: corner marks round whoever it's on (round their body, clear of the

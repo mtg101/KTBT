@@ -132,6 +132,9 @@ const Recorder = preload("res://scripts/bar/recorder.gd")
 const ReplaysPart = preload("res://scripts/bar/replays.gd")
 const OuttakesPart = preload("res://scripts/bar/outtakes.gd")
 const FilmsPart = preload("res://scripts/bar/films.gd")
+const SharePart = preload("res://scripts/bar/share.gd")
+const MomentsPart = preload("res://scripts/bar/tonights_moments.gd")
+const MomentsView = preload("res://scripts/ui/moments_view.gd")
 const Censor = preload("res://scripts/rules/censor.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
 const SocialFeed = preload("res://scripts/ui/social_feed.gd")
@@ -576,6 +579,7 @@ var _stats_tabs: HFlowContainer  # the left panel's tabs (bar/stats_panel.gd)
 var _stats_sections: HFlowContainer  # ...and under them, on the Stats tab, a button for each section of the stats, and All
 var _stats_view: StatsPanel  # what the stats panel shows, in its tabs (scripts/bar/stats_panel.gd)
 var _log_panel: PanelContainer
+var _camera_slot: HBoxContainer  # the top bar's place for ● REC and ▶ 리플레이 (ui/top_bar.gd)
 var _moment_label: HoverCard  # the top bar's middle line: "S2 · EP 4/10 · Thu 14 Nov · 11:42pm · ☂ · ▶ 1×" (NightRules.moment_line), its hover a card (NightRules.moment_card)
 var _moment_card_for := ""  # ...what its card was last made from (it's only remade when that changes: this runs every frame)
 var _moment_icon := ""  # ...and the weather icon it last showed
@@ -610,6 +614,8 @@ var _ratings_dice := RandomNumberGenerator.new()
 var _snaps: Snapshots  # tonight's snapshots of the stage, for the customers' posts (bar/snapshots.gd)
 var _recorder: Recorder  # the stage's last 8 seconds, for the replays (bar/recorder.gd)
 var _replays: ReplaysPart  # the instant replays on TV, and the desk's ▶ 리플레이 (bar/replays.gd)
+var _share: SharePart  # Share ▸: a replay's or a clip's still saved, branded, to post (bar/share.gd)
+var _moments: MomentsPart  # the side panel's ▶ Moments: tonight's replays and the kept clips, to share (bar/tonights_moments.gd)
 var _films: FilmsPart  # the night's films, cut as lines are said, kept at 3am for what the show uses (bar/films.gd)
 var _outtakes: OuttakesPart  # 3am, after the end card: the NG reel, then the cookie (bar/outtakes.gd)
 var _feed: Control  # the posts round the 3am diary page (ui/social_feed.gd)
@@ -1675,6 +1681,7 @@ func _start_night() -> void:
 	_recorder.start(self, _stage, _kept_out_of_shots)
 	_replays.new_night()
 	_films.new_night()
+	_moments.new_night()
 	_events.happened.connect(_replays.on_event)
 	_stats.events = _events.timeline  # (saved in the night's log, so a night's timeline can be looked back over)
 	for answer in _setup_ai:  # (the AI's answers before tonight opened: the menu, the recap...)
@@ -2528,7 +2535,7 @@ func _snap_aim(aim: String, who: String) -> Variant:
 	return guest.node.get_global_rect().get_center()
 
 
-## The instant replays (bar/replays.gd): what they need of the tent, and ▶ 리플레이 by the soundboard's heading.
+## The instant replays (bar/replays.gd): what they need of the tent, and ▶ 리플레이 beside ● REC in the top bar.
 func _wire_replays() -> void:
 	_replays = ReplaysPart.new()
 	_replays.night = _night
@@ -2550,7 +2557,45 @@ func _wire_replays() -> void:
 	_replays.scaled = _scaled
 	_replays.autopilot = func(): return _autopilot
 	_replays.cat_at = func(): return _snap_aim("cat", "")
-	_soundboard.add_beside_heading(_replays.make_button())
+	_pd.add_to_corner(_replays.make_button())
+
+
+## Share ▸ (bar/share.gd): on the replay screen and on 3am's clips.
+func _wire_share() -> void:
+	_share = SharePart.new()
+	_share.night = _night
+	_share.host = self
+	_share.words = func() -> Dictionary:
+		return {"bar_name": str(Game.bar.get("name", "")), "place": _night.show_place, "channel": LoadingScreen.channel_text(Game.bar)}
+	_share.autoplay = func() -> bool: return Game.autoplay != null
+	_share.bar_id = func() -> String: return str(Game.bar.get("id", ""))
+	_replays.share = func(aired: Dictionary):
+		_moments.mark_shared(int(aired.get("id", 0)))
+		_share.share_replay(aired)
+	_clips_row.share = func(clip: Dictionary):
+		_moments.mark_shared(str(clip.get("film", {}).get("file", "")))
+		_share.share_clip(clip)
+
+
+## The side panel's ▶ Moments (bar/tonights_moments.gd, ui/moments_view.gd): every replay tonight,
+## and the kept clips, to share later; in the panel beside the transcript.
+func _wire_moments(panel_box: VBoxContainer) -> void:
+	_moments = MomentsPart.new()
+	_moments.night = _night
+	_moments.share_replay = func(aired: Dictionary): _share.share_replay(aired)
+	_moments.share_clip = func(clip: Dictionary): _share.share_clip(clip)
+	_moments.diary = func() -> Array: return Game.bar.get("diary", [])
+	_moments.bar_id = func() -> String: return str(Game.bar.get("id", ""))
+	var view := MomentsView.new()
+	panel_box.add_child(view)
+	view.share_replay.connect(_moments.share_kept)
+	view.share_clip.connect(_moments.share_kept_clip)
+	view.watch_replay.connect(func(id: int): _moments.watch_kept(id))
+	view.watch_clip.connect(func(clip: Dictionary): _moments.watch_clip(clip))
+	_moments.watch = _replays.watch
+	_moments.view = view
+	_replays.moment_id = _moments.next_id
+	_replays.kept = _moments.keep
 
 
 func _wire_films() -> void:
@@ -2576,13 +2621,11 @@ func _wire_outtakes() -> void:
 	_outtakes.cookie = _replays.play_cookie
 
 
-## What's never in a snapshot or the recorder's frames: the bubbles, captions, REC, the age badge,
+## What's never in a snapshot or the recorder's frames: the bubbles, captions, the age badge,
 ## the camera's viewfinder and name tags on the stage, and every panel and overlay on the window
 ## (bar/snapshots.gd keeps them out).
 func _kept_out_of_shots() -> Array:
 	var out: Array = [_bubble_layer, _caption_layer, _age_badge]
-	if _pd != null and is_instance_valid(_pd.rec):
-		out.append(_pd.rec)
 	out.append_array(_stage.find_children("Tag", "", true, false))
 	out.append_array(_stage.find_children("CameraBadge", "", true, false))  # (regression: in the frames, 5 Dec)
 	for child in get_children():
@@ -3434,6 +3477,11 @@ func _update_stats_panel() -> void:
 		_stats_view = StatsPanel.new(_stats_text, _stats_tabs, ACCENT, MUTED, _stats_sections)
 		_stats_view.transcript = _transcript_view
 		_stats_view.on_diary = _open_diary
+		_stats_view.moments = _moments.view
+		_stats_view.on_moments = _moments.refresh
+	_stats_view.moments_count(_moments.unshared())
+	if _stats_view.tab == StatsPanel.MOMENTS:  # (3am's clips coming in while it's open)
+		_moments.refresh()
 	_hand_in_how_it_ran()
 	_stats_view.refresh(_stats, _guests.size(), _kitchen.size() + _ready_dishes.size(), _night_number, _here_text, _show_text())
 
@@ -5782,7 +5830,7 @@ func _show_camera() -> void:
 			var who := str(_camera.following.customer["name"])
 			_pd.show_rec(who, Text.tip("The show's camera is following %s. Click them to stop." % who))
 		else:
-			_pd.show_rec("", "")
+			_pd.show_rec("", "")  # (the wide shot: "● REC" alone)
 	for guest in _guests:
 		_update_hover(guest)
 	_update_owner_hover()
@@ -6620,6 +6668,7 @@ func _build_ui() -> void:
 	_title_label = bar.title_label
 	_mode_label = bar.mode_label
 	_moment_label = bar.moment_label
+	_camera_slot = bar.camera_slot
 	_ratings_label = bar.ratings_label
 	_minutes_graph = bar.minutes_graph
 	_try_again = bar.try_again
@@ -6762,6 +6811,8 @@ func _build_ui() -> void:
 	add_child(_summary)
 	_diary_page = _summary.diary_page
 	_clips_row = _summary.clips_row
+	_wire_moments(left_box)
+	_wire_share()
 	_season_page = _summary.season_page
 	_faces.backstage = _summary.backstage
 	_faces.shoot = _summary.shoot
@@ -6973,7 +7024,7 @@ func _build_stage(stage: Control) -> void:
 	_captions_part = CaptionsOnScreen.new(_night, STAGE_SIZE.x, _show, _ambience.sting)
 	_caption_layer = _layer(stage, "Captions")
 	_caption_layer.z_index = 5  # in front of everything, bubbles included
-	_pd.build_rec(stage)  # ("● REC" in the stage's corner, never hidden)
+	_pd.build_rec(_camera_slot)  # ("● REC" in the top bar, after the name, never hidden)
 	_captions_part.layer = _caption_layer
 	_captions_part.zoom_layer = self  # (a zoom: over the whole window)
 	_captions_part.screen = SCREEN

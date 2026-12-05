@@ -63,6 +63,12 @@ var box_name: Label
 var stamp: PanelContainer  # 정지, slammed on a freeze
 var cctv: Control  # CCTV's camera words over the picture (hidden for anything else)
 var sparkle: Control  # the first bite's steam and sparkle
+var share := Callable()  # (aired: Dictionary): Share ▸, beside Skip ▸ (bar/share.gd's), if given before setup
+var share_button: Button
+var who_shown := ""  # whose moment, as named on screen
+var at_text := ""  # the time it was, as on screen
+var _shown_image: Image  # the picture now showing (its art pixels), for Share ▸
+var _box_image: Image  # ...and the reaction box's
 var played := 0  # frames shown so far (all the beats')
 var _look: ShaderMaterial
 var _beat := -1
@@ -81,6 +87,8 @@ func setup(beat_list: Array, frames_per_second: int, who: String, said: String, 
 	beats = beat_list
 	fps = frames_per_second
 	trope = which if Replays.TROPES.has(which) else "replay"
+	who_shown = who
+	at_text = at
 	for beat in beats:
 		_total += (beat["frames"] as Array).size()
 	name = "ReplayScreen"
@@ -194,6 +202,16 @@ func setup(beat_list: Array, frames_per_second: int, who: String, said: String, 
 	skip.position = Vector2(FRAME_AT.x + Replays.SCREEN.x - 100, FRAME_AT.y + Replays.SCREEN.y + 12)
 	skip.pressed.connect(end.bind(true))
 	add_child(skip)
+	if share.is_valid():  # (saves what's showing, branded; the replay plays on: docs/mockups/share.html, 4)
+		share_button = Button.new()
+		share_button.name = "ReplayShare"
+		share_button.text = "Share ▸"
+		share_button.focus_mode = Control.FOCUS_NONE
+		share_button.custom_minimum_size = Vector2(110, 40)
+		share_button.position = skip.position - Vector2(122, 0)
+		share_button.tooltip_text = Text.tip("Saves this moment as it aired, with the game's mark on it, wide and vertical, to post: into your Downloads folder (KTBT). The replay plays on.")
+		share_button.pressed.connect(_share_now)
+		add_child(share_button)
 	_next_beat()
 	_slam(title, -0.07)
 
@@ -322,6 +340,27 @@ func _process(delta: float) -> void:
 		_show(step)
 
 
+## Share ▸: what's showing handed over to be saved (once); the replay plays on.
+func _share_now() -> void:
+	share_button.disabled = true
+	share_button.text = "Saved ✓"
+	share.call(aired())
+
+
+## What's on screen now, as it aired: {"picture": its art pixels, "material": its look, "title",
+## "caption", "line", "at", "who", "trope", "stamp" (a freeze's, or ""), "box" and "box_name"
+## (the reaction box's face, while it's up), "beats" and "fps" (the whole of it, for its video)}.
+func aired() -> Dictionary:
+	var parts := {"picture": _shown_image, "material": _look.duplicate() if _look != null else null, "title": str(Replays.TROPES[trope]["title"]),
+		"caption": caption.text if caption != null else "", "line": line.text if line != null else "", "at": at_text, "who": who_shown, "trope": trope,
+		"stamp": Replays.FREEZE_STAMP if _held and stamp != null and stamp.visible else "", "box": null, "box_name": "",
+		"beats": beats, "fps": fps, "id": int(get_meta("moment", 0)), "sound": get_meta("sound", {})}  # (the whole replay, for its video; its id, for the Moments tab)
+	if box != null and box.get_parent().visible and _box_image != null:
+		parts["box"] = _box_image
+		parts["box_name"] = box_name.text
+	return parts
+
+
 ## Done (the end, or Skip): says so and frees itself.
 func end(skipped: bool) -> void:
 	if _done:
@@ -382,11 +421,13 @@ func _show(step: int) -> void:
 		k = frames.size() - 1 - k
 	var image: Image = frames[k]
 	var crop: Rect2i = beat["crop"]
-	picture.texture = ImageTexture.create_from_image(image.get_region(crop.intersection(Rect2i(Vector2i.ZERO, image.get_size()))))
+	_shown_image = image.get_region(crop.intersection(Rect2i(Vector2i.ZERO, image.get_size())))
+	picture.texture = ImageTexture.create_from_image(_shown_image)
 	if beat.has("box"):
 		var face: Image = frames[mini(k + int(beat["box"]["lag"]), frames.size() - 1)]
 		var box_crop: Rect2i = beat["box"]["crop"]
-		box.texture = ImageTexture.create_from_image(face.get_region(box_crop.intersection(Rect2i(Vector2i.ZERO, face.get_size()))))
+		_box_image = face.get_region(box_crop.intersection(Rect2i(Vector2i.ZERO, face.get_size())))
+		box.texture = ImageTexture.create_from_image(_box_image)
 	played += 1
 	bar_fill.size.x = (Replays.SCREEN.x - 120) * minf(float(played) / maxf(float(_total), 1.0), 1.0)
 

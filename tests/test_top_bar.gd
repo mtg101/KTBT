@@ -16,7 +16,7 @@ func _bar() -> TopBar:
 func test_its_pieces() -> void:
 	var bar := _bar()
 	var order: Array = bar.get_children().map(func(c): return str(c.name))
-	assert_array(order).is_equal(["BarName", "ModeLabel", "MomentLabel", "RatingsLabel", "TopMinutesGraph", "TryAgainButton", "MenuButtonRoom"])
+	assert_array(order).is_equal(["BarName", "ModeLabel", "CameraSlot", "MomentLabel", "RatingsLabel", "TopMinutesGraph", "TryAgainButton", "MenuButtonRoom"])
 	assert_vector(bar.position).is_equal(Vector2(24, 10))
 	assert_str(bar.title_label.text).contains("KTBT")
 	for hidden in [bar.mode_label, bar.ratings_label, bar.minutes_graph, bar.try_again]:

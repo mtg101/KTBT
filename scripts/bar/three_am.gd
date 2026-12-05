@@ -418,6 +418,7 @@ func _thin_films(season: int) -> void:
 	for entry in entries:
 		for file in Films.thinned(entry, keep):
 			SaveStore.delete_picture(str(Game.bar.get("id", "")), str(file))
+			SaveStore.delete_picture(str(Game.bar.get("id", "")), Films.sound_file(str(file)))  # (its sound with it, if it had any)
 			gone += 1
 	night.stats.films["thinned"] = gone
 	DebugLog.say("Films", "season %d ended: %d films kept (the finale's and the most watched), %d let go" % [season, keep.size(), gone])

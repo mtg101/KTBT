@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KTBT mockup: moments to share, and the replay button's place</title>
+<!-- A layout mockup for PLAN's Instant replays and videos, Stage 5 (7 Dec 2026), after the user's first look at Share ▸: "we need a way to see recent clips we can share if we missed them as they popped up - and the replay is next to sound effects label... could be confusing?". 1: ▶ 리플레이 moved from beside 효과음 (the sound effects) to the camera's own corner, beside ● REC. 2: a Moments tab in the side panel: tonight's replays and tropes (the ones that played by themselves too), then the clips the show kept, each with Share ▸. Drawn on the game's real frames. Hover the Korean for what it means. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&amp;family=Noto+Sans+KR:wght@400;700;900&amp;display=swap">
+<style>
+body{margin:0}
+.note{font-size:15px;color:#a9a6c2;margin:0;line-height:1.4}
+.px{image-rendering:pixelated;background-repeat:no-repeat}
+.head{position:absolute;display:flex;align-items:baseline;gap:10px}
+.head b{font-family:Silkscreen,sans-serif;font-size:16px;color:#ffd27f;letter-spacing:1px;font-weight:400}
+.num{font-family:Silkscreen,sans-serif;font-size:12px;color:#14132a;background:#ff7eb6;border-radius:3px;padding:1px 6px}
+.btn{font-family:'Noto Sans KR',sans-serif;font-size:14px;color:#fff4e0;background:#22203a;border:1px solid #3a3760;border-radius:3px;padding:4px 12px;white-space:nowrap}
+.tab{font-size:16px;color:#d8d5ee;padding:6px 10px;border-radius:4px 4px 0 0}
+.tab.on{background:#22203a;color:#fff4e0}
+.row{display:flex;gap:12px;align-items:center;padding:8px 10px;border-bottom:1px solid #2a2850}
+.thumb{width:128px;height:72px;flex:none;position:relative;border-radius:2px}
+.pill{position:absolute;left:4px;top:4px;font-family:Silkscreen,sans-serif;font-size:9px;color:#fff;background:#e5484d;padding:1px 4px;border-radius:2px}
+.what{font-size:13px;color:#ffd27f;font-weight:700}
+.said{font-size:14px;color:#fff4e0;line-height:1.3}
+.when{font-size:12px;color:#a9a6c2}
+.q{font-size:15px;color:#fff4e0;line-height:1.38;margin:0 0 9px 0}
+.q b{color:#ffd27f}
+.q i{color:#a9a6c2;font-style:normal}
+</style>
+</head>
+<body style="background:#14132a">
+<div style="width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden;color:#fff4e0;font-family:'Noto Sans KR',system-ui,sans-serif;background:#0b0a18">
+
+<div style="position:absolute;left:40px;top:24px;display:flex;align-items:baseline;gap:18px">
+<div style="font-family:Silkscreen,sans-serif;font-size:30px;color:#ffd27f;letter-spacing:2px">MOMENTS</div>
+<p class="note" style="font-size:16px">the replay button where the camera is · and every moment tonight kept to share later, not only as it pops up</p>
+</div>
+
+<!-- 1: the replay button beside REC -->
+<div class="head" style="left:40px;top:84px"><span class="num">1</span><b>▶ 리플레이 BESIDE ● REC</b><span class="note" style="color:#fff4e0">the camera's corner of the stage, not the sound effects'</span></div>
+<div class="px" style="position:absolute;left:40px;top:116px;width:1100px;height:224px;border:2px solid #3a3760;border-radius:6px;background-image:url(frames/stage-wide.png);background-size:1100px 224px">
+  <div style="position:absolute;left:16px;top:12px;display:flex;gap:10px;align-items:center">
+    <span style="font-family:'Noto Sans KR',sans-serif;font-weight:900;font-size:20px;color:#ff3b4e;text-shadow:-2px -2px 0 #1a1840,2px -2px 0 #1a1840,-2px 2px 0 #1a1840,2px 2px 0 #1a1840">● REC · JI-HO</span>
+    <span class="btn" style="border-color:#ff7eb6;background:#1a1840"><span title="리플레이 (ripeullei): replay">▶ 리플레이</span> · the last 4s</span>
+  </div>
+</div>
+<p class="note" style="position:absolute;left:40px;top:350px;width:1100px">Where the camera already says what it's on (● REC and who), so the replay's plainly the camera's: the last 4 seconds of whoever it's following. Its wait after (a minute) shows on it, as now. The desk's 효과음 heading goes back to being only the sound effects'.</p>
+
+<!-- 2: the Moments tab -->
+<div class="head" style="left:40px;top:430px"><span class="num">2</span><b>THE MOMENTS TAB</b><span class="note" style="color:#fff4e0">in the side panel, beside the Diary</span></div>
+<div style="position:absolute;left:40px;top:462px;width:1100px;height:580px;border:2px solid #3a3760;border-radius:6px;background:#14132a;overflow:hidden">
+  <div style="display:flex;gap:4px;padding:8px 10px 0 10px;border-bottom:2px solid #22203a">
+    <span class="tab">💬 Transcript</span><span class="tab">Here now</span><span class="tab">📺 The show</span><span class="tab">📖 Diary</span><span class="tab on">▶ Moments <span style="font-family:Silkscreen,sans-serif;font-size:11px;color:#14132a;background:#ff7eb6;border-radius:3px;padding:0 5px">5</span></span><span class="tab">Stats</span>
+  </div>
+  <div style="padding:8px 10px 4px 10px;font-family:Silkscreen,'Noto Sans KR',sans-serif;font-size:13px;color:#ff9e5e;letter-spacing:1px">TONIGHT · <span title="다시 보기 (dasi bogi): watch again: the replays">다시 보기</span> <span class="note" style="font-family:'Noto Sans KR',sans-serif;letter-spacing:0;font-size:13px">every replay and trope, the ones that played by themselves too · newest first</span></div>
+  <div class="row"><div class="thumb px" style="background-image:url(frames/stage-wide.png);background-size:500px 102px;background-position:-150px -20px"><span class="pill">▶ 0:08</span></div>
+    <div style="flex:1"><div class="what"><span title="정지 (jeongji): stop, freeze">정지</span> ▸ FREEZE · 1:41am</div><div class="said">And that's when Ji-ho and Min-ho both grabbed for the bill…</div></div>
+    <span class="btn" style="border-color:#ff7eb6">Share ▸</span></div>
+  <div class="row"><div class="thumb px" style="background-image:url(frames/share-triple.png);background-size:240px 135px;background-position:-50px -18px"><span class="pill">▶ 0:07</span></div>
+    <div style="flex:1"><div class="what"><span title="다시 보기 (dasi bogi): watch again">다시 보기</span> ▸ THE TRIPLE · 1:12am <span class="when">· played by itself</span></div><div class="said">JI-HO «You kept it? All this time?»</div></div>
+    <span class="btn" style="color:#6fe3b5;border-color:#2e6b55">Saved ✓</span></div>
+  <div class="row"><div class="thumb px" style="background-image:url(frames/stage-wide.png);background-size:600px 122px;background-position:-80px -10px;filter:grayscale(1)"><span class="pill">▶ 0:06</span></div>
+    <div style="flex:1"><div class="what"><span title="관찰카메라 (gwanchal kamera): the observation camera">관찰카메라</span> ▸ CCTV · 11:58pm</div><div class="said">Nabi, on the counter again</div></div>
+    <span class="btn" style="border-color:#ff7eb6">Share ▸</span></div>
+  <div style="padding:12px 10px 4px 10px;font-family:Silkscreen,'Noto Sans KR',sans-serif;font-size:13px;color:#ff9e5e;letter-spacing:1px"><span title="클립 (keullip): a clip">클립</span> · CLIPS <span class="note" style="font-family:'Noto Sans KR',sans-serif;letter-spacing:0;font-size:13px">the ones the show kept: tonight's at 3am, then the nights before</span></div>
+  <div class="row"><div class="thumb px" style="background-image:url(frames/owner-and-guest.png);background-size:300px 200px;background-position:-80px -110px"><span class="pill">▶ 0:02</span></div>
+    <div style="flex:1"><div class="what">EP 2 · Sat 6 Dec · ★ 160 views</div><div class="said">Soo-young: «What's going on, Ajumma, it's dark!»</div></div>
+    <span class="btn" style="border-color:#ff7eb6">Share ▸</span></div>
+</div>
+
+<!-- notes and questions -->
+<p class="note" style="position:absolute;left:1180px;top:116px;width:700px">Each row as 3am's clips: its moment playing when hovered (the newest on a loop), what it was (its title card's words), when, the line. <b style="color:#fff4e0">Share ▸</b> saves it as from the replay itself (the video with its sound, a picture beside each, into Downloads\KTBT); <b style="color:#6fe3b5">Saved ✓</b> once it has been, then or now. The tab's count is tonight's not yet shared. The replay screen's own Share ▸ stays: it's the same thing, there and then.</p>
+
+<div style="position:absolute;left:1180px;top:300px;width:700px;border:2px dashed #4a4770;border-radius:6px;padding:12px 16px;box-sizing:border-box">
+<div style="font-family:Silkscreen,sans-serif;font-size:14px;color:#ffd27f;letter-spacing:1px;margin-bottom:8px">TO DECIDE (CLAUDE'S RECOMMENDATIONS)</div>
+<p class="q"><b>1. The replay button:</b> beside ● REC on the stage. <i>Why: it replays what the camera's on, and that's where the camera says what it's on; beside 효과음 it reads as one of the sound effects.</i></p>
+<p class="q"><b>2. Moments as a tab</b> in the side panel, not a screen of its own. <i>Why: the night goes on while you look (as the Diary tab), and it's where the transcript and the show already are.</i></p>
+<p class="q"><b>3. How long a replay's kept to share:</b> tonight's, all of them (up to 12), till the next night opens; the clips, as now, with the bar. <i>Why: a replay's frames are big (a few MB each in memory, the close crops only); the clips are kept small already, beside the save.</i></p>
+<p class="q"><b>4. At 3am:</b> the Moments tab stays open to tonight's (the summary's clips keep their Share ▸ too). <i>Why: 3am's when the night's done and there's time to pick.</i></p>
+</div>
+
+</div>
+</body>
+</html>

@@ -289,6 +289,14 @@ With Reading pauses on, everyone speaks with **MOSS-TTS-Nano** (0.1B, Apache-2.0
 6. **Tell the game where it is:** put the folder (`C:\Code\moss`) in `tools\moss_path.txt` (one line, not in git), or as `moss=` in `ai_settings.cfg`'s `[ai]`. The game starts `tools\voices_server.py` on MOSS's Python itself the first time a line's said with Reading pauses on (about 8 seconds to load; babble until then), and it stops when the game does (or crashes). Its notes go to `logs\voices.log`, anything it couldn't do to `logs\voices_errors.log`. `voices=off` in `ai_settings.cfg` keeps to babble. An autoplay batch hears them with `--reading-pauses`. The speed: Options, Sound, Voice speed (1.5x to start with).
 7. **Try it:** `C:\Code\moss\python\python.exe tools\moss_trial.py` (with `PYTHONIOENCODING=utf-8`): samples in `logs\voices\moss\samples\` (index.md), timings in `speed.json`; `python tools\voice_compare.py logs\voices\moss` makes a page to hear them side by side. Its own sample voices aren't used: their licence isn't stated, and one copies a real person.
 
+## 6e. Shared videos: ffmpeg (optional)
+
+Share ▸ saves each moment as a video (MP4) beside its pictures; the game makes them with ffmpeg, run as its own program. Without it, Share ▸ saves the pictures and says videos need ffmpeg.
+
+1. **Fetch it:** `python tools\get_ffmpeg.py` in the project: BtbN's win64 GPL build (it has H.264, which every social site takes), about 200 MB downloaded, `ffmpeg.exe` and its licence kept in `ffmpeg\` (not in git).
+2. **Where the game looks:** beside the game first (an exported game's folder, `ffmpeg\ffmpeg.exe` or `ffmpeg.exe`), then the project's `ffmpeg\`.
+3. **Try it:** `godot --path . --script tools/replay_preview.gd` (it needs a window) saves a triple's, a reaction's and a freeze's, videos and pictures, into `logs\recorder\shared\`, a folder each. The tests never use the real one.
+
 ## 7. Testing: GdUnit4
 
 KTBT's automated tests use **GdUnit4**, a free Godot add-on. How we use it is in [TESTS.md](TESTS.md). This section covers installing and running it.

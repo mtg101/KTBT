@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KTBT mockup: clips and stills to share, branded</title>
+<!-- A layout mockup for PLAN's Instant replays and videos, Stage 5 (5 Dec 2026): what the game saves for the player to post (a replay, a trope, 3am's clips, a still), branded with the game's own mark, in both shapes, and how Share ▸ works. Drawn on real frames: the replay preview's triple (tools/replay_preview.gd) and a frame of the recorder's (bar/recorder.gd). Hover the Korean for what it means. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&amp;family=Noto+Sans+KR:wght@400;700;900&amp;display=swap">
+<style>
+body{margin:0}
+.note{font-size:15px;color:#a9a6c2;margin:0;line-height:1.4}
+.px{image-rendering:pixelated;background-repeat:no-repeat}
+.panel{position:absolute;border:2px solid #3a3760;border-radius:6px;background:#0b0a18;overflow:hidden}
+.head{position:absolute;display:flex;align-items:baseline;gap:10px}
+.head b{font-family:Silkscreen,sans-serif;font-size:16px;color:#ffd27f;letter-spacing:1px;font-weight:400}
+.num{font-family:Silkscreen,sans-serif;font-size:12px;color:#14132a;background:#ff7eb6;border-radius:3px;padding:1px 6px}
+.bug{position:absolute;font-family:'Noto Sans KR',sans-serif;font-weight:900;color:#ffd27f;-webkit-text-stroke:0;text-shadow:-2px -2px 0 #14132a,2px -2px 0 #14132a,-2px 2px 0 #14132a,2px 2px 0 #14132a,0 3px 0 #14132a;letter-spacing:1px;line-height:1}
+.bug small{display:block;font-weight:700;color:#fff4e0;letter-spacing:0;margin-top:3px}
+.show{position:absolute;font-family:Silkscreen,sans-serif;color:#fff4e0;background:rgba(11,10,24,0.72);padding:3px 8px;border-radius:2px;letter-spacing:1px}
+.card{position:absolute;background:#ffd27f;color:#14132a;font-family:'Noto Sans KR',sans-serif;font-weight:900;padding:4px 14px;border-radius:4px;box-shadow:4px 4px 0 #14132a;transform:rotate(-3deg)}
+.btn{font-family:'Noto Sans KR',sans-serif;font-size:15px;color:#fff4e0;background:#22203a;border:1px solid #3a3760;border-radius:3px;padding:7px 18px}
+.q{font-size:15px;color:#fff4e0;line-height:1.38;margin:0 0 9px 0}
+.q b{color:#ffd27f}
+.q i{color:#a9a6c2;font-style:normal}
+</style>
+</head>
+<body style="background:#14132a">
+<div style="width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden;color:#fff4e0;font-family:'Noto Sans KR',system-ui,sans-serif;background:#0b0a18">
+
+<div style="position:absolute;left:40px;top:24px;display:flex;align-items:baseline;gap:18px">
+<div style="font-family:Silkscreen,sans-serif;font-size:30px;color:#ffd27f;letter-spacing:2px">SHARE</div>
+<p class="note" style="font-size:16px">what the game saves for the player to post: the moment as it aired, the game's mark on it, in both shapes · into Downloads\KTBT</p>
+</div>
+
+<!-- 1: the 16:9, as it aired, branded -->
+<div class="head" style="left:40px;top:84px"><span class="num">1</span><b>16:9, AS IT AIRED</b><span class="note" style="color:#fff4e0">1920 x 1080: the replay's 160 x 90 art pixels, 12 times over</span></div>
+<div class="panel px" style="left:40px;top:116px;width:896px;height:504px;background-image:url(frames/share-triple.png);background-size:1536px 864px;background-position:-322px -130px">
+  <div class="bug" style="left:22px;top:16px;font-size:34px">KTBT<small style="font-size:15px">on <span title="달빛 (dalbit): moonlight · 달빛TV, Moonlight TV, the channel the show's on">달빛TV</span></small></div>
+  <div class="show" style="right:0;top:0;font-size:13px;background:#0b0a18;padding:16px 16px 14px 18px;border-radius:0 0 0 4px;text-align:right;line-height:1.5">BYEOLBIT POCHA · S1 EP 5<br>1:12AM</div>
+  <div class="card" style="left:24px;bottom:22px;font-size:22px"><span title="다시 보기 (dasi bogi): watch again, Korean TV's replay">다시 보기</span> ▸ REPLAY</div>
+  <div style="position:absolute;right:16px;bottom:16px;font-family:Silkscreen,sans-serif;font-size:11px;color:#fff4e0;opacity:0.8">ktbt · korean tent bar tropes</div>
+</div>
+<p class="note" style="position:absolute;left:40px;top:630px;width:896px">The replay's picture as it went out (its title card, the caption slammed in, the line under it), without the game round it (no Skip, no progress bar). Top left, the game's bug as the loading screen has it: <b style="color:#ffd27f">KTBT</b>, the channel under it; top right the show (the bar's name, the episode, the time). The game's full name small in the corner, so a clip cut out of its end card still says where it's from.</p>
+
+<!-- 2: the 9:16, vertical -->
+<div class="head" style="left:980px;top:84px"><span class="num">2</span><b>9:16</b><span class="note" style="color:#fff4e0">shorts, reels</span></div>
+<div class="panel" style="left:980px;top:116px;width:288px;height:512px;background:#14132a">
+  <div class="bug" style="left:14px;top:14px;font-size:24px">KTBT<small style="font-size:11px">on <span title="달빛 (dalbit): moonlight · 달빛TV, Moonlight TV">달빛TV</span></small></div>
+  <div class="show" style="left:14px;top:74px;font-size:10px">BYEOLBIT POCHA · S1 EP 5</div>
+  <div class="card" style="left:20px;top:104px;font-size:16px;z-index:2"><span title="다시 보기 (dasi bogi): watch again">다시 보기</span> ▸ REPLAY</div>
+  <div class="px" style="position:absolute;left:0;top:128px;width:288px;height:288px;background-image:url(frames/stage-wide.png);background-size:1997px 406px;background-position:-662px -96px"></div>
+  <div style="position:absolute;left:0;right:0;top:428px;text-align:center;font-weight:900;font-size:34px;color:#fff;text-shadow:-3px -3px 0 #14132a,3px -3px 0 #14132a,-3px 3px 0 #14132a,3px 3px 0 #14132a"><span title="뭐야 (mwoya): what?!">뭐야???</span></div>
+  <div style="position:absolute;left:0;right:0;top:476px;text-align:center;font-size:12px;color:#fff4e0">JI-HO «You kept it? All this time?»</div>
+</div>
+<p class="note" style="position:absolute;left:980px;top:636px;width:300px">1080 x 1920. The moment cropped on whoever it's about (a square of the stage, whole pixels), the title card above it, the caption and the line under it: where a phone's thumb and its app's buttons aren't.</p>
+
+<!-- 3: the end card -->
+<div class="head" style="left:1312px;top:84px"><span class="num">3</span><b>THE END CARD</b><span class="note" style="color:#fff4e0">a clip's last second, a GIF's last frame</span></div>
+<div class="panel" style="left:1312px;top:116px;width:568px;height:320px;background:#14132a">
+  <div style="position:absolute;left:0;right:0;top:58px;text-align:center;font-family:'Noto Sans KR',sans-serif;font-weight:900;font-size:84px;color:#ffd27f;text-shadow:-4px -4px 0 #0b0a18,4px -4px 0 #0b0a18,-4px 4px 0 #0b0a18,4px 4px 0 #0b0a18,0 6px 0 #ff7eb6;letter-spacing:4px">KTBT</div>
+  <div style="position:absolute;left:0;right:0;top:170px;text-align:center;font-size:24px;font-weight:700;color:#fff4e0">Korean Tent Bar Tropes</div>
+  <div style="position:absolute;left:0;right:0;top:208px;text-align:center;font-size:15px;color:#a9a6c2">the night runs itself · you're the PD</div>
+  <div style="position:absolute;left:144px;right:144px;top:250px;text-align:center;font-family:Silkscreen,sans-serif;font-size:12px;color:#ff7eb6;border:2px dashed #ff7eb6;border-radius:4px;padding:5px">WHERE TO GET IT (Q2)</div>
+</div>
+<p class="note" style="position:absolute;left:1312px;top:446px;width:568px">The game's name big, what it is in a line, where to get it. A second at the end of every video (cut out by whoever reposts it, which is why the bug's on every frame); the last frame of a GIF; not on stills (the bug's enough).</p>
+
+<!-- 4: Share ▸ and where it went -->
+<div class="head" style="left:1312px;top:560px"><span class="num">4</span><b>SHARE ▸</b><span class="note" style="color:#fff4e0">beside Skip ▸, and where it went</span></div>
+<div class="panel" style="left:1312px;top:592px;width:568px;height:196px">
+  <div style="position:absolute;left:24px;top:30px;width:300px;height:5px;background:#2a2850"><i style="display:block;width:62%;height:100%;background:#ffd27f"></i></div>
+  <div style="position:absolute;left:340px;top:16px;display:flex;gap:8px"><span class="btn" style="border-color:#ff7eb6">Share ▸</span><span class="btn">Skip ▸</span></div>
+  <div style="position:absolute;left:24px;top:80px;right:24px;background:#22203a;border-left:4px solid #6fe3b5;border-radius:3px;padding:10px 14px">
+    <div style="font-size:15px;font-weight:700">✓ Saved to Downloads\KTBT</div>
+    <div style="font-size:13px;color:#a9a6c2;margin-top:3px">Byeolbit Pocha S1E5 - the triple replay.png · …(vertical).png</div>
+    <div style="font-size:13px;color:#ff9e5e;margin-top:5px">Open the folder ▸</div>
+  </div>
+</div>
+<p class="note" style="position:absolute;left:1312px;top:796px;width:568px">The replay plays on (the TV moments never wait); Share ▸ doesn't skip it. It saves both shapes at once, no choosing; the note says where, for a few seconds, and opens the folder with them selected on a click. On 3am's clips and the diary page too.</p>
+
+<!-- Questions -->
+<div style="position:absolute;left:40px;top:770px;width:1240px;border:2px dashed #4a4770;border-radius:6px;padding:12px 16px;box-sizing:border-box">
+<div style="font-family:Silkscreen,sans-serif;font-size:14px;color:#ffd27f;letter-spacing:1px;margin-bottom:8px">TO DECIDE (CLAUDE'S RECOMMENDATIONS)</div>
+<p class="q"><b>1. The bug:</b> top left, as the loading screen's (KTBT, the channel under it), the game's full name small bottom right. <i>Why: it's the mark the game already has; Korean TV's bug is top left.</i></p>
+<p class="q"><b>2. Where to get it, on the end card:</b> "coming to PC" until there's a store page, then its address. <i>Why: there's nowhere to send anyone yet; a made-up address would be a lie on every clip.</i></p>
+<p class="q"><b>3. Share ▸ saves both shapes,</b> no asking which. <i>Why: one click, never stopping the show; the files are small.</i></p>
+<p class="q"><b>4. First:</b> stills (a replay's height, the caption slammed in), then GIFs, then MP4 with its sound. <i>Why: stills need nothing new and settle the look before anything moves.</i></p>
+</div>
+
+</div>
+</body>
+</html>

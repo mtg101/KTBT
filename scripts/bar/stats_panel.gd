@@ -3,7 +3,9 @@ extends RefCounted
 ## toolbar: ui/transcript_view.gd, shown while its tab is; the panel opens on it); Here now
 ## (who's here: the owner, the cat, the counter, as the tent's scene writes it); The show (where it goes out and who films it, how it's doing and
 ## what moves it on: the tent's scene writes it too); Diary (a button: it pops the owner's diary
-## up full size over the screen); and Stats (tonight's debug stats, every section, chosen from a
+## up full size over the screen); ▶ Moments (tonight's replays and the kept clips, to share:
+## ui/moments_view.gd, shown in the text's place while its tab is, its count tonight's not yet
+## shared); and Stats (tonight's debug stats, every section, chosen from a
 ## row of buttons under the tabs, shown on the Stats tab: Highlights first, All at the end; the highlights' times dimmed, so the moments stand
 ## out). The tab and the section are kept from night to night. The tent's scene builds the
 ## panel, places it, writes who's here and the show, and says when to refresh. (The PD's desk
@@ -16,10 +18,14 @@ const TRANSCRIPT := "TRANSCRIPT"  # the tabs
 const HERE := "HERE NOW"
 const SHOW := "THE SHOW"
 const STATS := "STATS"
-const TABS := [[TRANSCRIPT, "💬 Transcript"], [HERE, "Here now"], [SHOW, "📺 The show"], ["DIARY", "📖 Diary"], [STATS, "Stats"]]
+const MOMENTS := "MOMENTS"
+const MOMENTS_TAB := "▶ Moments"
+const TABS := [[TRANSCRIPT, "💬 Transcript"], [HERE, "Here now"], [SHOW, "📺 The show"], ["DIARY", "📖 Diary"], [MOMENTS, MOMENTS_TAB], [STATS, "Stats"]]
 
 var text: RichTextLabel  # the tab showing (any but the transcript)
 var transcript: Control  # the transcript, with its toolbar (shown in place of text while its tab is)
+var moments: Control  # the Moments tab's list (shown in place of text while its tab is)
+var on_moments: Callable  # the Moments tab opened: its list brought up to date (the tent's scene)
 var tabs: HFlowContainer  # the four tabs, and the stats' dropdown
 var section_row: HFlowContainer  # on the Stats tab: a button for each section, and All (under the tabs)
 const FLASHES := 2  # a tab opened from elsewhere flashes this many times...
@@ -92,6 +98,8 @@ func _on_tab(chosen: String) -> void:
 			on_diary.call()
 	else:
 		tab = chosen
+		if chosen == MOMENTS and on_moments.is_valid():
+			on_moments.call()
 	for button in tabs.get_children():
 		if button is Button and (button as Button).toggle_mode:
 			(button as Button).set_pressed_no_signal(str(button.get_meta("tab", "")) == tab)
@@ -101,9 +109,11 @@ func _on_tab(chosen: String) -> void:
 
 ## The transcript, or the text, as the tab is.
 func _show_which() -> void:
-	text.visible = tab != TRANSCRIPT
+	text.visible = tab != TRANSCRIPT and not (tab == MOMENTS and moments != null)
 	if transcript != null:
 		transcript.visible = tab == TRANSCRIPT
+	if moments != null:
+		moments.visible = tab == MOMENTS
 	section_row.visible = tab == STATS
 
 
@@ -120,7 +130,7 @@ func refresh(stats: NightStats, seated: int, cooking: int, night: int, here: Str
 		if button is Button and (button as Button).toggle_mode:
 			(button as Button).set_pressed_no_signal(str(button.get_meta("tab", "")) == tab)
 	_show_which()
-	if tab == TRANSCRIPT:
+	if tab == TRANSCRIPT or tab == MOMENTS:
 		return
 	if tab == HERE:
 		text.text = "[color=#%s][b]HERE NOW[/b][/color]  [color=#%s]Night %d[/color]\n\n%s" % [accent.to_html(false), muted.to_html(false), night, here]
@@ -181,3 +191,10 @@ func _fill_sections(sections: Array) -> void:
 func _select(title: String) -> void:
 	for button in section_row.get_children():
 		(button as Button).set_pressed_no_signal(str(button.get_meta("section", "")) == title)
+
+
+## The Moments tab's count: tonight's not yet shared ("▶ Moments · 3"), none shown at 0.
+func moments_count(unshared: int) -> void:
+	for button in tabs.get_children():
+		if button is Button and str(button.get_meta("tab", "")) == MOMENTS:
+			(button as Button).text = MOMENTS_TAB + (" · %d" % unshared if unshared > 0 else "")

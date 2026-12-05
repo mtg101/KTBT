@@ -14,8 +14,10 @@ const RED := Color("e0413a")
 
 const CARD := Vector2(250, 104)
 const FACE := Vector2(48, 60)
-const FILM := Vector2(234, 132)  # a clip's film, on top of its card (16:9)
+const FILM := Vector2(112, 63)  # a clip's film, in the face's place beside the words (16:9: the page must fit the window)
+const CARD_FILM := Vector2(280, 104)  # a card with a film: a little wider, no taller
 
+var share := Callable()  # (clip): Share ▸ on a card with its film (bar/share.gd), if wired
 var _cards: HBoxContainer
 var _shown: Array = []
 
@@ -69,7 +71,7 @@ func _card(clip: Dictionary, face: Variant, film: FilmView = null) -> PanelConta
 	var best := bool(clip.get("best", false))
 	var card := PanelContainer.new()
 	card.name = "Clip"
-	card.custom_minimum_size = CARD
+	card.custom_minimum_size = CARD if film == null else CARD_FILM
 	card.tooltip_text = Text.tip(PinCut.clip_tip(clip))
 	var style := StyleBoxFlat.new()
 	style.bg_color = Ktv.PANEL
@@ -78,12 +80,8 @@ func _card(clip: Dictionary, face: Variant, film: FilmView = null) -> PanelConta
 	style.set_corner_radius_all(6)
 	style.set_content_margin_all(8)
 	card.add_theme_stylebox_override("panel", style)
-	var row: BoxContainer
-	if film == null:
-		row = HBoxContainer.new()
-	else:  # (a film: on top, the words under it)
-		row = VBoxContainer.new()
-	row.add_theme_constant_override("separation", 10 if film == null else 6)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(row)
 	if film != null:
@@ -116,13 +114,15 @@ func _card(clip: Dictionary, face: Variant, film: FilmView = null) -> PanelConta
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(words)
-	var said := Ktv.label("%s: «%s»" % [Names.given_name(str(clip.get("speaker", ""))), Text.shorten(str(clip.get("text", "")), 54)], 14, Ktv.LIGHT)
+	var said := Ktv.label("%s: «%s»" % [Names.given_name(str(clip.get("speaker", ""))), Text.shorten(str(clip.get("text", "")), 54 if film == null else 40)], 14, Ktv.LIGHT)  # (beside a film: shorter, the card no taller)
 	said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	said.custom_minimum_size = Vector2(CARD.x - FACE.x - 36 if film == null else FILM.x, 0)
+	said.custom_minimum_size = Vector2(CARD.x - FACE.x - 36 if film == null else CARD_FILM.x - FILM.x - 36, 0)
 	said.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	words.add_child(said)
-	var views := Ktv.label(("★ %s · MOST WATCHED" % PinCut.views_text(clip).to_upper()) if best else PinCut.views_text(clip).to_upper(), 12, Ktv.PINK if best else Ktv.MUTED)
+	var views := Ktv.label(((("★ %s · MOST WATCHED" if film == null else "★ %s") % PinCut.views_text(clip).to_upper()) if best else PinCut.views_text(clip).to_upper()), 12, Ktv.PINK if best else Ktv.MUTED)  # (beside a film: the border and the loop say it's the most watched)
 	views.name = "Views"
+	views.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	views.custom_minimum_size = Vector2(said.custom_minimum_size.x, 0)  # (a width, or it wraps at every word)
 	words.add_child(views)
 	return card
 
@@ -144,6 +144,20 @@ func _film_thumb(clip: Dictionary, film: FilmView, best: bool) -> Control:
 	thumb.add_child(film)
 	var play := Ktv.label("▶ " + PinCut.length_text(clip) + (" ⟲" if best else ""), 11, Ktv.CREAM)
 	play.add_theme_stylebox_override("normal", Ktv.pill(RED, 3, 0, 4, false))
-	play.position = Vector2(6, 6)
+	play.position = Vector2(4, 4)
 	thumb.add_child(play)
+	if share.is_valid():  # (its film's moment, branded, to post: docs/mockups/share.html, 4)
+		var button := Button.new()
+		button.name = "ClipShare"
+		button.text = "Share ▸"
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", 11)
+		button.tooltip_text = Text.tip("Saves this clip, with the game's mark on it, wide and vertical, to post: into your Downloads folder (KTBT).")
+		button.pressed.connect(func():
+			button.disabled = true
+			button.text = "Saved ✓"
+			share.call(clip))
+		thumb.add_child(button)
+		button.reset_size()
+		button.position = FILM - button.get_combined_minimum_size() - Vector2(3, 3)
 	return thumb

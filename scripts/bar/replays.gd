@@ -2,8 +2,8 @@ extends RefCounted
 ## The instant replays (다시 보기): a big moment played again on TV, slowed and close, from the
 ## recorder's frames (bar/recorder.gd), over the tent with the night held while it plays (the clock
 ## and the talk wait: night.held). By itself after a big moment's caption (a shock, or the biggest,
-## as the triple replay), 3 at most a night; and when the PD presses ▶ 리플레이 on the desk (beside
-## the soundboard: the last 4 seconds, on whoever the camera's on), then a minute's wait. The crew's
+## as the triple replay), 3 at most a night; and when the PD presses ▶ 리플레이 (beside ● REC in
+## the top bar: the last 4 seconds, on whoever the camera's on), then a minute's wait. The crew's
 ## PD in a batch presses it now and then (autopilot.gd replay_due). The rules are in
 ## rules/replays.gd, the screen ui/replay_screen.gd. Each one's an event ("replay": the minute line's
 ## small bump, the timeline), counted (night.stats.replays), logged and in the transcript. No frames
@@ -15,6 +15,7 @@ extends RefCounted
 
 const Night = preload("res://scripts/bar/night.gd")
 const Replays = preload("res://scripts/rules/replays.gd")
+const SoundRecorder = preload("res://scripts/bar/sound_recorder.gd")
 const ReplayScreen = preload("res://scripts/ui/replay_screen.gd")
 const BreakScreen = preload("res://scripts/ui/break_screen.gd")
 const Plants = preload("res://scripts/rules/plants.gd")
@@ -46,6 +47,9 @@ var autopilot: Callable = func(): return null  # () -> the crew's PD, or null
 var cat_at: Callable = func(): return null  # () -> the cat's spot on the window (Vector2), or null (not on stage)
 var button: HoverButton  # ▶ 리플레이 on the desk
 var playing: ReplayScreen  # the replay on screen, or null
+var share := Callable()  # (aired): Share ▸ on the replay screen (bar/share.gd), if wired
+var moment_id: Callable = func() -> int: return 0  # () -> a new replay's id (bar/tonights_moments.gd's)
+var kept := Callable()  # (aired, by_itself): a replay that's played, kept for the Moments tab, if wired
 var on_break: BreakScreen  # the break on screen (잠시 후 공개), or null
 var _had_break := false  # tonight's been (once a night)
 var _last_auto_at := -1.0
@@ -242,6 +246,7 @@ func play(how: String, who: String, facts: Dictionary, seconds: float, trope: St
 		return false
 	var rec: Recorder = recorder.call()
 	var frames: Array = rec.last(seconds) if rec != null else []
+	var stamps := rec.last_stamps(seconds) if rec != null else PackedFloat64Array()
 	if frames.size() < Replays.MIN_FRAMES:
 		_count("no_frames")
 		DebugLog.say("Replay", "no %s %s of %s: %d frames held" % [how, trope, who if who != "" else "the tent", frames.size()])
@@ -254,15 +259,20 @@ func play(how: String, who: String, facts: Dictionary, seconds: float, trope: St
 	if listener != "":
 		listener_at = _art_spot(listener, Vector2.ZERO) - Vector2(0, Replays.AIM_DOWN + Replays.FACE_UP)  # (the box close on their face)
 	var beat_list := Replays.trope_beats(trope, frames, rec.fps, facts, centre, rec.size, listener_at)
+	var sound := sound_of(rec.heard, stamps, rec.fps)
+	mark_heard(beat_list, frames, stamps, rec.fps)
 	var shown_name := _shown(who)
 	var words := _trope_words(trope, who, facts, how)
 	playing = ReplayScreen.new()
 	playing.time_scale = scaled.call(1.0)
 	playing.sting = sting
+	playing.share = share
 	var extra := {"box_name": _shown(listener), "timestamp": Replays.cctv_time(clock.call(), Time.get_date_string_from_system())}
 	if words.has("line"):
 		extra["line"] = words["line"]
 	playing.setup(beat_list, rec.fps, shown_name, Replays.short_line(Censor.bleeped(str(facts.get("said", "")))), NightRules.clock_text(int(clock.call())), trope, extra)
+	playing.set_meta("sound", sound)  # (what was heard, for its shared video)
+	_keep_when_done(playing, how == "auto")
 	host.add_child(playing)
 	night.held = true
 	_last_ms = Time.get_ticks_msec()
@@ -303,7 +313,8 @@ func keep_cookie() -> void:
 		if at.x >= 0.0:
 			centre = at
 			on = "the owner"
-	_cookie = {"frames": frames.duplicate(), "fps": rec.fps, "size": rec.size, "centre": centre, "on": on}
+	var stamps := rec.last_stamps(Replays.TROPE_SECONDS["cookie"])
+	_cookie = {"frames": frames.duplicate(), "fps": rec.fps, "size": rec.size, "centre": centre, "on": on, "stamps": stamps, "sound": sound_of(rec.heard, stamps, rec.fps)}
 
 
 ## The cookie (쿠키 영상), at 3am after the NG reel (bar/outtakes.gd awaits it): the night's last
@@ -315,10 +326,14 @@ func play_cookie() -> bool:
 		return false
 	var frames: Array = _cookie["frames"]
 	var beat_list := Replays.trope_beats("cookie", frames, int(_cookie["fps"]), {}, _cookie["centre"], _cookie["size"])
+	mark_heard(beat_list, frames, _cookie.get("stamps", PackedFloat64Array()), int(_cookie["fps"]))
 	playing = ReplayScreen.new()
 	playing.time_scale = scaled.call(1.0)
 	playing.sting = sting
+	playing.share = share
 	playing.setup(beat_list, int(_cookie["fps"]), "", "", NightRules.clock_text(int(clock.call())), "cookie", {"line": ""})
+	playing.set_meta("sound", _cookie.get("sound", {}))
+	_keep_when_done(playing, true)
 	host.add_child(playing)
 	sting.call(str(Replays.TROPES["cookie"]["sound"]))
 	_count("cookie")
@@ -332,6 +347,63 @@ func play_cookie() -> bool:
 	return true
 
 
+## What was heard while the frames were (stamps: their times; the recorder's sound recorder), for a
+## shared video: {"samples": PackedVector2Array, "rate"}; {} if nothing was.
+static func sound_of(heard: SoundRecorder, stamps: PackedFloat64Array, fps: int) -> Dictionary:
+	if heard == null or heard.chunks.is_empty() or stamps.is_empty():
+		return {}
+	return {"samples": heard.span(stamps[0], stamps[-1] + 1.0 / maxi(fps, 1)), "rate": int(heard.rate)}
+
+
+## Each beat given the stretch of that sound its own frames were heard in ("heard": Vector2, from
+## and to, seconds from the first frame), so a slowed beat, a rewind, a triple's each gets its own.
+static func mark_heard(beat_list: Array, frames: Array, stamps: PackedFloat64Array, fps: int) -> void:
+	if stamps.size() != frames.size() or frames.is_empty():
+		return
+	var at := {}
+	for k in frames.size():
+		at[(frames[k] as Object).get_instance_id()] = stamps[k] - stamps[0]
+	for beat in beat_list:
+		var lo := INF
+		var hi := -INF
+		for image in beat.get("frames", []):
+			var t: Variant = at.get((image as Object).get_instance_id())
+			if t != null:
+				lo = minf(lo, float(t))
+				hi = maxf(hi, float(t))
+		if lo <= hi:
+			beat["heard"] = Vector2(lo, hi + 1.0 / maxi(fps, 1))
+
+
+## A moment played again from the Moments tab (bar/tonights_moments.gd): beats as kept, words
+## {"who", "at", "trope", "line", "box_name"}, its Share ▸ (with_share). The night held while it
+## plays, as the PD's replay; not kept again. False if one's playing already.
+func watch(beat_list: Array, frames_per_second: int, words: Dictionary, with_share: Callable) -> bool:
+	if (playing != null and is_instance_valid(playing)) or beat_list.is_empty() or not is_instance_valid(host):
+		return false
+	var trope := str(words.get("trope", "replay"))
+	playing = ReplayScreen.new()
+	playing.time_scale = scaled.call(1.0)
+	playing.sting = sting
+	playing.share = with_share
+	playing.setup(beat_list, frames_per_second, str(words.get("who", "")), "", str(words.get("at", "")), trope, {"line": str(words.get("line", "")), "box_name": str(words.get("box_name", ""))})
+	host.add_child(playing)
+	night.held = true
+	sting.call(str(Replays.TROPES.get(trope, Replays.TROPES["replay"])["sound"]))
+	_count("watched")
+	DebugLog.say("Replay", "watched again from Moments: %s of %s at %s" % [trope, words.get("who", ""), words.get("at", "")])
+	playing.finished.connect(_done.bind(Time.get_ticks_msec()))
+	return true
+
+
+## A replay given its id, and kept for the Moments tab once it's played (or skipped).
+func _keep_when_done(screen: ReplayScreen, by_itself: bool) -> void:
+	screen.set_meta("moment", int(moment_id.call()))
+	screen.finished.connect(func(_skipped: bool):
+		if kept.is_valid():
+			kept.call(screen.aired(), by_itself))
+
+
 ## Someone's spot in the frames' art pixels (their face: AIM_DOWN below their middle), or else if
 ## they're nowhere on stage.
 func _art_spot(who: String, otherwise: Vector2) -> Vector2:
@@ -343,18 +415,18 @@ func _art_spot(who: String, otherwise: Vector2) -> Vector2:
 
 ## A trope's words (played how: "auto", "desk", "crew"): the transcript's line ("narration"), and the line under it if not what they said ("line").
 func _trope_words(trope: String, who: String, facts: Dictionary, how: String = "auto") -> Dictionary:
-	var name := _shown(who)
-	var theirs := "the tent" if name == "" else ("the owner's" if name == "the owner" else name + "'s")
+	var shown_name := _shown(who)
+	var theirs := "the tent" if shown_name == "" else ("the owner's" if shown_name == "the owner" else shown_name + "'s")
 	match trope:
 		"first_bite":
 			var dish := str(facts.get("dish", "food"))
-			return {"narration": "첫 입: %s first bite of the %s, slowed right down." % [theirs, dish], "line": "%s · the first bite of the %s" % [name.to_upper(), dish]}
+			return {"narration": "첫 입: %s first bite of the %s, slowed right down." % [theirs, dish], "line": "%s · the first bite of the %s" % [shown_name.to_upper(), dish]}
 		"bite_triple":
 			return {"narration": "첫 입: %s first bite, three times over. 맛있다!" % theirs}
 		"freeze":
 			if facts.has("loser"):  # (the bill fight)
 				return {"narration": "정지: the bill fight, frozen at kawi, bawi, bo.", "line": "And that's when %s and %s both grabbed for the bill…" % [Names.given_name(str(facts.get("name", ""))), Names.given_name(str(facts.get("friend", "")))]}
-			return {"narration": "정지: %s moment, slowed and frozen." % theirs, "line": "And that's when %s said it…" % ("the owner" if name == "the owner" else name)}
+			return {"narration": "정지: %s moment, slowed and frozen." % theirs, "line": "And that's when %s said it…" % ("the owner" if shown_name == "the owner" else shown_name)}
 		"reaction":
 			return {"narration": "리액션: %s moment again, %s face in the corner." % [theirs, _shown(_listener(facts)) + "'s"]}
 		"rewind":
@@ -363,11 +435,11 @@ func _trope_words(trope: String, who: String, facts: Dictionary, how: String = "
 			return {"narration": "공개: back from the break, %s moment, three times over." % theirs}
 		"pupil":
 			if not facts.has("said"):  # (the camera, noticed)
-				return {"narration": "동공지진: %s eyes as they spot the camera." % theirs, "line": "%s · CAUGHT ON CAMERA" % name.to_upper()}
+				return {"narration": "동공지진: %s eyes as they spot the camera." % theirs, "line": "%s · CAUGHT ON CAMERA" % shown_name.to_upper()}
 			return {"narration": "동공지진: %s eyes, caught out." % theirs}
 		"cctv":
 			return {"narration": "관찰카메라: %s caught on CCTV, on the way to %s plate." % [str(facts.get("cat", "the cat")), theirs], "line": ""}
-	return {"narration": "다시 보기: %s, played again%s." % ["the tent" if name == "" else theirs + " moment",
+	return {"narration": "다시 보기: %s, played again%s." % ["the tent" if shown_name == "" else theirs + " moment",
 		", three times over" if trope == "triple" else str({"desk": " (the PD's replay)", "crew": " (the crew's replay)"}.get(how, ""))]}
 
 
@@ -392,7 +464,7 @@ func _done(skipped: bool, from: int) -> void:
 	DebugLog.say("Replay", "done%s: the night carries on" % (" (skipped)" if skipped else ""))
 
 
-## ▶ 리플레이 for the desk (beside the soundboard's heading): its hover, greyed while it waits
+## ▶ 리플레이 in the top bar, beside ● REC (the user, 5 Dec: by the sound effects it read as one): its hover, greyed while it waits
 ## (counting down) or the crew have the desk. A timer of its own keeps it up to date, and lets the
 ## crew's PD press it now and then.
 func make_button() -> HoverButton:
@@ -402,7 +474,7 @@ func make_button() -> HoverButton:
 	button.add_theme_font_size_override("font_size", 14)
 	button.custom_minimum_size = Vector2(118, 0)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for state in ["normal", "hover", "pressed", "disabled"]:  # (slim: no taller than the heading beside it)
+	for state in ["normal", "hover", "pressed", "disabled"]:  # (slim: no taller than REC beside it)
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color("2a2848") if state != "hover" else Color("3a3760")
 		style.border_color = Ktv.YELLOW if state != "disabled" else Color("4a4770")

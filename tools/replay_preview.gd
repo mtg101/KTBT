@@ -21,6 +21,10 @@ const ClipsRow = preload("res://scripts/ui/clips_row.gd")
 const SocialPost = preload("res://scripts/ui/social_post.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
 const NextTimeScreen = preload("res://scripts/ui/next_time_screen.gd")
+const SharePart = preload("res://scripts/bar/share.gd")
+const SoundRecorder = preload("res://scripts/bar/sound_recorder.gd")
+const ReplaysPart = preload("res://scripts/bar/replays.gd")
+const Night = preload("res://scripts/bar/night.gd")
 
 const FRAME := Vector2i(624, 127)
 
@@ -65,6 +69,7 @@ func _run() -> void:
 	await _break(frames[-1], centre)
 	await _censored()
 	await _films(frames, centre, other)
+	await _shared(frames, centre, other)
 	quit()
 
 
@@ -153,6 +158,61 @@ func _films(frames: Array, centre: Vector2, other: Vector2) -> void:
 	screen.queue_free()
 	SaveStore.delete_bar("preview")
 	SaveStore.folder = real_folder
+
+
+## Share ▸ (Stage 5): a triple's, a reaction's and a freeze's stills saved as the game saves them
+## (drawn off screen, both shapes), into logs/recorder/shared/.
+func _shared(frames: Array, centre: Vector2, other: Vector2) -> void:
+	var host := Control.new()
+	root.add_child(host)
+	var part := SharePart.new()
+	part.night = Night.new()
+	part.host = host
+	part.words = func() -> Dictionary: return {"bar_name": "Byeolbit Pocha", "place": {"season": 1, "episode": 5}, "channel": "on 달빛TV"}
+	part.folder_override = ProjectSettings.globalize_path("res://logs/recorder/shared")
+	DirAccess.make_dir_recursive_absolute(part.folder_override)
+	for inner in DirAccess.get_directories_at(part.folder_override):  # (each share's own folder, from last time)
+		for file in DirAccess.get_files_at(part.folder_override.path_join(inner)):
+			DirAccess.remove_absolute(part.folder_override.path_join(inner).path_join(file))
+		DirAccess.remove_absolute(part.folder_override.path_join(inner))
+	for file in DirAccess.get_files_at(part.folder_override):
+		DirAccess.remove_absolute(part.folder_override.path_join(file))
+	# The sound, as the game's would be heard: a tune played through the real capture (bar/sound_recorder.gd),
+	# the frames' times laid over the last of it.
+	var heard := SoundRecorder.new()
+	heard.start()
+	var tune := AudioStreamPlayer.new()
+	tune.stream = load("res://sounds/canon.wav")
+	root.add_child(tune)
+	tune.play()
+	await create_timer(frames.size() / 60.0 + 0.5).timeout
+	tune.stop()
+	var stamps := PackedFloat64Array()
+	var last_at := Time.get_ticks_usec() / 1000000.0 - 0.3
+	for k in frames.size():
+		stamps.append(last_at - (frames.size() - 1 - k) / 60.0)
+	var sad := {"mood": "sad", "hangul": "눈물주의", "size": 4}
+	for shot in [["triple", {"mood": "shock", "hangul": "헐!", "size": 4}, "You kept it? All this time?", 1, {}], ["reaction", sad, "I quit today. Just walked out.", 0, {"box_name": "the owner"}],
+			["freeze", {}, "", 0, {"line": "And that's when Ji-ho and Min-ho both grabbed for the bill…"}]]:
+		var screen := ReplayScreen.new()
+		var beats := Replays.trope_beats(shot[0], frames, 60, shot[1], centre, FRAME, other)
+		screen.setup(beats, 60, "Ji-ho", shot[2], "1:12am", shot[0], shot[4])
+		ReplaysPart.mark_heard(beats, frames, stamps, 60)
+		screen.set_meta("sound", ReplaysPart.sound_of(heard, stamps, 60))
+		root.add_child(screen)
+		for _k in 400:
+			await process_frame
+			if not is_instance_valid(screen) or (screen.beat_now() >= int(shot[3]) and screen.played > 20 and (shot[0] != "freeze" or screen.frozen())):
+				break
+		if is_instance_valid(screen):
+			var saved: Array = await part.share_replay(screen.aired())
+			print("Shared ", saved, " in ", part.saved_in)
+			if is_instance_valid(screen):  # (it may have played out while the videos were made)
+				screen.end(true)
+	heard.stop()
+	for _k in 5:
+		await process_frame
+	host.queue_free()
 
 
 func _save(shot: String) -> void:

@@ -3,7 +3,8 @@ extends HBoxContainer
 ## so canned characters are never mistaken for the AI), the moment line (its hover a card of the
 ## night's facts), tonight's 시청률 (its hover, and a click: the side panel's The show), the
 ## minute-by-minute line beside it, Try again (only if the owner couldn't be invented), and room for
-## the menu's own button. It builds itself; the tent's scene fills it in and answers it; the crew's
+## the menu's own button. The camera's slot after the name: ● REC and ▶ 리플레이 (bar/pd_desk.gd's
+## build_rec; the user, 5 Dec: "in the top bar between the pocha name and the live details"). It builds itself; the tent's scene fills it in and answers it; the crew's
 ## badge goes on the end (ui/crew_controls.gd). (Built out of visit.gd's _build_ui: see DEVLOG.md,
 ## 5 December 2026.)
 
@@ -21,6 +22,7 @@ signal try_again_pressed
 
 var title_label: Label
 var mode_label: Label
+var camera_slot: HBoxContainer  # ● REC and ▶ 리플레이, after the name (the moment line moves right to make room)
 var moment_label: HoverCard  # "S2 · EP 4/10 · Thu 14 Nov · 11:42pm · ☂ · ▶ 1×" (NightRules.moment_line)
 var ratings_label: HoverCard  # 시청률: tonight's so far, the final at 3am, or last time's
 var minutes_graph: MinuteGraph
@@ -49,6 +51,12 @@ func build(screen: Vector2) -> void:
 	mode_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	mode_label.visible = false
 	add_child(mode_label)
+	camera_slot = HBoxContainer.new()
+	camera_slot.name = "CameraSlot"
+	camera_slot.add_theme_constant_override("separation", 12)
+	camera_slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	camera_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(camera_slot)
 	moment_label = HoverCard.new()
 	moment_label.name = "MomentLabel"
 	moment_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
