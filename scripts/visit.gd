@@ -131,6 +131,7 @@ const Snapshots = preload("res://scripts/bar/snapshots.gd")
 const Recorder = preload("res://scripts/bar/recorder.gd")
 const ReplaysPart = preload("res://scripts/bar/replays.gd")
 const OuttakesPart = preload("res://scripts/bar/outtakes.gd")
+const FilmsPart = preload("res://scripts/bar/films.gd")
 const Censor = preload("res://scripts/rules/censor.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
 const SocialFeed = preload("res://scripts/ui/social_feed.gd")
@@ -609,6 +610,7 @@ var _ratings_dice := RandomNumberGenerator.new()
 var _snaps: Snapshots  # tonight's snapshots of the stage, for the customers' posts (bar/snapshots.gd)
 var _recorder: Recorder  # the stage's last 8 seconds, for the replays (bar/recorder.gd)
 var _replays: ReplaysPart  # the instant replays on TV, and the desk's ▶ 리플레이 (bar/replays.gd)
+var _films: FilmsPart  # the night's films, cut as lines are said, kept at 3am for what the show uses (bar/films.gd)
 var _outtakes: OuttakesPart  # 3am, after the end card: the NG reel, then the cookie (bar/outtakes.gd)
 var _feed: Control  # the posts round the 3am diary page (ui/social_feed.gd)
 ## How much busier tonight is, from the last few nights' ratings (Ratings.busier), and tonight's
@@ -1672,6 +1674,7 @@ func _start_night() -> void:
 	_recorder.counts = _stats.recorder  # (counted as it goes)
 	_recorder.start(self, _stage, _kept_out_of_shots)
 	_replays.new_night()
+	_films.new_night()
 	_events.happened.connect(_replays.on_event)
 	_stats.events = _events.timeline  # (saved in the night's log, so a night's timeline can be looked back over)
 	for answer in _setup_ai:  # (the AI's answers before tonight opened: the menu, the recap...)
@@ -2460,6 +2463,7 @@ func _wire_three_am() -> void:
 	part.clock = func(): return _clock
 	part.cat = func(): return _cat
 	part.snaps = func(): return _snaps
+	part.films = func(): return _films
 	part.autopilot = func(): return _autopilot
 	part.is_closed = _closed
 	part.scaled = _scaled
@@ -2499,6 +2503,7 @@ func _snap_for_posts(kind: String, facts: Dictionary, _about: Variant, _spot: Ve
 	if wanted.is_empty():
 		return
 	_snaps.take(str(wanted["key"]), _snap_aim.bind(str(wanted["aim"]), str(wanted["name"])), float(SNAP_DELAY.get(str(wanted["aim"]), 0.0)))
+	_films.snapshot(str(wanted["key"]), str(wanted["name"]), _snap_aim.bind(str(wanted["aim"]), str(wanted["name"])), float(SNAP_DELAY.get(str(wanted["aim"]), 0.0)))  # (its seconds, as a reel)
 
 
 const SNAP_DELAY := {"person": 0.3, "food": 0.2, "cat": 0.0}  # seconds after it happens: the dish down, the cat still at the table
@@ -2546,6 +2551,17 @@ func _wire_replays() -> void:
 	_replays.autopilot = func(): return _autopilot
 	_replays.cat_at = func(): return _snap_aim("cat", "")
 	_soundboard.add_beside_heading(_replays.make_button())
+
+
+func _wire_films() -> void:
+	_films = FilmsPart.new()
+	_films.night = _night
+	_films.host = self
+	_films.recorder = func(): return _recorder
+	_films.aim = _replays.aim
+	_films.stage_at = func(): return _stage.global_position
+	_films.scaled = _scaled
+	_films.bar_id = func() -> String: return str(Game.bar.get("id", ""))
 
 
 func _wire_outtakes() -> void:
@@ -3463,6 +3479,8 @@ func _show(bbcode: String, pin: int = -1) -> void:
 func _said_line(speaker: String, text: String) -> int:
 	_said.append({"id": _said.size(), "speaker": speaker, "text": text, "at": int(_clock), "night": _night_number,
 		"on_camera": _night_open and _on_camera_named(speaker)})  # (a pin on a line said on camera is worth keeping: rules/pin_cut.gd)
+	if _night_open and _films != null:
+		_films.line_said(speaker, text)  # (its film, cut a second on)
 	if _autopilot != null and _night_open and _autopilot.pins_it(PinCut.worth_keeping(PinCut.why(_said[-1], [], _card_lines))):
 		_on_transcript_link.call_deferred("pin:%d" % (_said.size() - 1))  # (once it's on screen)
 	return _said.size() - 1
@@ -3507,6 +3525,9 @@ func _on_transcript_link(meta: Variant) -> void:
 	_ambience.cue("screen_pin" if happened.has("pinned") else "click", 1.0, 0.0, "a line pinned" if happened.has("pinned") else "a line unpinned")
 	_redraw_transcript()
 	var line: Dictionary = happened.get("pinned", happened.get("unpinned", {}))
+	_films.pin(str(line["speaker"]), str(line["text"]), happened.has("pinned"))  # (its film kept whatever its age)
+	if happened.has("dropped"):
+		_films.pin(str(happened["dropped"]["speaker"]), str(happened["dropped"]["text"]), false)
 	var said := "%s: «%s»" % [line["speaker"], Text.shorten(str(line["text"]), 80)]
 	if happened.has("pinned"):
 		var dropped: Dictionary = happened.get("dropped", {})
@@ -6718,6 +6739,7 @@ func _build_ui() -> void:
 	_soundboard.setup(_ambience, _night)
 	_pd.sound_slot.add_child(_soundboard)
 	_wire_replays()
+	_wire_films()
 	_wire_outtakes()
 	_pd.hover_seen = _desk_hovered
 	_bgm.picked.connect(_soundboard.notice_tune)  # (now and then the counter hears a tune too)

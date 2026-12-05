@@ -29,6 +29,7 @@ const SocialPost = preload("res://scripts/ui/social_post.gd")
 const ViewerComments = preload("res://scripts/ui/viewer_comments.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
 const Text = preload("res://scripts/rules/text.gd")
+const Films = preload("res://scripts/rules/films.gd")
 
 const NIGHT_TOP := Color("0d0b24")
 const NIGHT_BOTTOM := Color("2a1a40")
@@ -70,6 +71,8 @@ var _style: Dictionary = {}
 const QUOTE_MOST := 110  # characters of a pinned line under a beat
 var _side := 1.0  # beats slide in from alternate sides
 var _face: Control  # the beat's person's polaroid, beside it
+var _film: FilmView  # last night's film of the beat's person, behind it (Stage 4's videos)
+var films_shown: Array = []  # whose films played behind the beats (full names, in order), for the stats and tests
 const FACE_AT := Vector2(70, 430)  # (left of the beat, clear of the sticker on the right)
 const CARD_PHOTOS_AT := [Vector2(230, 330), Vector2(1540, 330)]  # (either side of the episode number)
 const CARD_TILTS := [-0.1, 0.09]
@@ -516,6 +519,7 @@ func _show_who(beat: String, extras: Dictionary, with_face: bool = true) -> void
 		_slam(_who, 0.04)
 		if with_face:  # (a post's card has their face on it already)
 			_show_face(str(full), extras)
+		_show_film(str(full), extras)
 		for moment in extras.get("moments", []):
 			if str(moment.get("who", "")) != str(full) or not Captions.REACTIONS.has(str(moment.get("mood", ""))):
 				continue
@@ -531,6 +535,27 @@ func _show_who(beat: String, extras: Dictionary, with_face: bool = true) -> void
 			_sticker = sticker
 			break
 		return
+
+
+## Last night's film of the beat's person (extras "films": the entry's, Films.for_who), playing
+## behind the beat, dimmed and a little slowed (docs/mockups/videos.html, 2). None kept: as ever.
+func _show_film(full: String, extras: Dictionary) -> void:
+	var kept := Films.for_who(extras.get("films", []), full)
+	var film := FilmView.from_kept(str(extras.get("bar_id", "")), kept)
+	if film == null:
+		return
+	film.name = "RecapFilm"
+	film.size = SIZE
+	film.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	film.modulate = Color(0.5, 0.5, 0.58, 0.0)
+	film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	film.speed = Films.RECAP_SLOW / maxf(time_scale, 0.01)
+	add_child(film)
+	move_child(film, _stage.get_index())  # (over the sky and its rays, under the beat)
+	film.play()
+	create_tween().tween_property(film, "modulate:a", 1.0, 0.3 * time_scale)
+	_film = film
+	films_shown.append(full)
 
 
 ## The beat's person's polaroid, slammed on beside it: their face from last night's entry
@@ -574,6 +599,9 @@ func _pin_card_photos(photos: Array) -> void:
 func _clear_beat() -> void:
 	if is_instance_valid(_face):
 		_fade(_face, 0.0)
+	if is_instance_valid(_film):
+		_film.queue_free()
+		_film = null
 	if is_instance_valid(_online):
 		var card := _online.get_child(0) as Control
 		online_rects.append([Rect2(_online.global_position, card.size * ONLINE_SCALE), _subtitle.get_global_rect()])

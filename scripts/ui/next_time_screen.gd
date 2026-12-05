@@ -2,7 +2,8 @@ extends Control
 ## 3am: the next-episode teaser (다음 회 예고, rules/next_time.gd; the mockup's
 ## docs/mockups/3am-teaser.html). Over the whole window, letterboxed, as K-TV ends an episode:
 ## first a title card slams in (다음 회 예고 · NEXT TIME ON …), then the clips of tonight's cut
-## one at a time, big in the middle (a face, who, their words: a TV frame, nothing to click),
+## one at a time, big in the middle (a face, or its real seconds where its film's held: Stage 4;
+## who, their words: a TV frame, nothing to click),
 ## then the narrator's line and "TOMORROW NIGHT, ON …", and it goes on by itself, as
 ## "Previously on…" does (Skip ▸ ends it; with waits on, it'd wait at the end for a click). A bait teaser has a 🎣 tag in the corner only the PD sees. The
 ## narrator's line comes in when the AI has it (set_line); if it hasn't by the time the clips
@@ -22,6 +23,7 @@ signal finished
 const SCREEN := Vector2(1920, 1080)
 const FRAME := Vector2(1000, 560)
 const FACE := Vector2(224, 280)
+const FILM := Vector2(640, 360)  # a clip's film in its place, its real seconds (Stage 4's videos: docs/mockups/videos.html, 3)
 const TITLE_SECONDS := 1.8  # the title card, before the clips
 const LINE_WAIT := 1.5  # after the clips, how long the AI's line is waited for before the game's own
 
@@ -43,6 +45,7 @@ var at_end := false
 var _fallback := ""
 var _done := false
 var _face: TextureRect
+var film: FilmView  # the clip's film, while one's on (none: its face)
 var _who: Label
 var _said: Label
 var _time: Label
@@ -304,6 +307,24 @@ func _show_clip(k: int) -> void:
 	var clip: Dictionary = clips_shown[k]
 	var face: Variant = clip.get("face", null)
 	_face.texture = face if face is Texture2D else null
+	if film != null and is_instance_valid(film):
+		film.get_parent().remove_child(film)
+		film.queue_free()
+	film = null
+	var held: Dictionary = clip.get("film", {})
+	_face.visible = held.is_empty()
+	if not held.is_empty():  # (its real seconds, played once, held on its last frame)
+		film = FilmView.new()
+		film.name = "TeaserFilm"
+		film.setup(held["frames"], int(held["fps"]))
+		film.custom_minimum_size = FILM
+		film.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		film.loop = false
+		film.speed = 1.0 / maxf(time_scale, 0.01)
+		_face.get_parent().add_child(film)
+		_face.get_parent().move_child(film, _face.get_index())
+		film.play()
 	_who.text = Names.given_name(str(clip.get("speaker", ""))).to_upper()
 	_said.text = "«%s»" % str(clip.get("shown", ""))
 	var at := int(clip.get("at", -1))

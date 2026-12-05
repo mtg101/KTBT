@@ -3,7 +3,8 @@ extends SceneTree
 ## from a strip the recorder saved (logs/recorder/*_async60.png, from -- --recorder-bench), played
 ## as a big moment's replay, the triple, and each of the camera's tropes (the first bite, a freeze,
 ## the reaction box, rewind, CCTV, the pupil earthquake, the cookie), the NG reel (ui/ng_screen.gd), after the break
-## (ui/break_screen.gd), and a bubble's bleep and the bottles' mosaic, the window saved part-way through each into logs/recorder/
+## (ui/break_screen.gd), a bubble's bleep and the bottles' mosaic, and the films (Stage 4: 3am's
+## clips, a post's reel, the teaser; rules/films.gd), the window saved part-way through each into logs/recorder/
 ## (preview_<name>.png). Needs a window (it draws):
 ##   godot --path . --script tools/replay_preview.gd
 
@@ -14,6 +15,12 @@ const NgScreen = preload("res://scripts/ui/ng_screen.gd")
 const BreakScreen = preload("res://scripts/ui/break_screen.gd")
 const Plants = preload("res://scripts/rules/plants.gd")
 const Kitchen = preload("res://scripts/bar/kitchen.gd")
+const Films = preload("res://scripts/rules/films.gd")
+const SaveStore = preload("res://scripts/save/save_store.gd")
+const ClipsRow = preload("res://scripts/ui/clips_row.gd")
+const SocialPost = preload("res://scripts/ui/social_post.gd")
+const Socials = preload("res://scripts/rules/socials.gd")
+const NextTimeScreen = preload("res://scripts/ui/next_time_screen.gd")
 
 const FRAME := Vector2i(624, 127)
 
@@ -57,6 +64,7 @@ func _run() -> void:
 	await _ng()
 	await _break(frames[-1], centre)
 	await _censored()
+	await _films(frames, centre, other)
 	quit()
 
 
@@ -100,6 +108,51 @@ func _censored() -> void:
 	await _save("censored")
 	stage.queue_free()
 	kitchen.stove_row.free()
+
+
+## The films (Stage 4): two clips' on 3am's row (the best on a loop), a post's reel, and the
+## teaser playing one; kept in a preview bar's folder (deleted after), as the game keeps them.
+func _films(frames: Array, centre: Vector2, other: Vector2) -> void:
+	var real_folder := SaveStore.folder
+	SaveStore.folder = "user://preview_films/"
+	var kept := []
+	for k in 2:
+		var film := Films.cut(frames.slice(0, frames.size() - k * 12), 24, [centre, other][k], FRAME)
+		SaveStore.save_picture("preview", "film%d.png" % k, Films.strip(film))
+		kept.append({"file": "film%d.png" % k, "frames": film.size(), "fps": 12, "who": ["Kim Ji-ho", "Park Mi-sook"][k]})
+	var back := ColorRect.new()
+	back.color = Color("14132a")
+	back.size = Vector2(1920, 1080)
+	root.add_child(back)
+	var row := ClipsRow.new()
+	row.position = Vector2(80, 80)
+	root.add_child(row)
+	row.show_clips([{"speaker": "Kim Ji-ho", "text": "I bought it two years ago. I still carry it.", "views": 41000, "best": true, "at": 1300, "film": kept[0]},
+		{"speaker": "Park Mi-sook", "text": "Then keep carrying it.", "views": 12000, "at": 1310, "film": kept[1]},
+		{"speaker": "Lee Do-yun", "text": "Same again.", "views": 3000, "at": 1320}], func(_who): return null, "preview")
+	row.visible = true
+	var post := SocialPost.new()
+	post.setup({"about": "food", "poster": "Kim Ji-ho", "handle": Socials.handle("Kim Ji-ho"), "shot": "food", "at": 1290, "dish": "Tteokbokki",
+		"dish_id": "tteokbokki", "picture": "", "face": {}, "text": "late tteokbokki under the tarp. perfect", "tags": ["#야식"], "film": kept[0]}, "preview", 0.03)
+	post.position = Vector2(1300, 420)
+	root.add_child(post)
+	for _k in 20:
+		await process_frame
+	await _save("films_clips_post")
+	for node in [back, row, post]:
+		node.queue_free()
+	var screen := NextTimeScreen.new()
+	root.add_child(screen)
+	screen.play([{"speaker": "Kim Ji-ho", "shown": "I bought it two years ago…", "at": 1300, "face": null,
+		"film": {"frames": Films.cut(frames, 24, centre, FRAME), "fps": 12}}], "S1 · EP 5", "Haneul Pocha", true, "Will he come back?")
+	for _k in 900:
+		await process_frame
+		if screen.film != null and is_instance_valid(screen.film) and screen.film.shown >= 6:
+			break
+	await _save("films_teaser")
+	screen.queue_free()
+	SaveStore.delete_bar("preview")
+	SaveStore.folder = real_folder
 
 
 func _save(shot: String) -> void:

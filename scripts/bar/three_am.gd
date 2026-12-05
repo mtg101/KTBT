@@ -30,6 +30,7 @@ const Leads = preload("res://scripts/rules/leads.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const Text = preload("res://scripts/rules/text.gd")
 const SaveStore = preload("res://scripts/save/save_store.gd")
+const Films = preload("res://scripts/rules/films.gd")
 const Hooks = preload("res://scripts/test_hooks.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 const MUTED := Ktv.MUTED  # (the transcript's lines about the night, not in it)
@@ -63,6 +64,7 @@ var guests: Callable  # () -> Array: whoever's on a stool (Guest)
 var clock: Callable  # () -> float: the night's clock (game minutes)
 var cat: Callable  # () -> Dictionary: the cat
 var snaps: Callable  # () -> Snapshots: tonight's snapshots, or null
+var films: Callable = func(): return null  # () -> tonight's films (bar/films.gd), or null
 var autopilot: Callable  # () -> Autopilot: the crew's PD in a batch, or null
 var is_closed: Callable  # () -> bool: the bar's gone (left, quit, a test tidied it)
 var scaled: Callable  # (seconds) -> float: a pause, as the tests scale it
@@ -178,6 +180,11 @@ func play_next_time() -> void:
 	var bar_name := str(Game.bar.get("name", ""))
 	var fallback := NextTime.stitched_line(made, bait, bar_name, dice.randf())
 	var shown := WindDown.with_faces(made, _clip_face)
+	if films.call() != null:  # (each its real seconds, where the line's film is held: Stage 4's videos)
+		for clip in shown:
+			var held: Dictionary = films.call().film(str(clip["speaker"]), str(clip["text"]))
+			if not held.is_empty():
+				clip["film"] = held
 	var screen := NextTimeScreen.new()
 	screen.time_scale = Hooks.next_time_scale if Hooks.next_time_scale >= 0.0 else scaled.call(1.0) / screen_speed.call()
 	screen.sting = func(sound: String): ambience.cue(sound, 1.0, 0.0, "Next time")
@@ -257,6 +264,7 @@ func write_diary() -> void:
 		"ratings": night_ratings.duplicate(true), "clips": night_clips.duplicate(true),
 		"season": int(night.show_place["season"]), "season_episode": int(night.show_place["episode"]), "finale": bool(night.show_place["finale"])}
 	_keep_faces(entry)
+	_keep_films(entry)
 	await _post_socials(entry)
 	if is_closed.call():
 		return
@@ -264,6 +272,8 @@ func write_diary() -> void:
 	if is_closed.call():
 		return
 	SaveStore.record_diary(Game.bar, entry)
+	if bool(entry["finale"]):
+		_thin_films(int(entry["season"]))
 	if night.season_ended.is_empty():
 		draft_titles.call(Game.bar["diary"][-1])  # (in the background: for the edit, next time)
 	else:  # a finale: the season page comes next, and needs its title for the last row
@@ -276,7 +286,7 @@ func write_diary() -> void:
 	_sounds_at_3am(entry)
 	diary_page.show_entry(entry, "%s's diary" % night.owner["name"])
 	feed.show_posts(entry.get("socials", []), str(Game.bar.get("id", "")), entry.get("viewers", {}))
-	clips_row.show_clips(entry.get("clips", []), _clip_face)
+	clips_row.show_clips(entry.get("clips", []), _clip_face, str(Game.bar.get("id", "")))
 	sync_feed.call()
 	show_text.call("[i][color=#%s]%s's diary, %s: %s[/color][/i]\n\n" % [MUTED.to_html(false), night.owner["name"], ShowSeasons.words(night.show_place), Text.esc(text)])
 	if not entry.get("socials", []).is_empty():
@@ -375,8 +385,50 @@ func _post_socials(entry: Dictionary) -> void:
 		DebugLog.say("Socials", "a quiet feed tonight: no posts (%d picked, %d not posted)" % [posts.size(), int(counts["dropped"])])
 
 
+## Tonight's films kept with the bar (Stage 4's videos, rules/films.gd): each clip's (its pin's
+## line), and for tomorrow's "Previously on…" the teaser's (the cut's moments: entry "films", each
+## with who it's about); none twice, up to Films.MOST_KEPT (the posts' are kept with them, after).
+func _keep_films(entry: Dictionary) -> void:
+	if films.call() == null:
+		return
+	var kept := {}
+	var keep_one := func(speaker: String, text: String) -> Dictionary:
+		var key := Films.key(speaker, text)
+		if not kept.has(key) and kept.size() < Films.MOST_KEPT:
+			kept[key] = films.call().keep(key, "night%d_film%d" % [night.number, kept.size()])
+		return kept.get(key, {})
+	for clip in entry.get("clips", []):
+		var film: Dictionary = keep_one.call(str(clip.get("speaker", "")), str(clip.get("text", "")))
+		if not film.is_empty():
+			clip["film"] = film
+	var recap: Array = []
+	for clip in next_time.get("clips", []):
+		var film: Dictionary = keep_one.call(str(clip.get("speaker", "")), str(clip.get("text", "")))
+		if not film.is_empty():
+			recap.append(film)
+	entry["films"] = recap
+
+
+## A season's ended (3am after its finale): its films thinned to its best (Films.season_keeps),
+## the rest let go from the diary and the bar's pictures. Counted, logged.
+func _thin_films(season: int) -> void:
+	var entries: Array = Game.bar.get("diary", []).filter(func(e): return int(e.get("season", 1)) == season)
+	var keep := Films.season_keeps(entries)
+	var gone := 0
+	for entry in entries:
+		for file in Films.thinned(entry, keep):
+			SaveStore.delete_picture(str(Game.bar.get("id", "")), str(file))
+			gone += 1
+	night.stats.films["thinned"] = gone
+	DebugLog.say("Films", "season %d ended: %d films kept (the finale's and the most watched), %d let go" % [season, keep.size(), gone])
+
+
 ## A post's snapshot kept beside the bar's save (the kept-th tonight): its file, or "" (none taken).
 func _keep_snapshot(post: Dictionary, kept: int) -> String:
+	if films.call() != null and str(post.get("snap", "")) != "":  # (its seconds up to the snapshot, as a reel: Stage 4's videos)
+		var film: Dictionary = films.call().keep("snap:" + str(post["snap"]), "night%d_reel%d" % [night.number, kept])
+		if not film.is_empty():
+			post["film"] = film
 	var image: Image = snaps.call().shots.get(str(post["snap"])) if snaps.call() != null else null
 	if image == null:
 		return ""

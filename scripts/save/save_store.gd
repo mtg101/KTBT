@@ -122,6 +122,16 @@ static func save_picture(id: String, file: String, image: Image) -> Error:
 	return image.save_png(pictures_folder(id).path_join(file))
 
 
+## Lets one of a bar's pictures go (a season's films thinned: bar/three_am.gd). OK if it's gone.
+static func delete_picture(id: String, file: String) -> Error:
+	if id == "" or file == "" or file.contains("/") or file.contains(".."):
+		return ERR_INVALID_PARAMETER
+	var path := pictures_folder(id).path_join(file)
+	if not FileAccess.file_exists(path):
+		return OK
+	return DirAccess.remove_absolute(path)
+
+
 ## One of a bar's pictures, or null if it's not there (or never was).
 static func load_picture(id: String, file: String) -> Texture2D:
 	if id == "" or file == "":

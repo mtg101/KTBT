@@ -30,7 +30,7 @@ const PHONE := Color("15141f")  # the photo's frame
 const NIGHT := Color("2a2650")  # behind a drawn picture
 
 var poster := ""  # whose (their full name), for the tests and the log
-var how := ""  # its picture: "snapshot", "drawn" or "words" (none)
+var how := ""  # its picture: "film" (its seconds playing: Stage 4's videos), "snapshot", "drawn" or "words" (none)
 
 
 ## post: as Socials.pick makes it (and the entry keeps it); bar_id: whose pictures folder its
@@ -111,7 +111,20 @@ func _picture(post: Dictionary, bar_id: String) -> Control:
 	frame.add_child(view)
 	var shot := str(post.get("shot", ""))
 	var snapshot := SaveStore.load_picture(bar_id, str(post.get("picture", "")))
-	if snapshot != null:
+	var film := FilmView.from_kept(bar_id, post.get("film", {}))
+	if film != null:  # (its seconds up to the snapshot, on a loop, as a reel: docs/mockups/videos.html, 4)
+		how = "film"
+		film.name = "Film"
+		film.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		film.size = PICTURE
+		film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		film.play()
+		view.add_child(film)
+		var length := Ktv.label("▶ 0:%02d" % maxi(roundi(film.length()), 1), 11, Ktv.CREAM)
+		length.add_theme_stylebox_override("normal", Ktv.pill(Color(0, 0, 0, 0.6), 3, 0, 4, false))
+		length.position = Vector2(6, PICTURE.y - 22)
+		view.add_child(length)
+	elif snapshot != null:
 		how = "snapshot"
 		view.add_child(_stretched(snapshot, Vector2.ZERO, PICTURE, "Snapshot"))
 	else:

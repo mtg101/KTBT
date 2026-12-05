@@ -96,6 +96,7 @@ var replays := {}
 ## The NG outtakes (bar/outtakes.gd): "kept" (tonight's turned-down lines that are bloopers, as
 ## they're turned down: rules/outtakes.gd take), "shown", "skipped", "none".
 var outtakes := {}
+var films := {}  # the videos (bar/films.gd): "cut", "no_frames", "let_go" (held too long), "kept" (with the bar), "kept_failed"
 ## The ratings so far tonight (Ratings.score, before the luck: that's only known at 3am), kept
 ## up to date as things happen, and the last nights' ratings, for the panel's RATINGS section.
 var ratings_so_far := {}
@@ -1342,6 +1343,8 @@ func panel_text(seated: int, cooking: int) -> String:
 		lines.append(replays_text())
 	if not outtakes.is_empty():
 		lines.append(outtakes_text())
+	if not films.is_empty():
+		lines.append(films_text())
 	if art.get("street", {}) is Dictionary and not art.get("street", {}).is_empty():
 		var tonights: Dictionary = art["street"]
 		lines.append("Street: lamps %d · stars %d · moon %s · road %s" % [int(tonights.get("lamps", 0)), int(tonights.get("stars", 0)), str(tonights.get("moon", "?")), str(tonights.get("road", "?"))])
@@ -1875,6 +1878,14 @@ func replays_text() -> String:
 
 
 ## The NG outtakes, for the summary: "Outtakes: 2 shown at 3am of 5 bloopers kept (skipped)", or "none".
+## The videos: "Films: 41 cut, 6 kept with the bar (2 let go, 0 no frames)"; after a finale, how
+## many of the season's were let go.
+func films_text() -> String:
+	return "Films: %d cut, %d kept with the bar (%d let go, %d no frames%s)" % [int(films.get("cut", 0)), int(films.get("kept", 0)), int(films.get("let_go", 0)),
+		int(films.get("no_frames", 0)), ((", %d not saved" % int(films["kept_failed"])) if int(films.get("kept_failed", 0)) > 0 else "")
+		+ ((", the season's thinned: %d let go" % int(films["thinned"])) if films.has("thinned") else "")]
+
+
 func outtakes_text() -> String:
 	var kept := (outtakes.get("kept", []) as Array).size()
 	if int(outtakes.get("shown", 0)) == 0:
@@ -1941,6 +1952,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"socials": socials.duplicate(true),
 		"recorder": recorder.duplicate(true),
 		"replays": replays.duplicate(),
+		"films": films.duplicate(),
 		"outtakes": {"kept": (outtakes.get("kept", []) as Array).size(), "shown": int(outtakes.get("shown", 0)), "skipped": int(outtakes.get("skipped", 0))},
 		"gestures": gestures.duplicate(),
 		"highlights": highlights(),

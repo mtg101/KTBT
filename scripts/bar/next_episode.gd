@@ -361,6 +361,7 @@ func play_recap(recap: Dictionary, opener: bool) -> void:
 	if not opener:  # (last night's faces, as its diary entry kept them: none from before 22 Nov)
 		extras["faces"] = last_entry.get("faces", {})
 		extras["photos"] = last_entry.get("photos", [])
+		extras["films"] = last_entry.get("films", [])  # (last night's moments playing behind the beats: Stage 4's videos)
 	else:  # (a new show: the owner's face, just made for them (or the library's), beside their beat and on the card)
 		var owner_name := str(night.owner.get("name", ""))
 		if night.faces_kept.has(owner_name):
@@ -374,7 +375,10 @@ func play_recap(recap: Dictionary, opener: bool) -> void:
 	recap_screen = null
 	recap_music_out("Previously on… ended")
 	# (the faces shown, the series opener's too: the owner's)
-	var shown := {"beats": screen.beat_faces.duplicate(), "card": screen.card_faces.duplicate(), "kept": (extras.get("faces", {}) as Dictionary).size()}
+	var shown := {"beats": screen.beat_faces.duplicate(), "card": screen.card_faces.duplicate(), "kept": (extras.get("faces", {}) as Dictionary).size(),
+		"films": screen.films_shown.duplicate()}
+	if not screen.films_shown.is_empty():
+		DebugLog.say("Films", "Previously on…: last night playing behind %s" % ", ".join(PackedStringArray(screen.films_shown)))
 	if opener:
 		shown["own"] = PortraitRules.is_own(str(extras.get("photos", [{}])[0].get("key", ""))) if not extras.get("photos", []).is_empty() else false
 	var online := ", ".join(PackedStringArray(screen.online_shown))  # (the posts and comments it cut to: "post minji_eats")
