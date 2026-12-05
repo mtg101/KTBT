@@ -42,6 +42,12 @@ static func size(art: Dictionary) -> Vector2:
 ## The shapes for a dish: its vessel, the food in it and the garnish, back to front. colour:
 ## the item's own colour (a bottle's, a glass's, or the food if there's no bits_colour). id:
 ## where its bits fall (the same every time).
+## A bottle's label (12 x 7, at 1,19) as the mosaic's blocks: four across, two down.
+const MOSAIC_BLOCKS := [Rect2(0, 0, 3, 4), Rect2(3, 0, 3, 4), Rect2(6, 0, 3, 4), Rect2(9, 0, 3, 4),
+	Rect2(0, 4, 3, 3), Rect2(3, 4, 3, 3), Rect2(6, 4, 3, 3), Rect2(9, 4, 3, 3)]
+const LABEL := Color("e9f2e4")
+
+
 static func shapes(art: Dictionary, colour: Color, id: String) -> Array:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash(id)
@@ -56,7 +62,9 @@ static func shapes(art: Dictionary, colour: Color, id: String) -> Array:
 		"bottle":
 			out.append(_rect(Vector2(4, 0), Vector2(6, 9), colour.darkened(0.25)))  # the neck
 			out.append(_rect(Vector2(0, 9), Vector2(14, 25), colour))
-			out.append(_rect(Vector2(1, 19), Vector2(12, 7), Color("e9f2e4")))  # the label
+			for k in MOSAIC_BLOCKS.size():  # the label, blurred in blocks (모자이크: the show isn't paid by it; rules/censor.gd)
+				var block: Rect2 = MOSAIC_BLOCKS[k]
+				out.append(_rect(Vector2(1, 19) + block.position, block.size, LABEL.lerp(colour, dice.randf_range(0.0, 0.7)).lightened(dice.randf_range(0.0, 0.3))))
 			out.append(_rect(Vector2(2, 11), Vector2(2, 20), Color(1, 1, 1, 0.25)))  # a shine
 		"glass":
 			out.append(_rect(Vector2(1, 10), Vector2(12, 24), Color(colour, 0.9)))

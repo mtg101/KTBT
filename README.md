@@ -38,7 +38,7 @@ Night after night, the bar fills with characters who fit the hour: salarymen fle
 - **The mood of a night:** lighter before midnight (teasing between friends, the owner's nagging, food fights, embarrassing stories), more open after it, and teasing that stays warm (see [CONCEPT.md](CONCEPT.md), "Cheeky, not 'bants'").
 - **Voices:** everyone's lines babbled as they're said, each in a voice of their own from who they are (deeper and slower for an old ajusshi, quicker for someone quick and teasing, wobbling after a few drinks; a regular's the same every visit): the people on camera at full, everyone else a murmur, with its own Voices slider. **With Reading pauses on, every line is said** by MOSS-TTS-Nano, a small local voice model on the CPU that speaks Korean as well as English (set up as [TOOLCHAIN.md](TOOLCHAIN.md#6d-voices-moss-tts-nano-optional) says; the game starts it), one at a time, each person in a voice copied from one of 16 clips by gender and age, the Korean words in Korean, at the Voice speed (1.5x to start with, as a podcast app speeds up); babble if MOSS isn't there.
 - **Offline mode:** runs without the AI too.
-- **For testing:** a debug stats panel, nightly stats logs and night transcripts, and 1263 automated tests (rules, prompts, asking the AI, offline mode, saves, stats, and whole visits, bars and nights played by clicking).
+- **For testing:** a debug stats panel, nightly stats logs and night transcripts, and 1273 automated tests (rules, prompts, asking the AI, offline mode, saves, stats, and whole visits, bars and nights played by clicking).
 
 The bar runs itself; you play its PD. Talking to customers yourself comes later.
 
@@ -129,6 +129,8 @@ The bar runs itself; you play its PD. Talking to customers yourself comes later.
 | `scripts/rules/outtakes.gd` | The NG outtakes' rules: which turned-down lines are bloopers, why in a viewer's words, which three are shown |
 | `scripts/rules/replays.gd` | The replays' rules: when, how many, how slow, how close, the triple replay, and which trope plays and how |
 | `scripts/ui/replay_screen.gd` | The replay on TV: letterboxed, the title card, the frames slowed and close, Skip ▸; each trope's look (rewound, frozen, the reaction box, CCTV) |
+| `scripts/rules/censor.gd` | The show censoring its own guests: a sworn word bleeped on air (삐—), the mosaic's words |
+| `scripts/ui/break_screen.gd` | After the break (잠시 후 공개): the moment frozen at its height, then the sponsor's ad |
 | `scripts/ui/ng_screen.gd` | The NG reel on TV: letterboxed, NG 모음 ▸ OUTTAKES, one turned-down line a card with NG stamped on and why it was cut, Skip ▸ |
 | `scripts/bar/night_stats.gd` | The debug stats for a night: the stats panel and the nightly stats log |
 | `scripts/rules/` | The game's rules, one file per area (see [ARCHITECTURE.md](ARCHITECTURE.md)): pure functions and their tables, no scene or AI, so easy to test |

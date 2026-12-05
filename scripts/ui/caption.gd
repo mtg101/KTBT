@@ -6,6 +6,7 @@ extends Control
 ## face (ui/face_sticker.gd), it's slapped on beside the words, thumped in just after them.
 
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
+const Censor = preload("res://scripts/rules/censor.gd")
 const FaceSticker = preload("res://scripts/ui/face_sticker.gd")
 const INK := Ktv.INK
 const HANGUL_SIZE := 50
@@ -50,7 +51,7 @@ func setup(words: Dictionary, icon: String, colour: Color, face: FaceSticker = n
 	tag.add_theme_stylebox_override("panel", style)
 	tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_box.add_child(tag)
-	var english := _label(str(words.get("english", "")), ENGLISH_SIZE, Color.WHITE, 6)
+	var english := _label(Censor.bleeped(str(words.get("english", ""))), ENGLISH_SIZE, Color.WHITE, 6)  # (on air: 삐— for a sworn word)
 	english.name = "English"
 	tag.add_child(english)
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER

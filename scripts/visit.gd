@@ -131,6 +131,7 @@ const Snapshots = preload("res://scripts/bar/snapshots.gd")
 const Recorder = preload("res://scripts/bar/recorder.gd")
 const ReplaysPart = preload("res://scripts/bar/replays.gd")
 const OuttakesPart = preload("res://scripts/bar/outtakes.gd")
+const Censor = preload("res://scripts/rules/censor.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
 const SocialFeed = preload("res://scripts/ui/social_feed.gd")
 const SummaryPage = preload("res://scripts/ui/summary_page.gd")
@@ -5364,6 +5365,10 @@ func _page_through(bubble: Bubble, pages: PackedStringArray) -> void:
 		if not is_instance_valid(bubble):
 			return
 		bubble.show_page(page)
+		if not Censor.sworn(page).is_empty():  # (삐—: bleeped on air, the bubble's block and the tone)
+			_ambience.cue("tv_bleep", 1.0, 0.0, "a sworn word bleeped")
+			_stats.replays["bleeped"] = int(_stats.replays.get("bleeped", 0)) + 1
+			DebugLog.say("Replay", "bleeped on air: %s" % ", ".join(PackedStringArray(Censor.sworn(page).map(func(w): return str(w["word"])))))
 		await _pause(_scaled(Talk.page_seconds(page)))
 	# Left up a while after the last page (dimmed once someone else speaks), then it fades.
 	await _pause(_scaled(6.0))

@@ -4,6 +4,7 @@ extends Control
 ## saying who they're talking to, and a curved line from the bubble to the listener. It
 ## follows them (someone still walking to their stool, the owner moving round), and shows a
 ## long line a page at a time (see Talk.bubble_pages); the transcript keeps the full record.
+## A sworn word's bleeped on it (rules/censor.gd: a dark block, 삐— in pink, its hover the why).
 
 const NARROW := 330.0
 const WIDE := 440.0  # for a long line, so it stays a few lines tall
@@ -11,6 +12,8 @@ const ABOVE_HEAD := 36.0  # the bubble sits this far above the top of the speake
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const PAPER := Ktv.PAPER
 const INK := Ktv.INK
+const Censor = preload("res://scripts/rules/censor.gd")
+const Text = preload("res://scripts/rules/text.gd")
 
 var speaker: Control  # whoever's speaking (stage coordinates)
 var listener: Control  # whoever they're talking to (or null)
@@ -20,7 +23,7 @@ var width := NARROW
 
 var _panel: PanelContainer
 var _header: Label
-var _body: Label
+var _body: RichTextLabel
 var _tail: Polygon2D
 var _line: Line2D
 var _listener_tag: Label
@@ -62,12 +65,16 @@ func setup(header_text: String, header_colour: Color, wide: bool = false) -> voi
 	_header.add_theme_font_size_override("font_size", 13)
 	_header.add_theme_color_override("font_color", header_colour.darkened(0.35))
 	column.add_child(_header)
-	_body = Label.new()
+	_body = RichTextLabel.new()
 	_body.name = "Body"
+	_body.bbcode_enabled = true
+	_body.fit_content = true
+	_body.scroll_active = false
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.custom_minimum_size = Vector2(width - 24, 0)
-	_body.add_theme_font_size_override("font_size", 17)
-	_body.add_theme_color_override("font_color", INK)
+	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_body.add_theme_font_size_override("normal_font_size", 17)
+	_body.add_theme_color_override("default_color", INK)
 	column.add_child(_body)
 	# The listener's name tag lights up while they're being spoken to.
 	if listener != null:
@@ -79,7 +86,15 @@ func setup(header_text: String, header_colour: Color, wide: bool = false) -> voi
 
 ## One page of the line.
 func show_page(text: String) -> void:
-	_body.text = text
+	_body.text = Censor.bleeped_bbcode(text)
+	var bleeped := not Censor.sworn(text).is_empty()
+	_body.mouse_filter = Control.MOUSE_FILTER_PASS if bleeped else Control.MOUSE_FILTER_IGNORE  # (its hover only when there's a bleep to explain)
+	_body.tooltip_text = Text.tip(Censor.BLEEP_MEANS) if bleeped else ""
+
+
+## The page on show, as it reads on air (삐— for a sworn word).
+func shown_text() -> String:
+	return _body.get_parsed_text()
 
 
 ## A newer line's been said: this one fades back and loses its line to the listener.

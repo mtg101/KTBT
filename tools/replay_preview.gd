@@ -2,7 +2,8 @@ extends SceneTree
 ## A look at the instant replay's screen (ui/replay_screen.gd) without playing a night: frames cut
 ## from a strip the recorder saved (logs/recorder/*_async60.png, from -- --recorder-bench), played
 ## as a big moment's replay, the triple, and each of the camera's tropes (the first bite, a freeze,
-## the reaction box, rewind, CCTV, the pupil earthquake, the cookie) and the NG reel (ui/ng_screen.gd), the window saved part-way through each into logs/recorder/
+## the reaction box, rewind, CCTV, the pupil earthquake, the cookie), the NG reel (ui/ng_screen.gd), after the break
+## (ui/break_screen.gd), and a bubble's bleep and the bottles' mosaic, the window saved part-way through each into logs/recorder/
 ## (preview_<name>.png). Needs a window (it draws):
 ##   godot --path . --script tools/replay_preview.gd
 
@@ -10,6 +11,9 @@ const Replays = preload("res://scripts/rules/replays.gd")
 const ReplayScreen = preload("res://scripts/ui/replay_screen.gd")
 const Recorder = preload("res://scripts/bar/recorder.gd")
 const NgScreen = preload("res://scripts/ui/ng_screen.gd")
+const BreakScreen = preload("res://scripts/ui/break_screen.gd")
+const Plants = preload("res://scripts/rules/plants.gd")
+const Kitchen = preload("res://scripts/bar/kitchen.gd")
 
 const FRAME := Vector2i(624, 127)
 
@@ -51,7 +55,58 @@ func _run() -> void:
 	await _shot(Replays.trope_beats("pupil", frames, 60, {}, eyes, FRAME), "pupil", "", "", 1, "pupil", {"line": "THE OWNER · CAUGHT ON CAMERA"}, false, 20)
 	await _shot(Replays.trope_beats("cookie", frames, 60, {}, centre, FRAME), "cookie", "", "", 0, "cookie", {"line": ""})
 	await _ng()
+	await _break(frames[-1], centre)
+	await _censored()
 	quit()
+
+
+func _break(frame: Image, centre: Vector2) -> void:
+	var screen := BreakScreen.new()
+	screen.setup(frame, Replays.crop(centre, FRAME), "JI-HO «I got in. I actually—»", Plants.SPONSORS["dalbit_taxi"])
+	root.add_child(screen)
+	for _k in 30:
+		await process_frame
+	await _save("break_cut")
+	screen.show_ad()
+	for _k in 10:
+		await process_frame
+	await _save("break_ad")
+	screen.end(true)
+
+
+func _censored() -> void:
+	var stage := Control.new()
+	stage.size = Vector2(1920, 1080)
+	stage.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	root.add_child(stage)
+	var kitchen := Kitchen.new()
+	kitchen.stove_row = HBoxContainer.new()
+	for k in 3:
+		var bottle := kitchen.dish_shape("soju")
+		bottle.position = Vector2(700 + k * 140, 500)
+		bottle.scale = Vector2(6, 6)
+		stage.add_child(bottle)
+	var speaker := Control.new()
+	speaker.position = Vector2(900, 480)
+	speaker.size = Vector2(40, 100)
+	stage.add_child(speaker)
+	var bubble := Bubble.new()
+	bubble.speaker = speaker
+	stage.add_child(bubble)
+	bubble.setup("→ the owner", Color.WHITE)
+	bubble.show_page("That damn boss of mine, I swear…")
+	for _k in 10:
+		await process_frame
+	await _save("censored")
+	stage.queue_free()
+	kitchen.stove_row.free()
+
+
+func _save(shot: String) -> void:
+	await RenderingServer.frame_post_draw
+	var path := "res://logs/recorder/preview_%s.png" % shot
+	root.get_texture().get_image().save_png(path)
+	print("Saved ", ProjectSettings.globalize_path(path))
 
 
 func _ng() -> void:

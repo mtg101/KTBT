@@ -16,12 +16,15 @@ extends RefCounted
 const Night = preload("res://scripts/bar/night.gd")
 const Replays = preload("res://scripts/rules/replays.gd")
 const ReplayScreen = preload("res://scripts/ui/replay_screen.gd")
+const BreakScreen = preload("res://scripts/ui/break_screen.gd")
+const Plants = preload("res://scripts/rules/plants.gd")
 const Recorder = preload("res://scripts/bar/recorder.gd")
 const Captions = preload("res://scripts/rules/captions.gd")
 const Names = preload("res://scripts/rules/names.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const HoverButton = preload("res://scripts/ui/hover_button.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
+const Censor = preload("res://scripts/rules/censor.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 
 const BUTTON := "▶ 리플레이"
@@ -43,6 +46,8 @@ var autopilot: Callable = func(): return null  # () -> the crew's PD, or null
 var cat_at: Callable = func(): return null  # () -> the cat's spot on the window (Vector2), or null (not on stage)
 var button: HoverButton  # ▶ 리플레이 on the desk
 var playing: ReplayScreen  # the replay on screen, or null
+var on_break: BreakScreen  # the break on screen (잠시 후 공개), or null
+var _had_break := false  # tonight's been (once a night)
 var _last_auto_at := -1.0
 var _desk_ready_ms := 0
 var _last_ms := -1  # when the last one started (real msec), for TROPE_GAP; -1 none yet tonight
@@ -56,6 +61,9 @@ func new_night() -> void:
 	_desk_ready_ms = 0
 	_last_ms = -1
 	_first_dish = {}
+	_had_break = false
+	if on_break != null and is_instance_valid(on_break):
+		on_break.end(true)
 	if playing != null and is_instance_valid(playing):
 		playing.end(true)
 
@@ -98,7 +106,58 @@ func on_event(kind: String, facts: Dictionary, _about: Variant, _spot: Vector2) 
 	var who := str(facts.get("who", ""))
 	var bitten := _first_dish.has(who) and float(clock.call()) - float(_first_dish[who]) <= Replays.BITE_WINDOW
 	var style := Replays.style_for(facts, bitten, _listener(facts) != "", _faces_us(who))
+	if Replays.breaks(facts, _had_break):  # (잠시 후 공개: then back, the reveal)
+		var cut: bool = await cut_to_break(who, facts)
+		if cut:
+			if not is_instance_valid(host) or not host.is_inside_tree():
+				return
+			if not play("auto", who, facts, float(Replays.TROPE_SECONDS["reveal"]), "reveal"):
+				night.held = false  # (no reveal after all: the night carries on)
+			return
 	play("auto", who, facts, float(Replays.TROPE_SECONDS[style]), style)
+
+
+## After the break (잠시 후 공개): the moment frozen at its height, the title on it, then tonight's
+## sponsor's ad; the night held (and left held for the reveal that follows: play). False (and
+## nothing held) if there's no frame, one's on screen, or another played within the minute.
+func cut_to_break(who: String, facts: Dictionary) -> bool:
+	if (playing != null and is_instance_valid(playing)) or _last_ms >= 0 and Time.get_ticks_msec() - _last_ms < int(scaled.call(Replays.TROPE_GAP) * 1000.0):
+		_count("break_too_close")
+		return false
+	var rec: Recorder = recorder.call()
+	var frames: Array = rec.last(Replays.TROPE_SECONDS["reveal"]) if rec != null else []
+	if frames.size() < Replays.MIN_FRAMES:
+		return false
+	_had_break = true
+	var sponsor := sponsor_tonight()
+	var said := Censor.bleeped(str(facts.get("said", "")))
+	var half := said.split(" ").slice(0, maxi(1, ceili(said.split(" ").size() / 2.0)))
+	var cut_line := ("%s «%s—»" % [_shown(who).to_upper(), " ".join(half).rstrip(".,!?…")]) if said != "" else ""
+	on_break = BreakScreen.new()
+	on_break.time_scale = scaled.call(1.0)
+	on_break.sting = sting
+	on_break.setup(frames[-1], Replays.crop(_art_spot(who, Vector2(rec.size) / 2.0), rec.size), cut_line, sponsor)
+	host.add_child(on_break)
+	night.held = true
+	sting.call("dun")
+	_count("break")
+	event.call("replay", {"who": who, "how": "auto", "trope": "break", "triple": false, "mood": str(facts.get("mood", "")), "frames": 1, "n": int(night.stats.replays.get("auto", 0))})
+	narrate.call("잠시 후 공개: at the height of %s moment, the show cuts to a break. A word from %s." % ["the tent's" if who == "" else ("the owner's" if _shown(who) == "the owner" else _shown(who) + "'s"), sponsor.get("name", "our sponsor")])
+	DebugLog.say("Replay", "after the break: %s's moment (size %d) cut away, %s's ad" % [who, int(facts.get("size", 0)), sponsor.get("name", "?")])
+	var skipped: bool = await on_break.finished
+	on_break = null
+	if skipped:
+		_count("break_skipped")
+	return true
+
+
+## Tonight's sponsor: the one the PD's PPL card put on a table, or (before it's played) one of them.
+func sponsor_tonight() -> Dictionary:
+	for played in night.events.of_kind("plant_played"):
+		if str(played.get("card", "")) == "ppl" and not Plants.sponsor_of(str(played.get("what", ""))).is_empty():
+			return Plants.sponsor_of(str(played.get("what", "")))
+	var ids := Plants.SPONSORS.keys()
+	return Plants.SPONSORS[ids[randi() % ids.size()]]
 
 
 ## One of the night's own moments' tropes (the first bite, the bill fight's freeze, the cat on
@@ -203,7 +262,7 @@ func play(how: String, who: String, facts: Dictionary, seconds: float, trope: St
 	var extra := {"box_name": _shown(listener), "timestamp": Replays.cctv_time(clock.call(), Time.get_date_string_from_system())}
 	if words.has("line"):
 		extra["line"] = words["line"]
-	playing.setup(beat_list, rec.fps, shown_name, Replays.short_line(str(facts.get("said", ""))), NightRules.clock_text(int(clock.call())), trope, extra)
+	playing.setup(beat_list, rec.fps, shown_name, Replays.short_line(Censor.bleeped(str(facts.get("said", "")))), NightRules.clock_text(int(clock.call())), trope, extra)
 	host.add_child(playing)
 	night.held = true
 	_last_ms = Time.get_ticks_msec()
@@ -300,6 +359,8 @@ func _trope_words(trope: String, who: String, facts: Dictionary, how: String = "
 			return {"narration": "리액션: %s moment again, %s face in the corner." % [theirs, _shown(_listener(facts)) + "'s"]}
 		"rewind":
 			return {"narration": "방금 뭐라고?: %s line, rewound and played again." % theirs}
+		"reveal":
+			return {"narration": "공개: back from the break, %s moment, three times over." % theirs}
 		"pupil":
 			if not facts.has("said"):  # (the camera, noticed)
 				return {"narration": "동공지진: %s eyes as they spot the camera." % theirs, "line": "%s · CAUGHT ON CAMERA" % name.to_upper()}

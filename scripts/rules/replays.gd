@@ -47,12 +47,14 @@ const TROPES := {
 		"means": "관찰카메라 (gwanchal kamera): the observation camera: the shows that watch people (and pets) on hidden cameras, grainy, with a timestamp."},
 	"pupil": {"title": "동공지진 ▸ PUPIL EARTHQUAKE", "sound": "tv_dugeun",
 		"means": "동공지진 (donggong jijin): pupil earthquake: a crash zoom to someone's eyes, shaking, as they're caught out."},
+	"reveal": {"title": "공개 ▸ REVEALED", "sound": "whoosh",
+		"means": "공개 (gonggae): revealed: back from the break, the moment it cut away from, played again."},
 	"cookie": {"title": "쿠키 영상 ▸ THE COOKIE", "sound": "tv_lonely",
 		"means": "쿠키 영상 (kuki yeongsang): the cookie: a last few seconds after the credits, as films and dramas leave you; here, the tent as the night ends."},
 }
 ## Seconds of frames each plays (before slowing).
 const TROPE_SECONDS := {"replay": AUTO_SECONDS, "triple": AUTO_SECONDS, "first_bite": 2.0, "bite_triple": 2.0, "freeze": 2.0,
-	"reaction": AUTO_SECONDS, "rewind": 2.5, "cctv": 4.0, "cookie": 3.0, "pupil": 1.0}
+	"reaction": AUTO_SECONDS, "rewind": 2.5, "cctv": 4.0, "cookie": 3.0, "pupil": 1.0, "reveal": AUTO_SECONDS}
 const TROPE_GAP := 60.0  # real seconds between any two the show plays by itself (one at a time, never two in a minute); the PD's button aside
 const MOST_EACH := 2  # first bites, bill-fight freezes and CCTVs a night, each
 const BITE_SPEED := 1.0 / 3.0  # the first bite: a third of the speed (8 frames a second: the cooking shows' stutter)
@@ -82,6 +84,15 @@ const PUPIL_CAPTION := "동공지진"
 const CRASH_SECONDS := 0.5  # the crash in: its frames, at CRASH_SPEED
 const CRASH_SPEED := 2.0
 const EYES_CROP := Vector2i(32, 18)  # their eyes, the whole screen (35 times: whole pixels)
+## After the break (잠시 후 공개: docs/mockups/mosaic-and-break.html, 3): once a night, the first
+## size-5 moment cuts away at its height (frozen, the title slammed on), the sponsor's ad, then back
+## with the moment played again (the reveal, in place of its replay); the night held all through.
+const BREAK_SIZE := 5
+const BREAK_TITLE := "잠시 후 공개!"
+const BREAK_MEANS := "잠시 후 공개 (jamsi hu gonggae): revealed shortly: the show cutting to a break at the height of something, as Korean variety does."
+const BREAK_CUT_SECONDS := 2.0  # the moment frozen, the title on it
+const BREAK_AD_SECONDS := 4.0  # the sponsor's ad
+const BREAK_AD_TAG := "광고 · CM"
 const EYES_UP := 26.0  # art pixels above someone's middle their eyes are (row 10 of 72: tools/art/people.py)
 
 
@@ -159,6 +170,11 @@ static func style_for(facts: Dictionary, bitten_lately: bool, has_listener: bool
 	return "replay"
 
 
+## Whether a big moment cuts to the break (once a night: had_one, tonight's been).
+static func breaks(facts: Dictionary, had_one: bool) -> bool:
+	return not had_one and int(facts.get("size", 0)) >= BREAK_SIZE
+
+
 ## Why one the show plays by itself can't go now ("" if it can): another's played within TROPE_GAP
 ## (real seconds: last_ms -1 for none yet), or this kind's had MOST_EACH tonight (played: how many).
 static func trope_refusal(played: int, last_ms: int, now_ms: int, gap_seconds: float = TROPE_GAP) -> String:
@@ -207,6 +223,8 @@ static func trope_beats(trope: String, frames: Array, fps: int, facts: Dictionar
 			return [beat]
 		"cctv":
 			return [{"frames": last.call(TROPE_SECONDS["cctv"]), "crop": crop(centre, frame, TRIPLE_CROPS[0]), "caption": "", "speed": 1.0, "look": "cctv", "tag": ""}]  # (its own ● REC over the picture)
+		"reveal":  # (back from the break: the moment, three times, closer each time)
+			return beats(frames, fps, facts, centre, frame, true)
 		"pupil":  # (centre: their eyes)
 			return [{"frames": last.call(CRASH_SECONDS), "crop": crop(centre, frame, TRIPLE_CROPS[1]), "caption": "", "speed": CRASH_SPEED, "tag": ""},
 				{"frames": last.call(TROPE_SECONDS["pupil"]), "crop": crop(centre, frame, EYES_CROP), "caption": PUPIL_CAPTION, "speed": 1.0, "tag": "", "quake": true}]

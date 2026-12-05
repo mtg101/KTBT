@@ -58,23 +58,24 @@ const SITUATIONS := [
 
 ## The show's sponsors, for the PPL card (a word from our sponsor): our own, made up, never a
 ## real brand or a near-copy (see CONCEPT.md). what: as it's put on someone's table; spellings:
-## how lines might say it (so it's known, not made-up Korean, and explains itself on hover).
+## how lines might say it (so it's known, not made-up Korean, and explains itself on hover); ad:
+## its line in the break (잠시 후 공개: bar/replays.gd).
 const SPONSORS := {
 	"haejang_hero": {"name": "Haejang Hero", "hangul": "해장 히어로", "colour": "a0522d", "spellings": ["haejang hero", "haejang"],
 		"means": "the show's sponsor: a hangover drink (해장, haejang: curing a hangover)",
-		"what": "a little brown bottle of Haejang Hero, the hangover drink"},
+		"what": "a little brown bottle of Haejang Hero, the hangover drink", "ad": "The morning after? Not with a hero."},
 	"glow_up": {"name": "Glow Up Mist", "hangul": "글로우업 미스트", "colour": "ff9ec7", "spellings": ["glow up mist", "glow up"],
 		"means": "the show's sponsor: a face mist, \"for that 2am skin\"",
-		"what": "a can of Glow Up Mist face spray"},
+		"what": "a can of Glow Up Mist face spray", "ad": "For that 2am skin. Spray, and glow."},
 	"kkul_ginseng": {"name": "Kkul Ginseng Sticks", "hangul": "꿀 인삼 스틱", "colour": "c0392b", "spellings": ["kkul ginseng sticks", "kkul ginseng", "kkul"],
 		"means": "the show's sponsor: honey red-ginseng sticks, for stamina (꿀, kkul: honey)",
-		"what": "a box of Kkul Ginseng Sticks"},
+		"what": "a box of Kkul Ginseng Sticks", "ad": "One stick, and the night's still young."},
 	"banjjak": {"name": "Banjjak 9", "hangul": "반짝 9", "colour": "7fd8ff", "spellings": ["banjjak 9", "banjjak"],
 		"means": "the show's sponsor: a phone (반짝, banjjak: sparkle)",
-		"what": "a shiny new Banjjak 9 phone, still in its box"},
+		"what": "a shiny new Banjjak 9 phone, still in its box", "ad": "Every night out, in sparkling detail."},
 	"dalbit_taxi": {"name": "Dalbit Taxi", "hangul": "달빛 택시", "colour": "ffd23f", "spellings": ["dalbit taxi", "dalbit"],
 		"means": "the show's sponsor: a taxi app (달빛, dalbit: moonlight)",
-		"what": "a Dalbit Taxi keyring and a voucher for a ride home"},
+		"what": "a Dalbit Taxi keyring and a voucher for a ride home", "ad": "However late it gets, home by moonlight."},
 }
 
 

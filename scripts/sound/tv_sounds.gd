@@ -47,6 +47,7 @@ const EXPECT := {
 	"tv_slaps": {"seconds": [0.8, 1.6]},
 	"tv_titanic": {"seconds": [1.6, 3.0]},
 	"tv_tick": {"seconds": [1.0, 2.0]},
+	"tv_bleep": {"seconds": [0.3, 0.45], "pitch": [[0.15, 1000.0]]},
 	"tv_dugeun": {"seconds": [1.0, 2.0], "notes": [0.0, 0.2, 0.7, 0.9]},
 	"tv_harp": {"seconds": [1.2, 2.6]},
 	"tv_caw": {"seconds": [2.4, 3.4], "notes": [0.0, 0.75]},
@@ -195,6 +196,8 @@ static func make(sound: String) -> PackedFloat32Array:
 				gap = maxf(0.08, gap * 0.8)
 			ticks.resize(Synth.seconds(1.4))
 			return ticks
+		"tv_bleep":  # the show's bleep over a sworn word (삐—): the 1 kHz tone
+			return Synth.shaped(Synth.tone(1000.0, 0.36), [[0.0, 0.0], [0.01, 0.8], [0.35, 0.8], [0.36, 0.0]])
 		"tv_harp":  # warm: a harp's sweep, up and gently down
 			return Synth.reverb(Synth.sequence([["C5", 0.25], ["E5", 0.25], ["G5", 0.25], ["C6", 0.25], ["E6", 0.25], ["G6", 1.0]], 240.0, func(hz, _secs): return Synth.pluck(hz, 1.0, rng, 0.45, 0.998)), 0.5, 0.2)
 		"tv_caw":  # an awkward silence: the crow's caw (까악 까악)

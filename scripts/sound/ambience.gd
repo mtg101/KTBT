@@ -45,7 +45,7 @@ const STINGS := {"siren": -16.0, "whoosh": -14.0, "ding": -12.0, "sparkle": -14.
 	"tv_piano": -13.0, "tv_heartbeat": -12.0, "tv_tiptoe": -14.0, "tv_kaching": -13.0, "tv_levelup": -15.0,
 	"tv_mic": -15.0, "tv_fanfare": -13.0, "tv_handbell": -14.0, "tv_fanfare_big": -12.0, "tv_munch": -13.0,
 	"tv_coins": -14.0, "tv_claps": -13.0, "tv_owl": -13.0, "tv_lonely": -13.0, "tv_cheers": -14.0,
-	"tv_cap": -13.0, "tv_slaps": -13.0, "tv_titanic": -13.0, "tv_tick": -14.0,
+	"tv_cap": -13.0, "tv_slaps": -13.0, "tv_titanic": -13.0, "tv_tick": -14.0, "tv_bleep": -16.0,
 	"tv_dugeun": -11.0, "tv_harp": -12.0, "tv_caw": -12.0, "tv_thwack": -11.0,
 	"tv_trombone": -14.0,
 	# The screens' sounds (TvSounds, SoundCues.SCREENS).

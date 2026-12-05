@@ -9,6 +9,7 @@ const Menu = preload("res://scripts/rules/menu.gd")
 const DishArt = preload("res://scripts/rules/dish_art.gd")
 const DishView = preload("res://scripts/ui/dish_view.gd")
 const Text = preload("res://scripts/rules/text.gd")
+const Censor = preload("res://scripts/rules/censor.gd")
 const Draw = preload("res://scripts/bar/draw.gd")
 
 const BANCHAN := "kimchi and pickled radish"  # free with every first order, never on the bill
@@ -90,7 +91,8 @@ func dish_shape(id: String) -> Control:
 	var colour := Color(str(item["color"]))
 	var art: Dictionary = item.get("art", {"vessel": "bottle"} if item["kind"] == "drink" else {"vessel": "bowl", "fill": str(item["color"])})
 	var shape := DishView.new()
-	shape.tooltip_text = str(item["name"])
+	shape.tooltip_text = Text.tip(str(item["name"]) + "
+" + Censor.MOSAIC_MEANS) if str(art.get("vessel", "")) == "bottle" else str(item["name"])  # (its label blurred)
 	shape.mouse_filter = Control.MOUSE_FILTER_STOP
 	shape.custom_minimum_size = DishArt.size(art)
 	shape.shapes = DishArt.shapes(art, colour, id)

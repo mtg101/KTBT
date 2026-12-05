@@ -13,6 +13,7 @@ const NightEvents = preload("res://scripts/bar/night_events.gd")
 const NightStats = preload("res://scripts/bar/night_stats.gd")
 const Autopilot = preload("res://scripts/bar/autopilot.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
+const Plants = preload("res://scripts/rules/plants.gd")
 
 const SHOCK := {"who": "Kim Ji-ho", "mood": "shock", "size": 4, "hangul": "헐!", "said": "You kept it?"}
 const SAD := {"who": "Kim Ji-ho", "mood": "sad", "size": 4, "hangul": "눈물주의", "said": "I miss her."}
@@ -500,6 +501,58 @@ func test_an_awkward_moment_of_the_owners_their_eyes_or_none_off_stage() -> void
 	var away := _part(_recorder(120))  # (the owner's not on stage: no eyes to zoom to)
 	assert_bool(away.play("auto", "Park Mi-sook", {}, 1.0, "pupil")).is_false()
 	assert_int(int(away.night.stats.replays["pupil_no_face"])).is_equal(1)
+
+
+func test_the_break_once_a_night_on_a_size_5() -> void:
+	assert_bool(Replays.breaks({"size": 5}, false)).is_true()
+	assert_bool(Replays.breaks({"size": 5}, true)).is_false()  # (once a night)
+	assert_bool(Replays.breaks({"size": 4, "mood": "shock"}, false)).is_false()
+	for words in [Replays.BREAK_TITLE, Replays.BREAK_AD_TAG, str(Replays.TROPES["reveal"]["title"])]:
+		assert_str(Glossary.hangul_tips(words)).not_contains("Korean, in Hangul")
+
+
+func test_after_the_break_the_ad_then_the_reveal() -> void:
+	var part := _part(_recorder(120))
+	part.night.events.emit_event("plant_played", 90.0, {"card": "ppl", "name": "Kim Ji-ho", "what": str(Plants.SPONSORS["dalbit_taxi"]["what"])})
+	part.on_event("big_moment", {"who": "Kim Ji-ho", "mood": "shock", "size": 5, "hangul": "헐!", "said": "I got in. I actually got in to the academy."}, null, Vector2(-1, -1))
+	assert_bool(await _until(func(): return part.on_break != null)).is_true()
+	assert_bool(part.night.held).is_true()
+	assert_str((part.on_break.caption as Label).text).is_equal(Replays.BREAK_TITLE)
+	assert_str(part.on_break.line.text).is_equal("JI-HO «I got in. I actually—»")
+	assert_array(_stings).contains(["dun"])
+	assert_str(str(_lines[-1])).is_equal("잠시 후 공개: at the height of Ji-ho's moment, the show cuts to a break. A word from Dalbit Taxi.")
+	var screen = part.on_break
+	assert_bool(await _until(func(): return not is_instance_valid(screen) or screen.on_ad())).is_true()
+	if is_instance_valid(screen):
+		assert_str(screen.ad_line.text).is_equal(str(Plants.SPONSORS["dalbit_taxi"]["ad"]))  # (tonight's sponsor: the PPL card's)
+	assert_array(_stings).contains(["sponsor"])
+	assert_bool(await _until(func(): return part.playing != null)).is_true()
+	assert_str(str(_events[-1][1]["trope"])).is_equal("reveal")
+	assert_int(part.playing.beats.size()).is_equal(3)
+	assert_bool(part.night.held).is_true()
+	part.playing.end(true)
+	assert_bool(part.night.held).is_false()
+	assert_int(int(part.night.stats.replays["break"])).is_equal(1)
+	assert_str(part.night.stats.tropes_text()).contains("after the break 1")
+	# Another size 5 tonight: its replay, no break.
+	part._last_ms = -1
+	part._last_auto_at = -1.0
+	part.on_event("big_moment", {"who": "Kim Ji-ho", "mood": "shock", "size": 5, "hangul": "헐!", "said": "Again!"}, null, Vector2(-1, -1))
+	assert_bool(await _until(func(): return part.playing != null or part.on_break != null)).is_true()
+	assert_object(part.on_break).is_null()
+	part.playing.end(true)
+
+
+func test_skip_the_break_and_the_sponsor_before_the_card() -> void:
+	var part := _part(_recorder(120))
+	assert_bool(Plants.SPONSORS.values().has(part.sponsor_tonight())).is_true()  # (no PPL yet: one of them)
+	part.on_event("big_moment", {"who": "Kim Ji-ho", "mood": "sad", "size": 5, "hangul": "눈물주의", "said": "She's gone."}, null, Vector2(-1, -1))
+	assert_bool(await _until(func(): return part.on_break != null)).is_true()
+	part.on_break.skip.pressed.emit()
+	assert_bool(await _until(func(): return part.playing != null)).is_true()  # (skipped: straight to the reveal)
+	assert_int(int(part.night.stats.replays["break_skipped"])).is_equal(1)
+	part.playing.end(true)
+	assert_bool(part.night.held).is_false()
 
 
 ## Ji-ho and the owner on stage (the window's points), nobody else.

@@ -1887,7 +1887,7 @@ func outtakes_text() -> String:
 ## past two 0...", or "" when there were none and none turned down.
 func tropes_text() -> String:
 	var r := replays
-	var kinds := [["first_bite", "the first bite"], ["bite_triple", "its triple"], ["freeze", "freeze"], ["reaction", "reaction box"], ["rewind", "rewind"], ["cctv", "CCTV"], ["pupil", "pupil earthquake"], ["cookie", "the cookie"]]
+	var kinds := [["first_bite", "the first bite"], ["bite_triple", "its triple"], ["freeze", "freeze"], ["reaction", "reaction box"], ["rewind", "rewind"], ["cctv", "CCTV"], ["pupil", "pupil earthquake"], ["cookie", "the cookie"], ["break", "after the break"], ["bleeped", "bleeps"]]
 	var parts := PackedStringArray()
 	var any := 0
 	for kind in kinds:

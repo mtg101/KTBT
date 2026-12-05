@@ -32,7 +32,7 @@ const MIX := {
 	"tv_handbell": {"rank": 1, "duck": 4.0}, "tv_fanfare_big": {"rank": 2, "duck": 6.0}, "tv_munch": {"rank": 1, "duck": 4.0},
 	"tv_coins": {"rank": 1, "duck": 4.0}, "tv_claps": {"rank": 1, "duck": 4.0}, "tv_owl": {"rank": 1, "duck": 5.0},
 	"tv_lonely": {"rank": 1, "duck": 5.0}, "tv_cheers": {"rank": 1, "duck": 4.0}, "tv_cap": {"rank": 1, "duck": 4.0},
-	"tv_slaps": {"rank": 1, "duck": 4.0}, "tv_titanic": {"rank": 1, "duck": 4.0}, "tv_tick": {"rank": 1, "duck": 4.0},
+	"tv_slaps": {"rank": 1, "duck": 4.0}, "tv_titanic": {"rank": 1, "duck": 4.0}, "tv_tick": {"rank": 1, "duck": 4.0}, "tv_bleep": {"rank": 1, "duck": 6.0},
 	"tv_dugeun": {"rank": 2, "duck": 6.0}, "tv_harp": {"rank": 2, "duck": 6.0}, "tv_caw": {"rank": 2, "duck": 8.0}, "tv_thwack": {"rank": 2, "duck": 6.0},  # (the desk's, as the click)
 	"tv_trombone": {"rank": 2, "duck": 7.0},
 	# The screens' (SCREENS): outside the pecking order, as the clicks, the big ones dipping the rest.
@@ -90,14 +90,14 @@ const SOUNDBOARD := ["tv_caw", "ding", "boing", "tv_trombone"]
 ## The screens' sounds (Ambience.screen): what plays each, for the sound list and the log.
 const SCREENS := {
 	"screen_rung_up": "the season's page, when the show moves up a rung",
-	"tv_trombone": "the season's page, when the show goes down a rung (and the PD's soundboard)",
+	"tv_trombone": "the season's page, when the show goes down a rung; the NG reel at 3am (and the PD's soundboard)",
 	"tv_fanfare_big": "the season's page, when the show stays where it is",
 	"screen_drumroll": "the ratings coming at 3am, as the diary page opens",
 	"screen_reveal": "the ratings revealed at 3am",
 	"screen_bump": "the desk's minute ratings: a bump",
 	"screen_peak": "the desk's minute ratings: the night's peak so far",
 	"screen_page": "the diary: a page turning (the book's pages, the 3am page)",
-	"screen_stamp": "the diary: its stamp thunked down",
+	"screen_stamp": "the diary: its stamp thunked down; a replay's freeze (정지) and the NG reel's NG",
 	"screen_shutter": "the diary's polaroids, a click each; the casting photos (recasting a regular)",
 	"screen_post": "the Dalbam posts at 3am: a blip for each",
 	"screen_comment": "the viewers' comments at 3am: a tick as each scrolls in",
@@ -106,6 +106,7 @@ const SCREENS := {
 	"screen_pin": "pinning a line for the episode; a write-in kept for later",
 	"screen_refused": "a write-in the show won't air",
 	"card_slap": "a write-in played: the card slapped down (as any card)",
+	"tv_bleep": "a sworn word bleeped on air (삐—), as its bubble goes up",
 }
 
 const SONGS := {
