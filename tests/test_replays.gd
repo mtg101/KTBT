@@ -452,6 +452,56 @@ func test_the_cookie_on_the_owner_or_none() -> void:
 	assert_int(int(empty.night.stats.replays["cookie_none"])).is_equal(1)
 
 
+func test_the_pupil_earthquakes_beats() -> void:
+	var quake := Replays.trope_beats("pupil", _frames(120), 24, {}, Vector2(300, 60), Vector2i(624, 127))
+	assert_int(quake.size()).is_equal(2)
+	assert_that((quake[0]["crop"] as Rect2i).size).is_equal(Replays.TRIPLE_CROPS[1])  # (the crash in)
+	assert_float(float(quake[0]["speed"])).is_equal(Replays.CRASH_SPEED)
+	assert_that((quake[1]["crop"] as Rect2i).size).is_equal(Replays.EYES_CROP)  # (their eyes)
+	assert_bool(bool(quake[1]["quake"])).is_true()
+	assert_str(str(quake[1]["caption"])).is_equal(Replays.PUPIL_CAPTION)
+	assert_float(Replays.length(quake, 24)).is_less_equal(1.5)  # (a second, no more)
+	assert_int(Replays.SCREEN.x % Replays.EYES_CROP.x).is_equal(0)  # (whole pixels)
+	assert_float(float(Replays.SCREEN.x) / Replays.EYES_CROP.x).is_equal(float(Replays.SCREEN.y) / Replays.EYES_CROP.y)
+	var awkward := {"mood": "awkward", "size": 4}
+	assert_str(Replays.style_for(awkward, false, false, true)).is_equal("pupil")  # (the owner, facing us)
+	assert_str(Replays.style_for(awkward, false, false, false)).is_equal("rewind")  # (a customer: their back)
+
+
+func test_the_owner_caught_on_camera() -> void:
+	var part := _part(_recorder(120))
+	part.aim = _two_on_stage
+	part.on_event("owner_noticed_camera", {"name": "Park Mi-sook"}, null, Vector2(-1, -1))
+	assert_bool(await _until(func(): return part.playing != null)).is_true()
+	assert_str(str(_events[0][1]["trope"])).is_equal("pupil")
+	var eyes := Replays.to_art(Vector2(624, 291), Vector2(24, 141), Recorder.PIXEL) - Vector2(0, Replays.EYES_UP)
+	assert_that(part.playing.beats[1]["crop"]).is_equal(Replays.crop(eyes, Vector2i(624, 127), Replays.EYES_CROP))
+	assert_str(part.playing.line.text).is_equal("THE OWNER · CAUGHT ON CAMERA")
+	assert_str(part.playing.tag.text).is_equal("")  # (no beat counter: one moment)
+	assert_array(_stings).contains(["tv_dugeun"])
+	assert_str(str(_lines[-1])).is_equal("동공지진: the owner's eyes as they spot the camera.")
+	assert_bool(await _until(func(): return part.playing == null or part.playing.beat_now() == 1)).is_true()
+	if part.playing != null:
+		assert_float(float(part.playing._look.get_shader_parameter("quake"))).is_equal(1.0)
+		assert_str(part.playing.caption.text).is_equal(Replays.PUPIL_CAPTION)
+	assert_bool(await _until(func(): return part.playing == null)).is_true()
+	assert_int(int(part.night.stats.replays["pupil"])).is_equal(1)
+	assert_str(part.night.stats.tropes_text()).contains("pupil earthquake 1")
+
+
+func test_an_awkward_moment_of_the_owners_their_eyes_or_none_off_stage() -> void:
+	var part := _part(_recorder(120))
+	part.aim = _two_on_stage
+	part.on_event("big_moment", {"who": "Park Mi-sook", "mood": "awkward", "size": 4, "hangul": "어색…", "said": "I never said that."}, null, Vector2(-1, -1))
+	assert_bool(await _until(func(): return part.playing != null)).is_true()
+	assert_str(str(_events[0][1]["trope"])).is_equal("pupil")
+	assert_str(str(_lines[-1])).is_equal("동공지진: the owner's eyes, caught out.")
+	part.playing.end(true)
+	var away := _part(_recorder(120))  # (the owner's not on stage: no eyes to zoom to)
+	assert_bool(away.play("auto", "Park Mi-sook", {}, 1.0, "pupil")).is_false()
+	assert_int(int(away.night.stats.replays["pupil_no_face"])).is_equal(1)
+
+
 ## Ji-ho and the owner on stage (the window's points), nobody else.
 func _two_on_stage(who: String) -> Variant:
 	if who == "Kim Ji-ho":

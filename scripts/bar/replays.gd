@@ -79,6 +79,9 @@ func on_event(kind: String, facts: Dictionary, _about: Variant, _spot: Vector2) 
 		"cat_stole":
 			_trope_after("cctv", str(facts.get("name", "")), facts, Replays.CCTV_WAIT)
 			return
+		"owner_noticed_camera":  # (caught out: the pupil earthquake)
+			_trope_after("pupil", str(facts.get("name", "")), facts, Replays.PUPIL_WAIT)
+			return
 		"big_moment":
 			pass
 		_:
@@ -94,7 +97,7 @@ func on_event(kind: String, facts: Dictionary, _about: Variant, _spot: Vector2) 
 		return
 	var who := str(facts.get("who", ""))
 	var bitten := _first_dish.has(who) and float(clock.call()) - float(_first_dish[who]) <= Replays.BITE_WINDOW
-	var style := Replays.style_for(facts, bitten, _listener(facts) != "")
+	var style := Replays.style_for(facts, bitten, _listener(facts) != "", _faces_us(who))
 	play("auto", who, facts, float(Replays.TROPE_SECONDS[style]), style)
 
 
@@ -110,6 +113,12 @@ func _trope_after(trope: String, who: String, facts: Dictionary, wait: float) ->
 	if not is_instance_valid(host) or not host.is_inside_tree():
 		return
 	play("auto", who, facts, float(Replays.TROPE_SECONDS[trope]), trope)
+
+
+## Whether the camera sees someone's face: the owner's, on stage (the customers at the counter
+## have their backs to it).
+func _faces_us(who: String) -> bool:
+	return who != "" and not night.owner.is_empty() and who == str(night.owner["name"]) and aim.call(who) is Vector2
 
 
 ## Whoever's listening to a big moment's speaker (its chat's others: the first on stage), or "".
@@ -168,6 +177,10 @@ func play(how: String, who: String, facts: Dictionary, seconds: float, trope: St
 		return false
 	if trope == "":
 		trope = "triple" if how == "auto" and Replays.triple(facts) else "replay"
+	if trope == "pupil" and not _faces_us(who):  # (their eyes, or nothing)
+		_count("pupil_no_face")
+		DebugLog.say("Replay", "no pupil earthquake for %s: not the owner on stage" % who)
+		return false
 	var rec: Recorder = recorder.call()
 	var frames: Array = rec.last(seconds) if rec != null else []
 	if frames.size() < Replays.MIN_FRAMES:
@@ -175,6 +188,8 @@ func play(how: String, who: String, facts: Dictionary, seconds: float, trope: St
 		DebugLog.say("Replay", "no %s %s of %s: %d frames held" % [how, trope, who if who != "" else "the tent", frames.size()])
 		return false
 	var centre := _art_spot(who, Vector2(rec.size) / 2.0)
+	if trope == "pupil":
+		centre -= Vector2(0, Replays.AIM_DOWN + Replays.EYES_UP)  # (their eyes)
 	var listener := _listener(facts) if trope == "reaction" else ""
 	var listener_at: Variant = null
 	if listener != "":
@@ -285,6 +300,10 @@ func _trope_words(trope: String, who: String, facts: Dictionary, how: String = "
 			return {"narration": "리액션: %s moment again, %s face in the corner." % [theirs, _shown(_listener(facts)) + "'s"]}
 		"rewind":
 			return {"narration": "방금 뭐라고?: %s line, rewound and played again." % theirs}
+		"pupil":
+			if not facts.has("said"):  # (the camera, noticed)
+				return {"narration": "동공지진: %s eyes as they spot the camera." % theirs, "line": "%s · CAUGHT ON CAMERA" % name.to_upper()}
+			return {"narration": "동공지진: %s eyes, caught out." % theirs}
 		"cctv":
 			return {"narration": "관찰카메라: %s caught on CCTV, on the way to %s plate." % [str(facts.get("cat", "the cat")), theirs], "line": ""}
 	return {"narration": "다시 보기: %s, played again%s." % ["the tent" if name == "" else theirs + " moment",

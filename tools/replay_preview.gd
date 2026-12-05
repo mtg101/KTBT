@@ -2,7 +2,7 @@ extends SceneTree
 ## A look at the instant replay's screen (ui/replay_screen.gd) without playing a night: frames cut
 ## from a strip the recorder saved (logs/recorder/*_async60.png, from -- --recorder-bench), played
 ## as a big moment's replay, the triple, and each of the camera's tropes (the first bite, a freeze,
-## the reaction box, rewind, CCTV, the cookie) and the NG reel (ui/ng_screen.gd), the window saved part-way through each into logs/recorder/
+## the reaction box, rewind, CCTV, the pupil earthquake, the cookie) and the NG reel (ui/ng_screen.gd), the window saved part-way through each into logs/recorder/
 ## (preview_<name>.png). Needs a window (it draws):
 ##   godot --path . --script tools/replay_preview.gd
 
@@ -47,6 +47,8 @@ func _run() -> void:
 	await _shot(Replays.trope_beats("rewind", frames, 60, {}, centre, FRAME), "rewind", "Ji-ho", "I'm a dentist. Well, I was.", 0, "rewind_tape", {}, false, 6)
 	await _shot(Replays.trope_beats("rewind", frames, 60, {}, centre, FRAME), "rewind", "Ji-ho", "I'm a dentist. Well, I was.", 1, "rewind_again")
 	await _shot(Replays.trope_beats("cctv", frames, 60, {}, centre, FRAME), "cctv", "", "", 0, "cctv", {"line": "", "timestamp": Replays.cctv_time(23 * 60 + 41.1, "2026-12-05")})
+	var eyes := Vector2(295, 64)  # (the owner's, in the bench's strip)
+	await _shot(Replays.trope_beats("pupil", frames, 60, {}, eyes, FRAME), "pupil", "", "", 1, "pupil", {"line": "THE OWNER · CAUGHT ON CAMERA"}, false, 20)
 	await _shot(Replays.trope_beats("cookie", frames, 60, {}, centre, FRAME), "cookie", "", "", 0, "cookie", {"line": ""})
 	await _ng()
 	quit()

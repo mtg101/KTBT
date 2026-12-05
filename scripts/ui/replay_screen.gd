@@ -1,7 +1,7 @@
 extends Control
 ## The instant replay on TV (다시 보기 ▸ REPLAY: docs/mockups/replay.html), and the camera's tropes
 ## played the same way (docs/mockups/replay-tropes.html: the first bite, a freeze, the reaction box,
-## rewind, CCTV): over the tent, dimmed and held behind it, letterboxed; the recorder's frames
+## rewind, CCTV, the pupil earthquake, the cookie): over the tent, dimmed and held behind it, letterboxed; the recorder's frames
 ## (bar/recorder.gd) of a moment played again close on whoever it's about, at whole art pixels; the
 ## title card slammed in, the moment's Hangul big over it and the line under; a bar running down and
 ## Skip ▸. Its beats play one after another (a triple's, closer each time), each at its own speed,
@@ -20,18 +20,24 @@ const SIZE := Vector2(1920, 1080)
 const FRAME_AT := Vector2(400, 150)  # the replay's frame on screen (Replays.SCREEN big)
 const BARS := 90.0  # the letterbox bars' height
 const PINK := Color("ff7eb6")
-## The picture's looks: greyed (a freeze held, CCTV), grain (CCTV), VHS lines (the tape rewinding).
+## The picture's looks: greyed (a freeze held, CCTV), grain (CCTV), VHS lines (the tape rewinding),
+## the quake (the pupil earthquake: shaking, with two ghosts of it either side).
 const LOOK := """
 shader_type canvas_item;
 uniform float grey = 0.0;
 uniform float grain = 0.0;
 uniform float vhs = 0.0;
+uniform float quake = 0.0;
 float noise(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void fragment() {
 	vec2 uv = UV;
 	float band = step(0.9, fract(uv.y * 5.0 - TIME * 2.5)) * vhs;
 	uv.x += band * 0.025;
+	float t = floor(TIME * 24.0);
+	uv += (vec2(noise(vec2(t, 1.0)), noise(vec2(t, 2.0))) - 0.5) * 0.05 * quake;
 	vec4 c = texture(TEXTURE, uv);
+	c.rgb = mix(c.rgb, texture(TEXTURE, uv + vec2(0.04, 0.0)).rgb, 0.3 * quake);
+	c.rgb = mix(c.rgb, texture(TEXTURE, uv - vec2(0.03, 0.02)).rgb, 0.22 * quake);
 	float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
 	c.rgb = mix(c.rgb, vec3(l), grey);
 	c.rgb += (noise(floor(FRAGCOORD.xy / 3.0) + vec2(TIME * 37.0, TIME * 11.0)) - 0.5) * grain;
@@ -345,7 +351,7 @@ func _next_beat() -> void:
 	caption.tooltip_text = Text.tip(Glossary.hangul_tips(caption.text)) if caption.text != "" else ""
 	var speed := float(beat.get("speed", Replays.SLOW))
 	var slow := ("×%.1f 슬로우" % speed) if speed < 1.0 else ""
-	tag.text = str(beat.get("tag", slow)) + ("  ·  %d/%d" % [_beat + 1, beats.size()] if beats.size() > 1 and trope != "rewind" else "")  # (a triple's beats counted; the rewind's two are one line)
+	tag.text = str(beat.get("tag", slow)) + ("  ·  %d/%d" % [_beat + 1, beats.size()] if beats.size() > 1 and not ["rewind", "pupil"].has(trope) else "")  # (a triple's beats counted; the rewind's two, and the pupil earthquake's, are one)
 	caption.add_theme_font_size_override("font_size", 84 + 18 * _beat if beats.size() > 1 else 96)  # (louder each time, in a triple)
 	line.add_theme_font_size_override("font_size", 40 if bool(beat.get("big_line", false)) else 24)
 	if bool(beat.get("big_line", false)):
@@ -355,6 +361,7 @@ func _next_beat() -> void:
 	_look.set_shader_parameter("grey", 1.0 if look == "cctv" else 0.0)
 	_look.set_shader_parameter("grain", 0.16 if look == "cctv" else 0.0)
 	_look.set_shader_parameter("vhs", 1.0 if look == "vhs" else 0.0)
+	_look.set_shader_parameter("quake", 1.0 if bool(beat.get("quake", false)) else 0.0)
 	cctv.visible = look == "cctv"
 	sparkle.visible = bool(beat.get("sparkle", false))
 	box.get_parent().visible = beat.has("box")

@@ -45,12 +45,14 @@ const TROPES := {
 		"means": "방금 뭐라고? (banggeum mworago?): what did they just say?: the tape rewound and the line played again, for a line the show can't believe."},
 	"cctv": {"title": "관찰카메라 ▸ CCTV", "sound": "tv_tiptoe",
 		"means": "관찰카메라 (gwanchal kamera): the observation camera: the shows that watch people (and pets) on hidden cameras, grainy, with a timestamp."},
+	"pupil": {"title": "동공지진 ▸ PUPIL EARTHQUAKE", "sound": "tv_dugeun",
+		"means": "동공지진 (donggong jijin): pupil earthquake: a crash zoom to someone's eyes, shaking, as they're caught out."},
 	"cookie": {"title": "쿠키 영상 ▸ THE COOKIE", "sound": "tv_lonely",
 		"means": "쿠키 영상 (kuki yeongsang): the cookie: a last few seconds after the credits, as films and dramas leave you; here, the tent as the night ends."},
 }
 ## Seconds of frames each plays (before slowing).
 const TROPE_SECONDS := {"replay": AUTO_SECONDS, "triple": AUTO_SECONDS, "first_bite": 2.0, "bite_triple": 2.0, "freeze": 2.0,
-	"reaction": AUTO_SECONDS, "rewind": 2.5, "cctv": 4.0, "cookie": 3.0}
+	"reaction": AUTO_SECONDS, "rewind": 2.5, "cctv": 4.0, "cookie": 3.0, "pupil": 1.0}
 const TROPE_GAP := 60.0  # real seconds between any two the show plays by itself (one at a time, never two in a minute); the PD's button aside
 const MOST_EACH := 2  # first bites, bill-fight freezes and CCTVs a night, each
 const BITE_SPEED := 1.0 / 3.0  # the first bite: a third of the speed (8 frames a second: the cooking shows' stutter)
@@ -71,6 +73,16 @@ const FACE_UP := 25.0  # art pixels above someone's middle their face is (a pers
 const BOX_LAG := 0.5  # the listener's face a beat behind the line (seconds)
 const CCTV_WAIT := 1.0  # real seconds after the theft (the cat's in the frames, off with it)
 const CCTV_CAPTION := "관찰카메라"
+## The pupil earthquake (동공지진): the owner caught out (the only face the camera sees: the
+## customers have their backs to it at the counter), when they notice the camera, or an awkward
+## moment of theirs. A crash in, then a second on their eyes, shaking.
+const PUPIL_MOODS := ["awkward"]  # a big moment about the owner, caught out
+const PUPIL_WAIT := 0.8  # real seconds after the owner notices the camera (their face as it lands)
+const PUPIL_CAPTION := "동공지진"
+const CRASH_SECONDS := 0.5  # the crash in: its frames, at CRASH_SPEED
+const CRASH_SPEED := 2.0
+const EYES_CROP := Vector2i(32, 18)  # their eyes, the whole screen (35 times: whole pixels)
+const EYES_UP := 26.0  # art pixels above someone's middle their eyes are (row 10 of 72: tools/art/people.py)
 
 
 ## Whether a big moment (its event's facts) gets a replay by itself: "" if it does, or why not
@@ -130,12 +142,14 @@ static func frame_seconds(fps: int, speed: float = SLOW) -> float:
 ## Which trope a big moment's own replay plays as: a happy one just after their first dish, the
 ## first bite's triple; a shock (or the biggest), the triple; awkward, rewound; funny, slowed into
 ## a freeze; anyone listening, the reaction box; else the plain replay.
-static func style_for(facts: Dictionary, bitten_lately: bool, has_listener: bool) -> String:
+static func style_for(facts: Dictionary, bitten_lately: bool, has_listener: bool, faces_us: bool = false) -> String:
 	var mood := str(facts.get("mood", ""))
 	if bitten_lately and BITE_MOODS.has(mood):
 		return "bite_triple"
 	if triple(facts):
 		return "triple"
+	if faces_us and PUPIL_MOODS.has(mood):
+		return "pupil"
 	if REWIND_MOODS.has(mood):
 		return "rewind"
 	if FREEZE_MOODS.has(mood):
@@ -165,7 +179,7 @@ static func cctv_time(minutes: float, date: String) -> String:
 ## The beats a trope plays (see TROPES), from the frames held: each {"frames", "crop", "caption"}, and
 ## as it needs: "speed" (SLOW unless said), "hold" (seconds frozen on the last frame, greyed, "stamp"
 ## on it), "reverse" (played backwards: the tape rewinding), "look" ("vhs", "cctv"), "tag" (top right,
-## for the speed's; "" none), "sparkle" (the first bite's steam and sparkle), "big_line" (the line big), "box"
+## for the speed's; "" none), "sparkle" (the first bite's steam and sparkle), "big_line" (the line big), "quake" (the picture shaking, ghosted: the pupil earthquake), "box"
 ## ({"crop", "lag" frames}: the listener's face from the same frames, a beat later). centre: whoever
 ## it's about, in art pixels; listener: the one listening (Vector2) or null.
 static func trope_beats(trope: String, frames: Array, fps: int, facts: Dictionary, centre: Vector2, frame: Vector2i, listener: Variant = null) -> Array:
@@ -193,6 +207,9 @@ static func trope_beats(trope: String, frames: Array, fps: int, facts: Dictionar
 			return [beat]
 		"cctv":
 			return [{"frames": last.call(TROPE_SECONDS["cctv"]), "crop": crop(centre, frame, TRIPLE_CROPS[0]), "caption": "", "speed": 1.0, "look": "cctv", "tag": ""}]  # (its own ● REC over the picture)
+		"pupil":  # (centre: their eyes)
+			return [{"frames": last.call(CRASH_SECONDS), "crop": crop(centre, frame, TRIPLE_CROPS[1]), "caption": "", "speed": CRASH_SPEED, "tag": ""},
+				{"frames": last.call(TROPE_SECONDS["pupil"]), "crop": crop(centre, frame, EYES_CROP), "caption": PUPIL_CAPTION, "speed": 1.0, "tag": "", "quake": true}]
 		"cookie":  # (wide and slow, no caption: the tent, quiet)
 			return [{"frames": last.call(TROPE_SECONDS["cookie"]), "crop": crop(centre, frame, TRIPLE_CROPS[0]), "caption": "", "tag": ""}]
 	return beats(frames, fps, facts, centre, frame, false)
