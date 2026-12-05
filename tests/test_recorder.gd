@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 
 const Recorder = preload("res://scripts/bar/recorder.gd")
 const NightStats = preload("res://scripts/bar/night_stats.gd")
+const Snapshots = preload("res://scripts/bar/snapshots.gd")
 
 
 func _frame(shade: float = 0.0) -> Image:
@@ -43,6 +44,8 @@ func test_the_last_seconds_come_back_oldest_first() -> void:
 
 
 func test_no_screen_no_recording_counted() -> void:
+	if Snapshots.can_render():
+		return  # (a test for the headless runs: GitHub's runs have a screen, and it'd record)
 	var stats := NightStats.new()
 	var recorder := Recorder.new()
 	recorder.counts = stats.recorder
