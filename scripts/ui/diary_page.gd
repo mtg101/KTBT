@@ -284,11 +284,6 @@ func _fit_episode() -> void:
 	_pill.reset_size()
 
 
-## How wide the episode's pill is, for the tests.
-func pill_width() -> float:
-	return _pill.get_combined_minimum_size().x
-
-
 ## A round seal, like an ink stamp: two rings, the Hangul big in the middle, the English small.
 func _set_stamp(key: String) -> void:
 	for child in _stamp.get_children():

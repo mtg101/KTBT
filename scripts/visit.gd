@@ -625,6 +625,9 @@ var _drinks_rows: Array = []  # one per stool
 var _food_rows: Array = []
 
 
+# --- Opening: the scene, a saved bar, the loading screen ----------------------------------------
+
+
 func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)  # (closing the window asks first while the bar's open: _ask_before_quitting)
 	if Game.autoplay != null:  # (a batch playing itself: the PD's desk is played too)
@@ -1157,6 +1160,9 @@ func _show_cat() -> void:
 func _show_bar_name() -> void:
 	_title_label.text = "KTBT  ·  %s" % Game.bar["name"]
 	_title_label.tooltip_text = Text.tip(str(Game.bar.get("name_meaning", "")))
+
+
+# --- Leaving: quitting, closing early, closing up -----------------------------------------------
 
 
 ## Close the bar: during a night, the owner closes up early (see _close_early); after it (the
@@ -1954,6 +1960,9 @@ func _end_night() -> void:
 		_leave_button.text = "Close the bar"
 
 
+# --- The season's end and the next season's setup -----------------------------------------------
+
+
 ## 3am after a finale: the channel's verdict on the season (ShowSeasons.verdict: its average
 ## ratings, with a bonus for a new best or a hit, against today's targets), kept with the bar,
 ## and the next season begins. Counted in the stats (THE STORY), logged and in the transcript;
@@ -2134,6 +2143,9 @@ func _autopilot_did(what: String) -> void:
 	_show("[i][color=#%s](Autopilot PD %s.)[/color][/i]\n\n" % [MUTED.to_html(false), _esc(what)])
 	if _stats != null:
 		_stats.autopilot = _autopilot.counts.duplicate(true)
+
+
+# --- The show's ratings and its rung ------------------------------------------------------------
 
 
 ## The 시청률 in the top bar: tonight's so far (worked out as at 3am, before the luck, as
@@ -2374,6 +2386,9 @@ func _minute_name(who: String) -> String:
 	if not _owner.is_empty() and (who == str(_owner["name"]) or who == _owner_label()):
 		return "the owner"
 	return Names.given_name(who)
+
+
+# --- 3am: the night rated, the cut, the teaser, the clips, the diary, socials and the recap -----
 
 
 ## 3am: tonight's episode gets its ratings (Ratings.score), from what happened, the PD's cards
@@ -2956,7 +2971,8 @@ func _validate_recap(data: Variant, facts: Dictionary) -> String:
 	return Story.validate_recap(data, facts)
 
 
-# --- The edit: the PD steps in -------------------------------------------------------------
+# --- The show's setup: a relative cast, a channel booked ----------------------------------------
+
 
 ## The show's niece or nephew, if it hasn't one yet: the game decides which (from the bar, so
 ## no dice are rolled), the AI names them and their stream's handle (Channels.validate_relative),
@@ -3147,6 +3163,9 @@ func _apply_setup() -> void:
 	_update_age_badge()
 	DebugLog.say("Setup", "the show starts on %s, %d-night seasons, %s%s" % [Ladder.rung(str(_setup["rung"]))["name"], int(_setup["episodes"]),
 		ContentSetting.name_of(str(_setup["content"])), ("; " + SetupChoices.changes_text(_setup)) if SetupChoices.changes_text(_setup) != "" else ""])
+
+
+# --- The edit: the PD steps in ------------------------------------------------------------------
 
 
 ## The PD can step in and cut last night's episode, from now until "Previously on…" has aired
@@ -3358,6 +3377,9 @@ func _let_ai_go() -> bool:
 		_titles_wait = {"titles_ms": Time.get_ticks_msec() - since}
 		DebugLog.say("Faces", "the titles done after %.1fs" % (int(_titles_wait["titles_ms"]) / 1000.0))
 	return await _ai.let_go()
+
+
+# --- The recap ("Previously on..."), the diary and the next night -------------------------------
 
 
 ## Plays a recap full screen and waits for it to finish (or be skipped).
@@ -4068,6 +4090,9 @@ func _save_stats(finished: bool) -> void:
 	_finish_transcript(context)
 
 
+# --- The transcript -----------------------------------------------------------------------------
+
+
 ## Adds to the transcript on screen and, during a night, to tonight's transcript file (before
 ## it, kept for the top of it: see StoryKeeper).
 ## pin: a line said (see _said_line), shown with its 📌: only on screen, not in the transcript file.
@@ -4164,6 +4189,9 @@ func _start_transcript() -> void:
 ## The end of the night (or the bar closed early): how it ended, and the night's stats.
 func _finish_transcript(context: Dictionary) -> void:
 	_story.finish(bool(context["finished"]), str(context["clock"]), _stats.panel_text(_guests.size(), _kitchen.size() + _ready_dishes.size()).replace("[b]", "").replace("[/b]", ""))
+
+
+# --- Keys, and the panels laid out --------------------------------------------------------------
 
 
 ## Esc opens or closes the Options panel; 1, 2 and 3 pick the edit's spin while it's up; Q, W,
@@ -5396,9 +5424,6 @@ func _table_text(guest: Guest) -> String:
 	return Orders.table_text(guest.served, _kitchen_part.food_coming(guest), BANCHAN)
 
 
-# --- The stove ---------------------------------------------------------------
-
-
 # --- Things happening in the scene -----------------------------------------
 
 ## Walking in and out runs by itself: nobody waits for it. In the rain or snow they come in
@@ -5631,6 +5656,9 @@ func _random_offscreen_x() -> float:
 	return OFFSCREEN_LEFT_X if randi() % 2 == 0 else OFFSCREEN_RIGHT_X
 
 
+# --- Colours, and what's on the tables ----------------------------------------------------------
+
+
 ## A colour nobody at the counter is wearing.
 func _free_color() -> Color:
 	var free := PeopleView.CUSTOMER_COLORS.duplicate()
@@ -5665,6 +5693,9 @@ func _table_item_count() -> int:
 	for row in _drinks_rows + _food_rows:
 		count += row.get_child_count()
 	return count
+
+
+# --- Saying and narrating -----------------------------------------------------------------------
 
 
 ## Shows a line of dialogue, adds it to the guest's transcript, then pauses long enough to
@@ -5726,6 +5757,9 @@ func _give_time_to_read(text: String, _bubble_seconds: float = 0.0) -> void:
 	if _spoken != null and _spoken.seconds_left() > 0.0:  # (a line said aloud: the next waits till it's said, speech being slower than reading)
 		wait_ms = maxi(wait_ms, int((_spoken.seconds_left() + VOICE_GAP) * 1000.0))
 	_read_until = Time.get_ticks_msec() + wait_ms
+
+
+# --- Events, TV captions and the faces on them --------------------------------------------------
 
 
 ## Announces something that happened tonight (see night_events.gd), with its facts; about and
@@ -5890,6 +5924,9 @@ func _name_of_node(node: Variant) -> String:
 		if guest.node == node:
 			return str(guest.customer["name"])
 	return ""
+
+
+# --- Reactions in the tent (the cheers, the spoon mic, a tornado...) ----------------------------
 
 
 ## A TV reaction: asks the AI whether anything in the latest lines was a big moment (usually
@@ -6146,6 +6183,9 @@ func _validate_reaction(data: Variant, names: Array, items: Array) -> String:
 	return Captions.validate_reaction(data, names, items)
 
 
+# --- Speech bubbles, the reader's pace, waits and the tent's time -------------------------------
+
+
 ## Shows a line in a speech bubble over the speaker, a page at a time, with who it's to and
 ## a line to them. Returns how long it'll take (already scaled), or 0 with bubbles off.
 ## speaker and listener are untyped: either may have walked off (and been freed) while the line
@@ -6301,6 +6341,9 @@ func _owner_label() -> String:
 ## Stop anything the AI writes from being read as BBCode formatting.
 func _esc(value: Variant) -> String:
 	return str(value).replace("[", "[lb]")
+
+
+# --- Portraits and hovers -----------------------------------------------------------------------
 
 
 ## Hovering over a customer: who they are and how their night's going, from what the game
@@ -8098,6 +8141,9 @@ func _plant_waiting() -> Variant:
 	return null
 
 
+# --- The info panel and the cat's card ----------------------------------------------------------
+
+
 func _cat_tooltip() -> String:
 	return Text.tip(Text.card_text(_cat_card()))
 
@@ -9138,6 +9184,9 @@ func _reworded_note(fact: Dictionary) -> String:
 	return " (the same fact, reworded)" if int(fact.get("reworded", 0)) == _night_number else ""
 
 
+# --- Babble: each line heard in its speaker's voice ---------------------------------------------
+
+
 ## A line heard: with Reading pauses on, said in the speaker's AI voice (_speak_line: MOSS,
 ## sound/spoken.gd), else babbled (voices stage 1) in their voice tonight, as loud as the camera
 ## says (Voices.camera_db: the people on camera at full, the wide shot a little under, everyone
@@ -9356,6 +9405,9 @@ func _voice_tonight(who: Dictionary) -> Dictionary:
 		voice["spoken"] = Voices.spoken(person, Voices.roll_for(str(who["key"])))
 		(voice as Dictionary).erase("blend")
 	return Voices.tonight(voice, str(person.get("mood", "")), _drinks_had(guest) if guest != null else 0)
+
+
+# --- Regulars' memories: moments kept, callbacks, the founding regulars, remembering after a visit ----
 
 
 ## Moments kept: counted and noted.

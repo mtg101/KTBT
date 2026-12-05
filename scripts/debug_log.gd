@@ -146,11 +146,7 @@ static func bar_opening() -> void:
 	_lock.unlock()
 
 
-## Where the launch file is ("" for none), and whether the notes are going into it now.
-static func launch_path() -> String:
-	return _launch_path
-
-
+## Whether the notes are going into the launch file now.
 static func in_launch() -> bool:
 	return _in_launch
 

@@ -485,11 +485,6 @@ func duck_under(seconds: float, depth: float) -> void:
 	_duck_until = maxf(_duck_until, now + seconds)
 
 
-## How far down the tent and the music are now (dB, 0 or below): a sting's dip or a voice's.
-func ducked_db() -> float:
-	return Cues.duck_db(Time.get_ticks_msec() / 1000.0, _duck_until, _duck_depth)
-
-
 func _count(what: String, sound: String) -> void:
 	if not counts.has(what):
 		counts[what] = {}

@@ -131,11 +131,6 @@ func update_regular(id: String, texture: Texture2D) -> void:
 					face.texture_normal = texture
 
 
-## Whose face is being recast ("" before one's picked).
-func chosen_id() -> String:
-	return _chosen
-
-
 ## Closes it (not while photos are being taken).
 func done() -> void:
 	if _done or _shooting:

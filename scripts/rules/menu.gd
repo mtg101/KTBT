@@ -193,6 +193,3 @@ static func format_won(amount: int) -> String:
 			out = "," + out
 	return "₩" + out
 
-
-static func _normalise(text: String) -> String:
-	return text.strip_edges().to_lower().replace("-", "_").replace(" ", "_")
