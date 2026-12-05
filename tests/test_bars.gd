@@ -316,7 +316,7 @@ func test_a_new_bars_owner_gets_a_face_of_their_own() -> void:
 	assert_bool(await _wait_until(func(): return scene._night_open, FACES_WAIT_MS)).override_failure_message("the bar never opened").is_true()
 	var face: Dictionary = Game.bar["owner"].get("face", {})
 	assert_dict(face).is_not_empty()
-	var scores: Array = scene._casting_photos.map(func(photo): return snappedf(float(photo["score"]), 0.001))
+	var scores: Array = scene._faces.casting_photos.map(func(photo): return snappedf(float(photo["score"]), 0.001))
 	assert_float(float(face["score"])).is_equal(scores.min())  # (the game's pick: the cleanest split)
 	assert_str(str(face["by"])).is_equal("game")
 	assert_str(str(face["key"])).is_equal(PortraitRules.own_key(str(Game.bar["id"]), "owner", int(face["seed"])))
@@ -331,7 +331,7 @@ func test_a_new_bars_owner_gets_a_face_of_their_own() -> void:
 	var panel: String = scene._stats.panel_text(0, 0)
 	assert_str(panel).contains("Faces of their own: the owner's (picked by the game, score %.3f) · 3 made, 0 failed · the test's pictures" % float(face["score"]))
 	assert_str(panel).contains("the test's pictures · started early, ")  # (ComfyUI started early, not at the faces step)
-	assert_array(scene._comfy_early_after).is_empty()  # (as the owner's invented, not after: the owner's step overlapped too)
+	assert_array(scene._faces.comfy_early_after).is_empty()  # (as the owner's invented, not after: the owner's step overlapped too)
 	assert_str(panel).contains("Portraits: their own 1 · ")
 	var owner_name := str(scene._owner["name"])
 	var opener: Dictionary = scene._stats.story["recap_faces"]
@@ -339,7 +339,7 @@ func test_a_new_bars_owner_gets_a_face_of_their_own() -> void:
 	assert_array(opener["beats"]).contains([owner_name])
 	assert_bool(opener["own"]).is_true()
 	assert_str(panel).contains("on the card 1 (of 1 kept) (the owner's own face)")
-	assert_bool(scene._maker == null).override_failure_message("the image model's still held").is_true()
+	assert_bool(scene._faces.maker == null).override_failure_message("the image model's still held").is_true()
 
 
 func test_offline_the_owner_keeps_the_librarys_face() -> void:
@@ -365,20 +365,20 @@ func test_the_pd_picks_another_casting_photo_and_has_three_more_taken() -> void:
 	var setup = runner.find_child("ShowSetup", true, false)
 	assert_object(setup).is_not_null()
 	assert_str((setup.find_child("CastingNote", true, false) as Label).text).contains("once the tent's up")  # (before the photographer comes)
-	assert_bool(await _wait_until(func(): return setup.find_child("CastingPhoto_2", true, false) != null and not scene._casting, FACES_WAIT_MS)).override_failure_message("no casting photos").is_true()
+	assert_bool(await _wait_until(func(): return setup.find_child("CastingPhoto_2", true, false) != null and not scene._faces.casting, FACES_WAIT_MS)).override_failure_message("no casting photos").is_true()
 	assert_str((setup.find_child("CastingNote", true, false) as Label).text).contains("the game's picked")
-	var picked: int = scene._casting_pick
+	var picked: int = scene._faces.casting_pick
 	var other := (picked + 1) % 3
 	await _click(runner, setup.find_child("CastingPhoto_%d" % other, true, false))
-	assert_bool(await _wait_until(func(): return scene._casting_pick == other)).override_failure_message("the PD's pick wasn't taken").is_true()
+	assert_bool(await _wait_until(func(): return scene._faces.casting_pick == other)).override_failure_message("the PD's pick wasn't taken").is_true()
 	assert_str(str(Game.bar["owner"]["face"]["by"])).is_equal("pd")
-	assert_int(int(Game.bar["owner"]["face"]["seed"])).is_equal(int(scene._casting_photos[other]["seed"]))
+	assert_int(int(Game.bar["owner"]["face"]["seed"])).is_equal(int(scene._faces.casting_photos[other]["seed"]))
 	var frame := setup.find_child("CastingFrame_%d" % other, true, false) as PanelContainer
 	assert_int((frame.get_theme_stylebox("panel") as StyleBoxFlat).border_width_left).is_equal(5)  # (framed: the face on the show)
-	var first_seeds: Array = scene._casting_photos.map(func(photo): return photo["seed"])
+	var first_seeds: Array = scene._faces.casting_photos.map(func(photo): return photo["seed"])
 	await _click(runner, setup.find_child("CastingReshoot", true, false))
-	assert_bool(await _wait_until(func(): return scene._casting_rounds == 2 and not scene._casting, FACES_WAIT_MS)).override_failure_message("never reshot").is_true()
-	assert_array(scene._casting_photos.map(func(photo): return photo["seed"])).not_contains(first_seeds)  # (three new ones)
+	assert_bool(await _wait_until(func(): return scene._faces.casting_rounds == 2 and not scene._faces.casting, FACES_WAIT_MS)).override_failure_message("never reshot").is_true()
+	assert_array(scene._faces.casting_photos.map(func(photo): return photo["seed"])).not_contains(first_seeds)  # (three new ones)
 	assert_bool(scene._night_open).is_false()  # (the bar waits for the PD)
 	await _click(runner, setup.find_child("SetupDone", true, false))
 	assert_bool(await _wait_until(func(): return scene._night_open)).override_failure_message("the bar never opened").is_true()
@@ -408,14 +408,14 @@ func test_a_new_bars_founding_regulars_get_faces_of_their_own_too() -> void:
 	for regular in regulars:
 		var face: Dictionary = regular["face"]
 		assert_str(str(face["by"])).is_equal("game")
-		assert_str(str(face["key"])).is_equal(PortraitRules.own_key(id, scene._face_tag(regular), int(face["seed"])))
+		assert_str(str(face["key"])).is_equal(PortraitRules.own_key(id, scene._faces.face_tag(regular), int(face["seed"])))
 		assert_object(SaveStore.load_picture(id, str(face["file"]))).is_not_null()  # (kept with the bar, and the model's picture)
 		assert_object(SaveStore.load_picture(id, str(face["picture"]))).is_not_null()
-		assert_str(scene._own_face(regular)).is_equal(str(face["key"]))
+		assert_str(scene._faces.own_face(regular)).is_equal(str(face["key"]))
 	var saved: Dictionary = SaveStore.load_bar(id)
 	assert_str(str(saved["regulars"][0]["face"]["key"])).is_equal(str(regulars[0]["face"]["key"]))  # (saved)
 	assert_str(scene._stats.panel_text(0, 0)).contains("· 9 made, 0 failed · the test's pictures").contains(" · the regulars' own 2, the library's 0 (%s, %s)" % [regulars[0]["name"], regulars[1]["name"]])
-	assert_bool(scene._maker == null).override_failure_message("the image model's still held").is_true()
+	assert_bool(scene._faces.maker == null).override_failure_message("the image model's still held").is_true()
 
 
 func test_after_closing_regulars_without_a_face_get_one_or_keep_the_librarys() -> void:
@@ -423,29 +423,29 @@ func test_after_closing_regulars_without_a_face_get_one_or_keep_the_librarys() -
 	var runner := await _open_visit()  # (offline: no photos as the bar's made)
 	var scene = runner.scene()
 	assert_bool(await _wait_until(func(): return scene._night_open)).is_true()
-	assert_array(scene._regulars_without_faces()).has_size(2)
-	await scene._faces_after_closing()  # (the setting's the owner's only: nothing)
+	assert_array(scene._faces.regulars_without_faces()).has_size(2)
+	await scene._faces.faces_after_closing()  # (the setting's the owner's only: nothing)
 	assert_bool(scene._stats.story.has("faces_after")).is_false()
 	_faces_for_regulars(INF, scene)
-	await scene._faces_after_closing()
+	await scene._faces.faces_after_closing()
 	var regulars: Array = Game.bar["regulars"]
-	assert_array(scene._regulars_without_faces()).is_empty()
+	assert_array(scene._faces.regulars_without_faces()).is_empty()
 	assert_str(str(regulars[1]["face"]["by"])).is_equal("game")
-	assert_bool(scene._maker == null).override_failure_message("the image model's still held").is_true()
+	assert_bool(scene._faces.maker == null).override_failure_message("the image model's still held").is_true()
 	assert_bool(scene._three_am.writing_up).is_false()  # (the summary page's buttons back)
 	assert_str(scene._stats.panel_text(0, 0)).contains("Faces of their own after closing: the regulars' own 2, the library's 0 (%s, %s) · their best photos " % [regulars[0]["name"], regulars[1]["name"]]).contains(" · 6 made, 0 failed · the test's pictures")
 	assert_int(scene._stats.story["faces_after"]["best"].size()).is_equal(2)  # (each one's cleanest casting photo, for the next batch against 1 Dec's)
 	# A regular coming in brings their face with them (the hover's their own).
 	var customer := {"look": regulars[1]["look"], "face": regulars[1]["face"]}
-	assert_str(scene._own_face(customer)).is_equal(str(regulars[1]["face"]["key"]))
+	assert_str(scene._faces.own_face(customer)).is_equal(str(regulars[1]["face"]["key"]))
 	# None of three splitting cleanly: the library's, for good (the PD can recast them).
 	regulars[1].erase("face")
 	Hooks.clean_enough = -INF
-	await scene._faces_after_closing()
+	await scene._faces.faces_after_closing()
 	assert_str(str(regulars[1]["face"]["key"])).is_empty()
 	assert_str(str(regulars[1]["face"]["why"])).starts_with("none split cleanly enough")
-	assert_str(scene._own_face(regulars[1])).is_empty()
-	assert_array(scene._regulars_without_faces()).is_empty()  # (not tried again)
+	assert_str(scene._faces.own_face(regulars[1])).is_empty()
+	assert_array(scene._faces.regulars_without_faces()).is_empty()  # (not tried again)
 	assert_str(scene._stats.panel_text(0, 0)).contains("the regulars' own 0, the library's 1 (%s (the library's))" % regulars[1]["name"])
 
 
@@ -463,9 +463,9 @@ func test_after_closing_a_stuck_comfyui_ends_the_shoot_and_the_regulars_wait() -
 	Hooks.fake_comfy = ["stuck", "stuck"]
 	DebugLog.everything_to_console = true
 	DebugLog.printed = []
-	await scene._faces_after_closing()
+	await scene._faces.faces_after_closing()
 	var regulars: Array = Game.bar["regulars"]
-	assert_array(scene._regulars_without_faces()).has_size(2)  # (no face set: both tried again)
+	assert_array(scene._faces.regulars_without_faces()).has_size(2)  # (no face set: both tried again)
 	assert_int(int(regulars[0].get("face_tries", 0))).is_equal(1)
 	assert_bool(regulars[1].has("face_tries")).is_false()  # (never reached: not counted)
 	var gap: Dictionary = scene._stats.story["faces_after"]
@@ -475,11 +475,11 @@ func test_after_closing_a_stuck_comfyui_ends_the_shoot_and_the_regulars_wait() -
 	var notes := "\n".join(PackedStringArray(DebugLog.printed))
 	assert_str(notes).contains("restarting it, once").contains("the shoot's ended").contains("tried again next night (1 of 3 nights)")
 	assert_str(notes).contains("after closing: 0 of about 6 pictures made: the shoot ended (").contains("1 regular's photos didn't come out, tried again next night · 1 still to do another night")
-	assert_bool(scene._maker == null).override_failure_message("the image model's still held").is_true()
+	assert_bool(scene._faces.maker == null).override_failure_message("the image model's still held").is_true()
 	# Nothing coming out FACE_NIGHTS nights running: the library's, for good.
-	regulars[0]["face_tries"] = scene.FACE_NIGHTS - 1
+	regulars[0]["face_tries"] = scene._faces.FACE_NIGHTS - 1
 	Hooks.fake_comfy = ["stuck", "stuck"]
-	await scene._faces_after_closing()
+	await scene._faces.faces_after_closing()
 	assert_str(str(regulars[0]["face"]["key"])).is_empty()
 	assert_str(str(regulars[0]["face"]["why"])).contains("every picture failed").contains("3 nights running")
 	assert_bool(regulars[0].has("face_tries")).is_false()
@@ -500,19 +500,19 @@ func test_after_closing_the_faces_wait_for_the_titles_before_ollama_lets_go() ->
 	DebugLog.printed = []
 	DebugLog.printed_most = 1000  # (regression, 1 Dec: on GitHub the cat's captions and sounds pushed the note out of the last 20)
 	scene._next_episode.titles_drafting = true  # (as if 3am's titles were still with the AI)
-	scene._faces_after_closing()
+	scene._faces.faces_after_closing()
 	for _k in 10:
 		await get_tree().process_frame
-	assert_bool(scene._maker == null).override_failure_message("ComfyUI opened before the titles were done").is_true()
-	assert_array(scene._regulars_without_faces()).has_size(2)
+	assert_bool(scene._faces.maker == null).override_failure_message("ComfyUI opened before the titles were done").is_true()
+	assert_array(scene._faces.regulars_without_faces()).has_size(2)
 	assert_str("\n".join(PackedStringArray(DebugLog.printed))).contains("Faces: waiting for the AI's episode titles before Ollama lets go of the GPU").not_contains("after closing: Ollama")
 	DebugLog.printed = []
 	scene._next_episode.titles_drafting = false
-	assert_bool(await _wait_until(func(): return scene._maker != null)).is_true()
+	assert_bool(await _wait_until(func(): return scene._faces.maker != null)).is_true()
 	var notes := "\n".join(PackedStringArray(DebugLog.printed))
 	assert_str(notes).contains("Faces: the titles done after ").contains("after closing: Ollama")
 	assert_int(notes.find("the titles done after")).is_less(notes.find("after closing: Ollama"))
-	assert_bool(await _wait_until(func(): return scene._regulars_without_faces().is_empty() and scene._maker == null)).is_true()
+	assert_bool(await _wait_until(func(): return scene._faces.regulars_without_faces().is_empty() and scene._faces.maker == null)).is_true()
 	assert_str(scene._stats.panel_text(0, 0)).contains(" · waited ").contains("s for the AI's titles first")
 	# Titles drafted (offline: the game's own) leave nothing waiting; nothing to wait for, nothing said.
 	await scene._next_episode.draft_titles(Game.bar["diary"][-1] if not Game.bar.get("diary", []).is_empty() else {"facts": {}})
@@ -537,41 +537,41 @@ func test_after_closing_do_it_another_time_keeps_whats_done_and_the_rest_wait() 
 	assert_str(button.tooltip_text).is_not_empty()
 	DebugLog.everything_to_console = true
 	DebugLog.printed = []
-	scene._faces_after_closing()
+	scene._faces.faces_after_closing()
 	assert_bool(button.visible and not button.disabled).override_failure_message("no Do it another time while they're made").is_true()
-	assert_bool(await _wait_until(func(): return scene._maker != null, FACES_WAIT_MS)).is_true()
+	assert_bool(await _wait_until(func(): return scene._faces.maker != null, FACES_WAIT_MS)).is_true()
 	# Pressed once the first casting photo's done: the one being made finished, the first regular's
 	# face picked from those two, the second regular left for the next gap (no face, not the library's).
 	var bottom := [0.0]  # (with the shoot showing, the page, the shoot and the buttons fit the window: 2 Dec, it ran off the bottom)
-	scene._maker.picture_done.connect(func(): bottom[0] = scene._summary.position.y + scene._summary.get_combined_minimum_size().y; button.pressed.emit(), CONNECT_ONE_SHOT)
+	scene._faces.maker.picture_done.connect(func(): bottom[0] = scene._summary.position.y + scene._summary.get_combined_minimum_size().y; button.pressed.emit(), CONNECT_ONE_SHOT)
 	assert_bool(await _wait_until(func(): return not scene._three_am.writing_up, FACES_WAIT_MS)).is_true()
 	var regulars: Array = Game.bar["regulars"]
 	assert_str(str(regulars[0]["face"]["key"])).is_not_empty()
 	assert_float(bottom[0]).is_greater(0.0).is_less_equal(1080.0)
 	assert_bool(regulars[1].has("face")).override_failure_message("the second regular was marked: %s" % str(regulars[1].get("face"))).is_false()
-	assert_array(scene._regulars_without_faces()).has_size(1)
+	assert_array(scene._faces.regulars_without_faces()).has_size(1)
 	assert_bool(button.visible).is_false()
-	assert_bool(scene._maker == null).override_failure_message("the image model's still held").is_true()
+	assert_bool(scene._faces.maker == null).override_failure_message("the image model's still held").is_true()
 	assert_str(scene._stats.panel_text(0, 0)).contains("the regulars' own 1, the library's 0, 1 still to do").contains(" · put off by the PD after 1 picture (the rest next time)")
 	assert_str("\n".join(DebugLog.printed)).contains("Faces: Do it another time pressed after 1 picture: the one being made finished and kept, the rest next time")
 	# Put off with none of those made clean enough: they wait too (not the library's for good).
 	Hooks.clean_enough = -INF
-	scene._faces_after_closing()
-	assert_bool(await _wait_until(func(): return scene._maker != null, FACES_WAIT_MS)).is_true()
-	scene._maker.picture_made.connect(func(_pic: Image, _who: String, _mood: String): scene._put_off_faces(), CONNECT_ONE_SHOT)
+	scene._faces.faces_after_closing()
+	assert_bool(await _wait_until(func(): return scene._faces.maker != null, FACES_WAIT_MS)).is_true()
+	scene._faces.maker.picture_made.connect(func(_pic: Image, _who: String, _mood: String): scene._faces.put_off_faces(), CONNECT_ONE_SHOT)
 	assert_bool(await _wait_until(func(): return not scene._three_am.writing_up, FACES_WAIT_MS)).is_true()
 	assert_bool(regulars[1].has("face")).is_false()
 	assert_str("\n".join(DebugLog.printed)).contains("casting photos put off to another time (2 of 3 made, none kept)")
 	# Put off straight away: nothing done, nothing marked.
-	scene._faces_after_closing()
-	scene._put_off_faces()
+	scene._faces.faces_after_closing()
+	scene._faces.put_off_faces()
 	assert_bool(await _wait_until(func(): return not scene._three_am.writing_up, FACES_WAIT_MS)).is_true()
 	assert_bool(regulars[1].has("face")).is_false()
 	assert_str(scene._stats.panel_text(0, 0)).contains("put off by the PD after 0 pictures")
 	DebugLog.everything_to_console = false
 	# The next gap, left alone: the second regular gets theirs.
 	Hooks.clean_enough = INF
-	await scene._faces_after_closing()
+	await scene._faces.faces_after_closing()
 	assert_str(str(regulars[1]["face"]["key"])).is_not_empty()
 	assert_bool(scene._stats.story["faces_after"].has("put_off")).is_false()
 
@@ -585,7 +585,7 @@ func test_after_closing_faces_of_their_own_get_their_tv_moods() -> void:
 	Hooks.own_moods = true
 	Hooks.mood_clean_enough = INF
 	scene._summary.visible = true  # (3am's page, where the backstage note is)
-	scene._faces_after_closing()  # (their faces first, then two people's moods a gap)
+	scene._faces.faces_after_closing()  # (their faces first, then two people's moods a gap)
 	var note := runner.find_child("BackstageNote", true, false) as Label
 	assert_bool(await _wait_until(func(): return note.visible and note.text.contains("picture 2 of about 20"), FACES_WAIT_MS)).override_failure_message("no backstage note: " + note.text).is_true()
 	assert_str(note.text).starts_with("Backstage, while the GPU's free between nights: The casting photographer's taking ")
@@ -600,11 +600,11 @@ func test_after_closing_faces_of_their_own_get_their_tv_moods() -> void:
 		var face: Dictionary = regular["face"]
 		var moods: Dictionary = face["moods"]
 		assert_int(moods.size()).is_equal(moods_count)
-		assert_str(str(moods["shock"]["file"])).is_equal("portrait_%s_%d_shock.png" % [scene._face_tag(regular), int(face["seed"])])
+		assert_str(str(moods["shock"]["file"])).is_equal("portrait_%s_%d_shock.png" % [scene._faces.face_tag(regular), int(face["seed"])])
 		assert_object(SaveStore.load_picture(id, str(moods["shock"]["file"]))).is_not_null()  # (kept with the bar)
 		assert_object(PeopleArt.portrait(regular["look"], str(face["key"]), "shock")).is_not_null()
-	assert_array(scene._faces_wanting_moods()).is_empty()
-	assert_bool(scene._maker == null).override_failure_message("the image model's still held").is_true()
+	assert_array(scene._faces.faces_wanting_moods()).is_empty()
+	assert_bool(scene._faces.maker == null).override_failure_message("the image model's still held").is_true()
 	assert_int(SaveStore.load_bar(id)["regulars"][0]["face"]["moods"].size()).is_equal(moods_count)  # (saved)
 	# Their TV box is in the mood (not the calm face standing in).
 	var who := str(regulars[0]["name"])
@@ -616,23 +616,23 @@ func test_after_closing_faces_of_their_own_get_their_tv_moods() -> void:
 		Art.own.erase("reaction/%s_%s" % [key, mood])
 	PeopleArt.reset()
 	assert_object(PeopleArt.portrait(regulars[0]["look"], key, "sad")).is_null()
-	assert_str(scene._own_face(regulars[0])).is_equal(key)
+	assert_str(scene._faces.own_face(regulars[0])).is_equal(key)
 	assert_bool(Art.own.has("reaction/%s_sad" % key)).is_true()
 	assert_object(PeopleArt.portrait(regulars[0]["look"], key, "sad")).is_not_null()  # (the null looked up before, forgotten)
 	# A mood scoring too badly: the calm face stands in, and it's tried again another night.
 	(regulars[1]["face"]["moods"] as Dictionary).erase("shock")
 	Art.own.erase("reaction/%s_shock" % str(regulars[1]["face"]["key"]))
 	Hooks.mood_clean_enough = -INF
-	await scene._faces_after_closing()
+	await scene._faces.faces_after_closing()
 	assert_bool((regulars[1]["face"]["moods"] as Dictionary).has("shock")).is_false()
 	assert_str(scene._stats.panel_text(0, 0)).contains("their moods: 0 kept, 1 the calm face's (%s 0 (1 the calm face's))" % regulars[1]["name"])
-	assert_int(scene._faces_wanting_moods().size()).is_equal(1)  # (again next time)
+	assert_int(scene._faces.faces_wanting_moods().size()).is_equal(1)  # (again next time)
 	assert_int(int(regulars[1]["face"]["mood_tries"]["shock"])).is_equal(1)
 	# Scoring badly a second night: the calm face stands in for good, not tried again.
-	await scene._faces_after_closing()
+	await scene._faces.faces_after_closing()
 	assert_int(int(regulars[1]["face"]["mood_tries"]["shock"])).is_equal(2)
 	assert_str(scene._stats.panel_text(0, 0)).contains("their moods: 0 kept, 1 the calm face's, 1 given up for good (")
-	assert_int(scene._faces_wanting_moods().size()).is_equal(0)
+	assert_int(scene._faces.faces_wanting_moods().size()).is_equal(0)
 	(regulars[1]["face"] as Dictionary).erase("mood_tries")  # (tried again from here on)
 	scene._faces_kept[str(regulars[1]["name"])] = {"key": str(regulars[1]["face"]["key"]), "look": regulars[1]["look"]}
 	assert_str(str(scene._on_tv.tv_face(str(regulars[1]["name"]), "shock")["how"])).is_equal("stood_in")
@@ -644,24 +644,24 @@ func test_after_closing_faces_of_their_own_get_their_tv_moods() -> void:
 	Game.bar["owner"]["face"] = owner_face.duplicate(true)
 	(regulars[0]["face"] as Dictionary).erase("moods")
 	Hooks.mood_clean_enough = INF
-	assert_int(scene._faces_wanting_moods().size()).is_equal(3)
-	await scene._faces_after_closing()
+	assert_int(scene._faces.faces_wanting_moods().size()).is_equal(3)
+	await scene._faces.faces_after_closing()
 	assert_int(Game.bar["owner"]["face"]["moods"].size()).is_equal(moods_count)  # (the owner first, and the bar's copy)
 	assert_int(regulars[0]["face"]["moods"].size()).is_equal(moods_count)  # (and the next, in the same gap)
 	assert_bool((regulars[1]["face"]["moods"] as Dictionary).has("shock")).is_false()
 	assert_str(scene._stats.panel_text(0, 0)).contains(", 1 still to do (")
-	await scene._faces_after_closing()
+	await scene._faces.faces_after_closing()
 	assert_bool((regulars[1]["face"]["moods"] as Dictionary).has("shock")).is_true()
-	assert_array(scene._faces_wanting_moods()).is_empty()
+	assert_array(scene._faces.faces_wanting_moods()).is_empty()
 	# A recast's a new face: its moods start again, the old ones not used.
 	var recast: Dictionary = (regulars[0]["face"] as Dictionary).duplicate(true)
 	recast["seed"] = int(recast["seed"]) + 1
-	recast["key"] = PortraitRules.own_key(id, scene._face_tag(regulars[0]), int(recast["seed"]))
+	recast["key"] = PortraitRules.own_key(id, scene._faces.face_tag(regulars[0]), int(recast["seed"]))
 	recast.erase("moods")
 	regulars[0]["face"] = recast
-	assert_array(scene._moods_wanting(recast)).has_size(moods_count)
+	assert_array(scene._faces.moods_wanting(recast)).has_size(moods_count)
 	assert_object(PeopleArt.portrait(regulars[0]["look"], str(recast["key"]), "sad")).is_null()
-	assert_int(scene._faces_wanting_moods().size()).is_equal(1)
+	assert_int(scene._faces.faces_wanting_moods().size()).is_equal(1)
 
 
 func test_the_pd_recasts_a_regulars_face_at_3am() -> void:
@@ -671,27 +671,27 @@ func test_the_pd_recasts_a_regulars_face_at_3am() -> void:
 	assert_bool(await _wait_until(func(): return scene._night_open)).is_true()
 	var button := runner.find_child("RecastButton", true, false) as Button
 	scene._night_written = true
-	scene._update_recast_button()
+	scene._faces.update_recast_button()
 	assert_bool(button.visible).is_false()  # (offline, and the owner's only)
 	_faces_for_regulars(INF, scene)
-	scene._update_recast_button()
+	scene._faces.update_recast_button()
 	assert_bool(button.visible).is_true()
-	scene._open_recast()
+	scene._faces.open_recast()
 	var recast = runner.find_child("RecastScreen", true, false)
 	assert_object(recast).is_not_null()
 	var regular: Dictionary = Game.bar["regulars"][0]
 	await _click(runner, recast.find_child("RecastRegular_0", true, false))
 	assert_str(str((recast.find_child("RecastNote", true, false) as Label).text)).contains("taking %s's photos" % regular["name"])
 	assert_bool((recast.find_child("RecastDone", true, false) as Button).disabled).is_true()  # (not while they're being taken)
-	assert_bool(await _wait_until(func(): return recast.find_child("RecastPhoto_2", true, false) != null and not scene._recast_shooting, FACES_WAIT_MS)).override_failure_message("no photos").is_true()
+	assert_bool(await _wait_until(func(): return recast.find_child("RecastPhoto_2", true, false) != null and not scene._faces.recast_shooting, FACES_WAIT_MS)).override_failure_message("no photos").is_true()
 	assert_bool(regular.has("face")).is_false()  # (none picked yet: theirs as it was)
 	await _click(runner, recast.find_child("RecastPhoto_1", true, false))
 	assert_bool(await _wait_until(func(): return regular.has("face"))).override_failure_message("the PD's pick wasn't taken").is_true()
 	assert_str(str(regular["face"]["by"])).is_equal("pd")
-	assert_int(int(regular["face"]["seed"])).is_equal(int(scene._recast_photos[1]["seed"]))
+	assert_int(int(regular["face"]["seed"])).is_equal(int(scene._faces.recast_photos[1]["seed"]))
 	assert_int(((recast.find_child("RecastFrame_1", true, false) as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat).border_width_left).is_equal(5)  # (framed)
 	await _click(runner, recast.find_child("RecastDone", true, false))
-	assert_bool(await _wait_until(func(): return scene._maker == null and scene._before_night.has("faces_recast"))).override_failure_message("never closed").is_true()
+	assert_bool(await _wait_until(func(): return scene._faces.maker == null and scene._before_night.has("faces_recast"))).override_failure_message("never closed").is_true()
 	assert_str(NightStats.recast_text(scene._before_night["faces_recast"])).starts_with("Faces recast by the PD before tonight: 1 round of photos, new faces for %s · 3 made, 0 failed · the test's pictures" % regular["name"])
 
 

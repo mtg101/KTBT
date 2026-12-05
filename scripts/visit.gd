@@ -99,9 +99,6 @@ const SoundFiles = preload("res://scripts/sound/sound_files.gd")
 const Art = preload("res://scripts/ui/art.gd")
 const PeopleArt = preload("res://scripts/ui/people_art.gd")
 const PortraitRules = preload("res://scripts/rules/portraits.gd")
-const PortraitSplit = preload("res://scripts/rules/portrait_split.gd")
-const PortraitMaker = preload("res://scripts/ai/portrait_maker.gd")
-const RecastScreen = preload("res://scripts/ui/recast_screen.gd")
 const Keepsakes = preload("res://scripts/rules/keepsakes.gd")
 const PortraitHover = preload("res://scripts/ui/portrait_hover.gd")
 const PixelLight = preload("res://scripts/ui/pixel_light.gd")
@@ -117,6 +114,7 @@ const ThreeAm = preload("res://scripts/bar/three_am.gd")
 const RegularsHere = preload("res://scripts/bar/regulars_here.gd")
 const OnTv = preload("res://scripts/bar/on_tv.gd")
 const VoicesHere = preload("res://scripts/bar/voices_here.gd")
+const FacesPart = preload("res://scripts/bar/faces.gd")
 const NextEpisode = preload("res://scripts/bar/next_episode.gd")
 const VOICE_GAP := VoicesHere.VOICE_GAP  # after a line's said, before the next (real seconds)
 const CutChoice = preload("res://scripts/ui/cut_choice.gd")
@@ -298,23 +296,6 @@ var _owner_picks_used := {}  # the owner's picks they were made with (a change a
 var _age_badge: Label  # the content setting's age rating, in the stage's top right (ContentSetting.badge)
 var _season_setup_button: Button  # on the summary after a finale: set up the next season
 var _setup_screen: Control  # (while it's open: the casting photos are shown on it as they come)
-## Faces of their own (ai/portrait_maker.gd): a new bar's owner's casting photos, taken in the gap
-## before the first night when the GPU's free. The bar waits for them as for the setup.
-var _maker: Node  # PortraitMaker, while ComfyUI's ours to use
-var _comfy_open := false
-var _casting := false  # photos being taken now
-var _casting_photos: Array = []  # this round's: [{"seed", "picture", "split", "score"}]
-var _casting_pick := -1  # which of them is the owner's face
-var _casting_rounds := 0
-var _faces_story := {}  # what happened, for the night's stats (_before_night["faces"])
-var _casting_regulars := false  # the regulars' photos being taken now (the bar, and the next night, wait)
-var _regulars_shot := [0, 0]  # ...how many done, of how many (for the setup screen's call sheet)
-var _recast: Control  # RecastScreen, while the PD's recasting a regular's face (3am)
-var _recast_button: Button
-var _recast_photos: Array = []  # the regular's three: [{"seed", "picture", "split", "score"}]
-var _recast_id := ""  # whose
-var _recast_shooting := false
-var _recast_story := {}  # what the PD did, for the next night's stats (_before_night["faces_recast"])
 var _said: Array:  # the lines said, as said: {"id", "speaker", "text", "at", "night"} (a line's 📌 pins it: see _said_line)
 	get:
 		return _night.said
@@ -486,6 +467,7 @@ const STROLL_Y := Layout.STROLL_Y
 var _read_until := 0
 ## Tonight: what the tent's parts share (scripts/bar/night.gd).
 var _night := Night.new()
+var _faces := FacesPart.new(_night)  # faces of their own: the casting photos, the faces and moods after closing, recasting (scripts/bar/faces.gd)
 var _voices_here := VoicesHere.new(_night)  # each line heard: babbled, or said in the speaker's AI voice (scripts/bar/voices_here.gd)
 var _on_tv := OnTv.new(_night)  # the show on screen: captions, the AI's reaction check and the edit, the faces on them (scripts/bar/on_tv.gd)
 var _next_episode := NextEpisode.new(_night)  # last night's episode: "Previously on…", the PD's edit, its titles (scripts/bar/next_episode.gd)
@@ -552,22 +534,6 @@ var _events: NightEvents:  # (kept by the night)
 		_night.events = value
 var _diary_page: Control  # the 3am diary page (see diary_page.gd)
 var _summary_buttons: Array = []  # disabled while the owner writes
-var _backstage: Label  # the summary page's note while the faces after closing are made (_tell_backstage)
-var _backstage_plan := {}  # {"total": pictures planned, "done", "since": msec of the first picture asked for}
-## The shoot, beside the backstage note: each picture as it's made after closing (_show_shoot),
-## the newest big, the ones before it small beside it; whose photos are being taken (_shoot_who).
-var _shoot: HBoxContainer
-var _shoot_latest: TextureRect
-var _shoot_caption: Label
-var _shoot_strip: HBoxContainer
-var _shoot_who := ""
-var _shoot_best := -1.0  # (the last regular's cleanest casting photo's score, -1 for none: _cast_regulars counts it)
-var _shoot_shown := 0
-## "Do it another time" (_put_off_faces): the button under the shoot while the faces after closing
-## are made, whether it's been pressed this gap, and how many pictures were done when it was.
-var _put_off_button: Button
-var _put_off := false
-var _put_off_at := 0
 var _setup_ai: Array = []  # the AI's answers while a night's being got ready (the bar opening: its menu, own dishes, recap), counted in that night's stats; [purpose, problem, reply] for a rejected reply
 var _getting_ready := true  # the bar's opening, or the next night's being got ready (not yet open)
 ## Its cliffhanger (Story.CLIFFHANGERS): {"kind", "who", "teaser", "answered"}, if tonight can answer it.
@@ -727,6 +693,7 @@ func _ready() -> void:
 	_wire_three_am()
 	_wire_next_episode()
 	_wire_regulars_here()
+	_wire_faces()
 	if _reading_toggle.button_pressed:
 		_voices_here.start_voices()  # (loading behind the loading screen, not babbling the first lines: the user, 5 Dec)
 	_update_crew()
@@ -945,7 +912,7 @@ func _on_try_again_pressed() -> void:
 func _invent_owner() -> void:
 	_owner_working = true
 	_step_from = Time.get_ticks_msec() / 1000.0  # (a try again carries on the owner's step)
-	_start_comfy_early()  # (its start-up overlaps the AI inventing the owner and making the bar; once, a try again aside)
+	_faces.start_comfy_early()  # (its start-up overlaps the AI inventing the owner and making the bar; once, a try again aside)
 	_take_setup()
 	_offer_setup()
 	_narrate("Somewhere under a Seoul overpass, someone is unrolling a tarp...")
@@ -998,13 +965,13 @@ func _invent_owner() -> void:
 		_step_done("regulars")
 	_show_look()
 	_show_cat()
-	await _cast_owner_face()  # (the AI's done with the bar for now: the GPU's free for the image model)
+	await _faces.cast_owner_face()  # (the AI's done with the bar for now: the GPU's free for the image model)
 	_step_done("faces")
 	await _frame_done  # let the tent draw before the loading screen fades
-	while (_setting_up or _casting or _casting_regulars) and not _closed():  # (the PD's setting the show up, or a reshoot: it starts when they're done)
+	while (_setting_up or _faces.casting or _faces.casting_regulars) and not _closed():  # (the PD's setting the show up, or a reshoot: it starts when they're done)
 		await get_tree().process_frame
 	_setup_open = false
-	await _close_casting()
+	await _faces.close_casting()
 	_step_done("waiting on the PD")
 	if _closed():
 		return
@@ -1041,7 +1008,7 @@ func _name_bar() -> void:
 	Game.bar["first_day"] = randi() % NightRules.DAYS.size()
 	Game.save()
 	_show_bar_name()
-	_tell_setup_casting()  # (its name on the setup screen's call sheet)
+	_faces.tell_setup_casting()  # (its name on the setup screen's call sheet)
 	_narrate("The sign over the tarp reads %s (%s)." % [named["name"], named["meaning"]])
 
 
@@ -1256,7 +1223,7 @@ func _on_leave_pressed() -> void:
 			_summary_leave.disabled = true
 			_summary_leave.text = "Closing up after..."
 		DebugLog.say("Faces", "Close the bar pressed at 3am: closing up once tonight's written up and the faces after closing are done")
-		_tell_backstage()
+		_faces.tell_backstage()
 		return
 	if _closing_early:
 		return
@@ -1645,7 +1612,7 @@ func _start_night() -> void:
 	_babble.counts = _stats.sound["voices"]  # (and tonight's voices: sound/babble.gd)
 	_spoken.counts = _stats.sound["spoken"]  # (and the AI voices': sound/spoken.gd)
 	_voices_here.voices.clear()  # (each person's voice tonight, afresh: their mood and drinks are tonight's)
-	_clear_shoot()  # (last night's shoot gone from the summary page)
+	_faces.clear_shoot()  # (last night's shoot gone from the summary page)
 	_stats.sound["background"] = {}
 	Game.quiet_counts = _stats.sound["background"]  # (and the window behind another, quiet: Game.quiet_check)
 	Settings.counts = _stats.settings  # (and the Options changed: settings.gd)
@@ -2020,11 +1987,11 @@ func _end_night() -> void:
 	await _three_am.write_diary()
 	if not _season_ended.is_empty() and not _closed():
 		_show_season_page()
-	await _faces_after_closing()  # (the GPU's free until the next night's first AI call)
+	await _faces.faces_after_closing()  # (the GPU's free until the next night's first AI call)
 	_cliffhanger = {}  # (answered or not, it was last time's: the diary has it)
 	_save_stats(true)  # after the diary, so the transcript runs right to the end (and has it)
 	_night_written = true
-	_update_recast_button()  # (the 📷 button: the GPU's free until the next night)
+	_faces.update_recast_button()  # (the 📷 button: the GPU's free until the next night)
 	if _quit_after_closing and Game.autoplay == null and not _closed():  # (quitting, after closing up: see _close_up_then_quit; the crew's, in _autoplay_next)
 		_quit_now()
 		return
@@ -2595,7 +2562,7 @@ func _sync_feed() -> void:
 	if _feed != null:
 		_feed.visible = _summary.visible and _diary_page.visible
 	if _clips_row != null:  # (under the page; out of the way while the faces after closing are shot, or there's no room)
-		_clips_row.visible = _summary.visible and _diary_page.visible and _clips_row.has_clips() and not (_shoot != null and _shoot.visible)
+		_clips_row.visible = _summary.visible and _diary_page.visible and _clips_row.has_clips() and not (_faces.shoot != null and _faces.shoot.visible)
 
 
 ## What the owner's diary is written from: the game's facts about tonight. Kept with the entry,
@@ -2755,9 +2722,9 @@ func _open_setup() -> void:
 	if not _booking.is_empty() and screen.booking != null:
 		screen.booking.show_booking(_booking)  # (back after a recast: as it was)
 	_setup_screen = screen
-	screen.face_picked.connect(_pd_picks_owner_face)
-	screen.reshoot_wanted.connect(_reshoot_owner_face)
-	_tell_setup_casting()
+	screen.face_picked.connect(_faces.pd_picks_owner_face)
+	screen.reshoot_wanted.connect(_faces.reshoot_owner_face)
+	_faces.tell_setup_casting()
 	var chosen: Dictionary = await screen.finished
 	if (chosen.get("booking", {}) as Dictionary).is_empty():
 		_booking = {}
@@ -2887,7 +2854,7 @@ func _on_ai_rejected(purpose: String, problem: String, reply: String) -> void:
 func _on_next_night_pressed() -> void:
 	_ambience.cue("bumper", 1.0, 0.0, "out of the 3am screens")
 	_summary.visible = false
-	_recast_button.visible = false
+	_faces.recast_button.visible = false
 	_season_page.visible = false
 	_season_button.visible = false
 	_season_setup_button.visible = false
@@ -5544,867 +5511,11 @@ func _library_portraits() -> Array:
 		_portraits_here = Art.ids("portrait").filter(func(id): return Art.has("portrait/" + str(id)))
 		_portraits_here.append("")  # (and never looked over again, even with none there)
 	return _portraits_here
-var _own_missing := {}  # faces of their own whose pictures weren't with the bar (noted once)
-
-
-## A face of their own (ai/portrait_maker.gd: person["face"]), its portrait id once its layer's
-## read from the bar's pictures into Art.own (and its moods': _own_moods); "" for none, or if its
-## picture's gone (the library's then).
+## A face of their own's portrait id, read in from the bar's pictures (bar/faces.gd own_face).
 func _own_face(person: Dictionary) -> String:
-	var face = person.get("face", {})
-	if not face is Dictionary or str(face.get("key", "")) == "":
-		return ""
-	var key := str(face["key"])
-	if not Art.own.has("portrait/" + key):
-		var layer := SaveStore.load_picture(str(Game.bar.get("id", "")), str(face.get("file", "")))
-		if layer == null:
-			if not _own_missing.has(key):
-				_own_missing[key] = true
-				DebugLog.say("Faces", "%s's own face (%s) isn't with the bar: the library's instead" % [str(person.get("name", "?")), face.get("file", "?")])
-			return ""
-		Art.own["portrait/" + key] = layer
-	_own_moods(person, face, key)  # (and their moods, any made: the calm face stands in for the rest)
-	return key
+	return _faces.own_face(person)
 
 
-# --- Faces of their own ----------------------------------------------------------------------------
-# PLAN.md: the image model makes the owner a face of their own as a new bar's made (ai/portrait_maker.gd,
-# in the gap when the GPU's free: Ollama lets go, ComfyUI starts, three casting photos, each split by
-# rules/portrait_split.gd and the best picked, ComfyUI stops); the PD can step in on the setup screen
-# (pick another, or reshoot). Offline, off in the settings, without ComfyUI, or when every picture
-# fails, the owner keeps the library's face.
-
-## Why there'll be no face of their own ("" if there can be one): the owner's, or the regulars'.
-func _why_no_faces(for_regulars: bool = false) -> String:
-	var setting := str(_ai.settings.get("faces", "owner_and_regulars"))
-	if setting == "off":
-		return "off in the AI settings"
-	if for_regulars and setting != "owner_and_regulars":
-		return "the AI settings make the owner's only"
-	if not Hooks.fake_comfy.is_empty():
-		return ""
-	if _ai.offline:
-		return "offline: %s" % _ai.offline_reason
-	return ""
-
-
-var _comfy_early_after: Array = []  # (for the tests)
-
-
-## ComfyUI started as the AI starts inventing the owner (PortraitMaker.launch), not at the faces step:
-## its start-up (about 25s from cold) needs no GPU, so it's done by the time the AI's made the bar
-## (started after the owner on the 26th, 15s of it was still waited for: the owner took 15s).
-## The model loads with the first picture, after Ollama's let go (_cast_owner_face).
-func _start_comfy_early() -> void:
-	if _maker != null or _why_no_faces() != "" or _stopped:  # (not _closed(): the bar isn't saved yet)
-		return
-	_maker = PortraitMaker.new()
-	add_child(_maker)
-	_maker.launch()
-	_comfy_early_after = _opening_steps.keys()  # (the steps of making the bar already done: none, so it overlaps them all)
-
-
-## The owner's casting photos (see above). Never stops the bar: anything wrong, the library's face.
-func _cast_owner_face() -> void:
-	var why := _why_no_faces()
-	if why != "":
-		if _maker != null:  # (started early, and not wanted after all)
-			await _close_casting()
-		_faces_story = {"owner": "library", "why": why}
-		DebugLog.say("Faces", "the owner keeps the library's face: %s" % why)
-		_tell_setup_casting()
-		return
-	_casting = true
-	_tell_setup_casting()
-	_typing_label.text = "The casting photographer's setting up..."
-	var let_go: bool = await _let_ai_go()
-	DebugLog.say("Faces", "Ollama let go of the model" if let_go else "Ollama didn't let go of the model (it may not have had it loaded)")
-	if _closed():
-		_casting = false
-		return
-	if _maker == null:  # (else started early, _start_comfy_early)
-		_maker = PortraitMaker.new()
-		add_child(_maker)
-	var problem: String = await _maker.open()
-	_maker.counts.merge(_ai.last_let_go, true)  # (whether Ollama really let go of the GPU first: ai.gd let_go)
-	_maker.counts.merge(_titles_wait, true)
-	_comfy_open = problem == ""
-	if _comfy_open and not _closed():
-		await _shoot_owner()
-	_typing_label.text = ""
-	if _casting_photos.is_empty():
-		var reason := problem if problem != "" else "every picture failed (%s)" % _maker.last_error
-		_faces_story = {"owner": "library", "why": reason}
-		DebugLog.say("Faces", "the owner keeps the library's face: %s" % reason)
-	_faces_story.merge(_maker.counts, true)
-	_casting = false
-	_tell_setup_casting()
-	if _why_no_faces(true) == "" and not _closed():  # (then the first regulars, while ComfyUI's ours)
-		var people := _regulars_without_faces()
-		if not people.is_empty():
-			if _comfy_open:
-				_faces_story["regulars"] = await _cast_regulars(people)
-			else:
-				_faces_story["regulars"] = {"why": problem, "waiting": people.size()}
-				DebugLog.say("Faces", "the regulars keep the library's faces for now: %s" % problem)
-			if _maker != null:
-				_faces_story.merge(_maker.counts, true)
-
-
-## A round of three casting photos of the owner; the best split's their face (by the game), unless
-## none came out (the face they had stays).
-func _shoot_owner() -> void:
-	_typing_label.text = "The casting photographer's taking the owner's photos..."
-	var prompt := _casting_prompt(_owner, _owner.get("look", {}))
-	DebugLog.say("Faces", "the owner's casting photos: %s" % prompt)
-	var photos: Array = await _maker.make(prompt, "owner", 3, _casting_seed(), PortraitRules.split_name("owner", _owner.get("look", {})))
-	if _closed() or photos.is_empty():
-		return
-	_casting_rounds += 1
-	_casting_photos = photos
-	_use_owner_face(PortraitSplit.best(photos), "game")
-
-
-## The owner's face from this round's photo k, by "game" or "pd": kept with the bar (the layer, and
-## the model's picture for the moods to come), on them from now on.
-func _use_owner_face(k: int, by: String) -> void:
-	if k < 0 or k >= _casting_photos.size() or not Game.bar.has("id"):
-		return
-	var photo: Dictionary = _casting_photos[k]
-	var pic_seed := int(photo["seed"])
-	var face := _keep_face("owner", photo, by)
-	if face.is_empty():
-		DebugLog.say("Faces", "couldn't keep the owner's face with the bar: the library's instead")
-		return
-	_casting_pick = k
-	_owner["face"] = face
-	Game.bar["owner"]["face"] = face.duplicate()
-	Game.save()
-	_faces_story.erase("why")
-	_faces_story.merge({"owner": "own", "by": by, "score": face["score"], "rounds": _casting_rounds}, true)
-	if _maker != null:
-		_faces_story.merge(_maker.counts, true)
-	DebugLog.say("Faces", "the owner's face: seed %d (score %.3f), picked by the %s" % [pic_seed, float(photo["score"]), by])
-	var hover: PortraitHover = _owner_node.get_node_or_null("Hover") as PortraitHover if is_instance_valid(_owner_node) else null
-	if hover != null:
-		hover.picked_for = {}  # (picked again, now with their own)
-	_update_owner_hover()
-
-
-## The PD picks another of the photos on the setup screen.
-func _pd_picks_owner_face(k: int) -> void:
-	if _casting or k == _casting_pick:
-		return
-	_use_owner_face(k, "pd")
-	_tell_setup_casting()
-
-
-## The PD wants three more photos (ComfyUI's still ours until the setup's closed).
-func _reshoot_owner_face() -> void:
-	if _casting or _casting_regulars or not _comfy_open or _maker == null or _closed():
-		return
-	_casting = true
-	_faces_story["reshoots"] = int(_faces_story.get("reshoots", 0)) + 1
-	DebugLog.say("Faces", "the PD wants the owner's photos reshot")
-	_tell_setup_casting()
-	await _shoot_owner()
-	_typing_label.text = ""
-	if _closed():
-		return
-	if _faces_story.get("owner", "") == "own":
-		_faces_story["by"] = "pd"  # (the PD's call to reshoot, the game's pick of the three)
-	_faces_story.merge(_maker.counts, true)
-	_casting = false
-	_tell_setup_casting()
-
-
-## Done with the image model: ComfyUI stopped (if it was ours), and what happened for the stats.
-func _close_casting() -> void:
-	if _maker != null:
-		await _maker.close()
-		if not is_instance_valid(_maker):
-			return  # (the bar closed meanwhile)
-		_faces_story.merge(_maker.counts, true)
-		_maker.queue_free()
-		_maker = null
-	_comfy_open = false
-	if not _faces_story.is_empty():
-		_before_night["faces"] = _faces_story.duplicate()
-
-
-## The setup screen's casting photos, as they are now.
-func _tell_setup_casting() -> void:
-	if _setup_screen == null or not is_instance_valid(_setup_screen):
-		return
-	var faces: Array = []
-	for photo in _casting_photos:
-		faces.append({"texture": PeopleArt.paint_portrait(_owner.get("look", {}), photo["split"]["layer"]), "score": float(photo["score"])})
-	var status := "shooting" if _casting else ("ready" if not faces.is_empty() else ("none" if not _faces_story.is_empty() else "waiting"))
-	_setup_screen.show_casting({"status": status, "why": str(_faces_story.get("why", "")), "faces": faces, "pick": _casting_pick,
-		"can_reshoot": _comfy_open and not _casting and not _casting_regulars, "owner": _owner_display() if not _owner.is_empty() else "the owner",
-		"regulars": "Now the regulars' photos (the game picks theirs: you can recast them at 3am)..." if _casting_regulars else "",
-		"bar": str(Game.bar.get("name", "")), "regulars_done": int(_regulars_shot[0]), "regulars_of": int(_regulars_shot[1])})
-
-
-## A new seed for a round of casting photos (three in a row from it).
-func _casting_seed() -> int:
-	return (randi() % 90000 + 10000) * 10
-
-
-## A face of their own from a casting photo, kept with the bar (the split's layer, and the model's
-## picture, for the moods to come) and read into Art.own: its record (a person's "face"), or {} if
-## it couldn't be kept. tag: whose ("owner", or a regular's _face_tag).
-func _keep_face(tag: String, photo: Dictionary, by: String) -> Dictionary:
-	if not Game.bar.has("id"):
-		return {}
-	var pic_seed := int(photo["seed"])
-	var id := str(Game.bar["id"])
-	var file := "portrait_%s_%d.png" % [tag, pic_seed]
-	var picture_file := "portrait_%s_%d_picture.png" % [tag, pic_seed]
-	var layer: Image = photo["split"]["layer"]
-	if SaveStore.save_picture(id, file, layer) != OK:
-		return {}
-	SaveStore.save_picture(id, picture_file, photo["picture"])
-	var key := PortraitRules.own_key(id, tag, pic_seed)
-	Art.own["portrait/" + key] = ImageTexture.create_from_image(layer)
-	return {"key": key, "file": file, "picture": picture_file, "seed": pic_seed, "score": snappedf(float(photo["score"]), 0.001), "by": by}
-
-
-## A regular's name in the bar's pictures and their portrait ids.
-func _face_tag(regular: Dictionary) -> String:
-	return str(regular.get("id", "regular")).replace("/", "_").replace(" ", "-")
-
-
-## The regulars still to get a face of their own: no "face" yet. (One whose photos didn't come
-## out keeps the library's, {"key": "", "why"}, and isn't tried again: the PD can recast them.)
-func _regulars_without_faces() -> Array:
-	return _regulars().filter(func(regular): return not (regular.get("face", {}) is Dictionary and not (regular.get("face", {}) as Dictionary).is_empty()))
-
-
-## Casting photos of these regulars, up to REGULARS_A_GAP of them (the rest next time), each
-## auto-picked (_shoot_regular). After _maker.open(). What happened, for the stats: {"own",
-## "library", "left" (still to do), "names"}.
-func _cast_regulars(people: Array) -> Dictionary:
-	_casting_regulars = true
-	_regulars_shot = [0, mini(people.size(), REGULARS_A_GAP)]
-	_tell_setup_casting()
-	var story := {"own": 0, "library": 0, "left": maxi(0, people.size() - REGULARS_A_GAP), "names": []}
-	for regular in people.slice(0, REGULARS_A_GAP):
-		if _closed() or _maker == null or _put_off or _maker.ended != "":
-			break
-		var got := await _shoot_regular(regular)
-		_regulars_shot[0] = int(_regulars_shot[0]) + 1
-		_tell_setup_casting()
-		if got == "later":  # (put off part-way: they wait for the next gap, nothing marked)
-			break
-		story[got] = int(story.get(got, 0)) + 1
-		if _shoot_best >= 0.0:  # (their cleanest casting photo's score, kept or not: the 1 Dec baseline, 4 of 8 all over 0.30)
-			story["best"] = story.get("best", []) + [snappedf(_shoot_best, 0.001)]
-		story["names"].append(str(regular.get("name", "?")) + {"own": "", "library": " (the library's)", "again": " (again next night)"}[got])
-	if _put_off or (_maker != null and _maker.ended != ""):
-		story["left"] = people.size() - story["names"].size()
-	_typing_label.text = ""
-	_casting_regulars = false
-	_tell_setup_casting()
-	return story
-
-
-## Nights a regular's casting photos are tried when none come out at all (ComfyUI stuck or gone,
-## not their face splitting badly) before they keep the library's for good (their "face_tries").
-const FACE_NIGHTS := 3
-const REGULARS_A_GAP := 3  # regulars' faces made in one gap (each about 20 seconds: three pictures and their splits)
-const SHOOT_EARLIER := 8  # the shoot's earlier pictures kept beside the newest
-const SHOOT_BIG := SummaryPage.SHOOT_BIG  # (the newest picture made after closing)
-const SHOOT_SMALL := Vector2(40, 50)
-
-
-## A casting photo's prompt for someone (the owner or a regular): their look, and their manner
-## (PortraitRules.manner_of, never their clothes or hair), noted when it's dropped for naming one.
-func _casting_prompt(person: Dictionary, look: Dictionary) -> String:
-	var manner := PortraitRules.manner_of(person)
-	if str(manner["dropped"]) != "":
-		DebugLog.say("Faces", "%s's manner left out of the casting photos, as it says how they look (\"%s\"): %s" % [person.get("name", "someone"), manner["dropped"], person.get("personality", person.get("speech_style", ""))])
-	return PortraitRules.prompt_for(str(person.get("gender", "")), look, int(person.get("age", 0)), str(manner["text"]))
-
-
-## Three casting photos of a regular, the cleanest split their face if it's clean enough
-## (PortraitRules.CLEAN_ENOUGH), else the library's for good (noted with why). "own" or "library",
-## or "later" when the PD put the rest off part-way (_put_off) and none of those made would do: no
-## face set, so they're tried again next time.
-func _shoot_regular(regular: Dictionary) -> String:
-	var who := str(regular.get("name", "a regular"))
-	var look: Dictionary = regular.get("look", {})
-	_typing_label.text = "The casting photographer's taking %s's photos..." % who
-	_shoot_who = who
-	_shoot_best = -1.0
-	_tell_backstage()
-	var prompt := _casting_prompt(regular, look)
-	DebugLog.say("Faces", "%s's casting photos: %s" % [who, prompt])
-	var photos: Array = await _maker.make(prompt, _face_tag(regular), 3, _casting_seed(), PortraitRules.split_name(_face_tag(regular), look))
-	if _closed():
-		return "library"
-	var k := PortraitSplit.best(photos) if not photos.is_empty() else -1
-	_shoot_best = float(photos[k]["score"]) if k >= 0 else -1.0
-	var most: float = PortraitRules.CLEAN_ENOUGH if is_nan(Hooks.clean_enough) else Hooks.clean_enough
-	if _put_off and (k < 0 or float(photos[k]["score"]) > most):
-		DebugLog.say("Faces", "%s's casting photos put off to another time (%d of 3 made, none kept): tried again next time" % [who, photos.size()])
-		return "later"
-	var why := ""
-	if k < 0:
-		why = "every picture failed (%s)" % (_maker.last_error if _maker != null else "?")
-		var tries := int(regular.get("face_tries", 0)) + 1
-		if tries < FACE_NIGHTS:  # (nothing came out: ComfyUI's fault, not their face's, so tried again)
-			regular["face_tries"] = tries
-			Game.save()
-			DebugLog.say("Faces", "%s keeps the library's face tonight, tried again next night (%d of %d nights): %s" % [who, tries, FACE_NIGHTS, why])
-			return "again"
-		why += ", %d nights running" % tries
-	elif float(photos[k]["score"]) > most:
-		why = "none split cleanly enough (the best scored %.3f, over %.2f)" % [float(photos[k]["score"]), most]
-	var face := _keep_face(_face_tag(regular), photos[k], "game") if why == "" else {}
-	if why == "" and face.is_empty():
-		why = "couldn't keep it with the bar"
-	if why != "":
-		regular["face"] = {"key": "", "why": why, "night": _night_number}
-		regular.erase("face_tries")
-		Game.save()
-		DebugLog.say("Faces", "%s keeps the library's face for good (the PD can recast them): %s" % [who, why])
-		return "library"
-	regular["face"] = face
-	regular.erase("face_tries")
-	Game.save()
-	DebugLog.say("Faces", "%s's face: seed %d (score %.3f), picked by the game" % [who, int(face["seed"]), float(face["score"])])
-	return "own"
-
-
-## 3am, once the diary's written: faces of their own for the regulars without one (tonight's new
-## regulars, or ones from before the setting allowed it), then the TV moods for the faces of their
-## own without them (_make_moods), in the gap before the next night, the summary page's buttons
-## waiting: Ollama lets go, ComfyUI starts, and it's stopped again before the next night's first AI
-## call. Counted in tonight's stats ("faces_after") and noted.
-func _faces_after_closing() -> void:
-	var setting := str(_ai.settings.get("faces", "owner_and_regulars"))
-	var people := _regulars_without_faces() if setting == "owner_and_regulars" else []
-	if (people.is_empty() and _faces_wanting_moods().is_empty()) or _closed():
-		return
-	var why := _why_no_faces()
-	if why != "":
-		_stats.story["faces_after"] = {"why": why, "waiting": people.size(), "moods_waiting": _faces_wanting_moods().size()}
-		DebugLog.say("Faces", "%d %s keep the library's faces, %d faces of their own their calm one, for now: %s" % [people.size(), "regular" if people.size() == 1 else "regulars", _faces_wanting_moods().size(), why])
-		return
-	_three_am.writing_up = true
-	for button in _summary_buttons:
-		button.disabled = true
-	_backstage_plan = {"total": _planned_pictures(people), "done": 0, "since": 0}
-	_clear_shoot()
-	_show_put_off(true)
-	_typing_label.text = "The image model's being set up for the make-up artist..."
-	_tell_backstage()
-	DebugLog.say("Faces", "after closing: about %d pictures to make (%d regulars' casting photos, then the moods)" % [int(_backstage_plan["total"]), mini(people.size(), REGULARS_A_GAP)])
-	var let_go: bool = await _let_ai_go()
-	DebugLog.say("Faces", "after closing: Ollama let go of the model" if let_go else "after closing: Ollama didn't let go of the model (it may not have had it loaded)")
-	var story := {}
-	if _put_off and not _closed():  # (put off before ComfyUI was started: not started at all)
-		story = {"why": "the PD put them off to another time", "waiting": people.size(), "moods_waiting": _faces_wanting_moods().size()}
-		DebugLog.say("Faces", "after closing, put off before ComfyUI started: everyone waits for the next gap")
-	elif not _closed():
-		_maker = PortraitMaker.new()
-		add_child(_maker)
-		_maker.picture_done.connect(_picture_backstage)
-		_maker.picture_made.connect(_show_shoot)
-		var problem: String = await _maker.open()
-		_maker.counts.merge(_ai.last_let_go, true)  # (whether Ollama really let go of the GPU first: ai.gd let_go)
-		_maker.counts.merge(_titles_wait, true)
-		_backstage_plan["since"] = Time.get_ticks_msec()
-		_tell_backstage()
-		if problem == "" and not _closed() and not _put_off:
-			if not people.is_empty():
-				story = await _cast_regulars(people)
-			var moody := _faces_wanting_moods()  # (tonight's new faces too, once they're made)
-			if not moody.is_empty() and not _closed() and _maker != null and not _put_off:
-				story["moods"] = await _make_moods(moody)
-		else:
-			story = {"why": problem if problem != "" else ("the PD put them off to another time" if _put_off else "the bar closed"), "waiting": people.size(), "moods_waiting": _faces_wanting_moods().size()}
-			DebugLog.say("Faces", "after closing, the regulars keep the library's faces and their own faces their calm one, for now: %s" % story["why"])
-		if _maker != null:
-			await _maker.close()
-			if _maker != null:
-				story.merge(_maker.counts, true)
-				_maker.queue_free()
-				_maker = null
-	_show_put_off(false)
-	if _put_off:
-		story["put_off"] = _put_off_at
-	story["planned"] = int(_backstage_plan.get("total", 0))
-	_note_fewer(story)
-	_put_off = false  # (the next gap, or a new bar's casting, starts afresh)
-	if _shoot_shown > 0:
-		story["shown"] = _shoot_shown
-		_shoot_caption.text = "Tonight's shoot: %d %s, the last one big" % [_shoot_shown, "picture" if _shoot_shown == 1 else "pictures"]
-	_stats.story["faces_after"] = story
-	_backstage_plan = {}
-	_tell_backstage()
-	_typing_label.text = ""
-	_three_am.writing_up = false
-	for button in _summary_buttons:
-		button.disabled = Game.autoplay != null
-	_update_recast_button()
-
-
-## After closing: when fewer pictures were made than planned, why (noted): the shoot ended or was
-## put off, regulars whose photos didn't come out (tried again next night, or the library's for
-## good), the moods planned for a new face that never came, or failures along the way.
-func _note_fewer(story: Dictionary) -> void:
-	var planned := int(story.get("planned", 0))
-	var made := int(story.get("made", 0))
-	if planned <= 0 or made >= planned:
-		return
-	DebugLog.say("Faces", "after closing: %d of about %d pictures made: %s" % [made, planned, fewer_why(story)])
-
-
-## Why fewer were made than planned, from the gap's story (_faces_after_closing): "the shoot ended
-## (ComfyUI stuck again after its restart) · 2 regulars' photos didn't come out, tried again next
-## night · the moods planned for their new faces not made, as no face came out".
-static func fewer_why(story: Dictionary) -> String:
-	var parts := PackedStringArray()
-	if story.has("why"):
-		parts.append("none tried: " + str(story["why"]))
-	if str(story.get("ended", "")) != "":
-		parts.append("the shoot ended (%s)" % str(story["ended"]))
-	if story.has("put_off"):
-		parts.append("the PD put the rest off")
-	var again := int(story.get("again", 0))
-	if again > 0:
-		parts.append("%d %s photos didn't come out, tried again next night" % [again, "regular's" if again == 1 else "regulars'"])
-	var library := int(story.get("library", 0))
-	if library > 0:
-		parts.append("%d kept the library's face for good" % library)
-	if (again > 0 or library > 0) and Hooks.own_moods:
-		parts.append("the moods planned for their new %s not made, as no face came out" % ("face" if again + library == 1 else "faces"))
-	if int(story.get("left", 0)) > 0:
-		parts.append("%d still to do another night" % int(story["left"]))
-	if parts.is_empty() and int(story.get("failed", 0)) > 0:
-		parts.append("%d failed along the way" % int(story["failed"]))
-	if parts.is_empty():
-		parts.append("fewer moods needed a second try than allowed for")
-	return " · ".join(parts)
-
-
-## About how many pictures this gap will make: the regulars' casting photos (three each, up to
-## REGULARS_A_GAP), then MOODS_A_GAP people's moods (one each of the moods they're missing, retries aside;
-## a regular cast tonight is missing all of them), the owner first.
-func _planned_pictures(people: Array) -> int:
-	var cast: Array = people.slice(0, REGULARS_A_GAP)
-	var total := cast.size() * 3
-	var moody: Array = _faces_wanting_moods().map(func(each): return _moods_wanting(each["person"]["face"]).size())
-	if Hooks.own_moods:
-		for regular in cast:
-			moody.append(Captions.REACTIONS.size())  # (once they've their face; roughly in turn)
-	for wanted in moody.slice(0, MOODS_A_GAP):
-		total += int(wanted)
-	return total
-
-
-## A picture's come out after closing (PortraitMaker.picture_made): shown on the summary page
-## under the backstage note, the newest big and the ones before it small beside it (up to
-## SHOOT_EARLIER), each saying whose and what on hover. Counted (tonight's faces_after "shown")
-## and noted.
-func _show_shoot(picture: Image, person: String, mood: String) -> void:
-	if _shoot == null or not is_instance_valid(_shoot) or picture == null or picture.is_empty():
-		return
-	var what := "%s's %s" % [_shoot_who if _shoot_who != "" else person, ("face for the TV, %s" % mood) if mood != "" else "casting photo"]
-	if _shoot_latest.texture != null:  # (the last newest moves into the strip, the newest of them first)
-		var earlier := _shoot_picture(_shoot_latest.texture, SHOOT_SMALL, _shoot_latest.tooltip_text)
-		earlier.name = "ShootEarlier%d" % _shoot_shown
-		_shoot_strip.add_child(earlier)
-		_shoot_strip.move_child(earlier, 0)
-		while _shoot_strip.get_child_count() > SHOOT_EARLIER:
-			var oldest := _shoot_strip.get_child(_shoot_strip.get_child_count() - 1)
-			_shoot_strip.remove_child(oldest)
-			oldest.queue_free()
-	var small := picture.duplicate() as Image  # (kept small: the model's picture is still being split)
-	small.resize(int(SHOOT_BIG.x) * 2, int(SHOOT_BIG.y) * 2, Image.INTERPOLATE_BILINEAR)
-	_shoot_latest.texture = ImageTexture.create_from_image(small)
-	_shoot_latest.tooltip_text = Text.tip(what)
-	_shoot_caption.text = "Just made: " + what
-	_shoot.visible = true
-	_sync_feed()  # (the clips make room)
-	_shoot_shown += 1
-	DebugLog.say("Faces", "the shoot on the summary page: %s (picture %d tonight)" % [what, _shoot_shown])
-
-
-## One of the shoot's pictures: a texture at a size, whose and what on hover.
-func _shoot_picture(texture: Texture2D, at_size: Vector2, tip: String) -> TextureRect:
-	return SummaryPage.picture(texture, at_size, tip)
-
-
-## The shoot emptied for a new gap's pictures, and hidden until the first comes out.
-func _clear_shoot() -> void:
-	_shoot_shown = 0
-	_shoot_who = ""
-	if _shoot == null or not is_instance_valid(_shoot):
-		return
-	for each in _shoot_strip.get_children():
-		_shoot_strip.remove_child(each)
-		each.queue_free()
-	_shoot_latest.texture = null
-	_shoot_latest.tooltip_text = Text.tip("")
-	_shoot_caption.text = ""
-	_shoot.visible = false
-	_sync_feed()
-
-
-## The "Do it another time" button beside the shoot: shown (and ready) while the faces after
-## closing are made, gone after.
-func _show_put_off(on: bool) -> void:
-	if on:
-		_put_off = false
-		_put_off_at = 0
-	if _put_off_button == null or not is_instance_valid(_put_off_button):
-		return
-	_put_off_button.visible = on
-	_put_off_button.disabled = not on
-	_put_off_button.text = "Do it another time"
-
-
-## "Do it another time" pressed while the faces after closing are made: the picture being made
-## finished and kept (PortraitMaker.stop_soon), every face and mood done so far kept, then ComfyUI
-## stopped as usual. Whoever wasn't reached (or whose photos so far weren't clean enough) waits
-## for the next gap, nothing marked for good. Noted, and counted (faces_after "put_off": the
-## pictures done when it was pressed).
-func _put_off_faces() -> void:
-	if _put_off or _backstage_plan.is_empty():
-		return
-	_put_off = true
-	_put_off_at = int(_backstage_plan["done"])
-	if _maker != null:
-		_maker.stop_soon()
-	if _put_off_button != null and is_instance_valid(_put_off_button):
-		_put_off_button.disabled = true
-		_put_off_button.text = "Stopping after this picture..."
-	_typing_label.text = "The make-up artist's finishing this picture, the rest another time..."
-	_tell_backstage()
-	DebugLog.say("Faces", "Do it another time pressed after %d %s: the one being made finished and kept, the rest next time" % [_put_off_at, "picture" if _put_off_at == 1 else "pictures"])
-
-
-## A picture's done (made or not): the backstage note moves on.
-func _picture_backstage() -> void:
-	if _backstage_plan.is_empty():
-		return
-	_backstage_plan["done"] = int(_backstage_plan["done"]) + 1
-	_tell_backstage()
-
-
-## The summary page's note while the faces after closing are made: what the make-up artist's doing
-## (the same words as the typing line), how far through, and about how long's left from how long
-## the pictures have taken so far; hidden once they're done.
-func _tell_backstage() -> void:
-	if _backstage == null or not is_instance_valid(_backstage):
-		return
-	_backstage.visible = not _backstage_plan.is_empty()
-	if _backstage_plan.is_empty():
-		_backstage.text = ""
-		return
-	var total := maxi(int(_backstage_plan["total"]), int(_backstage_plan["done"]) + 1)
-	var done := int(_backstage_plan["done"])
-	var doing := _typing_label.text.strip_edges()
-	var far := "picture %d of about %d" % [mini(done + 1, total), total]
-	var left := ""
-	if done > 0 and int(_backstage_plan["since"]) > 0:
-		var each := (Time.get_ticks_msec() - int(_backstage_plan["since"])) / 1000.0 / done
-		var minutes := roundi(each * (total - done) / 60.0)
-		left = " · about %s to go" % ("a minute" if minutes <= 1 else "%d minutes" % minutes)
-	var waiting := " Close the bar waits for them." if _leave_requested else ""
-	_backstage.text = "Backstage, while the GPU's free between nights: %s (%s%s).%s" % [doing.trim_suffix("...").trim_suffix(".") if doing != "" else "the make-up artist's at work", far, left, waiting]
-
-
-# --- Their moods (a face of their own in each TV mood, made after closing) ------------------------
-# PLAN.md: a face of their own is redrawn in each TV mood (captions.gd REACTIONS) from its calm
-# picture (ai/portrait_maker.gd redraw), one seed each (a second, up to MOOD_SEEDS, if it scores badly), the best kept with the
-# bar (portrait_<tag>_<seed>_<mood>.png, the face's "moods") and read into Art.own as
-# reaction/<own key>_<mood> (_own_moods), so PeopleArt.portrait(look, key, mood) and the TV boxes
-# find it. A mood that failed, or scored worse than MOOD_CLEAN_ENOUGH, has the calm face standing in
-# (noted with why) and is tried again another night. A recast's a new key: its moods start again.
-
-const MOODS_A_GAP := 2  # people whose moods are made in one gap (7 pictures each, one a mood: about 65 to 80s a person on the 26th, so about 2½ minutes)
-const MOOD_SEEDS := 2  # pictures of a mood at most: the second only if the first scores worse than MOOD_CLEAN_ENOUGH (portrait_maker.gd redraw's retry_over)
-## A mood's best seed is kept only if it scored at least this well (react_score: lower is better).
-## The art tool's own line for "looks like someone else"; the library's 882 picks all scored
-## under it (median about 0.1, the worst 0.56: shock).
-const MOOD_CLEAN_ENOUGH := 0.6
-## Nights a mood's tried, its best scoring worse than MOOD_CLEAN_ENOUGH, before the calm face
-## stands in for good (the face's "mood_tries"): 29 Nov, Lee Tae-hyun's seven moods all scored
-## over 1.0 every night, 14 pictures a night for nothing. A night nothing came out isn't counted.
-const MOOD_NIGHTS := 2
-
-
-## The moods a face of their own hasn't got yet (all of REACTIONS for a new one), but for those
-## given up on (tried MOOD_NIGHTS nights, scoring badly: the calm face stands in for good).
-func _moods_wanting(face: Dictionary) -> Array:
-	var got: Dictionary = face.get("moods", {}) if face.get("moods", {}) is Dictionary else {}
-	var tries: Dictionary = face.get("mood_tries", {}) if face.get("mood_tries", {}) is Dictionary else {}
-	var wanting := []
-	for mood in Captions.REACTIONS.keys():
-		if not got.has(mood) and int(tries.get(mood, 0)) < MOOD_NIGHTS:
-			wanting.append(mood)
-	return wanting
-
-
-## Who's got a face of their own still without some of its moods: the owner first, then the
-## regulars (as the setting allows). [{"person", "tag", "owner": bool}]. A face without its model's
-## picture (nothing to redraw from) is left out, and noted once.
-func _faces_wanting_moods() -> Array:
-	var setting := str(_ai.settings.get("faces", "owner_and_regulars"))
-	if setting == "off" or not Hooks.own_moods:
-		return []
-	var out: Array = []
-	var people: Array = [{"person": _owner, "tag": "owner", "owner": true}]
-	if setting == "owner_and_regulars":
-		for regular in _regulars():
-			people.append({"person": regular, "tag": _face_tag(regular), "owner": false})
-	for each in people:
-		var face = (each["person"] as Dictionary).get("face", {})
-		if not face is Dictionary or str(face.get("key", "")) == "" or _moods_wanting(face).is_empty():
-			continue
-		if str(face.get("picture", "")) == "":
-			if not _own_missing.has(str(face["key"]) + "|picture"):
-				_own_missing[str(face["key"]) + "|picture"] = true
-				DebugLog.say("Faces", "%s's own face has no picture of the model's to redraw: no moods (the calm face stands in)" % str(each["person"].get("name", "?")))
-			continue
-		out.append(each)
-	return out
-
-
-## The moods of up to MOODS_A_GAP of these (the rest next time). After _maker.open(). What
-## happened, for the stats: {"people": made for, "kept", "stood_in" (moods), "left" (people still
-## to do), "names": ["Kim Mi-ra 7", "Lee Jun 5 (2 the calm face's)"]}.
-func _make_moods(people: Array) -> Dictionary:
-	var story := {"people": 0, "kept": 0, "stood_in": 0, "left": maxi(0, people.size() - MOODS_A_GAP), "names": []}
-	for each in people.slice(0, MOODS_A_GAP):
-		if _closed() or _maker == null or _put_off or _maker.ended != "":
-			break
-		var got := await _make_moods_for(each["person"], str(each["tag"]), bool(each["owner"]))
-		story["people"] = int(story["people"]) + 1
-		story["kept"] = int(story["kept"]) + int(got["kept"])
-		story["stood_in"] = int(story["stood_in"]) + int(got["stood_in"])
-		story["given_up"] = int(story.get("given_up", 0)) + int(got["given_up"])
-		story["names"].append("%s %d%s" % [str(each["person"].get("name", "?")), int(got["kept"]), (" (%d the calm face's)" % int(got["stood_in"])) if int(got["stood_in"]) > 0 else ""])
-	_typing_label.text = ""
-	if _put_off or (_maker != null and _maker.ended != ""):
-		story["left"] = people.size() - int(story["people"])
-	if int(story["left"]) > 0:
-		DebugLog.say("Faces", "moods: %d more %s next time" % [int(story["left"]), "face" if int(story["left"]) == 1 else "faces"])
-	return story
-
-
-## One person's moods still wanted, redrawn from their calm picture: each mood's best seed kept
-## (if it's clean enough), the rest the calm face's for now. {"kept", "stood_in"}.
-func _make_moods_for(person: Dictionary, tag: String, is_owner: bool) -> Dictionary:
-	var who := str(person.get("name", "someone"))
-	var face: Dictionary = person["face"]
-	var key := str(face["key"])
-	var wanted := _moods_wanting(face)
-	var id := str(Game.bar.get("id", ""))
-	_typing_label.text = "The make-up artist's doing %s's faces for the TV..." % who
-	_shoot_who = who
-	_tell_backstage()
-	DebugLog.say("Faces", "%s's moods (%s): redrawn from their calm picture" % [who, ", ".join(PackedStringArray(wanted))])
-	var calm := SaveStore.load_picture(id, str(face.get("picture", "")))
-	var most: float = MOOD_CLEAN_ENOUGH if is_nan(Hooks.mood_clean_enough) else Hooks.mood_clean_enough
-	var made: Dictionary = await _maker.redraw(calm.get_image() if calm != null else null, tag, bool(person.get("look", {}).get("glasses", false)), wanted, MOOD_SEEDS, _casting_seed(), most)
-	if _closed():
-		return {"kept": 0, "stood_in": wanted.size(), "given_up": 0}
-	var moods: Dictionary = (face.get("moods", {}) as Dictionary).duplicate() if face.get("moods", {}) is Dictionary else {}
-	var got := {"kept": 0, "stood_in": 0, "given_up": 0}
-	var tries: Dictionary = (face.get("mood_tries", {}) as Dictionary).duplicate() if face.get("mood_tries", {}) is Dictionary else {}
-	for mood in wanted:
-		var pick: Dictionary = made.get(mood, {})
-		if pick.is_empty() and _put_off:  # (not reached before the PD put the rest off: still wanted, nothing counted)
-			DebugLog.say("Faces", "%s, %s: put off to another time" % [who, mood])
-			continue
-		if pick.is_empty() and _maker != null and _maker.ended != "":  # (not reached before the shoot ended: still wanted, nothing counted)
-			DebugLog.say("Faces", "%s, %s: not reached, the shoot ended: tried again next night" % [who, mood])
-			continue
-		var why := ""
-		if pick.is_empty():
-			why = "nothing could be tried (%s)" % (_maker.last_error if _maker != null else "?")
-		elif pick.has("failed"):
-			why = "no picture came out (%s)" % str(pick["failed"])
-		elif float(pick["score"]) > most:
-			why = "the best scored %.3f, over %.2f (another face, perhaps)" % [float(pick["score"]), most]
-		var file := "portrait_%s_%d_%s.png" % [tag, int(face.get("seed", 0)), mood]
-		if why == "":
-			var layer: Image = pick["split"]["layer"]
-			if SaveStore.save_picture(id, file, layer) != OK:
-				why = "couldn't keep it with the bar"
-			else:
-				Art.own["reaction/%s_%s" % [key, mood]] = ImageTexture.create_from_image(layer)
-				moods[mood] = {"file": file, "seed": int(pick["seed"]), "score": snappedf(float(pick["score"]), 0.001)}
-				got["kept"] = int(got["kept"]) + 1
-				DebugLog.say("Faces", "%s, %s: seed %d kept (score %.3f)" % [who, mood, int(pick["seed"]), float(pick["score"])])
-				continue
-		got["stood_in"] = int(got["stood_in"]) + 1
-		if why.begins_with("the best scored"):  # (scored badly: counted against the face; nothing coming out isn't)
-			tries[mood] = int(tries.get(mood, 0)) + 1
-		if int(tries.get(mood, 0)) >= MOOD_NIGHTS:
-			got["given_up"] = int(got["given_up"]) + 1
-			DebugLog.say("Faces", "%s, %s: the calm face stands in for good, %d nights scoring badly: %s" % [who, mood, int(tries[mood]), why])
-		else:
-			DebugLog.say("Faces", "%s, %s: the calm face stands in, tried again another night: %s" % [who, mood, why])
-	face["moods"] = moods
-	if not tries.is_empty():
-		face["mood_tries"] = tries
-	if is_owner and Game.bar.get("owner", {}) is Dictionary:
-		Game.bar["owner"]["face"] = face.duplicate(true)  # (the bar's copy of the owner)
-	PeopleArt.forget_moods(key)  # (any mood looked up before it was made: null, kept)
-	Game.save()
-	return got
-
-
-## A face of their own's moods (person["face"]["moods"]) read from the bar's pictures into
-## Art.own (as reaction/<key>_<mood>), the ones not there yet; a missing picture noted once (the
-## calm face stands in for it).
-func _own_moods(person: Dictionary, face: Dictionary, key: String) -> void:
-	var moods = face.get("moods", {})
-	if not moods is Dictionary:
-		return
-	var read := 0
-	for mood in moods:
-		var art_id := "reaction/%s_%s" % [key, mood]
-		if Art.own.has(art_id) or _own_missing.has(art_id):
-			continue
-		var layer := SaveStore.load_picture(str(Game.bar.get("id", "")), str(moods[mood].get("file", "")))
-		if layer == null:
-			_own_missing[art_id] = true
-			DebugLog.say("Faces", "%s's own %s face (%s) isn't with the bar: the calm face stands in" % [str(person.get("name", "?")), mood, moods[mood].get("file", "?")])
-			continue
-		Art.own[art_id] = layer
-		read += 1
-	if read > 0:
-		PeopleArt.forget_moods(key)
-		DebugLog.say("Faces", "%s's own moods read in: %d" % [str(person.get("name", "?")), read])
-
-
-# --- Recasting a regular's face (3am: the summary page's 📷 button) -------------------------------
-# The PD picks a regular, three new casting photos are taken (ComfyUI started for it, and stopped
-# when they're done), and they click one to use it (by "pd"), or keep the face they have. Only
-# while the GPU's free: the night's written up, and before the next one opens.
-
-## Whether the PD can recast now: the setting, not offline, regulars, and not the crew's night.
-func _can_recast() -> bool:
-	return _why_no_faces(true) == "" and not _regulars().is_empty() and Game.autoplay == null
-
-
-func _update_recast_button() -> void:
-	if _recast_button != null:
-		_recast_button.visible = _night_written and _can_recast()
-
-
-## The 📷 button: the recasting screen over the summary.
-func _open_recast() -> void:
-	if _recast != null or _three_am.writing_up or not _can_recast():
-		return
-	_recast = RecastScreen.new()
-	add_child(_recast)
-	_recast.open(_regulars().map(func(regular): return {"id": str(regular["id"]), "name": str(regular.get("name", "?")), "texture": _face_texture(regular),
-		"own": _own_face(regular) != ""}))
-	_recast.chosen.connect(_recast_regular)
-	_recast.face_picked.connect(_recast_pick)
-	_recast.finished.connect(_close_recast)
-	_recast_story = {"shot": 0, "picked": []}
-	DebugLog.say("Faces", "the PD opens the recasting")
-
-
-## Someone's face as it is now: their own, or the library's (as _give_portrait picks it).
-func _face_texture(person: Dictionary) -> Texture2D:
-	var own := _own_face(person)
-	if own != "":
-		return PeopleArt.portrait(person.get("look", {}), own)
-	var picked := PortraitRules.pick(str(person.get("gender", "")), person.get("look", {}), _library_portraits(), int(person.get("age", 0)))
-	return PeopleArt.portrait(person.get("look", {}), str(picked["key"]))
-
-
-## The PD picks whose face to recast: three new photos of them.
-func _recast_regular(id: String) -> void:
-	var regular := _regular(id)
-	if _recast_shooting or regular.is_empty() or _recast == null:
-		return
-	_recast_shooting = true
-	_recast_id = id
-	_recast_photos = []
-	var who := str(regular.get("name", "?"))
-	_recast.show_state({"status": "shooting", "who": who})
-	DebugLog.say("Faces", "the PD recasts %s's face" % who)
-	var problem := ""
-	if _maker == null:
-		var let_go: bool = await _let_ai_go()
-		DebugLog.say("Faces", "Ollama let go of the model" if let_go else "Ollama didn't let go of the model (it may not have had it loaded)")
-		if _recast == null:
-			_recast_shooting = false
-			return
-		_maker = PortraitMaker.new()
-		add_child(_maker)
-		problem = await _maker.open()
-		_maker.counts.merge(_ai.last_let_go, true)  # (whether Ollama really let go of the GPU first: ai.gd let_go)
-		_maker.counts.merge(_titles_wait, true)
-	var photos: Array = []
-	if problem == "" and _maker != null:
-		var look: Dictionary = regular.get("look", {})
-		var prompt := _casting_prompt(regular, look)
-		DebugLog.say("Faces", "%s's casting photos: %s" % [who, prompt])
-		photos = await _maker.make(prompt, _face_tag(regular), 3, _casting_seed(), PortraitRules.split_name(_face_tag(regular), look))
-		_recast_story["shot"] = int(_recast_story.get("shot", 0)) + 1
-	_recast_shooting = false
-	if _recast == null or not is_instance_valid(_recast):
-		return
-	_recast_photos = photos
-	if photos.is_empty():
-		var why := problem if problem != "" else "every picture failed (%s)" % (_maker.last_error if _maker != null else "?")
-		DebugLog.say("Faces", "no photos of %s to recast with: %s" % [who, why])
-		_recast.show_state({"status": "none", "who": who, "why": why})
-		return
-	_show_recast(regular, -1)
-
-
-func _show_recast(regular: Dictionary, pick: int) -> void:
-	var faces: Array = []
-	for photo in _recast_photos:
-		faces.append({"texture": PeopleArt.paint_portrait(regular.get("look", {}), photo["split"]["layer"]), "score": float(photo["score"])})
-	_recast.show_state({"status": "ready", "who": str(regular.get("name", "?")), "faces": faces, "pick": pick, "now": _face_texture(regular)})
-
-
-## The PD clicks one of the three: it's their face now.
-func _recast_pick(k: int) -> void:
-	var regular := _regular(_recast_id)
-	if regular.is_empty() or k < 0 or k >= _recast_photos.size() or _recast_shooting:
-		return
-	var face := _keep_face(_face_tag(regular), _recast_photos[k], "pd")
-	if face.is_empty():
-		DebugLog.say("Faces", "couldn't keep %s's new face with the bar" % regular.get("name", "?"))
-		return
-	regular["face"] = face
-	Game.save()
-	(_recast_story["picked"] as Array).append(str(regular.get("name", "?")))
-	DebugLog.say("Faces", "%s's face: seed %d (score %.3f), picked by the PD" % [regular.get("name", "?"), int(face["seed"]), float(face["score"])])
-	_show_recast(regular, k)
-	_recast.update_regular(_recast_id, _face_texture(regular))
-
-
-## Done recasting: ComfyUI stopped (if it was ours), and what the PD did for the next night's stats.
-func _close_recast() -> void:
-	_recast = null
-	while _recast_shooting:
-		await get_tree().process_frame
-	if _maker != null:
-		await _maker.close()
-		if _maker != null:
-			_recast_story.merge(_maker.counts, true)
-			_maker.queue_free()
-			_maker = null
-	if int(_recast_story.get("shot", 0)) > 0:
-		_before_night["faces_recast"] = _recast_story.duplicate(true)
-	DebugLog.say("Faces", "the PD's done recasting: %d rounds of photos, %d %s" % [int(_recast_story.get("shot", 0)), (_recast_story.get("picked", []) as Array).size(),
-		"new face" if (_recast_story.get("picked", []) as Array).size() == 1 else "new faces"])
 var _faces_kept: Dictionary:  # name -> {"key", "look"}: everyone's portrait as given (_give_portrait), kept after they've gone
 	get:
 		return _night.faces_kept
@@ -7607,22 +6718,22 @@ func _build_ui() -> void:
 	_diary_page = _summary.diary_page
 	_clips_row = _summary.clips_row
 	_season_page = _summary.season_page
-	_backstage = _summary.backstage
-	_shoot = _summary.shoot
-	_shoot_latest = _summary.shoot_latest
-	_shoot_caption = _summary.shoot_caption
-	_shoot_strip = _summary.shoot_strip
-	_put_off_button = _summary.put_off_button
+	_faces.backstage = _summary.backstage
+	_faces.shoot = _summary.shoot
+	_faces.shoot_latest = _summary.shoot_latest
+	_faces.shoot_caption = _summary.shoot_caption
+	_faces.shoot_strip = _summary.shoot_strip
+	_faces.put_off_button = _summary.put_off_button
 	_season_button = _summary.season_button
 	_season_setup_button = _summary.season_setup_button
-	_recast_button = _summary.recast_button
+	_faces.recast_button = _summary.recast_button
 	_summary_leave = _summary.leave_button
-	_summary_buttons = [_summary.next_night, _recast_button]
+	_summary_buttons = [_summary.next_night, _faces.recast_button]
 	_summary.next_night_pressed.connect(_on_next_night_pressed)
 	_summary.season_toggled.connect(_on_season_toggled)
 	_summary.season_setup_pressed.connect(_open_season_setup)
-	_summary.recast_pressed.connect(_open_recast)
-	_summary.put_off_pressed.connect(_put_off_faces)
+	_summary.recast_pressed.connect(_faces.open_recast)
+	_summary.put_off_pressed.connect(_faces.put_off_faces)
 	_summary.leave_pressed.connect(_on_leave_pressed)
 	_feed = SocialFeed.new()  # (the posts round the page: over the whole window)
 	_feed.z_index = 25  # (as the summary: the page and its posts together)
@@ -8070,6 +7181,30 @@ func _chat_moments(guest: Guest, chat: Chat) -> Array:
 
 
 ## The regulars' part (bar/regulars_here.gd) handed the scene's live state and its doings.
+## Faces of their own (bar/faces.gd) handed the scene's live state and doings.
+func _wire_faces() -> void:
+	var part := _faces
+	part.host = self
+	part.closed = _closed
+	part.stopped = func(): return _stopped
+	part.opening_steps = func(): return _opening_steps
+	part.typing = func(): return _typing_label
+	part.let_ai_go = _let_ai_go
+	part.titles_wait = func(): return _titles_wait
+	part.regulars = _regulars
+	part.regular = _regular
+	part.setup_screen = func(): return _setup_screen
+	part.owner_display = _owner_display
+	part.owner_node = func(): return _owner_node
+	part.update_owner_hover = _update_owner_hover
+	part.three_am = func(): return _three_am
+	part.summary_buttons = func(): return _summary_buttons
+	part.night_written = func(): return _night_written
+	part.leave_requested = func(): return _leave_requested
+	part.sync_feed = _sync_feed
+	part.library_portraits = _library_portraits
+
+
 func _wire_regulars_here() -> void:
 	var part := _regulars_here
 	part.guests = func(): return _guests

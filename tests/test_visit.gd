@@ -2380,26 +2380,26 @@ func test_the_faces_after_closing_are_shown_as_they_come_out() -> void:
 	var picture := Image.create(768, 960, false, Image.FORMAT_RGBA8)
 	DebugLog.everything_to_console = true
 	DebugLog.printed = []
-	scene._shoot_who = "Minji"
-	scene._show_shoot(picture, "regular-1", "")
+	scene._faces.shoot_who = "Minji"
+	scene._faces.show_shoot(picture, "regular-1", "")
 	assert_bool(shoot.visible).is_true()
 	assert_str((runner.find_child("ShootCaption") as Label).text).is_equal("Just made: Minji's casting photo")
 	var latest := runner.find_child("ShootLatest") as TextureRect
 	assert_object(latest.texture).is_not_null()
-	assert_int(latest.texture.get_width()).is_equal(int(Visit.SHOOT_BIG.x) * 2)  # (kept small)
+	assert_int(latest.texture.get_width()).is_equal(int(scene._faces.SHOOT_BIG.x) * 2)  # (kept small)
 	var strip := runner.find_child("ShootStrip") as HBoxContainer
 	assert_int(strip.get_child_count()).is_equal(0)
-	for _k in Visit.SHOOT_EARLIER + 2:
-		scene._show_shoot(picture, "regular-1", "shock")
-	assert_int(strip.get_child_count()).is_equal(Visit.SHOOT_EARLIER)  # (the oldest dropped)
+	for _k in scene._faces.SHOOT_EARLIER + 2:
+		scene._faces.show_shoot(picture, "regular-1", "shock")
+	assert_int(strip.get_child_count()).is_equal(scene._faces.SHOOT_EARLIER)  # (the oldest dropped)
 	assert_str(latest.tooltip_text).contains("Minji's face for the TV, shock")
 	assert_str((strip.get_child(strip.get_child_count() - 1) as TextureRect).tooltip_text).contains("shock")
-	assert_int(scene._shoot_shown).is_equal(Visit.SHOOT_EARLIER + 3)
+	assert_int(scene._faces.shoot_shown).is_equal(scene._faces.SHOOT_EARLIER + 3)
 	assert_str("\n".join(DebugLog.printed)).contains("Faces: the shoot on the summary page: Minji's casting photo (picture 1 tonight)")
 	DebugLog.everything_to_console = false
-	scene._show_shoot(null, "regular-1", "sad")  # (nothing to show: ignored)
-	assert_int(scene._shoot_shown).is_equal(Visit.SHOOT_EARLIER + 3)
-	scene._clear_shoot()
+	scene._faces.show_shoot(null, "regular-1", "sad")  # (nothing to show: ignored)
+	assert_int(scene._faces.shoot_shown).is_equal(scene._faces.SHOOT_EARLIER + 3)
+	scene._faces.clear_shoot()
 	assert_bool(shoot.visible).is_false()
 	assert_int(strip.get_child_count()).is_equal(0)
 	assert_object(latest.texture).is_null()
