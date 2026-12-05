@@ -1100,6 +1100,10 @@ func test_the_pds_camera_follows_whoever_is_clicked() -> void:
 	_click_person(scene, followed)
 	assert_bool(scene._camera.is_on(followed)).is_true()
 	assert_object(followed.node.get_node_or_null("CameraBadge")).is_not_null()
+	# Never in a snapshot or a replay's frames, nor the age badge (regression: both were, 5 Dec).
+	var kept_out: Array = scene._kept_out_of_shots()
+	assert_bool(kept_out.has(followed.node.get_node("CameraBadge"))).is_true()
+	assert_bool(kept_out.has(scene._age_badge)).is_true()
 	assert_str(str(followed.node.get_node("Hover").tooltip_text)).contains("click to stop")
 	assert_str(_transcript(runner)).contains("The camera follows %s." % followed.customer["name"])
 	assert_str((runner.find_child("CameraRec") as Label).text).contains(str(followed.customer["name"]))

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KTBT mockup: videos (the recorder's clips kept)</title>
+<!-- A layout mockup for PLAN's Instant replays and videos, Stage 4 (5 Dec 2026). The recorder's frames kept as short clips (a second or two, about 5 a night) and played where the show now has stills: 3am's clips, "Previously on…", the next-episode teaser and a customer's post. Four screens, each shown small, as built today but moving. Pictures are real frames of the stage; the rest is made up. Hover Korean for its meaning. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&amp;family=Noto+Sans+KR:wght@400;700;900&amp;display=swap">
+<style>
+body{margin:0}
+.note{font-size:15px;color:#a9a6c2;margin:0;line-height:1.4}
+.px{image-rendering:pixelated;background-repeat:no-repeat}
+.panel{position:absolute;width:900px;height:430px;border:2px solid #3a3760;border-radius:6px;overflow:visible;background:#0b0a18}
+.head{position:absolute;left:0;top:-34px;display:flex;align-items:baseline;gap:10px}
+.head b{font-family:Silkscreen,sans-serif;font-size:16px;color:#ffd27f;letter-spacing:1px;font-weight:400}
+.num{font-family:Silkscreen,sans-serif;font-size:12px;color:#14132a;background:#ff7eb6;border-radius:3px;padding:1px 6px}
+.play{position:absolute;font-family:Silkscreen,sans-serif;font-size:11px;color:#fff;background:rgba(11,10,24,0.75);padding:2px 6px;border-radius:2px}
+.scrub{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,0.15)}
+.scrub i{display:block;height:100%;background:#ff4d6d}
+.box{position:absolute;border:2px dashed #4a4770;border-radius:6px;padding:10px 14px;box-sizing:border-box}
+.clip{width:250px;background:#22203a;border:2px solid #3a3760;border-radius:4px;overflow:hidden}
+.clip .pic{height:140px;position:relative}
+.clip .txt{padding:8px 10px;font-size:14px;color:#fff4e0;line-height:1.3}
+.clip .views{font-family:Silkscreen,sans-serif;font-size:10px;color:#a9a6c2;margin-top:6px}
+.tagred{font-family:Silkscreen,sans-serif;font-size:10px;color:#fff;background:#e5484d;padding:1px 5px;border-radius:2px;position:absolute;left:8px;top:8px}
+</style>
+</head>
+<body style="background:#14132a">
+<div style="width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden;color:#fff4e0;font-family:'Noto Sans KR',system-ui,sans-serif;background:#0b0a18">
+
+<div style="position:absolute;left:40px;top:24px;display:flex;align-items:baseline;gap:18px">
+<div style="font-family:Silkscreen,sans-serif;font-size:30px;color:#ffd27f;letter-spacing:2px">VIDEOS</div>
+<p class="note" style="font-size:16px">the recorder's frames kept as clips (a second or two each, about 5 a night), playing where the show has stills today · the show's own first, then the posts</p>
+</div>
+
+<!-- 1: 3am's clips, moving -->
+<div class="panel" style="left:40px;top:120px;background:#0b0a18">
+<div class="head"><span class="num">1</span><b>3AM'S CLIPS</b><span class="note" style="color:#fff4e0">as now, but playing</span></div>
+<div style="position:absolute;left:30px;top:24px;font-family:Silkscreen,'Noto Sans KR',sans-serif;font-size:16px;color:#ff9e5e;letter-spacing:2px">TONIGHT'S <span title="클립 (keullip): clip">클립</span> · CLIPS <span class="note" style="font-family:'Noto Sans KR';letter-spacing:0">your pins, put out by the channel</span></div>
+<div style="position:absolute;left:30px;top:62px;display:flex;gap:22px">
+<div class="clip" style="border-color:#ff7eb6"><div class="pic px" style="background-image:url(frames/owner-and-guest.png);background-size:500px 333px;background-position:-10px -160px"><span class="tagred">▶ CLIP</span><span class="play" style="right:8px;bottom:10px">0:02 ⟲</span><div class="scrub"><i style="width:60%"></i></div></div><div class="txt">The owner: «You kept it? All this time?»<div class="views" style="color:#ff7eb6">★ 3.4K VIEWS · MOST WATCHED</div></div></div>
+<div class="clip"><div class="pic px" style="background-image:url(frames/cap.png);background-size:500px 333px;background-position:-190px -195px"><span class="tagred">▶ CLIP</span><span class="play" style="right:8px;bottom:10px">0:01</span><div class="scrub"><i style="width:0%"></i></div></div><div class="txt">Ji-ho: «I quit today. Just walked out.»<div class="views">1.1K VIEWS</div></div></div>
+<div class="clip"><div class="pic px" style="background-image:url(frames/back.png);background-size:500px 333px;background-position:-200px -160px"><span class="tagred">▶ CLIP</span><span class="play" style="right:8px;bottom:10px">0:02</span><div class="scrub"><i style="width:0%"></i></div></div><div class="txt">Soo-ah: «Same time tomorrow? Keep my seat.»<div class="views">310 VIEWS</div></div></div>
+</div>
+<p class="note" style="position:absolute;left:30px;bottom:16px;width:840px">The most watched plays on a loop; the others play while hovered (the still's their first frame). The moment's own seconds: its line said over them, as the clip's caption.</p>
+</div>
+
+<!-- 2: Previously on…, with last night playing behind -->
+<div class="panel" style="left:980px;top:120px">
+<div class="head"><span class="num">2</span><b>"PREVIOUSLY ON…"</b><span class="note" style="color:#fff4e0">a beat with last night's moment playing behind it</span></div>
+<div class="px" style="position:absolute;inset:0;background-image:url(frames/owner-and-guest.png);background-size:1350px 900px;background-position:0px -460px;filter:saturate(0.6) brightness(0.55)"></div>
+<div style="position:absolute;left:0;right:0;top:0;height:40px;background:#000"></div>
+<div style="position:absolute;left:0;right:0;bottom:0;height:40px;background:#000"></div>
+<div style="position:absolute;left:40px;top:64px;font-family:Silkscreen,'Noto Sans KR',sans-serif;font-size:24px;color:#ffd27f;letter-spacing:2px"><span title="지난 이야기 (jinan iyagi): the story so far">지난 이야기</span> · PREVIOUSLY ON…</div>
+<div style="position:absolute;left:300px;top:150px;width:540px;transform:rotate(-2deg);background:#fff4e0;color:#14132a;padding:14px 18px;border-radius:4px;box-shadow:6px 6px 0 #ff7eb6">
+<div style="font-family:Silkscreen,sans-serif;font-size:12px;color:#7a4a9a">LAST NIGHT · 01:12</div>
+<div style="font-size:22px;font-weight:700;margin-top:4px">The owner: «You kept it? All this time?»</div>
+</div>
+<span class="play" style="left:40px;bottom:56px">▶ last night · ×0.75</span>
+<p class="note" style="position:absolute;right:30px;bottom:56px;width:360px;color:#d8d5ee;text-align:right">Each beat slams in as now; its moment's clip plays behind it, dimmed and a little slowed. A beat with no clip: as now.</p>
+</div>
+
+<!-- 3: the next-episode teaser cut from real clips -->
+<div class="panel" style="left:40px;top:610px">
+<div class="head"><span class="num">3</span><b>THE NEXT-EPISODE TEASER</b><span class="note" style="color:#fff4e0">cut from tonight's real seconds</span></div>
+<div style="position:absolute;left:0;right:0;top:0;height:36px;background:#000"></div>
+<div style="position:absolute;left:0;right:0;bottom:0;height:36px;background:#000"></div>
+<div style="position:absolute;left:30px;top:52px;font-family:Silkscreen,'Noto Sans KR',sans-serif;font-size:22px;color:#ffd27f;letter-spacing:2px">NEXT TIME · <span title="다음 회 예고 (daeum hoe yego): next episode's preview">다음 회 예고</span></div>
+<div class="px" style="position:absolute;left:230px;top:100px;width:440px;height:240px;border:2px solid #ffd27f;border-radius:4px;background-image:url(frames/cap.png);background-size:900px 600px;background-position:-350px -345px">
+<div style="position:absolute;left:0;right:0;bottom:0;background:rgba(10,9,24,0.82);padding:8px 12px;font-size:16px;text-align:center"><span style="font-family:Silkscreen,sans-serif;font-size:10px;color:#ffd27f;display:block">JI-HO</span>«I quit today. Just walked…»</div>
+<div class="scrub"><i style="width:35%"></i></div>
+</div>
+<div style="position:absolute;left:60px;right:60px;top:352px;font-size:20px;font-style:italic;text-align:center;text-shadow:0 2px 0 #000">He walked out. And tomorrow, someone walks in…</div>
+<p class="note" style="position:absolute;left:30px;top:100px;width:180px">The clips one at a time, as now, but each its real second or two (cut short at the line, as a bait does).</p>
+</div>
+
+<!-- 4: a customer's post with a video -->
+<div class="panel" style="left:980px;top:610px;background:#1a1830">
+<div class="head"><span class="num">4</span><b>A POST WITH A VIDEO</b><span class="note" style="color:#fff4e0">round the diary page, and in the diary book</span></div>
+<div style="position:absolute;left:60px;top:40px;width:340px;transform:rotate(-2deg);background:#fdfcf8;color:#23203f;border-radius:6px;box-shadow:0 8px 18px rgba(0,0,0,0.45);padding:12px 14px">
+<div style="display:flex;align-items:center;gap:8px"><div style="width:26px;height:32px;background:#7a6aa0;border-radius:3px"></div><div style="font-weight:700;font-size:14px">@jiho_quits</div><div style="margin-left:auto;font-size:11px;color:#7a7590">reel</div></div>
+<div class="px" style="margin-top:10px;height:200px;border:6px solid #15141f;border-radius:6px;position:relative;background-image:url(frames/cap.png);background-size:600px 400px;background-position:-200px -230px">
+<span class="play" style="left:8px;bottom:10px">▶ 0:02</span><div class="scrub"><i style="width:70%"></i></div></div>
+<div style="font-size:15px;margin-top:8px">told a stranger at a pojangmacha I quit. felt good honestly <span style="color:#6a5acd">#<span title="포차 (pocha): a tent bar">포차</span> #newchapter</span></div>
+</div>
+<div class="box" style="left:440px;top:50px;width:430px">
+<p class="note"><b style="color:#d8d5ee">Where it plays:</b> loops while it's up (round the 3am diary page), and in the diary book while that page is open. A post that had a snapshot gets its 2 seconds instead; drawn ones stay drawn.</p>
+</div>
+<div class="box" style="left:440px;top:200px;width:430px">
+<p class="note"><b style="color:#d8d5ee">Kept:</b> about 5 clips a night, 1 or 2 seconds each, beside the bar's save as small frame strips (about 1 MB a night); older seasons thinned to their best, so the diary and the season page can still play them.</p>
+</div>
+</div>
+
+</div>
+</body>
+</html>

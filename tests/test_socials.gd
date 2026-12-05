@@ -328,7 +328,7 @@ func test_whats_never_in_a_shot_is_kept_out_to_its_last_child() -> void:
 	layer.add_child(bubble)
 	var words := Label.new()
 	bubble.add_child(words)
-	Snapshots._keep_out_of_shots(layer)
+	Snapshots.keep_out_of_shots(layer)
 	for item in [layer, bubble, words]:
 		assert_int(item.visibility_layer).is_equal(Snapshots.KEEP_OUT)
 	assert_int(Snapshots.IN_SHOT & Snapshots.KEEP_OUT).is_equal(0)

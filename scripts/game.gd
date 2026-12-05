@@ -73,6 +73,10 @@ func _ready() -> void:
 		var launch := DebugLog.start_launch()
 		DebugLog.say("Debug log", "notes from launch in %s" % (ProjectSettings.globalize_path(launch) if launch != "" else "nowhere: couldn't write the launch file"))
 	DebugLog.say("Launch", launch_note(OS.get_name(), Hooks.display_name if Hooks.display_name != "" else DisplayServer.get_name(), OS.get_cmdline_user_args()))
+	if starts_minimized(OS.get_cmdline_user_args(), DisplayServer.get_name()):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+		Engine.max_fps = 60  # (nothing's drawn while it's minimized, so no screen to pace the loop)
+		DebugLog.say("Launch", "minimized (--minimized): out of the way, but nothing's drawn, so no snapshots or recorder frames")
 	OS.add_logger(error_notes)
 	watchdog.start()
 	quiet_in_background = BackgroundQuiet.load_enabled()
@@ -104,6 +108,12 @@ static func running_tests() -> bool:
 
 
 ## The launch's first note: "KTBT started on Windows (display Windows), Godot 4.7.2; arguments: --autoplay=3".
+## Whether to start minimized, out of the way (-- --minimized: a batch on the PC while it's in use).
+## Godot draws nothing while it's minimized, so not for a run that needs the picture. Headless: no window.
+static func starts_minimized(user_args: PackedStringArray, display: String) -> bool:
+	return user_args.has("--minimized") and display != "headless"
+
+
 static func launch_note(os_name: String, display: String, user_args: PackedStringArray) -> String:
 	return "KTBT started on %s (display %s), Godot %s; arguments: %s" % [os_name, display,
 		Engine.get_version_info().get("string", "?"), " ".join(user_args) if not user_args.is_empty() else "none"]

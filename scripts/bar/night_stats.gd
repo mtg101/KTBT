@@ -87,6 +87,8 @@ var keepsakes := {}
 ## visit.gd _viewers_comment), "viewer_words_ai" / "viewer_words_game", "viewer_ai_turned_down",
 ## "viewer_dropped" (failing the check, not shown), "snapshots" (bar/snapshots.gd counts: asked, taken, failed, over, no_screen).
 var socials := {}
+## The recorder (bar/recorder.gd counts: frames, read-back, memory; with --recorder-bench, "bench").
+var recorder := {}
 ## The ratings so far tonight (Ratings.score, before the luck: that's only known at 3am), kept
 ## up to date as things happen, and the last nights' ratings, for the panel's RATINGS section.
 var ratings_so_far := {}
@@ -1321,6 +1323,8 @@ func panel_text(seated: int, cooking: int) -> String:
 		lines.append(keepsakes_text())
 	if not socials.is_empty():
 		lines.append(socials_text())
+	if not recorder.is_empty():
+		lines.append(recorder_text())
 	if art.get("street", {}) is Dictionary and not art.get("street", {}).is_empty():
 		var tonights: Dictionary = art["street"]
 		lines.append("Street: lamps %d · stars %d · moon %s · road %s" % [int(tonights.get("lamps", 0)), int(tonights.get("stars", 0)), str(tonights.get("moon", "?")), str(tonights.get("road", "?"))])
@@ -1831,6 +1835,18 @@ func socials_text() -> String:
 		(" · NOT POSTED %d" % int(socials["dropped"])) if int(socials.get("dropped", 0)) > 0 else ""]
 
 
+## The recorder, for the summary: "Recorder: 1,240 frames of 624x127 at 12 a second (async), read back
+## 0.05 ms each (most 0.30), 30.4 MB held at most", or why it didn't.
+func recorder_text() -> String:
+	if int(recorder.get("no_screen", 0)) > 0:
+		return "Recorder: off (no screen)"
+	var taken := int(recorder.get("frames", 0))
+	return "Recorder: %d frames of %s at %d a second (%s), read back %.2f ms each (most %.2f), %.1f MB held at most%s%s" % [taken, str(recorder.get("size", "?")),
+		int(recorder.get("fps", 0)), str(recorder.get("readback", "?")), float(recorder.get("readback_us", 0)) / maxf(taken, 1.0) / 1000.0,
+		float(recorder.get("most_readback_us", 0)) / 1000.0, float(recorder.get("held_bytes", 0)) / 1048576.0,
+		(" · FAILED %d" % int(recorder["failed"])) if int(recorder.get("failed", 0)) > 0 else "", " · the bench ran" if recorder.has("bench") else ""]
+
+
 ## The viewers' comments, for socials_text: "3 (words: AI 2, game 1, AI's TURNED DOWN 1, NOT SHOWN 1)", or "0".
 func viewers_text() -> String:
 	var shown := int(socials.get("viewer_comments", 0))
@@ -1866,6 +1882,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"clipart": clipart.duplicate(),
 		"keepsakes": keepsakes.duplicate(),
 		"socials": socials.duplicate(true),
+		"recorder": recorder.duplicate(true),
 		"gestures": gestures.duplicate(),
 		"highlights": highlights(),
 		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", ""), "hours": story.get("hours", {}).duplicate()},

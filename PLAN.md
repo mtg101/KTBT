@@ -4,7 +4,35 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-(None: the user's to pick, from the ideas below.)
+**Instant replays and videos** (the user's pick, 5 Dec: "would be very impressive"; from Richer play's two ideas). The recorder's built (`bar/recorder.gd`, Stage 1, DEVLOG 5 Dec): the stage's last 8 seconds always held as frames, 624x127 (the art's own pixels), 24 a second, read back without the game waiting (it costs nothing measurable), about 46 MB. A replay plays those frames; a video is some of them kept. **The mockups, agreed:** `docs/mockups/replay.html` (Stage 2), `replay-tropes.html` (Stage 3), `videos.html` (Stage 4), each with its 1920 x 1080 picture, drawn on real frames of the stage.
+
+- **Stage 2: the instant replay on TV (리플레이 · 다시 보기).** A big moment played again: slowed, zoomed on whoever it's about, letterboxed with "다시 보기 ▸ REPLAY" slammed in, Skip ▸; the big reactions as a triple replay (the same second three times, closer each time, a caption each: the celebrity-chef cooking shows' first bite, played three times over, and the triple-mwoya). Counted, logged, in the stats.
+- **Stage 3: the camera's tropes** (Korean variety's editing; the crash zoom, the B-cam, interviews to camera and the next-episode teaser are in already). Each a few seconds on the replay's frames, one at a time, counted:
+  - **The first bite:** a customer's first taste of the owner's dish, slowed, steam and sparkle, their face; a great one (the AI's reaction check) as a triple replay. The cooking shows' signature, and the tent's whole point.
+  - **Slow motion and a freeze frame:** a fall, a spill, a slammed glass slowed to the moment, then frozen with a record-scratch and a caption over it (정지).
+  - **The reaction box (picture in picture):** the listener's face in a box in the corner while the speaker's line plays: the studio's reaction cam.
+  - **Rewind (방금 뭐라고?):** "What did they just say?": the tape rewound with VHS lines, the line played again, slower.
+  - **CCTV (관찰카메라):** the cat's mischief, or the street, in grainy black and white with a timestamp, as the observation shows do.
+  - **Pupil earthquake (동공지진):** a zoom on someone's eyes, shaking, when they're caught out.
+  - **Mosaic and bleep (모자이크):** a rude word bleeped, a gesture or a label blurred: the show censoring its own guests.
+  - **After the break (잠시 후 공개):** cut away at the height of something, "revealed after the break", and back a minute on.
+  - **NG outtakes (NG 모음):** at 3am, after the end card, the night's bloopers: the lines the AI wrote and the checks threw out (the stats keep them), read by whoever said them, with "NG" stamped on.
+  - **The cookie (쿠키 영상):** a last few seconds after the credits: the cat on the empty counter, the owner alone with the last soju.
+- **Stage 4: videos.** 3am's clips moving instead of still; "Previously on…" beats with last night's moment playing behind them; the next-episode teaser cut from real clips; a customer's post with a video in place of the snapshot. Kept beside the bar's save as small frame strips (a few a night).
+- **Stage 5 (maybe): a real video file to share** (a GIF or an MP4 of a replay, or the night's best bits as a promo, Pretending to release it's "A promo video"): needs ffmpeg beside the game, so only if the rest earns it.
+
+**Decided before Stage 2** (the user, 5 Dec, with the mockups: "go with your recommendations"):
+1. **The three mockups:** built as drawn. Why: each follows the TV moments' rule (letterboxed, a title card slammed in, one thing at a time, playing itself with Skip ▸), as the teaser and "Previously on…" do.
+2. **The desk's replay button:** the last 4 seconds, on whoever the camera's following (or the last to speak), then a minute's wait. Why: 4 seconds holds a line and its reaction; aiming where the camera already is needs no second click; the wait keeps replays rare.
+3. **How slow is slow:** half speed for a replay, a third for the first bite. Why: at 24 frames a second, half speed still plays 12 a second (smooth for pixel art), and a third's 8, a stutter that reads as the cooking shows' slow-mo.
+4. **The recorder stays on every night** until Stage 2 uses it (about 46 MB, 0.3 ms per frame kept). Why: it costs nothing you'd notice, and every night it runs is a night checked before replays depend on it.
+
+**Decided** (the user, 5 Dec: "go with your recommendations"):
+1. **When does a replay play?** On its own, after the night's biggest moments only (the AI's reaction check calls them big: about 2 or 3 a night), and when the PD calls one from the desk (a button, once a minute at most). Why: rare is what makes them land; the PD's button makes it play.
+2. **Does the night stop for it?** Yes, the few seconds it plays (about 6), as a TV moment does: the clock held, the talk waiting. Why: a replay with the scene carrying on behind it would show two things at once (the TV moments' rule: one thing at a time).
+3. **Where do videos go first?** The show's own (3am's clips, "Previously on…", the teaser), then the posts. Why: the show's screens are seen every night; posts only when one's picked.
+4. **How many are kept?** The night's clips and posts picked at 3am, about 5 a night, a second or two each, kept with the episode (about 1 MB a night); older seasons' thinned to their best. Why: the diary and season page can show them, without the save growing without end.
+5. **Which tropes first?** The first bite (with the triple replay), slow motion and a freeze frame, the reaction box, rewind, and CCTV for the cat; then the NG outtakes and the cookie at 3am; mosaic and bleep and after the break last. Why: the first five are all the replay's frames played differently (one piece of work); the 3am ones are screens of their own; the last two need the night itself to change.
 
 ## Future ideas and improvements
 
@@ -67,11 +95,6 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
 
 ### Richer play
 
-- **Instant replay (리플레이):** a moment played again slowed and zoomed, "다시 보기" on screen, as variety shows do with a great reaction.
-  - and the classic triple-mwoya moments
-- **Videos:**
-  - if we can take pics... why not a video clip?
-  - can be social media or the TV show using it (related to instant replay?)
 - **Chasing pins:**
   - The transcript moves really fast, so if you want to pin a line you always have to scroll up and find it
   - No idea yet how to fix this... but it's a good QOL thing to fix

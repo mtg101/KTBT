@@ -130,6 +130,7 @@ const RecapScreen = preload("res://scripts/ui/recap_screen.gd")
 const Hooks = preload("res://scripts/test_hooks.gd")
 const NightEvents = preload("res://scripts/bar/night_events.gd")
 const Snapshots = preload("res://scripts/bar/snapshots.gd")
+const Recorder = preload("res://scripts/bar/recorder.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
 const SocialFeed = preload("res://scripts/ui/social_feed.gd")
 const SummaryPage = preload("res://scripts/ui/summary_page.gd")
@@ -637,6 +638,7 @@ var _regulars_here := RegularsHere.new(_night, _scenery_dice)  # the regulars: w
 ## Its own dice for the ratings' luck, so it never shifts the game's own rolls either.
 var _ratings_dice := RandomNumberGenerator.new()
 var _snaps: Snapshots  # tonight's snapshots of the stage, for the customers' posts (bar/snapshots.gd)
+var _recorder: Recorder  # the stage's last 8 seconds, for the replays (bar/recorder.gd)
 var _feed: Control  # the posts round the 3am diary page (ui/social_feed.gd)
 ## How much busier tonight is, from the last few nights' ratings (Ratings.busier), and tonight's
 ## rating once it's in (Ratings.score, with "banner" and "record").
@@ -1692,6 +1694,11 @@ func _start_night() -> void:
 	_snaps.host = self
 	_snaps.stage = _stage
 	_snaps.keep_out = _kept_out_of_shots
+	if _recorder != null:
+		_recorder.stop()
+	_recorder = Recorder.new()
+	_recorder.counts = _stats.recorder  # (counted as it goes)
+	_recorder.start(self, _stage, _kept_out_of_shots)
 	_stats.events = _events.timeline  # (saved in the night's log, so a night's timeline can be looked back over)
 	for answer in _setup_ai:  # (the AI's answers before tonight opened: the menu, the recap...)
 		if answer.size() == 3:  # (a rejected reply: purpose, problem, what it said)
@@ -1970,6 +1977,8 @@ func _end_night() -> void:
 		_stats.record_closed_up(took)
 		DebugLog.say("Night", "Closed up early: the tent was empty %.0f seconds after Close the bar (%d game minutes)" % [took, int(_clock - _closed_early_at)])
 	_night_open = false
+	if _recorder != null:
+		_recorder.stop()
 	_errands = {}
 	_move_owner(OWNER_HOME_X)
 	_regulars_here.fade_regulars()
@@ -2536,13 +2545,15 @@ func _snap_aim(aim: String, who: String) -> Variant:
 	return guest.node.get_global_rect().get_center()
 
 
-## What's never in a snapshot: the bubbles, captions, REC and name tags on the stage, and every
-## panel and overlay on the window (bar/snapshots.gd keeps them out).
+## What's never in a snapshot or the recorder's frames: the bubbles, captions, REC, the age badge,
+## the camera's viewfinder and name tags on the stage, and every panel and overlay on the window
+## (bar/snapshots.gd keeps them out).
 func _kept_out_of_shots() -> Array:
-	var out: Array = [_bubble_layer, _caption_layer]
+	var out: Array = [_bubble_layer, _caption_layer, _age_badge]
 	if _pd != null and is_instance_valid(_pd.rec):
 		out.append(_pd.rec)
 	out.append_array(_stage.find_children("Tag", "", true, false))
+	out.append_array(_stage.find_children("CameraBadge", "", true, false))  # (regression: in the frames, 5 Dec)
 	for child in get_children():
 		if child != _stage and child != _street_art and child != _street_lights and child is CanvasItem:
 			out.append(child)

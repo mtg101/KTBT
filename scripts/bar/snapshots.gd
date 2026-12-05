@@ -64,7 +64,7 @@ func take(key: String, aim: Callable, delay: float = 0.0) -> void:
 		return
 	var rect := region(centre, stage.get_global_rect())
 	for item in keep_out.call():
-		_keep_out_of_shots(item)
+		keep_out_of_shots(item)
 	var camera := SubViewport.new()
 	camera.name = "SnapshotCamera"
 	camera.size = SIZE
@@ -90,13 +90,13 @@ func take(key: String, aim: Callable, delay: float = 0.0) -> void:
 
 
 ## Something and everything under it, never in a shot (it still shows on the window).
-static func _keep_out_of_shots(item: Variant) -> void:
+static func keep_out_of_shots(item: Variant) -> void:
 	if not item is Node or not is_instance_valid(item):
 		return
 	if item is CanvasItem:
 		(item as CanvasItem).visibility_layer = KEEP_OUT
 	for child in (item as Node).get_children():
-		_keep_out_of_shots(child)
+		keep_out_of_shots(child)
 
 
 func _failed(key: String, why: String) -> void:

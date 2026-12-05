@@ -96,3 +96,9 @@ func test_the_launch_is_noted_and_the_tests_have_no_launch_file() -> void:
 	assert_bool(Game.running_tests()).is_true()
 	assert_str(Game.launch_note("Windows", "Windows", PackedStringArray())).starts_with("KTBT started on Windows (display Windows), Godot ").ends_with("; arguments: none")
 	assert_str(Game.launch_note("Linux", "headless", PackedStringArray(["--autoplay=3"]))).ends_with("arguments: --autoplay=3")
+
+
+func test_a_batch_can_start_minimized_out_of_the_way() -> void:
+	assert_bool(Game.starts_minimized(PackedStringArray(["--autoplay=2", "--minimized"]), "Windows")).is_true()
+	assert_bool(Game.starts_minimized(PackedStringArray(["--autoplay=2"]), "Windows")).is_false()
+	assert_bool(Game.starts_minimized(PackedStringArray(["--minimized"]), "headless")).is_false()  # (no window to minimize)
