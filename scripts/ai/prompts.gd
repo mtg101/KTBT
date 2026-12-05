@@ -29,6 +29,7 @@ const Viewers = preload("res://scripts/rules/viewers.gd")
 const NextTime = preload("res://scripts/rules/next_time.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
 const Names = preload("res://scripts/rules/names.gd")
+const Leads = preload("res://scripts/rules/leads.gd")
 
 const STYLE_GUIDE := """You are the writers' room for KTBT (Korean Tent Bar Tropes), a cosy simulation set in a pojangmacha: a street tent bar under a Seoul overpass. Plastic stools, green bottles on every table, steam rising off the pots, bare bulbs swinging in the wind.
 
@@ -1032,6 +1033,28 @@ Reply with ONLY a JSON object: {"comments": [{"viewer": "the viewer above, as it
 		facts["owner"] if str(facts.get("owner", "")) != "" else "an owner", facts.get("show_on", "a phone stream"), facts.get("figure", ""), facts.get("band", ""),
 		facts.get("place", "comments"), "\n".join(lines), Viewers.MOST_CHARS, cheer, Glossary.hangul_tip(cheer), facts.get("figure", ""),
 		", ".join(PackedStringArray(names)) if not names.is_empty() else "none"]
+	return [
+		{"role": "system", "content": style_guide()},
+		{"role": "user", "content": request},
+	]
+
+
+## A viewer's request in the night (rules/leads.gd): the game's picked what they ask the PD to
+## show, and the AI writes it as that viewer would. English, the Korean on a short list, no numbers.
+static func request_messages(facts: Dictionary) -> Array:
+	var request := """A reality show set in a tent bar is on %s, live, and viewers are writing in the %s. One of them, %s, asks the show's PD to show them something. What they want to see: %s.
+
+Write their comment: a fan asking the PD for it, the way people really comment on a live show (lower case is fine; excited, nosy, teasing or soft), one line, at most %d characters. Say who it's about by name: %s. Something like: «%s», but in your own words.
+
+Rules:
+- Write in English. The only Korean allowed: 대박 (amazing), 헐 (whoa), ㅋㅋㅋ (lol).
+- No numbers or digits.
+- No names but these: %s. No @mentions, no brands, no other apps, channels or shows.
+- Food or drink only if it's named above.
+
+Reply with ONLY a JSON object: {"text": "their comment"}""" % [
+		facts.get("show_on", "a phone stream"), facts.get("place", "comments"), facts.get("viewer", "a viewer"), facts.get("gist", ""),
+		Leads.REQUEST_CHARS, facts.get("whom", ""), facts.get("said", ""), ", ".join(PackedStringArray((facts.get("known", []) as Array).map(func(n): return Names.given_name(str(n))))) if not (facts.get("known", []) as Array).is_empty() else "none"]
 	return [
 		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},

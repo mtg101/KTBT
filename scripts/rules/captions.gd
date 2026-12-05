@@ -182,6 +182,9 @@ const CAPTIONS := {
 	# Someone says hwaiting, and the counter joins in.
 	"hwaiting": {"words": [["화이팅!", "HWAITING! <GO FOR IT|YOU'VE GOT THIS|EVERYONE'S WITH YOU>!"], ["다 같이!", "ALL TOGETHER NOW!"]],
 		"icon": "✊", "colour": "ffd23f", "sound": "tv_fanfare", "emergency": false, "always": true},
+	# 술김에: on the strength of the drink. Someone a few drinks in rings their ex (rules/drinking.gd).
+	"drunk_call": {"words": [["술김에?!", "{name}'S <CALLING THEIR EX|DRUNK-DIALLING>?!"], ["술김에…", "<DON'T DO IT|IT'S PAST ONE|SOMEONE TAKE THE PHONE>…"]],
+		"icon": "📞", "colour": "ff7a7a", "sound": "tv_heartbeat", "emergency": false, "always": true},
 	# 첫눈: the first snow of winter (in K-dramas, whoever you see it with is the one).
 	"first_snow": {"words": [["첫눈!", "CHEONNUN! THE FIRST SNOW!"], ["첫눈이다!", "IT'S THE FIRST SNOW!"], ["첫눈 오는 날", "THE FIRST SNOW <FALLS|IS HERE>"]],
 		"icon": "❄", "colour": "dfe8ff", "sound": "sparkle", "emergency": false, "always": true},
@@ -209,7 +212,7 @@ const FACES := {
 	# One customer
 	"new_face": "calm", "late_guest": "awkward", "solo": "sad", "regular_back": "warm", "founding": "warm",
 	"new_regular": "sweet", "big_spender": "funny", "bill": "warm", "eating": "sweet", "cheers": "funny",
-	"another_round": "funny", "hwaiting": "warm", "joins": "funny", "first_snow": "shock", "cliffhanger": "shock", "cameo": "shock",
+	"another_round": "funny", "hwaiting": "warm", "joins": "funny", "first_snow": "shock", "cliffhanger": "shock", "cameo": "shock", "drunk_call": "awkward",
 	# Two of them
 	"couple": "sweet", "jjin_chin": "funny", "bill_fight": "shock", "sunbae_treat": "warm", "hoesik_escape": "funny",
 	"chat_start": "awkward", "friendlier": "sweet", "game_love_shot": "awkward", "game_spoon_mic": "funny",
@@ -558,6 +561,8 @@ static func for_event(event: String, facts: Dictionary) -> Dictionary:
 			return {"kind": "first_snow", "fill": {}}
 		"cheered_on":
 			return {"kind": "hwaiting", "fill": {}}
+		"drunk_call":
+			return {"kind": "drunk_call", "fill": {"name": facts.get("name", "")}}
 		"cliffhanger_answered":
 			return {"kind": "cliffhanger", "fill": {"name": facts.get("name", "")}}
 		"guest_revealed":

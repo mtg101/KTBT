@@ -2,11 +2,14 @@ extends "res://tests/support/bar_test.gd"
 ## Tests for drinking too much (rules/drinking.gd, ui/dozing_look.gd): past four drinks someone
 ## nods off now and then, one at a time and twice a night at most; face-down on the counter (slumped,
 ## "z z z"), the owner draping a jacket over them; out of the talk while they sleep; waking after a
-## while, their conversation told; counted, and in the night's story.
+## while, their conversation told; counted, and in the night's story. And the 2am call: after 1am,
+## someone a few drinks in (likelier heartbroken) rings their ex, once a night, their next line the
+## call, 술김에?! on TV.
 
 const Drinking = preload("res://scripts/rules/drinking.gd")
 const DozingLook = preload("res://scripts/ui/dozing_look.gd")
 const Story = preload("res://scripts/rules/story.gd")
+const Captions = preload("res://scripts/rules/captions.gd")
 const SCENE := "res://scenes/visit.tscn"
 const TEST_SAVES := "user://test_saves_drinking/"
 const TEST_STATS := "user://test_stats_drinking/"
@@ -54,6 +57,44 @@ func test_someone_nods_off_on_the_counter_and_wakes() -> void:
 	assert_float(guest.dozing_until).is_equal(0.0)
 	assert_bool(guest.transcript.any(func(e): return str(e.get("action", "")).contains("You dozed off face-down"))).is_true()
 	assert_str(_transcript(runner)).contains("wakes with a start")
+	for each in scene._guests:
+		each.stay_left = 0.0
+	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
+
+
+func test_who_rings_their_ex() -> void:
+	var late := float(Drinking.CALL_AFTER)
+	assert_bool(Drinking.calls_ex(Drinking.CALL_FROM, late, 0.0, false, false)).is_true()
+	assert_bool(Drinking.calls_ex(Drinking.CALL_FROM - 1, late, 0.0, true, false)).is_false()  # (not had enough)
+	assert_bool(Drinking.calls_ex(9, late - 1.0, 0.0, true, false)).is_false()  # (not before 1am)
+	assert_bool(Drinking.calls_ex(9, late, 0.0, true, true)).is_false()  # (once a night)
+	assert_bool(Drinking.calls_ex(9, late, 0.0, true, false, "family")).is_false()
+	var roll := (Drinking.CALL_CHANCE + Drinking.HEARTBROKEN_CHANCE) / 2.0
+	assert_bool(Drinking.calls_ex(9, late, roll, true, false)).is_true()  # (heartbroken: likelier)
+	assert_bool(Drinking.calls_ex(9, late, roll, false, false)).is_false()
+	assert_bool(Drinking.heartbroken({"mood": "wrecked", "reason": "Her boyfriend dumped her by text."})).is_true()
+	assert_bool(Drinking.heartbroken({"mood": "low", "reason": "He saw his ex at a friend's wedding."})).is_true()
+	assert_bool(Drinking.heartbroken({"mood": "tired", "reason": "Her exams finished today."})).is_false()  # (not "ex")
+	assert_str(Drinking.call_moment(0.99)).contains("rung your ex")
+	var caption := Captions.for_event("drunk_call", {"name": "Kim Min-ji"})
+	assert_str(str(caption.get("kind", ""))).is_equal("drunk_call")
+	var facts := Story.diary_facts([{"kind": "drunk_call", "name": "Kim Min-ji", "at": 1530}], {"day": "Friday", "weather": "rain"})
+	assert_bool(facts["happenings"].any(func(h): return str(h["text"]).contains("Kim Min-ji, a few drinks in, rang their ex"))).is_true()
+
+
+func test_someone_rings_their_ex_from_the_counter() -> void:
+	Hooks.stay_minutes_override = 600
+	var runner := scene_runner(SCENE)
+	var scene = runner.scene()
+	assert_bool(await _wait_until(func(): return not scene.busy and not scene._owner.is_empty())).is_true()
+	scene._arrive(scene._clock)
+	assert_bool(await _wait_until(func(): return scene._guests.size() == 1 and not scene._guests[0].order.is_empty())).override_failure_message("nobody came in").is_true()
+	var guest = scene._guests[0]
+	scene._calls_ex(guest)
+	assert_bool(str(guest.plant_moment).contains("rung your ex") or guest.plant_queue.any(func(e): return str(e["moment"]).contains("rung your ex"))).is_true()
+	assert_str(_transcript(runner)).contains("presses call")
+	assert_str(scene._stats.panel_text(0, 0)).contains("rang an ex 1")
+	assert_bool(scene._called_ex).is_true()
 	for each in scene._guests:
 		each.stay_left = 0.0
 	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()

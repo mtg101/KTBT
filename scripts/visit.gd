@@ -114,6 +114,7 @@ const MinuteLine = preload("res://scripts/bar/minute_line.gd")
 const PinCut = preload("res://scripts/rules/pin_cut.gd")
 const WindDown = preload("res://scripts/bar/wind_down.gd")
 const ThreeAm = preload("res://scripts/bar/three_am.gd")
+const RequestWords = preload("res://scripts/bar/request_words.gd")
 const RegularsHere = preload("res://scripts/bar/regulars_here.gd")
 const OnTv = preload("res://scripts/bar/on_tv.gd")
 const VoicesHere = preload("res://scripts/bar/voices_here.gd")
@@ -405,6 +406,7 @@ var _owner_working := false
 var _greeting := false  # the owner's greeting someone who isn't on their stool yet
 var _dozed_tonight := 0  # nodded off on the counter tonight (rules/drinking.gd)
 var _doze_next := 0.0  # game minutes: when to look round for someone nodding off
+var _called_ex := false  # someone's rung their ex tonight (once a night: rules/drinking.gd)
 var _greeting_alongside := false  # ...alongside the owner's chat with someone else, from the door till they've ordered (_greet)
 var _greeting_regular := ""  # ...a regular's id, if it's one of them
 ## The next new customer, invented ahead while the owner was free ({"customer", "at"}: game
@@ -491,6 +493,7 @@ var _faces := FacesPart.new(_night)  # faces of their own: the casting photos, t
 var _voices_here := VoicesHere.new(_night)  # each line heard: babbled, or said in the speaker's AI voice (scripts/bar/voices_here.gd)
 var _on_tv := OnTv.new(_night)  # the show on screen: captions, the AI's reaction check and the edit, the faces on them (scripts/bar/on_tv.gd)
 var _next_episode := NextEpisode.new(_night)  # last night's episode: "Previously on…", the PD's edit, its titles (scripts/bar/next_episode.gd)
+var _request_words := RequestWords.new(_night)  # the viewers' requests in their own words, the AI's (scripts/bar/request_words.gd)
 var _three_am := ThreeAm.new(_night)  # 3am: the cut, the teaser, the ratings, the end card, the diary and its posts (scripts/bar/three_am.gd)
 ## Tonight's debug stats (see night_stats.gd), shown in the stats panel and logged at the end (kept by the night).
 var _stats: NightStats:
@@ -566,6 +569,7 @@ var _leads: Array = []  # tonight's leads on the desk (rules/leads.gd: {"kind", 
 var _leads_next := 0.0  # game minutes: when to look for leads again
 var _request := {}  # a viewer's request up on the desk (Leads.request), {} for none
 var _request_next := 0.0  # game minutes: when the next comes
+var _request_wording := false  # a request being worded by the AI (bar/request_words.gd): none other meanwhile
 var _requests_followed: Array:  # tonight's requests followed (for the 3am comments' cheer)
 	get:
 		return _night.requests_followed
@@ -1815,6 +1819,7 @@ func _start_night() -> void:
 	_night_groups.clear()
 	_dozed_tonight = 0
 	_doze_next = 0.0
+	_called_ex = false
 	_jobs_tonight.clear()
 	_looks_tonight.clear()
 	_voices_tonight.clear()
@@ -2021,6 +2026,24 @@ func _dozing_tick() -> void:
 		if Drinking.dozes_off(_served_of(guest, "drink"), _scenery_dice.randf(), _dozed_tonight, someone_dozing, ContentSetting.level):
 			_dozes(guest)
 			return
+	for guest in _guests:
+		if guest.time_up() or guest.dozing_until > 0.0 or _chat_of(guest) != null or (guest == _attending and _owner_working):
+			continue
+		if Drinking.calls_ex(_served_of(guest, "drink"), _clock, _scenery_dice.randf(), Drinking.heartbroken(guest.customer), _called_ex, ContentSetting.level):
+			_calls_ex(guest)
+			return
+
+
+## The 2am call: a few drinks in, they ring their ex from the counter. Their next line is the call.
+func _calls_ex(guest: Guest) -> void:
+	_called_ex = true
+	_stats.drunk_calls += 1
+	var who := str(guest.customer["name"])
+	_narrate(Drinking.DIALS % who)
+	CardSlots.plant(guest, "drunk_call", Drinking.call_moment(_scenery_dice.randf()), Drinking.CALL_HAPPENED % who)
+	_event("drunk_call", {"name": who, "drinks": _served_of(guest, "drink")}, guest.node)
+	DebugLog.say("Drinking", "%s rang their ex after %d drinks, at %s%s" % [who, _served_of(guest, "drink"), NightRules.clock_text(int(_clock)),
+		" (heartbroken)" if Drinking.heartbroken(guest.customer) else ""])
 
 
 func _dozes(guest: Guest) -> void:
@@ -2520,6 +2543,9 @@ func _minute_bump(kind: String, facts: Dictionary, _about: Variant, _spot: Vecto
 			one = _minutes.add("first_snow", _clock, "the first snow", false, 0, "first_snow")
 		"cheered_on":
 			one = _minutes.add("cheered_on", _clock, "the whole counter cheering")
+		"drunk_call":
+			var caller := str(facts.get("name", ""))
+			one = _minutes.add("drunk_call", _clock, "%s ringing their ex" % _minute_name(caller), _on_camera_named(caller))
 		"table_game":
 			one = _minutes.add("table_game", _clock, "a drinking game")
 		"cliffhanger_answered":
@@ -6109,6 +6135,31 @@ func _update_desk() -> void:
 
 ## Every Leads.EVERY game minutes: tonight's leads looked for again, and a viewer's request now
 ## and then (one at a time; one not followed in time is let go). On the desk, noted, counted.
+## A viewer's request: the game picks it (Leads.request), its words the AI's if they'll do
+## (bar/request_words.gd), then it goes up on the desk. Not awaited: the night carries on meanwhile.
+func _ask_request() -> void:
+	var dishes := {}
+	for guest in _guests:
+		dishes[str(guest.customer["name"])] = guest.served.map(func(id): return str(Menu.find(str(id)).get("name", id)).to_lower())
+	var extra := {"cat": str(_cat.get("name", "")), "owner": str(_owner.get("name", "")),
+		"going": _guests.filter(func(g): return g.stay_left < Leads.ASK_STAY_LEFT).map(func(g): return str(g.customer["name"])),
+		"eating": _guests.filter(func(g): return not g.served.is_empty()).map(func(g): return str(g.customer["name"])),
+		"here": _guests.map(func(g): return str(g.customer["name"])), "dishes": dishes, "show_on": str(Ladder.rung(_rung())["name"])}
+	var asked := Leads.request(_leads, extra, _rung(), _clock, _lead_dice)
+	if asked.is_empty():
+		return
+	_request_wording = true
+	asked = await _request_words.word(asked, extra)
+	_request_wording = false
+	if _closed() or _last_orders or not _request.is_empty():
+		return
+	_request = asked
+	_stats.requests["made"] = int(_stats.requests.get("made", 0)) + 1
+	DebugLog.say("Leads", "a viewer asks (%s words): %s" % [_request.get("by", "game"), Leads.log_text(_request)])
+	_show("[i][color=#%s](%s %s: %s «%s»)[/color][/i]\n\n" % [MUTED.to_html(false), _request["hangul"], _request["english"], _request["viewer"], Text.esc(str(_request["text"]))])
+	_show_leads()
+
+
 func _lead_tick() -> void:
 	if _pd == null or not _night_open or _stats == null or _clock > _close_at():
 		return
@@ -6123,17 +6174,9 @@ func _lead_tick() -> void:
 			_stats.requests["gone"] = int(_stats.requests.get("gone", 0)) + 1
 		_request = {}
 		_show_leads()
-	if _clock >= _request_next and _request.is_empty() and not _last_orders and Leads.can_ask(_people_in()):  # (none while it's nearly empty: it waits for people)
+	if _clock >= _request_next and _request.is_empty() and not _request_wording and not _last_orders and Leads.can_ask(_people_in()):  # (none while it's nearly empty: it waits for people)
 		_request_next = Leads.next_request(_clock, _lead_dice)
-		var extra := {"cat": str(_cat.get("name", "")), "owner": str(_owner.get("name", "")),
-			"going": _guests.filter(func(g): return g.stay_left < Leads.ASK_STAY_LEFT).map(func(g): return str(g.customer["name"])),
-			"eating": _guests.filter(func(g): return not g.served.is_empty()).map(func(g): return str(g.customer["name"]))}
-		_request = Leads.request(_leads, extra, _rung(), _clock, _lead_dice)
-		if not _request.is_empty():
-			_stats.requests["made"] = int(_stats.requests.get("made", 0)) + 1
-			DebugLog.say("Leads", "a viewer asks: " + Leads.log_text(_request))
-			_show("[i][color=#%s](%s %s: %s «%s»)[/color][/i]\n\n" % [MUTED.to_html(false), _request["hangul"], _request["english"], _request["viewer"], Text.esc(str(_request["text"]))])
-			_show_leads()
+		_ask_request()
 	if _clock < _leads_next:
 		return
 	_leads_next = _clock + Leads.EVERY

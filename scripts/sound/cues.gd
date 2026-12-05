@@ -72,7 +72,7 @@ const EVENTS := {
 	"cat_stole": [{"sound": "meow"}],
 	"closed_early": [], "first_snow": [], "cheered_on": [], "table_game": [], "table_game_offered": [],
 	"cliffhanger_answered": [], "guest_revealed": [], "request_followed": [], "callback": [], "replay": [], "weather_turned": [], "menu_changed": [], "camera_on": [], "camera_off": [], "plant_played": [],
-	"saved_for_them": [], "bill_fight": [], "dozed_off": [], "owner_noticed_camera": [], "owner_on_camera": [],
+	"saved_for_them": [], "bill_fight": [], "dozed_off": [], "drunk_call": [], "owner_noticed_camera": [], "owner_on_camera": [],
 	"cat_kept": [{"sound": "purr", "delay": 0.5}], "cat_fed": [{"sound": "purr", "delay": 1.0}],
 	"cat_answered": [{"sound": "meow"}],
 	"cat_ignored": [],  # (the cat ignoring them is the joke)
