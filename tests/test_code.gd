@@ -60,6 +60,28 @@ func test_indents_are_tabs() -> void:
 			assert_bool(lines[i].begins_with(" ")).override_failure_message("%s:%d: indented with spaces (tabs only)" % [path, i + 1]).is_false()
 
 
+## The guard on visit.gd (5 Dec): split twice (16 Nov, 5 Dec) after nearly every feature landed in
+## it, it may not grow back. A new feature goes in a part of its own (scripts/bar/, START-HERE's
+## "Where things are"), the tent's scene only wiring it in. Its size after the split, with room for
+## a quick fix; when it shrinks, lower this to match.
+const VISIT_MOST := 8200
+## Nor any other script turning into the next visit.gd (the biggest, bar/night_stats.gd: 1,940).
+const SCRIPT_MOST := 2500
+
+
+func test_visit_doesnt_grow_back() -> void:
+	var lines := FileAccess.get_file_as_string("res://scripts/visit.gd").split("\n").size()
+	assert_int(lines).override_failure_message("scripts/visit.gd is %d lines, past its limit of %d: put the new feature in a part of its own in scripts/bar/ (as START-HERE says), and wire it in" % [lines, VISIT_MOST]).is_less_equal(VISIT_MOST)
+
+
+func test_no_other_script_grows_too_big() -> void:
+	for path in _scripts("res://scripts"):
+		if path == "res://scripts/visit.gd":
+			continue
+		var lines := FileAccess.get_file_as_string(path).split("\n").size()
+		assert_int(lines).override_failure_message("%s is %d lines, past %d: split it into parts with one job each, before it turns into another visit.gd" % [path, lines, SCRIPT_MOST]).is_less_equal(SCRIPT_MOST)
+
+
 ## PLAN.md is only what's left (see its opening): nothing in it says it's done. When part of
 ## an item's built, that part moves to the DEVLOG (and how it works, to CONCEPT.md).
 const DONE_IN_A_PLAN := ["\\(done\\b", "\\bdone \\(", "\\bpartly done\\b", "\\bbuilt \\d", "\\(fixed\\b", "\\bfixed \\d", "\\bsince \\d+ (nov|dec|jan)",
