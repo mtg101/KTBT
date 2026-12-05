@@ -1,6 +1,7 @@
 extends RefCounted
 ## The game's settings, in one place: the Options (Screen: Bubbles, Captions, Reading pauses;
-## Sound: the tent's sound, the Effects, the Voices, the Music and their sliders, Quiet in the background) and
+## Sound: the tent's sound, the Effects, the Voices, the Music and their sliders, the Voice speed, Quiet in the
+## background) and
 ## the transcript's text size, kept in one file, `settings.cfg` in the user folder, for everyone
 ## on this PC (not per bar). The tests have their own file (Hooks.for_tests), fresh for each test.
 ##
@@ -19,14 +20,14 @@ const DEFAULTS := {
 	"screen/bubbles": true, "screen/captions": true, "screen/reading_pauses": false,
 	"sound/on": true, "sound/volume": 0.8, "effects/on": true, "effects/volume": 0.8,
 	"music/on": true, "music/volume": 0.5, "sound/background_quiet": true,
-	"voices/on": true, "voices/volume": 0.7,
+	"voices/on": true, "voices/volume": 0.7, "voices/speed": 1.5,
 }
 ## Their names in the notes and the stats.
 const NAMES := {
 	"screen/bubbles": "Bubbles", "screen/captions": "Captions", "screen/reading_pauses": "Reading pauses",
 	"sound/on": "Sound", "sound/volume": "Sound volume", "effects/on": "Effects", "effects/volume": "Effects volume",
 	"music/on": "Music", "music/volume": "Music volume", "sound/background_quiet": "Quiet in the background",
-	"voices/on": "Voices", "voices/volume": "Voices volume",
+	"voices/on": "Voices", "voices/volume": "Voices volume", "voices/speed": "Voice speed",
 }
 
 ## Where each change is counted: setting's name -> times. The bar points it at tonight's stats
@@ -82,11 +83,13 @@ static func change(key: String, value: Variant, noted := true) -> void:
 static func note(key: String, value: Variant) -> void:
 	var setting_name := str(NAMES.get(key, key))
 	counts[setting_name] = int(counts.get(setting_name, 0)) + 1
-	DebugLog.say("Settings", "%s %s" % [setting_name, value_text(value)])
+	DebugLog.say("Settings", "%s %s" % [setting_name, value_text(value, key)])
 
 
-## How a value reads in a note: on, off, 30%.
-static func value_text(value: Variant) -> String:
+## How a value reads in a note: on, off, 30%; a speed 1.5x.
+static func value_text(value: Variant, key := "") -> String:
+	if key == "voices/speed":
+		return "%sx" % String.num(float(value), 2)
 	if value is bool:
 		return "on" if value else "off"
 	if value is float:
@@ -98,7 +101,7 @@ static func value_text(value: Variant) -> String:
 static func summary() -> String:
 	var parts: Array = []
 	for key in DEFAULTS:
-		parts.append("%s %s" % [NAMES[key], value_text(read(key))])
+		parts.append("%s %s" % [NAMES[key], value_text(read(key), key)])
 	return " · ".join(PackedStringArray(parts))
 
 

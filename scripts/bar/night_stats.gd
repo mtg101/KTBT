@@ -69,7 +69,7 @@ var stings := {}
 ## (Game.quiet_counts: "times", "seconds"); "voices": the babble (sound/babble.gd counts: "lines",
 ## "syllables", "cut", "on camera", "the wide shot", "murmured", "voices"); "spoken": the AI voices
 ## (sound/spoken.gd counts: "voiced", "seconds", "made", "made_ms", "waited", "waited_ms", "late",
-## "failed", "start_ms", "on camera", "the wide shot", "off camera", "off": why there were none).
+## "failed", "start_ms", "speed" (the Voice speed), "first_ms" (till each line's first sound), "stalled" (a pause mid-line), "on camera", "the wide shot", "off camera", "off": why there were none).
 var sound := {"music": {}, "voices": {}, "spoken": {}}
 ## The edit's clipart stuck to people on stage (rules/clipart.gd, ui/clipart_sticker.gd): each
 ## clipart -> how many captions it went on; "missing": one picked whose art wasn't there.
@@ -1681,13 +1681,16 @@ static func spoken_text(spoken: Dictionary) -> String:
 	if int(spoken.get("voiced", 0)) == 0 and int(spoken.get("late", 0)) == 0:
 		return ""
 	var made := maxi(int(spoken.get("made", 0)), 1)
-	return " · AI voices: %d lines said (on camera %d, the wide shot %d, off camera %d), %.0fs of speech, %.1fs to make a line on average%s%s%s%s" % [
+	return " · AI voices: %d lines said (on camera %d, the wide shot %d, off camera %d), %.0fs of speech, %.1fs to make a line on average%s%s%s%s%s%s%s" % [
 		int(spoken.get("voiced", 0)), int(spoken.get("on camera", 0)), int(spoken.get("the wide shot", 0)), int(spoken.get("off camera", 0)),
 		float(spoken.get("seconds", 0.0)), int(spoken.get("made_ms", 0)) / 1000.0 / made,
+		(", its first sound in %.1fs" % (int(spoken["first_ms"]) / 1000.0 / made)) if spoken.has("first_ms") else "",
+		(", at %sx" % String.num(float(spoken["speed"]), 2)) if spoken.has("speed") else "",
 		(", %d waited for (%.1fs each)" % [int(spoken["waited"]), int(spoken.get("waited_ms", 0)) / 1000.0 / int(spoken["waited"])]) if int(spoken.get("waited", 0)) > 0 else "",
 		(", %d too late (babbled)" % int(spoken["late"])) if int(spoken.get("late", 0)) > 0 else "",
+		(", %d paused mid-line%s" % [int(spoken["stalled"]), (" (%.2fs each)" % (int(spoken["stalled_ms"]) / 1000.0 / int(spoken["stalled"]))) if spoken.has("stalled_ms") else ""]) if int(spoken.get("stalled", 0)) > 0 else "",
 		(", %d failed" % int(spoken["failed"])) if int(spoken.get("failed", 0)) > 0 else "",
-		(", Kokoro started in %.1fs" % (int(spoken["start_ms"]) / 1000.0)) if spoken.has("start_ms") else ""]
+		(", MOSS started in %.1fs" % (int(spoken["start_ms"]) / 1000.0)) if spoken.has("start_ms") else ""]
 
 
 ## The Sound line's part on the game going quiet while its window was behind another (Game's

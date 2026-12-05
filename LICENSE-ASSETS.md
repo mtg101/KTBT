@@ -27,6 +27,14 @@ traditional). The arrangements are our own, in code; no recording is used. Where
 get the notes right (Danse macabre, William Tell, Doraji taryeong), the notes were read from a score
 or its MIDI and arranged afresh; the scores themselves aren't in the game or the repository.
 
+## Voices (`voices/clips/`)
+
+The 16 clips the AI voices are copied from (each a plain English line, about eight seconds) were
+made by `tools/make_voice_clips.py` with **Kokoro 82M** (hexgrad/Kokoro-82M) and its American
+voices, Apache-2.0, model and voices alike (https://huggingface.co/hexgrad/Kokoro-82M); the old ones
+lowered in pitch in code. No real person's voice is in them. The voice model that copies them, MOSS-TTS-Nano
+(OpenMOSS), isn't in the repository: Apache-2.0, code and weights.
+
 ## Fonts (`fonts/`)
 
 | File | What | Source | Licence |

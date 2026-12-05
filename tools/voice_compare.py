@@ -51,7 +51,7 @@ def main():
     rows = []
     for name in names:
         stem = name[:-4]
-        voice = re.search(r"(a[fm]_[a-z]+)$", stem)
+        voice = re.search(r"(a[fm]_[a-z]+|(?:wo)?man_[a-z]+_[a-z0-9]+)$", stem)
         rows.append({"line": said.get(name, stem), "voice": voice.group(1) if voice else "",
                      "cells": [version + "/" + name if name in files[version] else "" for version in versions]})
     heads = "".join("<th>%s</th>" % html.escape(LABELS.get(v, v.replace("_", " "))) for v in versions)

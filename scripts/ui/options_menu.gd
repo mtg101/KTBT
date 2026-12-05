@@ -1,7 +1,7 @@
 extends RefCounted
 ## The menu's ⚙ Options, a piece of their own: the Screen group (Reading pauses, Bubbles, Captions)
-## and the Sound group (the tent's sound, the Effects, the Voices and the Music, each with its slider; Quiet in
-## the background), built into whichever menu has them (the bar's, and in time the title's). Each
+## and the Sound group (the tent's sound, the Effects, the Voices and the Music, each with its slider; the Voice
+## speed; Quiet in the background), built into whichever menu has them (the bar's, and in time the title's). Each
 ## change goes straight to the settings (settings.gd: kept, noted, counted and heard) and the sound
 ## buses, not through the tent's own Ambience, so it works with no tent open; the tent, the music
 ## and Game pick a change up by listening to the settings.
@@ -12,6 +12,7 @@ const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const ContentSetting = preload("res://scripts/rules/content_setting.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 const Babble = preload("res://scripts/sound/babble.gd")
+const Voices = preload("res://scripts/rules/voices.gd")
 
 const TIPS := {
 	"screen/reading_pauses": "Wait after each line so there's time to read it. Off: lines come as fast as the AI writes them.",
@@ -21,7 +22,8 @@ const TIPS := {
 	"sound/volume": "How loud the background sound is.",
 	"effects/on": "The show's sounds: the TV captions' and reactions' stings, the PD's cards and the desk's clicks.",
 	"effects/volume": "How loud the show's sounds are (the tent and the music dip under them).",
-	"voices/on": "Everyone's lines babbled as they're said, each in a voice of their own: the people on camera at full, everyone else a murmur.",
+	"voices/on": "Everyone's lines heard as they're said, each in a voice of their own (with Reading pauses on, said in an AI voice; else babbled): the people on camera at full, everyone else turned down.",
+	"voices/speed": "How fast the AI voices talk (with Reading pauses on), as a podcast app speeds up: 1.5x, uptempo, suits watching a bar.",
 	"voices/volume": "How loud the voices are.",
 	"music/on": "Arirang, now and then through the night.",
 	"music/volume": "Arirang, now and then through the night (all the way down for none).",
@@ -42,6 +44,7 @@ var sound_volume: HSlider
 var effects_volume: HSlider
 var voices_volume: HSlider
 var music_volume: HSlider
+var voice_speed: OptionButton  # the AI voices' speed (Voices.VOICE_SPEEDS)
 var content: OptionButton  # the open bar's content setting (The show: only with a bar open)
 ## Called with the new level when the content setting's changed here (the tent's badge).
 var content_changed := Callable()
@@ -63,6 +66,7 @@ func build(options: VBoxContainer, label_width: float) -> void:
 	effects_volume = _slider(effects.get_parent(), "EffectsVolume", "effects/volume")
 	voices = _tick(_row(sound_group), "VoicesToggle", "Voices", "voices/on", label_width)
 	voices_volume = _slider(voices.get_parent(), "VoicesVolume", "voices/volume")
+	voice_speed = _speeds(sound_group)
 	music = _tick(_row(sound_group), "MusicToggle", "Music", "music/on", label_width)
 	music_volume = _slider(music.get_parent(), "MusicVolume", "music/volume")
 	background = _tick(sound_group, "BackgroundQuietToggle", "Quiet in the background", "sound/background_quiet")
@@ -127,6 +131,23 @@ static func apply(key: String) -> void:
 			Babble.apply_voices(Settings.flag("voices/on"), Settings.level("voices/volume"))
 		"music":
 			Music.apply_bus(Settings.flag("music/on"), Settings.level("music/volume"))
+
+
+## The Voice speed, as it was left: a list like the content setting's ("Voice speed: 1.5x").
+static func _speeds(group: VBoxContainer) -> OptionButton:
+	var speeds := OptionButton.new()
+	speeds.name = "VoiceSpeed"
+	speeds.focus_mode = Control.FOCUS_NONE
+	var now := float(Settings.read("voices/speed"))
+	for k in Voices.VOICE_SPEEDS.size():
+		var speed := float(Voices.VOICE_SPEEDS[k])
+		speeds.add_item("Voice speed: %s" % Settings.value_text(speed, "voices/speed"), k)
+		if is_equal_approx(speed, now):
+			speeds.selected = k
+	speeds.tooltip_text = Text.tip(TIPS["voices/speed"])
+	speeds.item_selected.connect(func(k: int): change("voices/speed", float(Voices.VOICE_SPEEDS[k])))
+	group.add_child(speeds)
+	return speeds
 
 
 ## A group of options under the Options heading (Screen, Sound), in a lighter, smaller heading.

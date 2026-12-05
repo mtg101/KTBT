@@ -68,7 +68,7 @@ const Moments = preload("res://scripts/rules/moments.gd")
 const Voices = preload("res://scripts/rules/voices.gd")
 const Babble = preload("res://scripts/sound/babble.gd")
 const Spoken = preload("res://scripts/sound/spoken.gd")
-const KoreanSounds = preload("res://scripts/rules/korean_sounds.gd")
+const KoreanWords = preload("res://scripts/rules/korean_words.gd")
 const Bonds = preload("res://scripts/rules/bonds.gd")
 const Groups = preload("res://scripts/rules/groups.gd")
 const Names = preload("res://scripts/rules/names.gd")
@@ -409,7 +409,7 @@ var _closing_said := ""  # what they said
 var _closed_sign: Control  # the 마감 CLOSED board out front
 var _ambience: Ambience  # the tent's background sound
 var _babble: Babble  # everyone's lines babbled, with Reading pauses off (sound/babble.gd)
-var _spoken: Spoken  # every line said in an AI voice, with Reading pauses on (sound/spoken.gd: Kokoro)
+var _spoken: Spoken  # every line said in an AI voice, with Reading pauses on (sound/spoken.gd: MOSS)
 var _spoken_who := {}  # speaker key -> [who, who they're talking to], for their voice to follow the camera
 var _voices := {}  # each speaker's voice tonight, by their key (Voices.of: the owner's "owner", a regular's id, anyone else's name)
 var _bubble_layer: Control  # speech bubbles, over everything on the stage
@@ -6201,8 +6201,14 @@ func _page_through(bubble: Bubble, pages: PackedStringArray) -> void:
 
 
 func _wait_for_reader() -> void:
-	while Time.get_ticks_msec() < _read_until:
+	while Time.get_ticks_msec() < _read_until or _still_speaking():
 		await _frame_done
+
+
+## Whether a line's still being said aloud, or only just ended (VOICE_GAP): the next line waits
+## (a line's length is known only as its sound comes in).
+func _still_speaking() -> bool:
+	return _spoken != null and _spoken.state == "ready" and _spoken.quiet_for() < VOICE_GAP
 
 
 ## Whether the bar's closed (or gone): anything that waited (on the AI, a pause, the reader)
@@ -9129,7 +9135,7 @@ func _reworded_note(fact: Dictionary) -> String:
 	return " (the same fact, reworded)" if int(fact.get("reworded", 0)) == _night_number else ""
 
 
-## A line heard: with Reading pauses on, said in the speaker's AI voice (_speak_line: Kokoro,
+## A line heard: with Reading pauses on, said in the speaker's AI voice (_speak_line: MOSS,
 ## sound/spoken.gd), else babbled (voices stage 1) in their voice tonight, as loud as the camera
 ## says (Voices.camera_db: the people on camera at full, the wide shot a little under, everyone
 ## else a murmur). speaker / listener: the owner's node or a guest's (anything else: not a
@@ -9156,10 +9162,8 @@ func _voice_for(who: Dictionary) -> Dictionary:
 		_voices[key] = _voice_tonight(who)
 		_babble.counts["voices"] = int(_babble.counts.get("voices", 0)) + 1
 		var voice: Dictionary = _voices[key]
-		DebugLog.say("Voices", "%s: %s, %.0fHz, %.1f syllables a second%s; AI voice %s at %.2f" % [who["name"], voice["kind"], float(voice["pitch"]), float(voice["pace"]),
-			", tipsy" if float(voice["wobble"]) > Voices.WOBBLE else "",
-			" + ".join(PackedStringArray((voice.get("blend", {}) as Dictionary).keys().map(func(v): return "%s %d%%" % [v, roundi(float(voice["blend"][v]) * 100.0)]))),
-			Voices.spoken_speed(voice)])
+		DebugLog.say("Voices", "%s: %s, %.0fHz, %.1f syllables a second%s; AI voice %s at %.2fx" % [who["name"], voice["kind"], float(voice["pitch"]), float(voice["pace"]),
+			", tipsy" if float(voice["wobble"]) > Voices.WOBBLE else "", str(voice.get("spoken", "")), _spoken_speed(voice)])
 	return _voices[key]
 
 
@@ -9169,8 +9173,8 @@ func _camera_on_anyone() -> bool:
 
 
 # --- The AI voices ------------------------------------------------------------
-# With Reading pauses on, every line's said in the speaker's AI voice (PLAN's Voices; Kokoro, a
-# local voice model, through sound/spoken.gd), the camera deciding only how loud (Voices.spoken_db:
+# With Reading pauses on, every line's said in the speaker's AI voice (PLAN's Voices; MOSS-TTS-Nano, a
+# local voice model that speaks Korean too, through sound/spoken.gd), the camera deciding only how loud (Voices.spoken_db:
 # off camera turned down, never a murmur). The tent takes turns already (_wait_for_reader), so
 # voices never talk over each other: a line's voice is asked for while it waits its turn
 # (_voice_ahead), waited for a moment once its turn comes (_voice_ready), and said with its bubble;
@@ -9183,7 +9187,7 @@ const VOICE_GAP := 0.25  # after a line's said, before the next (real seconds)
 const VOICE_DUCK_DB := 4.0  # the tent and music under a voice
 
 
-## Whether lines are said in AI voices now: Reading pauses on, and Kokoro answering (started the
+## Whether lines are said in AI voices now: Reading pauses on, and MOSS answering (started the
 ## first time it's wanted: lines babble till it answers).
 func _voicing() -> bool:
 	if _spoken == null or _reading_toggle == null or not _reading_toggle.button_pressed:
@@ -9198,11 +9202,26 @@ func _line_key(who: Dictionary, text: String) -> String:
 	return "%s:%d" % [who["key"], text.hash()]
 
 
-## Asks for a line's voice: its words for the voice (the Korean ones as their sounds:
-## KoreanSounds.pieces, with the names here) in the speaker's AI voice and speed tonight.
+## Asks for a line's voice: its words for the voice (the Korean ones in Hangul:
+## KoreanWords.for_voice, with the names here) in the speaker's AI voice and speed tonight.
 func _ask_voice(who: Dictionary, text: String, soon := false) -> void:
 	var voice := _voice_for(who)
-	_spoken.ask(_line_key(who, text), KoreanSounds.pieces(text, KoreanSounds.words(), _names_here()), voice.get("blend", {}), Voices.spoken_speed(voice), soon)
+	_spoken.counts["speed"] = float(Settings.read("voices/speed"))
+	var said := KoreanWords.for_voice(text, KoreanWords.with_names(KoreanWords.words(), _hangul_names_here()))
+	_spoken.ask(_line_key(who, text), said, str(voice.get("spoken", "")), _spoken_speed(voice), soon)
+
+
+## The AI voice's speed for someone tonight: the Voice speed setting, nudged by their pace.
+func _spoken_speed(voice: Dictionary) -> float:
+	return Voices.spoken_speed(voice, float(Settings.read("voices/speed")))
+
+
+## The names of the people here with their Hangul ([[name, hangul]]), for the AI voices.
+func _hangul_names_here() -> Array:
+	var out: Array = [[str(_owner.get("name", "")), str(_owner.get("hangul", ""))]]
+	for guest in _guests:
+		out.append([str(guest.customer["name"]), str(guest.customer.get("hangul", ""))])
+	return out
 
 
 ## A line's voice asked for while it waits its turn.
@@ -9269,11 +9288,13 @@ func _play_spoken(who: Dictionary, listened: Dictionary, line_key: String) -> vo
 		_ambience.duck_under(seconds, VOICE_DUCK_DB)
 
 
-## Each frame: a voice being heard turned up or down as the camera moves (it finishes its line).
+## Each frame: a voice being heard turned up or down as the camera moves (it finishes its line),
+## and the tent kept dipped under it (its length known only as its sound comes in).
 func _spoken_follow_camera() -> void:
 	if _spoken == null:
 		return
 	for key in _spoken.speakers():
+		_ambience.duck_under(_spoken.seconds_left_of(key), VOICE_DUCK_DB)
 		var pair: Array = _spoken_who.get(key, [])
 		if pair.size() == 2 and _voices.has(key):
 			_spoken.set_db(key, Voices.spoken_db(_on_camera_now(pair[0]), _on_camera_now(pair[1]), _camera_on_anyone()) + float(_voices[key].get("db", 0.0)))
@@ -9314,8 +9335,9 @@ func _voice_tonight(who: Dictionary) -> Dictionary:
 		voice = Voices.of(person, Voices.roll_for(str(who["key"])))
 		if not keeper.is_empty():
 			keeper["voice"] = voice  # (kept for good: saved with the bar)
-	elif not (voice as Dictionary).has("blend"):  # (kept before the AI voices: theirs added, and kept)
-		voice["blend"] = Voices.spoken(person, Voices.roll_for(str(who["key"])))
+	elif not (voice as Dictionary).has("spoken"):  # (kept before the AI voices, or Kokoro's: theirs added, and kept)
+		voice["spoken"] = Voices.spoken(person, Voices.roll_for(str(who["key"])))
+		(voice as Dictionary).erase("blend")
 	return Voices.tonight(voice, str(person.get("mood", "")), _drinks_had(guest) if guest != null else 0)
 
 

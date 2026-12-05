@@ -43,6 +43,7 @@ func test_a_first_launch_has_the_defaults() -> void:
 	assert_bool(Settings.flag("music/on")).is_true()
 	assert_float(Settings.level("music/volume")).is_equal(0.5)
 	assert_bool(Settings.flag("sound/background_quiet")).is_true()
+	assert_float(float(Settings.read("voices/speed"))).is_equal(1.5)  # (the user's podcast speed, 4 Dec)
 	assert_int(int(Settings.read("transcript/font_size", 15))).is_equal(15)  # (one with its own default)
 	for key in Settings.DEFAULTS:
 		assert_bool(Settings.NAMES.has(key)).override_failure_message("%s has no name" % key).is_true()
@@ -52,7 +53,7 @@ func test_a_first_launch_has_the_defaults() -> void:
 func test_each_setting_is_remembered_across_a_restart() -> void:
 	var changed := {"screen/bubbles": false, "screen/captions": false, "screen/reading_pauses": true,
 		"sound/on": false, "sound/volume": 0.3, "effects/on": false, "effects/volume": 0.4,
-		"music/on": false, "music/volume": 0.0, "sound/background_quiet": false, "voices/on": false, "voices/volume": 0.2}
+		"music/on": false, "music/volume": 0.0, "sound/background_quiet": false, "voices/on": false, "voices/volume": 0.2, "voices/speed": 2.0}
 	assert_array(changed.keys()).contains_exactly_in_any_order(Settings.DEFAULTS.keys())  # (every one)
 	for key in changed:
 		Settings.change(key, changed[key])
@@ -76,11 +77,12 @@ func test_a_change_is_noted_counted_and_heard() -> void:
 	Settings.change("sound/volume", 0.35, false)  # (a slider being dragged: kept and heard, not noted)
 	Settings.change("sound/volume", 0.3, false)
 	Settings.note("sound/volume", 0.3)  # (let go)
-	assert_array(DebugLog.printed).contains_exactly(["Settings: Bubbles off", "Settings: Sound volume 30%"])
-	assert_dict(Settings.counts).is_equal({"Bubbles": 1, "Sound volume": 1})
-	assert_array(_heard).is_equal([["screen/bubbles", false], ["sound/volume", 0.35], ["sound/volume", 0.3]])
+	Settings.change("voices/speed", 1.25)  # (a speed reads as one)
+	assert_array(DebugLog.printed).contains_exactly(["Settings: Bubbles off", "Settings: Sound volume 30%", "Settings: Voice speed 1.25x"])
+	assert_dict(Settings.counts).is_equal({"Bubbles": 1, "Sound volume": 1, "Voice speed": 1})
+	assert_array(_heard).is_equal([["screen/bubbles", false], ["sound/volume", 0.35], ["sound/volume", 0.3], ["voices/speed", 1.25]])
 	Settings.unlisten(_hear)
 	Settings.change("screen/captions", false)
-	assert_int(_heard.size()).is_equal(3)  # (no longer listening)
-	assert_str(NightStats.settings_text(Settings.counts)).is_equal(" · options changed: Bubbles 1, Captions 1, Sound volume 1")
+	assert_int(_heard.size()).is_equal(4)  # (no longer listening)
+	assert_str(NightStats.settings_text(Settings.counts)).is_equal(" · options changed: Bubbles 1, Captions 1, Sound volume 1, Voice speed 1")
 	assert_str(NightStats.settings_text({})).is_equal("")

@@ -4,6 +4,7 @@ extends "res://tests/support/bar_test.gd"
 ## sometimes with scripted replies, so these run without Ollama, quickly and repeatably.
 
 const Settings = preload("res://scripts/settings.gd")
+const Voices = preload("res://scripts/rules/voices.gd")
 const OptionsMenu = preload("res://scripts/ui/options_menu.gd")
 const GameMenu = preload("res://scripts/ui/game_menu.gd")
 const PixelFont = preload("res://scripts/ui/pixel_font.gd")
@@ -2153,6 +2154,11 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	assert_float(voices.value).is_equal(0.7)
 	voices.value = 0.3
 	assert_float(Settings.level("voices/volume")).is_equal_approx(0.3, 0.001)
+	var speed := runner.find_child("VoiceSpeed") as OptionButton  # the AI voices' speed: 1.5x to start with (the user's podcast speed)
+	assert_str(speed.get_item_text(speed.selected)).is_equal("Voice speed: 1.5x")
+	speed.select(3)
+	speed.item_selected.emit(3)
+	assert_float(float(Settings.read("voices/speed"))).is_equal(2.0)  # remembered for next time
 	var scene = runner.scene()  # tonight's cues counted in tonight's stats: an event's, and a button's click
 	var background := runner.find_child("BackgroundQuietToggle") as CheckBox  # quiet while the window's behind another: on to start with
 	assert_bool(background.button_pressed).is_true()
@@ -2409,7 +2415,7 @@ func test_lines_show_in_speech_bubbles_with_who_they_are_to() -> void:
 	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
 
 
-## With Reading pauses on, every line's said in an AI voice (Kokoro, faked: silent lines), counted
+## With Reading pauses on, every line's said in an AI voice (MOSS, faked: silent lines), counted
 ## by how the camera heard it; the speaker's AI voice kept with their voice (the owner's for good);
 ## and the next line waits till one's said.
 func test_with_reading_pauses_on_every_line_is_said() -> void:
@@ -2422,10 +2428,11 @@ func test_with_reading_pauses_on_every_line_is_said() -> void:
 	assert_str(scene._spoken.state).is_equal("ready")
 	var spoken: Dictionary = scene._stats.sound["spoken"]
 	assert_int(int(spoken.get("on camera", 0)) + int(spoken.get("the wide shot", 0)) + int(spoken.get("off camera", 0))).is_equal(int(spoken["voiced"]))
-	assert_bool(Game.bar["owner"].get("voice", {}).has("blend")).is_true()
+	assert_bool(Voices.spoken_clips().has(str(Game.bar["owner"].get("voice", {}).get("spoken", "")))).is_true()
+	assert_bool(Game.bar["owner"]["voice"].has("blend")).is_false()
 	assert_str(scene._stats.sound_text()).contains("AI voices: ")
 	# A line said: the next waits till it's said (speech being slower than reading).
-	scene._spoken.ask("test:1", [["en", "Hello."]], {}, 1.0)
+	scene._spoken.ask("test:1", "Hello.", "woman_mid_1", 1.0)
 	scene._spoken.play("test", "test:1", 0.0, "on camera")
 	scene._give_time_to_read("Hi.")
 	assert_int(scene._read_until - Time.get_ticks_msec()).is_greater(250)

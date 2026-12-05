@@ -8,8 +8,8 @@ Runs on MOSS's own Python (3.12, with its ONNX packages), not the project's, and
 <moss>: repo\\ (github.com/OpenMOSS/MOSS-TTS-Nano), models\\MOSS-TTS-Nano-100M-ONNX and
 models\\MOSS-Audio-Tokenizer-Nano-ONNX (Hugging Face, OpenMOSS-Team), python\\. TOOLCHAIN.md 6d.
 
-Each voice copied from a clip of one of Kokoro's (Apache-2.0: where every voice came from is plain;
-made by kokoro_trial.py --refs); the lines the user picked to hear the Korean in (4 Dec), the Korean
+Each voice copied from one of the game's clips (voices/clips/, made from Kokoro's voices by
+make_voice_clips.py: Apache-2.0, where every voice came from is plain); the lines the user picked to hear the Korean in (4 Dec), the Korean
 written in Hangul, as the game would send it. Into <out>/samples (index.md says which is which),
 then timed: quiet, and with Ollama writing all the while (the night's real load), into speed.json.
 """
@@ -71,7 +71,7 @@ class OllamaBusy:
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--moss", default=r"C:\Code\moss")
-    parser.add_argument("--refs", default="logs/voices/moss/refs", help="the voices' clips (kokoro_trial.py --refs)")
+    parser.add_argument("--refs", default="voices/clips", help="the voices' clips (make_voice_clips.py)")
     parser.add_argument("--out", default="logs/voices/moss")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--ollama-model", default="llama3.1:8b")
@@ -80,6 +80,7 @@ def main():
     parser.add_argument("--voices", default="", help="only these voices (comma-separated)")
     parser.add_argument("--samples", default="samples", help="the samples' folder under --out")
     parser.add_argument("--no-speed", action="store_true", help="samples only, no timings")
+    parser.add_argument("--lines", default="", help="only these lines, by key (comma-separated: kimchi, gamsahamnida, all_english...)")
     args = parser.parse_args()
     project = os.getcwd()
     refs = os.path.abspath(args.refs)
@@ -112,6 +113,8 @@ def main():
              "Each voice copied from a clip of one of Kokoro's (`refs/`); the Korean in Hangul. Compare with Kokoro's in `../trial2/tries` and `tries2`.", ""]
     timings = []
     for key, text in LINES:
+        if args.lines and key not in args.lines.split(","):
+            continue
         index += ["## %s" % text, ""]
         for voice in voices:
             name = "%s_%s" % (key, voice)

@@ -33,5 +33,6 @@ __pycache__/
 /music/*.pdf
 /music/*.mid
 
-# This PC's own path to Kokoro (the AI voices: TOOLCHAIN.md 6c)
+# This PC's own paths to Kokoro (only to remake the voices' clips: TOOLCHAIN.md 6c) and MOSS (the AI voices: 6d)
 /tools/kokoro_path.txt
+/tools/moss_path.txt

@@ -8,9 +8,10 @@ extends RefCounted
 ## decides, as it decides what airs (the user's call, 3 Dec): the people on camera at full, the
 ## wide shot (nobody followed) a little under, everyone else a murmur.
 ## The sound's made and played by sound/babble.gd, from one syllable per vowel
-## (sound/voice_sounds.gd), pitched to each voice. The AI voice (sound/spoken.gd, Kokoro): a
-## blend of two of Kokoro's American voices from the same facts and roll (spoken), kept in the
-## same voice (a regular's saved with them), its speed from the babble's pace tonight, and every
+## (sound/voice_sounds.gd), pitched to each voice. The AI voice (sound/spoken.gd, MOSS-TTS-Nano):
+## one of the clips in voices/clips/ it copies, from the same facts and roll (spoken), kept in the
+## same voice (a regular's saved with them), its speed the Voice speed setting nudged by the
+## babble's pace tonight (spoken_speed), and every
 ## line said, the camera deciding only how loud (spoken_db: never a murmur, the user's -8dB).
 ## (Part of the game's rules: pure functions and the tables they use, with any dice rolls
 ## passed in, so they can be tested on their own. See ARCHITECTURE.md.)
@@ -64,17 +65,20 @@ const MOST := 20  # syllables a line, at most: a long line's babble stops (its b
 const ON_CAMERA_DB := 0.0
 const WIDE_DB := -5.0
 const MURMUR_DB := -16.0
-## The AI voices: Kokoro's American voices a person's is blended from, by gender and age
-## (leanings to check by ear: the older lists' deeper, the younger lists' lighter), and a soft
-## or shy speech style leaning on a breathier one.
+## The AI voices: the clips (voices/clips/, made by tools/make_voice_clips.py) MOSS-TTS-Nano copies a
+## person's voice from, by gender and age (young under SPOKEN_MID_FROM, old from SPOKEN_OLD_FROM: the
+## old clips lowered a little), and a soft or shy speech style a breathier one.
 const SPOKEN := {
-	"woman": {"young": ["af_sky", "af_jessica", "af_river", "af_nova", "af_bella", "af_heart"], "old": ["af_sarah", "af_kore", "af_alloy", "af_aoede", "af_heart"]},
-	"man": {"young": ["am_puck", "am_echo", "am_liam", "am_fenrir", "am_adam", "am_eric"], "old": ["am_onyx", "am_michael", "am_santa", "am_adam", "am_eric"]},
+	"woman": {"young": ["woman_young_1", "woman_young_2"], "mid": ["woman_mid_1", "woman_mid_2", "woman_mid_3"], "old": ["woman_old_1", "woman_old_2"]},
+	"man": {"young": ["man_young_1", "man_young_2"], "mid": ["man_mid_1", "man_mid_2", "man_mid_3"], "old": ["man_old_1", "man_old_2"]},
 }
-const SPOKEN_SOFT := {"woman": "af_nicole", "man": "am_echo"}
-const SPOKEN_OLD_FROM := 45
-const SPOKEN_MAIN := [0.5, 0.8]  # the first voice's share of the blend, from the roll
-const SPOKEN_SPEED := [0.85, 1.2]  # Kokoro's speed, at least and at most
+const SPOKEN_SOFT := {"woman": "woman_young_soft", "man": "man_young_soft"}  # (not for the old: their clips are lowered)
+const SPOKEN_MID_FROM := 35
+const SPOKEN_OLD_FROM := 55
+const SPOKEN_PACE := [0.9, 1.1]  # a person's own pace on the Voice speed, at least and at most
+## The Voice speed setting (Options, Sound), as a podcast app has it; the user's, 1.5×, the default.
+const VOICE_SPEEDS := [1.0, 1.25, 1.5, 2.0]
+const VOICE_SPEED := 1.5
 ## How loud an AI voice is off camera (dB): every line's said, so it's turned down, never a murmur.
 const SPOKEN_OFF_CAMERA_DB := -8.0
 ## The vowels the syllables come in (sound/voice_sounds.gd, one each: Synth.VOWELS).
@@ -113,33 +117,42 @@ static func of(person: Dictionary, roll: float) -> Dictionary:
 	if quick != slow:
 		words.append("quick" if quick else "slow")
 	return {"pitch": snappedf(hz, 0.1), "pace": snappedf(pace, 0.01), "db": db, "wobble": WOBBLE,
-		"kind": " ".join(Array(words).filter(func(w): return w != "")), "blend": spoken(person, roll)}
+		"kind": " ".join(Array(words).filter(func(w): return w != "")), "spoken": spoken(person, roll)}
 
 
-## A person's AI voice: a blend of two of Kokoro's (SPOKEN, by gender and age; anyone else one of
-## each), {name: share}, the shares adding to 1, the same every time for the same roll.
-static func spoken(person: Dictionary, roll: float) -> Dictionary:
+## A person's AI voice: the clip it's copied from (SPOKEN, by gender and age band; a soft or shy
+## speaker under SPOKEN_OLD_FROM the soft one; anyone else a woman's or a man's by the roll), the
+## same every time for the same roll. (An age unknown counts as mid.)
+static func spoken(person: Dictionary, roll: float) -> String:
 	var gender := str(person.get("gender", ""))
+	if not SPOKEN.has(gender):
+		gender = "woman" if fmod(roll * 13.0, 1.0) < 0.5 else "man"
 	var age := age_of(person)
-	var lean := "old" if age >= SPOKEN_OLD_FROM else "young"
-	var first_list: Array = SPOKEN.get(gender, SPOKEN["woman"])[lean]
-	var second_list: Array = SPOKEN.get(gender, SPOKEN["man"])[lean]
-	var first: String = first_list[int(roll * first_list.size()) % first_list.size()]
-	var second: String = second_list[int(fmod(roll * 13.0, 1.0) * second_list.size()) % second_list.size()]
-	if second == first:
-		second = second_list[(second_list.find(first) + 1) % second_list.size()]
-	if SPOKEN_SOFT.has(gender) and _has_any(str(person.get("speech_style", "")).to_lower(), SOFT):
-		second = SPOKEN_SOFT[gender]
-	var share := snappedf(lerpf(SPOKEN_MAIN[0], SPOKEN_MAIN[1], fmod(roll * 31.0, 1.0)), 0.01)
-	if second == first:
-		return {first: 1.0}
-	return {first: share, second: snappedf(1.0 - share, 0.01)}
+	var band := "mid"
+	if age > 0 and age < SPOKEN_MID_FROM:
+		band = "young"
+	elif age >= SPOKEN_OLD_FROM:
+		band = "old"
+	if band != "old" and _has_any(str(person.get("speech_style", "")).to_lower(), SOFT):
+		return SPOKEN_SOFT[gender]
+	var clips: Array = SPOKEN[gender][band]
+	return clips[int(roll * clips.size()) % clips.size()]
 
 
-## The AI voice's speed tonight: the babble's pace tonight (their style, age, mood and drink:
-## Voices.tonight) against ordinary talk, within SPOKEN_SPEED.
-static func spoken_speed(voice_tonight: Dictionary) -> float:
-	return snappedf(clampf(float(voice_tonight.get("pace", PACE)) / PACE, SPOKEN_SPEED[0], SPOKEN_SPEED[1]), 0.01)
+## Every clip a voice can be copied from (for the check that each is made).
+static func spoken_clips() -> Array:
+	var out: Array = SPOKEN_SOFT.values()
+	for gender in SPOKEN:
+		for band in SPOKEN[gender]:
+			out += SPOKEN[gender][band]
+	return out
+
+
+## The AI voice's speed: the Voice speed setting, nudged by their own pace tonight (the babble's:
+## their style, age, mood and drink, Voices.tonight) against ordinary talk, within SPOKEN_PACE.
+static func spoken_speed(voice_tonight: Dictionary, voice_speed: float = VOICE_SPEED) -> float:
+	var own := clampf(float(voice_tonight.get("pace", PACE)) / PACE, SPOKEN_PACE[0], SPOKEN_PACE[1])
+	return snappedf(voice_speed * own, 0.01)
 
 
 ## How loud an AI voice is (dB), by the camera: as camera_db, but off camera SPOKEN_OFF_CAMERA_DB.

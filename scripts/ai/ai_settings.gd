@@ -15,7 +15,7 @@ extends RefCounted
 ##   text_encoder="auto"                ; where the faces' text encoder runs: "auto", "cpu" or "card"
 ##   embed_model="embeddinggemma"       ; the embedding model, for regulars' memories; "" for none
 ##   voices="auto"                      ; the AI voices with Reading pauses on: "auto" or "off"
-##   kokoro=""                          ; Kokoro's folder (TOOLCHAIN 6c), "" for tools/kokoro_path.txt's
+##   moss=""                            ; MOSS-TTS-Nano's folder (TOOLCHAIN 6d), "" for tools/moss_path.txt's
 ##
 ## backend: "ollama" always uses the local LLM; "canned" never does (offline mode: instant,
 ## pre-written characters, for machines without a suitable GPU); "auto" uses Ollama and
@@ -29,8 +29,9 @@ extends RefCounted
 ## which of a regular's past moments fit tonight by meaning (rules/moments.gd); "" (or a model
 ## that isn't pulled: said once in the notes) and they're picked by their words instead.
 ##
-## voices: with Reading pauses on, every line's said by Kokoro, a local voice model on the CPU
-## (sound/spoken.gd starts it from its folder: its own Python and models); "auto" when it's
+## voices: with Reading pauses on, every line's said by MOSS-TTS-Nano, a local voice model on the
+## CPU that speaks Korean too (sound/spoken.gd starts it from its folder: its own Python, code and
+## models); "auto" when it's
 ## found, babble when it isn't (or "off").
 ##
 ## text_encoder: where the faces' text encoder runs (ai/portrait_maker.gd device_for): "auto" puts
@@ -48,7 +49,7 @@ const DEFAULTS := {
 	"text_encoder": "auto",
 	"embed_model": "embeddinggemma",
 	"voices": "auto",
-	"kokoro": "",
+	"moss": "",
 }
 const FACES := ["off", "owner", "owner_and_regulars"]
 const TEXT_ENCODER_PLACES := ["auto", "cpu", "card"]
