@@ -239,7 +239,7 @@ func reply(request: Dictionary) -> Variant:
 			return {"name": cat_name, "hangul": Names.CAT_HANGUL.get(cat_name, "")}
 		"order":
 			if bool(request.get("for_two", false)):
-				return _order_for_two(title)
+				return _order_for_two(title, int(request.get("how_many", 2)))
 			return _order(title, int(request.get("max_mains", 1)), int(request.get("max_drinks", 1)))
 		"extra_order":
 			return _extra_order(title, request.get("table", []))
@@ -312,16 +312,23 @@ func _order(title: String, max_mains: int, max_drinks: int) -> Dictionary:
 	return {"items": items, "line": templates.pick_random() % [title, _spoken(items)]}
 
 
-## Ordering for two (Groups.for_two_note): a drink each, a main to share, maybe a side.
-func _order_for_two(title: String) -> Dictionary:
+## Ordering for two or three (Groups.for_two_note): a drink each, a main to share (two for three),
+## maybe a side.
+func _order_for_two(title: String, how_many: int = 2) -> Dictionary:
 	var drinks := _ids(func(item): return item["kind"] == "drink")
 	var mains := _ids(func(item): return item.get("portion", "") == "main")
 	var sides := _ids(func(item): return item.get("portion", "") == "side" and not item.get("extra_only", false))
 	var drink: String = drinks.pick_random()
-	var items: Array = [drink, drink, mains.pick_random()]
+	var items: Array = []
+	for k in how_many:
+		items.append(drink)
+	items.append(mains.pick_random())
+	if how_many >= 3:
+		items.append(mains.pick_random())
 	if randf() < 0.5:
 		items.append(sides.pick_random())
-	var templates := ["%s, two of us tonight: %s, please.", "Evening, %s! %s, for the two of us.", "%s! We'll share: %s."]
+	var us := "two" if how_many < 3 else "three"
+	var templates := ["%s, " + us + " of us tonight: %s, please.", "Evening, %s! %s, for the " + us + " of us.", "%s! We'll share: %s."]
 	return {"items": items, "line": templates.pick_random() % [title, _spoken(items)]}
 
 
@@ -426,7 +433,7 @@ func _spoken(items: Array) -> String:
 	var parts := PackedStringArray()
 	for id in seen:
 		var item_name := str(Menu.find(id)["name"])
-		parts.append(item_name if counts[id] == 1 else "two %s" % item_name)
+		parts.append(item_name if counts[id] == 1 else "%s %s" % [["two", "three", "four"][mini(int(counts[id]) - 2, 2)], item_name])
 	if parts.size() == 1:
 		return parts[0]
 	return ", ".join(parts.slice(0, parts.size() - 1)) + " and " + parts[parts.size() - 1]

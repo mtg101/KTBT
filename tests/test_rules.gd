@@ -1076,8 +1076,30 @@ func test_turns_of_phrase_count_however_theyre_said() -> void:
 	assert_array(Text.phrases_in("Still drowning your sorrows, then?")).contains(["drown my sorrow"])
 	assert_array(Text.phrases_in("I'll have a bowl of rice, please.", {"rice": true, "bowl": true})).is_empty()  # (an order, not a cliché)
 	assert_array(Text.phrases_in("Is it going to be okay?")).is_empty()  # (all ordinary words)
-	assert_str(Talk.worn_out_note([])).is_empty()
-	assert_str(Talk.worn_out_note(["drown my sorrow"])).contains("«drown my sorrow»").contains("another way")
+	assert_str(Talk.worn_out_note([])).contains("«a long day»")  # (the stock turns, from the start)
+	assert_str(Talk.worn_out_note(["drown my sorrow"])).contains("«drown my sorrow»").contains("another way").contains("«try to eat»")
+
+
+## Stage 4 (fewer AI lines thrown away; 30 Nov: said too often 214, food not ordered 148, Korean
+## phrases 138, food already served 80): the stock turns named from the start and worn ones warned of
+## sooner, a wish for something not on the table let through (and ordered next), Korean grammar's
+## bad examples in the rule, and what's on the table beside the line asked for.
+func test_fewer_lines_thrown_away() -> void:
+	var stats := preload("res://scripts/bar/night_stats.gd").new()
+	stats.record_line("Can't talk right now, I'm trying to drown my sorrows.")
+	stats.record_line("You're trying to drown your sorrows?", ["Kang Yoon-ah"])
+	assert_array(stats.worn_out()).is_empty()  # (not sent back yet...)
+	assert_array(stats.worn_out(5, stats.WORN_SOON)).contains(["drown my sorrow"])  # (...but warned of)
+	# A wish for something not on the table: let through, and it's what they order next.
+	assert_array(Talk.wished_for("We should get some soju, Imo, it's that kind of night.", ["beer", "pajeon"])).is_equal(["soju"])
+	assert_str(Talk.validate_line({"line": "We should get some soju, Imo, it's that kind of night."}, "Kim Min-ji", "", ["beer", "pajeon"])).is_empty()
+	assert_str(Talk.validate_line({"line": "This soju is cold, Imo."}, "Kim Min-ji", "", ["beer", "pajeon"])).contains("isn't on the table")  # (not a wish: a mix-up)
+	assert_array(Talk.wished_for("We should get some beer.", ["beer", "pajeon"])).is_empty()  # (it's on the table already)
+	# Korean grammar in English letters: bad examples in the rule.
+	assert_str(Prompts.DIALOGUE_RULES).contains("\"juseyo\"").contains("\"jigeum\"")
+	# What's on the table, right beside the line asked for.
+	var asked := str(Prompts.dialogue_messages({"name": "Park Mi-sook", "age": 58, "title": "Imo", "archetype": "a gruff ajumma", "appearance": "short grey perm", "personality": "blunt", "speech_style": "short", "secret": "a son abroad"}, _customer(), {"day": "Friday", "time": "9pm", "weather": "rain"}, "Pajeon, Beer", [], false, "")[1]["content"])
+	assert_str(asked.substr(asked.find("Write the next line"))).contains("On the table right now: Pajeon, Beer")
 
 
 func test_food_already_served_isnt_still_on_its_way() -> void:

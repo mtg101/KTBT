@@ -121,6 +121,8 @@ func _ask(messages: Array, validator: Callable, options: Dictionary, request: Di
 			await _frame
 			reply = [false, "Can't reach Ollama (simulated for a test)."]
 		else:
+			while _client.busy:  # (another's reply still coming: one at a time, in turn; a greeting alongside the owner's chat)
+				await _frame
 			_client.chat(convo, true, options)
 			reply = await _client.finished
 		DebugLog.done(waiting)

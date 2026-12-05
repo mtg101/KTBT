@@ -3437,8 +3437,8 @@ func test_two_people_come_in_together_sit_together_talk_and_settle_the_bill() ->
 	assert_int(int(scene._stats.groups.get("welcomed_together", 0))).is_equal(1)
 	assert_int(int(scene._stats.groups.get("ordered_together", 0))).is_equal(1)
 	assert_bool(b.transcript.any(func(e): return str(e.get("action", "")).contains("ordered for both of them"))).is_true()
-	assert_bool(b.transcript.any(func(e): return str(e.get("action", "")).contains("welcomed the two of them"))).is_true()
-	assert_str(scene._stats.groups_text()).contains("welcomed as a pair 1, one ordered for both 1")
+	assert_bool(b.transcript.any(func(e): return str(e.get("action", "")).contains("welcomed them in together"))).is_true()
+	assert_str(scene._stats.groups_text()).contains("welcomed together 1, one ordered for all 1")
 	assert_str(_transcript(runner)).contains("Two people duck under the tarp together.").contains("a couple out together")
 	assert_bool(a.transcript.any(func(e): return str(e.get("action", "")).contains("came in with %s, their partner" % b.customer["name"]))).is_true()
 	assert_int(int(scene._stats.captions.get("couple", 0))).is_equal(1)  # 커플 등장! on TV
@@ -3465,6 +3465,76 @@ func test_two_people_come_in_together_sit_together_talk_and_settle_the_bill() ->
 	assert_int(int(scene._stats.groups.get("paid_fight", 0))).is_equal(1)
 	assert_int(int(scene._stats.captions.get("bill_fight", 0))).is_equal(1)
 	assert_str(scene._stats.groups_text()).contains("couple 1").contains("a bill fight 1")
+	_time_up(scene)
+	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
+
+
+## Stage 7 (the owner's the bottleneck): someone new isn't kept waiting for the owner's chat to
+## finish. They're welcomed, sit down and order alongside it; the owner stays where they are, still
+## busy with their chat, and comes over for a first proper word later.
+func test_someone_new_is_greeted_alongside_the_owners_chat() -> void:
+	Hooks.greet_alongside = true
+	Hooks.stay_minutes_override = 600
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	assert_bool(await _wait_until(func(): return not scene._owner_working)).is_true()
+	scene._owner_working = true  # (the owner's busy: in a chat, say)
+	var busy_with = scene._attending
+	scene._arrive(scene._clock)
+	assert_bool(await _wait_until(func(): return scene._guests.size() == 1 and not scene._guests[0].order.is_empty() and not scene._greeting_alongside)).override_failure_message("not greeted alongside").is_true()
+	var guest = scene._guests[0]
+	assert_int(scene._stats.greeted_alongside).is_equal(1)
+	assert_bool(scene._owner_working).is_true()  # (still the chat's: nothing ended it)
+	assert_object(scene._attending).is_same(busy_with)  # (the owner never went over)
+	assert_bool(guest.quick_greeting).is_true()  # (their first proper word comes later)
+	assert_str(scene._stats.panel_text(0, 0)).contains("greeted alongside a chat 1")
+	# The owner's free again: over they come.
+	scene._owner_working = false
+	assert_bool(await _wait_until(func(): return scene._attending == guest)).override_failure_message("the owner never came over").is_true()
+	_time_up(scene)
+	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
+
+
+## Threes (5 Dec; no fours, with five stools): only when there's room for three now, or they walk on
+## (no clogging); then side by side, welcomed together, one ordering for all, and the bill adding up
+## whoever goes first.
+func test_three_come_in_together_only_with_room_for_three() -> void:
+	Hooks.stay_minutes_override = 600
+	Hooks.order_together_roll = 0.0
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	assert_bool(await _wait_until(func(): return not scene._owner_working)).is_true()
+	scene._greeting = true  # (someone's being greeted: no room to wait)
+	scene._arrive_together(scene._clock, "nurses")
+	scene._greeting = false
+	assert_bool(scene._waiting.is_empty()).is_true()
+	assert_str(_transcript(runner)).contains("no room for three together, and walk on")
+	scene._arrive_together(scene._clock, "nurses")
+	assert_int(scene._seats_for_next()).is_equal(3)
+	assert_bool(await _wait_until(func(): return scene._guests.size() == 3 and scene._guests.all(func(g): return not g.order.is_empty()))).override_failure_message("the three never settled in").is_true()
+	var seats: Array = scene._guests.map(func(g): return int(g.seat))
+	seats.sort()
+	assert_int(seats[2] - seats[0]).is_equal(2)  # (side by side)
+	assert_bool(scene._came_together(scene._guests[0], scene._guests[2])).is_true()
+	assert_int(int(scene._stats.groups.get("welcomed_together", 0))).is_equal(1)
+	assert_int(int(scene._stats.groups.get("ordered_together", 0))).is_equal(1)
+	assert_str(scene._stats.groups_text()).contains("nurses 1").contains("threes walked on (no room) 1")
+	# The bill: a fight, three ways; whoever goes first, it all adds up.
+	var all: Array = scene._guests.duplicate()
+	var names: Array = all.map(func(g): return str(g.customer["name"]))
+	assert_int(names.filter(func(n): return names.count(n) > 1).size()).override_failure_message(str(names)).is_equal(0)  # (three names: the third never gets the second's)
+	var total := 0
+	for each in all:
+		total += Orders.bill(each.order)
+	for first_out in 3:
+		var group := {"kind": "nurses", "pay": "fight", "names": names.duplicate(), "settled": false, "payer": "", "size": 3}
+		for each in all:
+			each.together = group
+		var paid := 0
+		for k in 3:
+			paid += scene._bill_for(all[(first_out + k) % 3])
+		assert_int(paid).override_failure_message("%s went first, %s paid" % [names[first_out], group["payer"]]).is_equal(total)
+	assert_str(_transcript(runner)).contains("all grab for the bill")
 	_time_up(scene)
 	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
 

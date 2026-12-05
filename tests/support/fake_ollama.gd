@@ -12,10 +12,20 @@ func _ready() -> void:
 	pass  # (no HTTPRequest: nothing goes over the network)
 
 
+## Busy until its reply's in, as the real one is: a second chat() meanwhile is turned away.
 func chat(messages: Array, _json_format: bool = false, _options: Dictionary = {}) -> void:
+	if busy:
+		_done.call_deferred(false, "Still waiting for the previous reply.")
+		return
 	asked.append(messages.duplicate(true))
 	var reply: Array = replies.pop_front() if not replies.is_empty() else [false, "the fake ran out of replies"]
-	_done.call_deferred(bool(reply[0]), str(reply[1]))
+	busy = true
+	_answer.call_deferred(bool(reply[0]), str(reply[1]))
+
+
+func _answer(ok: bool, text: String) -> void:
+	busy = false
+	_done(ok, text)
 
 
 func warm_up() -> void:

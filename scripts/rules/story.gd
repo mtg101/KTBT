@@ -502,7 +502,8 @@ static func diary_facts(events: Array, context: Dictionary) -> Dictionary:
 	var thefts: Array = []  # whose odeng the cat stole
 	var happenings: Array = []  # other things that happened, for the PD's "Previously on…" scenes: {"at", "text", "who"}
 	var walked_on := 0
-	var came_with := {}  # who came in with whom (both ways): {name: {"with", "kind"}}
+	var came_with := {}  # who came in with whom: {name: {"with": [names], "kind"}}
+	var groups_in := {}  # each group, by its first one's name: {"names", "kind", "at"}
 	var peak := 0
 	var peak_at := -1
 	for event in events:
@@ -553,16 +554,21 @@ static func diary_facts(events: Array, context: Dictionary) -> Dictionary:
 			"sat_down":
 				var with_whom := str(event.get("with", ""))
 				if with_whom != "" and str(event.get("together", "")) != "":
-					var kind := str(event["together"])
-					came_with[str(event.get("name", ""))] = {"with": with_whom, "kind": kind}
-					came_with[with_whom] = {"with": str(event.get("name", "")), "kind": kind}
-					happenings.append({"at": int(event.get("at", -1)), "text": Groups.story_text(kind, with_whom, str(event.get("name", ""))), "who": [with_whom, str(event.get("name", ""))]})
+					if not groups_in.has(with_whom):
+						groups_in[with_whom] = {"names": [with_whom], "kind": str(event["together"]), "at": int(event.get("at", -1))}
+					groups_in[with_whom]["names"].append(str(event.get("name", "")))
 				if int(event.get("seated", 0)) > peak:
 					peak = int(event["seated"])
 					peak_at = int(event.get("at", 0))
+	for first_one in groups_in:
+		var group: Dictionary = groups_in[first_one]
+		var names: Array = group["names"]
+		for one in names:
+			came_with[str(one)] = {"with": names.filter(func(n): return n != one), "kind": group["kind"]}
+		happenings.append({"at": int(group["at"]), "text": Groups.story_text(str(group["kind"]), names), "who": names.duplicate()})
 	for person in people:
 		if came_with.has(str(person["name"])):
-			person["came_with"] = str(came_with[str(person["name"])]["with"])
+			person["came_with"] = Groups.names_text(came_with[str(person["name"])]["with"])
 			person["together"] = str(came_with[str(person["name"])]["kind"])
 	var here: Array = people.map(func(p): return str(p["name"]))
 	var missing: Array = []

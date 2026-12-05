@@ -168,12 +168,38 @@ static func reaction_note(topic: String) -> String:
 	return "This bit of talk was meant to be light (%s): if something in it landed, it's more likely funny, warm, sweet or awkward than sad." % about.get_slice(":", 0)
 
 
-## For a line's direction: the turns of phrase already said a lot tonight (NightStats.worn_out),
-## or "". (One night, four people were "drowning my sorrows".)
+## The model's own stock turns of phrase, the most sent back on 30 Nov (Stage 4: "you look like
+## you've…" 41, "a long day" 24, "try to eat" 20): in every line's direction from the start of the
+## night, not only once they're worn out.
+const STOCK_TURNS := ["you look like you've…", "a long day", "try to eat"]
+
+
+## For a line's direction: the turns of phrase already said tonight (NightStats.worn_out, from
+## WORN_SOON), and the stock ones (STOCK_TURNS). (One night, four people were "drowning my sorrows".)
 static func worn_out_note(phrases: Array) -> String:
+	var stock := "Everyone leans on %s: find their own words instead." % ", ".join(PackedStringArray(STOCK_TURNS.map(func(p): return "«%s»" % p)))
 	if phrases.is_empty():
-		return ""
-	return "Already said a lot tonight, so if it comes up, say it another way: %s." % ", ".join(PackedStringArray(phrases.map(func(p): return "«%s»" % p)))
+		return stock
+	return "Already said tonight, so if it comes up, say it another way: %s. %s" % [", ".join(PackedStringArray(phrases.map(func(p): return "«%s»" % p))), stock]
+
+
+## Saying they'd like something not on the table ("we should get soju", "I could go for some
+## ramyeon"): let through, and it's their next order (Stage 4: 148 lines sent back on 30 Nov for food
+## not ordered, Soju 31 and Ramyeon 27, some of them this).
+const WISH_WORDS := ["should get", "should order", "could go for", "let's get", "lets get", "let's order", "lets order", "how about some", "how about a ", "fancy some", "fancy a ", "craving", "could use some", "could use a ", "i'd love some", "i'd love a ", "we need some", "we need a ", "i want some", "maybe some", "maybe a bottle"]
+
+
+## The menu ids a line wishes for that aren't on the table (items), or [] (no wish, or nothing new).
+static func wished_for(line: String, items: Array) -> Array:
+	var lower := " " + line.to_lower() + " "
+	if not WISH_WORDS.any(func(w): return lower.contains(w)):
+		return []
+	var allowed := Orders.with_somaek_parts(items)
+	var wished: Array = []
+	for found in Orders.mentions(line, true):
+		if not allowed.has(found["id"]) and not wished.has(found["id"]):
+			wished.append(found["id"])
+	return wished
 
 
 ## A quiet customer someone's drawn into a chat (see CounterChats.reserved): %s, their name.
@@ -251,7 +277,7 @@ static func validate_line(data: Variant, speaker: String, alias: String, items: 
 		return "the line was far too long"
 	if not items.is_empty():
 		var mention := Orders.unordered_mention(line, items)
-		if mention != "":
+		if mention != "" and wished_for(line, items).is_empty():  # (wishing for it is fine: it's ordered next)
 			return "the line mentions %s, but that isn't on the table (%s)" % [mention, Orders.item_names(items)]
 	var brand := real_brand(line)
 	if brand != "":
@@ -756,6 +782,7 @@ const KYA_CHANCE := 0.5  # "Kya~!" after the first drink of someone's night
 ## any Korean said (it explains itself on hover: see the glossary).
 ## Two strangers coming in together: one welcome for both ("two of you?").
 const PAIR_WELCOME := "Eoseo oseyo! Du bun-iseyo?"
+const THREE_WELCOME := "Eoseo oseyo! Se bun-iseyo?"  # (three of you?)
 const DOOR_WELCOME := {"": "Eoseo oseyo!", "☆": "Tto osyeonneyo!", "★": "Tto osyeonneyo!", "★★": "Wasseo?"}
 
 ## And on the way out: the customer's thanks (now and then), and the owner's goodbye.
@@ -772,9 +799,12 @@ static func door_welcome(mark: String) -> String:
 	return str(DOOR_WELCOME.get(mark, DOOR_WELCOME[""]))
 
 
-## A pair's one welcome: "two of you?" for strangers; for a regular, how close they are says it.
-static func pair_welcome(mark: String) -> String:
-	return PAIR_WELCOME if mark == "" else door_welcome(mark)
+## A group's one welcome: "two of you?" ("three of you?") for strangers; for a regular, how close
+## they are says it.
+static func pair_welcome(mark: String, size: int = 2) -> String:
+	if mark != "":
+		return door_welcome(mark)
+	return THREE_WELCOME if size >= 3 else PAIR_WELCOME
 
 
 static func door_goodbye(mark: String) -> String:

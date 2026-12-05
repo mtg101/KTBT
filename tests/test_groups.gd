@@ -58,7 +58,7 @@ func test_greeted_and_ordering_together() -> void:
 		assert_bool(Groups.orders_together(kind, 0.99)).is_false()
 	assert_bool(Groups.orders_together("sunbae", 0.7)).is_true()
 	assert_bool(Groups.orders_together("colleagues", 0.7)).is_false()
-	assert_str(Groups.for_two_note("couple", "Park Ji-ho")).contains("Park Ji-ho").contains("for both of them").contains("between 3 and 5")
+	assert_str(Groups.for_two_note("couple", ["Park Ji-ho"])).contains("Park Ji-ho").contains("for both of them").contains("between 3 and 5")
 	# Shared out: a drink each, the food to the other first, so both have something.
 	assert_array(Groups.share_out(["soju", "soju", "tteokbokki", "gyeran_mari"])).is_equal([["soju", "gyeran_mari"], ["soju", "tteokbokki"]])
 	assert_array(Groups.share_out(["makgeolli", "pajeon"])).is_equal([["makgeolli"], ["pajeon"]])
@@ -74,7 +74,7 @@ func test_greeted_and_ordering_together() -> void:
 	# The prompt's told.
 	var owner_data := {"name": "Park Mi-sook", "age": 58, "title": "Imo", "archetype": "a gruff ajumma", "appearance": "short grey perm", "personality": "blunt", "speech_style": "short", "secret": "a son abroad"}
 	var customer := {"name": "Kim Min-ji", "age": 30, "job": "nurse", "appearance": "tired", "mood": "tired", "reason": "a long shift", "speech_style": "quick", "gender": "woman"}
-	var asked := str(Prompts.order_messages(owner_data, customer, {"day": "Friday", "time": "9pm", "weather": "rain"}, "soju", [], false, false, "", Groups.for_two_note("couple", "Park Ji-ho"))[1]["content"])
+	var asked := str(Prompts.order_messages(owner_data, customer, {"day": "Friday", "time": "9pm", "weather": "rain"}, "soju", [], false, false, "", Groups.for_two_note("couple", ["Park Ji-ho"]))[1]["content"])
 	assert_str(asked).contains("ordering for both of them").not_contains("Order between 2 and 4 items")
 
 
@@ -92,3 +92,49 @@ func test_who_came_in_with_whom_in_the_story() -> void:
 	assert_str(str(people[1].get("came_with", ""))).is_equal("Kim Min-ji")
 	assert_bool(facts["happenings"].any(func(h): return str(h["text"]) == "Kim Min-ji and Park Ji-ho came in together: old school friends catching up.")).is_true()
 	assert_str(Prompts.diary_facts_text(facts)).contains("came in with Park Ji-ho (old school friends catching up)")
+
+
+## Threes (no fours: five stools): now and then a group's three, who come in only if there's room
+## for three now; welcomed together ("Se bun-iseyo?"), one ordering for all of them, shared out
+## three ways, a three-way bill fight, and the story with all three.
+func test_threes() -> void:
+	var total := 0.0
+	for kind in Groups.THREES:
+		total += float(Groups.THREES[kind]["chance"])
+		assert_int(Groups.size_of(kind)).is_equal(3)
+		var pay: Dictionary = Groups.THREES[kind]["pay"]
+		assert_float(pay.values().reduce(func(a, b): return a + b, 0.0)).is_equal_approx(1.0, 0.001)
+	assert_float(total).is_equal_approx(1.0, 0.001)
+	assert_str(Groups.pick_three(0.0)).is_equal("nurses")
+	assert_str(Groups.pick_three(0.999)).is_equal("old_friends")
+	assert_int(Groups.size_of("couple")).is_equal(2)
+	assert_str(Groups.names_text(["A", "B", "C"])).is_equal("A, B and C")
+	assert_str(Groups.names_text(["A", "B"])).is_equal("A and B")
+	# Welcomed together.
+	assert_str(Talk.pair_welcome("", 3)).is_equal(Talk.THREE_WELCOME)
+	assert_int(Glossary.words_in(Talk.THREE_WELCOME).size()).is_equal(2)
+	# Who pays, and the fight, three ways.
+	var seen := {}
+	for k in 30:
+		seen[Groups.bill_fight_loser(k / 30.0, 3)] = true
+	assert_int(seen.size()).is_equal(3)
+	assert_int(Groups.payer("team", 0.99, 3)).is_equal(2)
+	# One ordering for all three: shared out so each has something.
+	assert_str(Groups.for_two_note("nurses", ["B", "C"])).contains("B and C").contains("all 3 of them").contains("between 3 and 7")
+	var shares := Groups.share_out(["soju", "soju", "soju", "tteokbokki", "pajeon"], 3)
+	assert_array(shares).is_equal([["soju"], ["soju", "pajeon"], ["soju", "tteokbokki"]])
+	var canned := CannedAi.new()
+	var limits := Groups.order_limits(3)
+	for k in 20:
+		var order: Dictionary = canned._order_for_two("Imo", 3)
+		assert_str(Orders.validate_order(order, int(limits["mains"]), int(limits["drinks"]), int(limits["items"]))).override_failure_message(str(order)).is_empty()
+	# The story, with all three.
+	var events := [
+		{"kind": "sat_down", "name": "A", "seated": 1, "at": 1200},
+		{"kind": "sat_down", "name": "B", "seated": 2, "at": 1200, "together": "nurses", "with": "A"},
+		{"kind": "sat_down", "name": "C", "seated": 3, "at": 1200, "together": "nurses", "with": "A"},
+		{"kind": "paid", "name": "C", "gender": "woman", "job": "nurse", "ordered": "soju"},
+	]
+	var facts := Story.diary_facts(events, {"day": "Friday", "weather": "rain", "customers": 3})
+	assert_str(str(facts["people"][0]["came_with"])).is_equal("A and B")
+	assert_bool(facts["happenings"].any(func(h): return str(h["text"]) == "A, B and C came in together: three nurses just off a night shift.")).is_true()

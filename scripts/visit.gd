@@ -400,6 +400,7 @@ var _ready_dishes: Array:  # (cooked, waiting to be carried over)
 ## The owner's voice: one AI call at a time, so one conversation task at a time.
 var _owner_working := false
 var _greeting := false  # the owner's greeting someone who isn't on their stool yet
+var _greeting_alongside := false  # ...alongside the owner's chat with someone else, from the door till they've ordered (_greet)
 var _greeting_regular := ""  # ...a regular's id, if it's one of them
 ## The next new customer, invented ahead while the owner was free ({"customer", "at"}: game
 ## minutes), so when someone ducks under the tarp only their order waits for the AI. {}: none.
@@ -1909,8 +1910,9 @@ func _process(delta: float) -> void:
 			if _skip_arrivals > 0:
 				_skip_arrivals -= 1
 			elif Hooks.groups and randf() < Groups.PAIR_CHANCE:
-				_arrive_together(_next_arrival, Groups.pick(randf()))
-				_skip_arrivals += 1  # (two at once: the night stays about as busy)
+				var kind := Groups.pick_three(randf()) if randf() < Groups.THREE_CHANCE else Groups.pick(randf())
+				_arrive_together(_next_arrival, kind)
+				_skip_arrivals += Groups.size_of(kind) - 1  # (two or three at once: the night stays about as busy)
 			else:
 				_arrive(_next_arrival)
 			_next_arrival += NightRules.next_arrival_gap(int(_next_arrival), randf(), _busier)
@@ -1923,6 +1925,8 @@ func _process(delta: float) -> void:
 	if not _carrying and not _ready_dishes.is_empty():
 		_carry_dish()
 	if _owner_working:
+		if Hooks.greet_alongside and _can_greet():
+			_greet(true)  # (someone new isn't kept waiting for the owner's chat to finish)
 		return
 	if _leave_requested:
 		_leave()
@@ -1972,11 +1976,22 @@ func _regulars_arrive() -> void:
 ## Two people coming in together (Groups): kind, what they are to each other ("regulars": two
 ## close regulars, their ids); they wait for two stools together, and are greeted one after
 ## the other. How they'll pay is decided now.
-func _arrive_together(when: float, kind: String, regular_ids: Array = ["", ""]) -> void:
-	var group := {"kind": kind, "pay": Groups.pay_style(kind, randf()), "names": [], "seated": 0, "settled": false, "payer": ""}
+func _arrive_together(when: float, kind: String, regular_ids: Array = []) -> void:
+	var how_many := Groups.size_of(kind)
+	# Three come in only if there's room for them now (no waiting: they'd clog the tent).
+	if how_many >= 3 and (_free_seats().size() < how_many or not _waiting.is_empty() or _greeting or _greeting_alongside or not _night_open or _last_orders or _closing_early):
+		_stats.record_group_walked_on()
+		_narrate("Three people peek under the tarp, see there's no room for three together, and walk on.")
+		DebugLog.say("Together", "three (%s) walked on: %d stools free, %d waiting" % [kind, _free_seats().size(), _waiting.size()])
+		_street.walk_past(0.0)
+		return
+	var group := {"kind": kind, "pay": Groups.pay_style(kind, randf()), "names": [], "seated": 0, "settled": false, "payer": "", "size": how_many}
 	_stats.record_group(kind)
-	DebugLog.say("Together", "two people coming in together (%s; they'll pay: %s)" % [kind, group["pay"]])
-	for id in regular_ids:
+	DebugLog.say("Together", "%d people coming in together (%s; they'll pay: %s)" % [how_many, kind, group["pay"]])
+	var ids := regular_ids.duplicate()
+	while ids.size() < how_many:
+		ids.append("")
+	for id in ids:
 		_arrive(when, str(id), group)
 
 
@@ -3256,7 +3271,7 @@ func _urgent() -> bool:
 
 
 func _can_greet() -> bool:
-	return not _waiting.is_empty() and _free_seats().size() >= _seats_for_next() and not _last_orders and not _closing_early
+	return not _greeting and not _greeting_alongside and not _waiting.is_empty() and _free_seats().size() >= _seats_for_next() and not _last_orders and not _closing_early
 
 
 ## Stools the next one waiting needs: two for the first of a pair who came in together (they wait
@@ -3264,7 +3279,7 @@ func _can_greet() -> bool:
 func _seats_for_next() -> int:
 	if _waiting_group.is_empty() or _waiting_group[0].is_empty():
 		return 1
-	return 2 if int(_waiting_group[0].get("called", 0)) == 0 else 1
+	return Groups.size_of(str(_waiting_group[0].get("kind", ""))) if int(_waiting_group[0].get("called", 0)) == 0 else 1
 
 
 # --- Coming in together ------------------------------------------------------------------
@@ -3272,18 +3287,24 @@ func _seats_for_next() -> int:
 ## Who the second of a pair came in with, for inventing them: {"kind", "name", "gender", "age_range"}.
 func _with_whom(group: Dictionary, first_one: Guest) -> Dictionary:
 	return {"kind": str(group["kind"]), "name": str(first_one.customer["name"]), "gender": str(first_one.customer.get("gender", "")),
-		"age_range": str(first_one.customer.get("look", {}).get("age_range", "30s"))}
+		"age_range": str(first_one.customer.get("look", {}).get("age_range", "30s")), "also": group.get("invented", []).duplicate()}  # (also: the rest invented for it so far, a three's second)
 
 
-## The second of a pair has sat down: both their conversations know they came in together.
+## The second (or third) of a group has sat down: everyone's conversations know they came in together.
 func _came_in_together(guest: Guest, group: Dictionary) -> void:
-	var first_one := _guest_named(str(group["names"][0]))
 	var kind := str(group["kind"])
-	guest.transcript.append({"action": "%s came in with %s: %s." % [guest.customer["name"], group["names"][0], Groups.info(kind)["text"]]})
-	if first_one != null:
-		first_one.transcript.append({"action": "%s came in with %s, their %s." % [first_one.customer["name"], guest.customer["name"], Groups.is_to(kind)]})
-	_night_groups.append({"kind": kind, "names": group["names"].duplicate()})
-	DebugLog.say("Together", "%s and %s are in (%s)" % [group["names"][0], guest.customer["name"], kind])
+	var before: Array = group["names"].filter(func(n): return n != str(guest.customer["name"]))
+	guest.transcript.append({"action": "%s came in with %s: %s." % [guest.customer["name"], Groups.names_text(before), Groups.info(kind)["text"]]})
+	for each in before:
+		var mate := _guest_named(str(each))
+		if mate != null:
+			mate.transcript.append({"action": "%s came in with %s, their %s." % [mate.customer["name"], guest.customer["name"], Groups.is_to(kind)]})
+	var record: Array = _night_groups.filter(func(g): return str(g["names"][0]) == str(group["names"][0]))
+	if record.is_empty():
+		_night_groups.append({"kind": kind, "names": group["names"].duplicate()})
+	else:
+		record[0]["names"] = group["names"].duplicate()
+	DebugLog.say("Together", "%s are in (%s)" % [Groups.names_text(group["names"]), kind])
 
 
 ## What someone pays as they leave: their own bill, or, for two who came in together, both
@@ -3299,34 +3320,42 @@ func _bill_for(guest: Guest) -> int:
 		if not group.is_empty() and not bool(group["settled"]):
 			group["settled"] = true
 			_stats.record_group_bill("split")
-			_narrate("%s and %s split the bill." % [group["names"][0], group["names"][-1]])
+			_narrate("%s split the bill." % Groups.names_text(group["names"]))
 		return own
 	var names: Array = group["names"]
-	var other: Guest = null
+	var both := "both" if names.size() == 2 else "all of them"
+	var others: Array = []  # (the rest of them, still at the counter)
 	for each in names:
-		if each != str(guest.customer["name"]):
-			other = _guest_named(each)
+		if each != str(guest.customer["name"]) and _guest_named(each) != null:
+			others.append(_guest_named(each))
 	if not bool(group["settled"]):
 		group["settled"] = true
-		var payer := Groups.payer(str(group["kind"]), randf())
+		var payer := Groups.payer(str(group["kind"]), randf(), names.size())
 		if str(group["pay"]) == "fight":
-			payer = Groups.bill_fight_loser(randf())
-			_narrate("%s and %s both grab for the bill. The bill fight! Kawi, bawi, bo... %s loses, and pays for both." % [names[0], names[-1], names[payer]])
+			payer = Groups.bill_fight_loser(randf(), names.size())
+			_narrate("%s %s grab for the bill. The bill fight! Kawi, bawi, bo... %s loses, and pays for %s." % [Groups.names_text(names), "both" if names.size() == 2 else "all", names[payer], both])
 			_event("bill_fight", {"name": str(names[0]), "friend": str(names[-1]), "loser": str(names[payer])}, guest.node)
 		else:
-			_narrate("%s pays for both of them." % names[payer])
+			_narrate("%s pays for %s." % [names[payer], "both of them" if names.size() == 2 else "all of them"])
 		group["payer"] = str(names[payer])
 		_stats.record_group_bill(str(group["pay"]))
-		DebugLog.say("Together", "%s and %s's bill: %s, %s pays" % [names[0], names[-1], group["pay"], names[payer]])
-	if other != null:
+		DebugLog.say("Together", "%s's bill: %s, %s pays" % [Groups.names_text(names), group["pay"], names[payer]])
+	for other in others:
 		other.stay_left = minf(other.stay_left, 0.0)  # (they go together)
-	if str(group["payer"]) == str(guest.customer["name"]):  # (theirs, and the other's: carried from when they went, or still to come)
+	var carried_for: Array = group.get("carried_for", [])
+	if str(group["payer"]) == str(guest.customer["name"]):  # (theirs, and the others': carried from when they went, or still to come)
 		group["payer_paid"] = true
-		var theirs := 0 if other == null or bool(group.get("carried_for", false)) else Orders.bill(other.order)
+		var theirs := 0
+		for other in others:
+			if not carried_for.has(str(other.customer["name"])):
+				theirs += Orders.bill(other.order)
+				carried_for.append(str(other.customer["name"]))  # (paid for now: not carried again as they go)
+		group["carried_for"] = carried_for
 		return own + int(group.get("carried", 0)) + theirs
-	if not bool(group.get("payer_paid", false)):
+	if not bool(group.get("payer_paid", false)) and not carried_for.has(str(guest.customer["name"])):
 		group["carried"] = int(group.get("carried", 0)) + own  # (the payer pays it as they go)
-		group["carried_for"] = true  # (19 Nov, on GitHub: counted again while they were still at the counter)
+		carried_for.append(str(guest.customer["name"]))  # (19 Nov, on GitHub: counted again while they were still at the counter)
+		group["carried_for"] = carried_for
 	return 0
 
 
@@ -3344,18 +3373,21 @@ func _drop_waiting(group: Dictionary) -> void:
 ## so (how they know each other, their names, close if they're close, and that they come in
 ## together).
 func _bond_tonights_pairs() -> void:
-	for pair in _night_groups:
-		var ids: Array = pair["names"].map(func(n): return str(_regular_named(str(n)).get("id", "")))
-		if ids.size() < 2 or ids.has(""):
-			continue
-		var bond := Bonds.between(Game.bar, ids[0], ids[1], "came in together (%s)" % Groups.is_to(str(pair["kind"])))
-		Bonds.meet(bond, _night_number)
-		Bonds.learn_name(bond, ids[0])
-		Bonds.learn_name(bond, ids[1])
-		bond["together"] = true
-		if bool(Groups.info(str(pair["kind"])).get("close", false)):
-			bond["close"] = true
-		DebugLog.say("Together", "%s and %s, both regulars, come in together now" % [pair["names"][0], pair["names"][1]])
+	for group in _night_groups:
+		var names: Array = group["names"]
+		for i in names.size():
+			for j in range(i + 1, names.size()):  # (each two of a three, too)
+				var ids: Array = [str(_regular_named(str(names[i])).get("id", "")), str(_regular_named(str(names[j])).get("id", ""))]
+				if ids.has(""):
+					continue
+				var bond := Bonds.between(Game.bar, ids[0], ids[1], "came in together (%s)" % Groups.is_to(str(group["kind"])))
+				Bonds.meet(bond, _night_number)
+				Bonds.learn_name(bond, ids[0])
+				Bonds.learn_name(bond, ids[1])
+				bond["together"] = true
+				if bool(Groups.info(str(group["kind"])).get("close", false)):
+					bond["close"] = true
+				DebugLog.say("Together", "%s and %s, both regulars, come in together now" % [names[i], names[j]])
 
 
 func _regular_named(who: String) -> Dictionary:
@@ -3375,15 +3407,21 @@ const SAVED_DISH := "odeng"  # ...the last of the odeng, from the pot
 ## can (the closest friend first), anyone else any free one.
 func _seat_for(regular: Dictionary, group: Dictionary = {}, with: Guest = null) -> int:
 	var free := _free_seats()
-	if with != null:  # (the second of a pair: next to the first, if there's room)
-		for seat in [with.seat + 1, with.seat - 1]:
-			if free.has(seat):
-				return seat
+	if with != null:  # (the second of a pair, or a three: next to whoever of them is in, if there's room)
+		var mates: Array = [with] + _guests.filter(func(g): return g != with and is_same(g.together, group))
+		for mate in mates:
+			for seat in [mate.seat + 1, mate.seat - 1]:
+				if free.has(seat):
+					return seat
 		return free.pick_random()
-	if not group.is_empty():  # (the first of a pair: a stool with a free one beside it)
-		var pairs: Array = free.filter(func(s): return free.has(s + 1) or free.has(s - 1))
-		if not pairs.is_empty():
-			return pairs.pick_random()
+	if not group.is_empty():  # (the first of a pair: a stool with a free one beside it; of three, two)
+		var room: Array = free.filter(func(s): return free.has(s + 1) or free.has(s - 1))
+		if Groups.size_of(str(group.get("kind", ""))) >= 3:
+			var three: Array = free.filter(func(s): return (free.has(s - 1) and free.has(s + 1)) or (free.has(s + 1) and free.has(s + 2)) or (free.has(s - 1) and free.has(s - 2)))
+			if not three.is_empty():
+				room = three
+		if not room.is_empty():
+			return room.pick_random()
 	if not regular.is_empty():
 		var friends: Array = _guests.filter(func(g): return str(g.customer.get("regular_id", "")) != "" and Bonds.level(Bonds.find(Game.bar, str(regular["id"]), str(g.customer["regular_id"]))) >= 2)
 		friends.sort_custom(func(x, y): return Bonds.level(Bonds.find(Game.bar, str(regular["id"]), str(x.customer["regular_id"]))) > Bonds.level(Bonds.find(Game.bar, str(regular["id"]), str(y.customer["regular_id"]))))
@@ -3748,57 +3786,78 @@ func _beside(guest: Guest) -> float:
 
 ## Someone new sits down: the AI invents them, they order, drinks and banchan come straight
 ## away, cooked dishes go on the stove, and they exchange a first word with the owner.
-func _greet() -> void:
-	_owner_working = true
+## alongside: the owner's busy talking to someone else (Stage 7: a newcomer waited 6.8 minutes on
+## average for a chat to finish): they're welcomed from where the owner is and order, without the
+## owner coming over or breaking off; the first proper word comes later, as for a quick greeting.
+func _greet(alongside: bool = false) -> void:
+	if alongside:
+		_greeting_alongside = true
+		_stats.greeted_alongside += 1
+		DebugLog.say("Owner", "greeting someone new alongside the chat (%d waiting)" % _waiting.size())
+	else:
+		_owner_working = true
 	_owner_gesture("wave", 1.5)  # (come in, come in)
 	var turned_up: float = _waiting.pop_front()
 	var who_id := str(_waiting_who.pop_front()) if not _waiting_who.is_empty() else ""
 	_greeting_star = who_id == Guests.STAR_ID  # (tonight's booked star: see _star_customer)
 	var regular := _regular("" if _greeting_star else who_id)
 	var group: Dictionary = _waiting_group.pop_front() if not _waiting_group.is_empty() else {}
-	# Two who came in together: the other one's off the queue too, invented before either walks
-	# in, so they come in side by side and sit down together (19 Nov: the second came in a whole
-	# order later, and was easy to miss).
-	var other_regular := {}
-	var pair := false
+	# Two (or three) who came in together: the others are off the queue too, invented before any
+	# walks in, so they come in side by side and sit down together (19 Nov: the second came in a
+	# whole order later, and was easy to miss).
+	var other_regulars: Array = []
 	if not group.is_empty():
-		group["called"] = 2
-		for i in _waiting_group.size():
-			if _waiting_group[i] == group:
-				other_regular = _regular(str(_waiting_who[i]))
+		group["called"] = Groups.size_of(str(group["kind"]))
+		for i in range(_waiting_group.size() - 1, -1, -1):
+			if is_same(_waiting_group[i], group):
+				other_regulars.push_front(_regular(str(_waiting_who[i])))
 				_waiting.remove_at(i)
 				_waiting_who.remove_at(i)
 				_waiting_group.remove_at(i)
-				pair = true
-				break
+	var pair := not other_regulars.is_empty()
 	_greeting = true
 	_greeting_regular = str(regular.get("id", ""))
 	_stats.greet_waits.append(_clock - turned_up)  # how long they waited for the owner
 	_show("\n[center][color=#%s]· · ·[/color][/center]\n\n" % MUTED.to_html(false))
 	var first := await _comes_in(regular, group if pair else {}, null)
 	if first == null:
+		_greeting_alongside = false
 		return
-	var second: Guest = null
-	if pair:
-		second = await _comes_in(other_regular, group, first)
+	var others: Array = []
+	for other_regular in other_regulars:
+		var other := await _comes_in(other_regular, group, first)
 		if _closed():
 			return
+		if other != null:
+			others.append(other)
 	var from_x := _random_offscreen_x()
 	_sits_down(first, from_x, null)
-	if second != null:
-		_sits_down(second, from_x + (-PERSON_WIDTH if from_x > SEAT_X[first.seat] else PERSON_WIDTH) * 0.8, first)  # (a step behind, the same way)
-		_narrate("%s and %s: %s." % [first.customer["name"], second.customer["name"], Groups.info(str(group["kind"]))["text"]])
+	var step := (-PERSON_WIDTH if from_x > SEAT_X[first.seat] else PERSON_WIDTH) * 0.8
+	for k in others.size():
+		_sits_down(others[k], from_x + step * (k + 1), first)  # (a step behind, the same way)
+	if not others.is_empty():
+		_narrate("%s: %s." % [Groups.names_text([str(first.customer["name"])] + others.map(func(o): return str(o.customer["name"]))), Groups.info(str(group["kind"]))["text"]])
 	elif not group.is_empty():
-		group["names"] = [str(first.customer["name"])]  # (the other never came in after all)
+		group["names"] = [str(first.customer["name"])]  # (the others never came in after all)
 	_greeting = false
 	_greeting_regular = ""
-	_attend(first, false)
-	if second != null and _guests.has(second) and Groups.orders_together(str(group["kind"]), Hooks.order_together_roll if Hooks.order_together_roll >= 0.0 else randf()):
-		await _takes_order(first, turned_up, second)  # (one orders for both: Groups.orders_together)
+	if alongside:
+		first.quick_greeting = true  # (the owner's first proper word comes when they've a moment)
+		for other in others:
+			other.quick_greeting = true
 	else:
-		await _takes_order(first, turned_up)
-		if second != null and not _closed() and _guests.has(second):
-			await _takes_order(second, turned_up)
+		_attend(first, false)
+	var seated: Array = others.filter(func(o): return _guests.has(o))
+	if not seated.is_empty() and Groups.orders_together(str(group["kind"]), Hooks.order_together_roll if Hooks.order_together_roll >= 0.0 else randf()):
+		await _takes_order(first, turned_up, seated, alongside)  # (one orders for all: Groups.orders_together)
+	else:
+		await _takes_order(first, turned_up, [], alongside)
+		for other in others:
+			if not _closed() and _guests.has(other):
+				await _takes_order(other, turned_up, [], alongside)
+	if alongside:
+		_greeting_alongside = false
+		return
 	if _closed():
 		return
 	# On a quiet night, a first word with the owner straight away. When it's busy, that
@@ -3866,7 +3925,8 @@ func _comes_in(regular: Dictionary, group: Dictionary, with: Guest) -> Guest:
 			_narrate("Nobody came in after all. (%s)" % _ai.last_error)
 			_greeting = false
 			_greeting_regular = ""
-			_task_done()
+			if not _greeting_alongside:  # (alongside, the owner's still busy with their chat)
+				_task_done()
 		else:
 			_narrate("(%s's friend changes their mind at the tarp: %s.)" % [with.customer["name"], _ai.last_error])
 		return null
@@ -3874,6 +3934,8 @@ func _comes_in(regular: Dictionary, group: Dictionary, with: Guest) -> Guest:
 	FaveTropes.fill_in(customer, randf(), int(Time.get_date_dict_from_system()["year"]))  # (their MBTI and year's animal, if they've none yet: a regular keeps theirs)
 	guest.customer = customer
 	guest.regular = regular
+	if not group.is_empty():
+		group["invented"] = group.get("invented", []) + [str(customer["name"])]  # (so the next of them can't have it: _with_whom)
 	return guest
 
 
@@ -3928,9 +3990,9 @@ func _sits_down(guest: Guest, from_x: float, with: Guest) -> void:
 	_event("sat_down", sat, null, Vector2(-1, -1) if rushing else at_stool)
 	_leads_next = minf(_leads_next, _clock)  # (look for leads as someone sits down, not only every 15 minutes)
 	if with == null:
-		_welcome_at_door(guest, not group.is_empty() and int(group.get("called", 0)) == 2)
-	else:  # (the second of a pair: the one welcome was for both)
-		guest.transcript.append({"action": "%s welcomed the two of them in together." % _owner["name"]})
+		_welcome_at_door(guest, int(group.get("called", 1)) if not group.is_empty() else 1)
+	else:  # (the second of a pair, or a three: the one welcome was for them all)
+		guest.transcript.append({"action": "%s welcomed them in together." % _owner["name"]})
 	_waved_over(guest)
 	_blind_date_sits(guest)
 	if regular.is_empty():  # a regular's look is known by now
@@ -3941,24 +4003,27 @@ func _sits_down(guest: Guest, from_x: float, with: Guest) -> void:
 ## They say hello and order in one line, so what they say matches what they get, and it's
 ## served. The game decides who's extra hungry (two mains) or having a rough night (two drinks),
 ## and whether (and when) they'll order more later.
-## with: the one they came in with, when they're ordering for both (Groups.orders_together):
+## with: the ones they came in with, when they're ordering for all of them (Groups.orders_together):
 ## one line, and the order shared out between them (Groups.share_out).
-func _takes_order(guest: Guest, turned_up: float, with: Guest = null) -> void:
+## alongside: greeted alongside the owner's chat with someone else (the owner stays put).
+func _takes_order(guest: Guest, turned_up: float, with: Array = [], alongside: bool = false) -> void:
 	var customer := guest.customer
 	var regular := guest.regular
-	_attend(guest, false)
+	if not alongside:
+		_attend(guest, false)
 	_typing_label.text = "%s is looking at the menu..." % customer["name"]
 	var hungry := randf() < HUNGRY_CHANCE
 	var rough_night := randf() < ROUGH_NIGHT_CHANCE
 	var craving := Talk.craving(NightRules.weather_kind(_night_weather), rough_night, guest.company == "chatty", randf(), randf())
 	var situation := (Talk.order_moment(not regular.get("usual", []).is_empty(), regular.is_empty(), _late(), randf(), randf()) + " " + craving).strip_edges()
-	var for_two := Groups.for_two_note(str(guest.together.get("kind", "")), str(with.customer["name"])) if with != null else ""
-	var max_mains := Groups.PAIR_MAX_MAINS if with != null else (2 if hungry else 1)
-	var max_drinks := Groups.PAIR_MAX_DRINKS if with != null else (2 if rough_night else 1)
+	var for_two := Groups.for_two_note(str(guest.together.get("kind", "")), with.map(func(o): return str(o.customer["name"]))) if not with.is_empty() else ""
+	var limits := Groups.order_limits(with.size() + 1)
+	var max_mains := int(limits["mains"]) if not with.is_empty() else (2 if hungry else 1)
+	var max_drinks := int(limits["drinks"]) if not with.is_empty() else (2 if rough_night else 1)
 	var order: Dictionary = await _ai.ask_json(
 		Prompts.order_messages(_owner, customer, _moment_now(guest), Menu.prompt_list(Menu.shuffled_ids(), _specials), guest.transcript, hungry, rough_night, situation, for_two),
-		_validate_order.bind(max_mains, max_drinks, Groups.PAIR_MAX_ITEMS if with != null else Orders.MAX_ORDER_ITEMS), {"temperature": 0.7},
-		{"purpose": "order", "title": _owner["title"], "max_mains": max_mains, "max_drinks": max_drinks, "for_two": with != null})
+		_validate_order.bind(max_mains, max_drinks, int(limits["items"]) if not with.is_empty() else Orders.MAX_ORDER_ITEMS), {"temperature": 0.7},
+		{"purpose": "order", "title": _owner["title"], "max_mains": max_mains, "max_drinks": max_drinks, "for_two": not with.is_empty(), "how_many": with.size() + 1})
 	_typing_label.text = ""
 	if _closed():  # (the bar closed while it was waiting)
 		return
@@ -3975,19 +4040,21 @@ func _takes_order(guest: Guest, turned_up: float, with: Guest = null) -> void:
 		if craving != "":
 			_stats.cravings += 1
 		await _say(guest, false, str(order["line"]))
-	if with == null:
+	if with.is_empty():
 		_served_first(guest, items, turned_up)
 		return
-	# Ordering for both: each has their share in front of them.
-	var halves := Groups.share_out(items)
+	# Ordering for all of them: each has their share in front of them.
+	var still: Array = with.filter(func(o): return _guests.has(o))
 	_stats.record_group_order()
-	DebugLog.say("Together", "%s ordered for both of them: %s" % [customer["name"], ", ".join(PackedStringArray(items.map(func(id): return str(id))))])
-	if _closed() or not _guests.has(with):
+	DebugLog.say("Together", "%s ordered for %d of them: %s" % [customer["name"], with.size() + 1, ", ".join(PackedStringArray(items.map(func(id): return str(id))))])
+	if _closed() or still.is_empty():
 		_served_first(guest, items, turned_up)
 		return
-	with.transcript.append({"action": "%s ordered for both of them." % customer["name"]})
-	_served_first(guest, halves[0], turned_up)
-	_served_first(with, halves[1], turned_up)
+	var shares := Groups.share_out(items, still.size() + 1)
+	_served_first(guest, shares[0], turned_up)
+	for k in still.size():
+		still[k].transcript.append({"action": "%s ordered for %s." % [customer["name"], "both of them" if still.size() == 1 else "all of them"]})
+		_served_first(still[k], shares[k + 1], turned_up)
 
 
 ## Their first order's in: served (drinks now, food to the stove), and how often they'll order more.
@@ -4014,6 +4081,9 @@ func _names_taken(with: Dictionary = {}) -> Array:
 		taken.append(str(other.customer["name"]))
 	if not with.is_empty() and not taken.has(str(with.get("name", ""))):
 		taken.append(str(with["name"]))
+	for also in with.get("also", []):  # (a three: the second isn't on a stool yet either, 5 Dec)
+		if not taken.has(str(also)):
+			taken.append(str(also))
 	return taken
 
 
@@ -4382,6 +4452,14 @@ func _next_line(guest: Guest) -> void:
 		_stats.record_opening("owner", str(reply["line"]))
 	await _say(guest, owner_speaks, str(reply["line"]))
 	guest.line += 1
+	# They said they'd like something not on the table ("we should get soju"): that's their next turn,
+	# an order (the check let it through: Talk.wished_for).
+	# (Not a main: a later order has none.)
+	var wished: Array = [] if owner_speaks else Talk.wished_for(str(reply["line"]), guest.order).filter(func(id): return str(Menu.find(str(id)).get("portion", "")) != "main")
+	if not wished.is_empty() and not _winding_down() and not guest.extra_turns.has(guest.line):
+		guest.extra_turns.append(guest.line)
+		_stats.wishes_ordered += 1
+		DebugLog.say("Orders", "%s wished for %s: their next turn's an order" % [guest.customer["name"], ", ".join(PackedStringArray(wished))])
 
 
 ## A customer's last line to the owner, as they pay up and go. If the AI can't manage one,
@@ -5371,11 +5449,12 @@ func _captions_on() -> bool:
 ## The door: as someone ducks in, the owner calls out to them, polite for a stranger and casual
 ## for an old friend (Talk.door_welcome): a quick bubble and a line in the transcript, and
 ## their conversation knows they've been welcomed.
-## pair: the first of two coming in together, so the one welcome's for both (Talk.pair_welcome).
-func _welcome_at_door(guest: Guest, pair: bool = false) -> void:
+## how_many: the first of two or three coming in together, so the one welcome's for all of them
+## (Talk.pair_welcome).
+func _welcome_at_door(guest: Guest, how_many: int = 1) -> void:
 	var mark := Regulars.closeness_mark(guest.customer.get("regular", {}))
-	var welcome := Talk.pair_welcome(mark) if pair else Talk.door_welcome(mark)
-	if pair:
+	var welcome := Talk.pair_welcome(mark, how_many) if how_many >= 2 else Talk.door_welcome(mark)
+	if how_many >= 2:
 		_stats.record_group_welcome()
 	if mark != "" or _scenery_dice.randf() < Talk.DOOR_WELCOME_WRITTEN:  # (scenery's dice: the game's rolls don't shift)
 		_narrate("\"%s\" %s calls out%s." % [welcome, _owner_display(), " from the stove" if not _kitchen.is_empty() else ""])

@@ -69,7 +69,7 @@ const DIALOGUE_RULES := """You write one line of dialogue at a time for a scene 
 
 They're speaking Korean, which we show in English: everyone speaks fluent, natural English in their own voice (blunt, rambling, slangy, whatever suits them), never broken English.
 
-Write in English. People can drop in the odd Korean word or exclamation that Western fans of K-dramas would know, the way people really do: aigoo at a bother or a sore back, mwo?! or mworago?! when they can't believe their ears, heol when they're stunned, jinjja? for really?, daebak at something amazing, hwaiting to cheer someone on, jjan for a toast. Now and then, not in every line. Never whole sentences in Korean or romanised Korean, and never translations in brackets."""
+Write in English. People can drop in the odd Korean word or exclamation that Western fans of K-dramas would know, the way people really do: aigoo at a bother or a sore back, mwo?! or mworago?! when they can't believe their ears, heol when they're stunned, jinjja? for really?, daebak at something amazing, hwaiting to cheer someone on, jjan for a toast. Now and then, not in every line. Never whole sentences in Korean or romanised Korean, and never translations in brackets. No Korean grammar in English letters either: not "jigeum" (now), "hamnida", "juseyo" (please), "eotteon" (which) or words ending "-seyo" or "-nida": say it in English."""
 
 
 ## How customers address the owner. The game fixes the owner's title by gender (it's a
@@ -586,13 +586,13 @@ The conversation so far:
 %s
 
 Write the next line, spoken by %s (%s). %s
-One to three sentences. Speak only as %s: don't write the other person's reply or any narration.
+One to three sentences. Speak only as %s: don't write the other person's reply or any narration. On the table right now: %s (anything there has arrived: it isn't still on its way).
 
 Reply with ONLY a JSON object with one key:
 - "line": what %s says""" % [
 		describe_moment(moment), describe_owner(owner), describe_customer(customer),
 		describe_relationship(owner, customer), served, ("\n\n" + cat) if cat != "" else "",
-		transcript_text(transcript), what_just_happened(transcript), speaker, role, direction, speaker, speaker]
+		transcript_text(transcript), what_just_happened(transcript), speaker, role, direction, speaker, served, speaker]
 	return [
 		{"role": "system", "content": style_guide() + "\n\n" + DIALOGUE_RULES},
 		{"role": "user", "content": request},

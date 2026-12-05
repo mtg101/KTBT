@@ -42,16 +42,12 @@ Parked from Next stages on 2 Dec while the user decides what's next. From Claude
 
 Reviewed 5 Dec: all still open. The prompts have grown from what they were on 30 Nov (the PD's cards, leads, viewer requests), so the long run above gives Stage 4 and Stage 7 a fresh baseline first, and stands in for Stage 5's batch.
 
-- **Stage 4: fewer AI lines thrown away** (baseline: 6.7% rejected, 963 of 14,439; 39 given up on). The checks are working (a rejection costs a retry, about a second), so this is about the prompts; read LLM-TUNING.md's entries first, as some of these already have a prompt rule the model ignores:
-  - said too often (214): mostly "you look like you've…" (41), "a long day" (24), "try to eat" (20); the prompt already warns once a phrase is in three lines (LLM-TUNING, "Saying the same thing all night"), so warn sooner, or list the model's known stock openers from the start of the night
-  - food that wasn't ordered (148): mostly Soju (31) and Ramyeon (27); some are natural ("we should get soju"), so let a wish through and turn it into an extra order
-  - Korean phrases (138): romanised grammar (jigeum, hamnida, juseyo, eotteon) still caught by the made-up-Korean check (LLM-TUNING, "Made-up Korean"); try a few bad examples in the rule
-  - food already served (80): say what's on the table right beside the order in the prompt
+- **Stage 4: fewer AI lines thrown away** (baseline: 6.7% rejected, 963 of 14,439; 39 given up on). Its prompt fixes are in (DEVLOG, 5 Dec): the long run reads the rejections against the 30 Nov baseline (said too often 214, food not ordered 148, Korean phrases 138, food already served 80; the stats' "wished for, then ordered" new). Still to do:
   - the recap's teaser not one short question (8), the diary naming people who weren't there (7), a title too long (6)
 - **Stage 5: an autoplay batch to check stages 1-4** (and the new logging: errors, the AI's failures, saves and freezes in the notes, HOW IT RAN in the stats) (overnight), compared against the baselines above (and Stage 3's: on 1 Dec 4 of 8 regulars' casting photos all scored over 0.30; the stats now give each one's best), before the balance stages
 - **Stage 7: the owner's the bottleneck:**
   - a customer waits 6.8 minutes on average to be greeted (longest 32) and 11 for a first drink (longest 35); the owner's waiting on lines 41% of the night, and 16 of 20 greetings are quick ones
-  - to look at: pouring and greeting not waiting on a line, a helper (a part-timer?) when it's busy (a pair's now welcomed once, and sometimes one orders for both: the long run shows how much that helps)
+  - to look at: pouring and greeting not waiting on a line, a helper (a part-timer?) when it's busy (to see in the long run: someone new greeted alongside the owner's chat, a group welcomed once, one ordering for all; "greeted alongside a chat" in the stats)
 
 ### Ways of working
 
@@ -80,9 +76,7 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
 - Drinking too much: past three or four bottles, someone dozes face-down on the counter (the owner drapes something over them), someone heartbroken makes the 2am call to an ex (술김에?! on TV), and one of a pair piggybacks the other home. Drunkenness played for drama, so alongside the content setting, which is there now: at Family it stays light (merry, never drunk), at Late night it can go further. The setting only changes what the AI's told for now, so this would be its first mechanic.
 
 - **Finishing basics of Customers coming in together:**
-  - **Threes and fours:** three nurses off a night shift, a team after a hoesik; waiting for three stools or squeezing in; a three-way bill fight.
-    - but we don't want to get clogged up when a party of 4 wants to come and there are only 2 spaces at the bar
-  - **Speaking for the right person:** in a three- or four-way chat, small models are likelier to write someone else's line, or a whole exchange: the checks that strip "Name:" and cut off second lines should know every name in the chat.
+  - **Speaking for the right person:** in a three-way chat (threes come in now), small models are likelier to write someone else's line, or a whole exchange: the checks that strip "Name:" and cut off second lines should know every name in the chat.
 - **Recordings instead of made-in-code sounds** 
   - (once the made-in-code ones have settled how the sounds work, sound step 1's kit): CC0 recordings and real arrangements of the public-domain tunes (Kenney's packs, Musopen), each cue using a recording when there is one and its made-in-code sound otherwise; every file in LICENSE-ASSETS.md.
 **popout windows** 

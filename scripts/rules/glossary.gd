@@ -65,6 +65,7 @@ const WORDS := {
 	"saranghae": {"spellings": ["saranghae", "saranghaeyo"], "hangul": "사랑해", "means": "I love you."},
 	"eoseo oseyo": {"spellings": ["eoseo oseyo", "eoseo-oseyo", "eoseooseyo"], "hangul": "어서오세요", "means": "welcome! (called out as someone comes in)."},
 	"du bun": {"spellings": ["du bun-iseyo", "du buniseyo", "du bun"], "hangul": "두 분이세요?", "means": "two of you? (the owner, to a pair coming in)."},
+	"se bun": {"spellings": ["se bun-iseyo", "se buniseyo", "se bun"], "hangul": "세 분이세요?", "means": "three of you? (the owner, to three coming in)."},
 	"tto osyeonneyo": {"spellings": ["tto osyeonneyo"], "hangul": "또 오셨네요", "means": "you came again! (polite, to a familiar face)."},
 	"wasseo": {"spellings": ["wasseo", "wasseoyo"], "hangul": "왔어", "means": "you're here? (casual: to an old friend)."},
 	"jal meogeosseumnida": {"spellings": ["jal meogeosseumnida", "jal meogeotseumnida", "jal meogeosseoyo"], "hangul": "잘 먹었습니다", "means": "\"I ate well\": thanks for the food, said as you leave."},

@@ -65,6 +65,23 @@ func test_a_good_reply_is_used_straight_away() -> void:
 	assert_bool(_answers[0][3]).is_true()
 
 
+## Two asking at once (a greeting alongside the owner's chat, 5 Dec): the second waits its turn
+## and each gets its own reply (Ollama's client takes one at a time).
+func test_two_asking_at_once_take_turns() -> void:
+	var made := _ai_with([[true, "{\"x\": 2, \"who\": \"a\"}"], [true, "{\"x\": 2, \"who\": \"b\"}"]])
+	var got := {}
+	var ask := func(tag: String) -> void:
+		var reply: Dictionary = await made[0].ask_json(MESSAGES, _wants_two, {}, {"purpose": tag})
+		got[tag] = str(reply.get("who", "none"))
+	ask.call("first")
+	ask.call("second")
+	var start := Time.get_ticks_msec()
+	while got.size() < 2 and Time.get_ticks_msec() - start < 3000:
+		await get_tree().process_frame
+	assert_dict(got).is_equal({"first": "a", "second": "b"})
+	assert_int(made[1].asked.size()).is_equal(2)
+
+
 func test_a_rejected_reply_goes_back_with_the_reason() -> void:
 	var made := _ai_with([[true, "not json at all"], [true, "{\"x\": 1}"], [true, "{\"x\": 2}"]])
 	var reply: Dictionary = await made[0].ask_json(MESSAGES, _wants_two, {}, {"purpose": "test"})

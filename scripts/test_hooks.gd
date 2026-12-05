@@ -43,6 +43,9 @@ static var cat_wanders := true
 ## false: the next new customer isn't invented ahead, while the owner's free, but when they
 ## arrive (as before: tests that script exact AI replies would have them used up early).
 static var prepare_customers := true
+## false: someone new waits for the owner's chat to finish before they're greeted (as before 5 Dec), not
+## greeted alongside it (off in tests, whose scripted AI replies would be used out of order).
+static var greet_alongside := true
 ## Rain gear for every customer coming and going in the rain or snow, instead of the dice
 ## (Looks.rain_gear: {"umbrella": false} runs for it). {}: the dice.
 static var rain_gear := {}
@@ -160,6 +163,7 @@ static func for_tests(saves: String, stats: String, transcripts: String) -> void
 	founding_regulars = false
 	bar_menus = false
 	prepare_customers = false
+	greet_alongside = false
 	regular_roll_override = 1.0  # nobody becomes a regular unless a test says so
 	memories = false
 	groups = false
@@ -218,6 +222,7 @@ static func restore() -> void:
 	cat_wanders = true
 	rain_gear = {}
 	prepare_customers = true
+	greet_alongside = true
 	founding_regulars = true
 	groups = true
 	order_together_roll = -1.0

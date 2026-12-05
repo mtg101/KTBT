@@ -138,6 +138,7 @@ var prepared_used := 0  # ...who came in
 var prepared_stale := 0  # ...thrown away: too long waiting (another hour), or their name was taken by then
 var quick_greetings := 0
 var proper_greetings := 0
+var greeted_alongside := 0  # greeted while the owner's voice was busy with someone else (not waiting for it)
 var greet_waits: Array = []  # game minutes from arriving to the owner coming to greet them
 var serve_waits: Array = []  # game minutes from arriving to their first drinks on the table (AI thinking included)
 var owner_lines_each: Array = []  # for each customer who paid: lines in their chat with the owner
@@ -149,7 +150,8 @@ var chats_started := 0
 var chats_drawn_in := 0  # ...of them, a quiet customer drawn in by a chatty one (CounterChats.reserved)
 var phrases := {}  # three-word turns of phrase said tonight -> how many lines (Text.phrases_in)
 var _known_words := {}  # every word of the Korean the game knows (the menu among it): never part of a turn of phrase
-const WORN_OUT := 3  # said in this many lines, a phrase is worn out: the next lines are asked to say it another way
+const WORN_OUT := 3  # said in this many lines, a phrase is worn out: a line saying it again is sent back
+const WORN_SOON := 2  # ...and in this many, the next lines are asked to say it another way (Stage 4: warned only at WORN_OUT, 214 lines were sent back on 30 Nov)
 var topics := {}  # what the game steered talk to: "owner: food", "chat: food_fight" -> how many spells
 var owner_joins := 0
 var customer_joins := 0
@@ -164,6 +166,7 @@ var korean_words := {}  # word (Glossary: "Imo", "Soju", "Aigoo"...) -> times sa
 var openings := {"order": {}, "owner": {}}
 var order_situations := 0  # first orders given a situation (Talk.order_moment and/or a craving)
 var opener_situations := 0  # the owner's first proper words given a situation (Talk.opener_moment)
+var wishes_ordered := 0  # a customer wished for something not on the table ("we should get soju"), and ordered it next (Talk.wished_for)
 var sides_added := 0  # sides an order line asked for that the AI left out, added (Orders.add_mentioned_sides)
 var unsaid_dropped := 0  # things in an order the line never asked for, taken off (Orders.drop_unsaid)
 var menu_opened := 0  # times the menu board was clicked open
@@ -469,9 +472,9 @@ func worn_out_in(line: String, names: Array = []) -> String:
 	return ""
 
 
-## The phrases said in WORN_OUT lines or more tonight, most first (at most most).
-func worn_out(most: int = 5) -> Array:
-	var keys := phrases.keys().filter(func(k): return int(phrases[k]) >= WORN_OUT)
+## The phrases said in WORN_OUT lines or more tonight (or at: WORN_SOON, for the warning), most first (at most most).
+func worn_out(most: int = 5, at: int = WORN_OUT) -> Array:
+	var keys := phrases.keys().filter(func(k): return int(phrases[k]) >= at)
 	keys.sort_custom(func(a, b): return int(phrases[a]) > int(phrases[b]) or (int(phrases[a]) == int(phrases[b]) and str(a) < str(b)))
 	return keys.slice(0, most)
 
@@ -590,13 +593,18 @@ func record_group_order() -> void:
 	groups["ordered_together"] = int(groups.get("ordered_together", 0)) + 1
 
 
-const GROUP_TALLIES := ["welcomed_together", "ordered_together"]
+## Three who peeked in, with no room for three, and walked on.
+func record_group_walked_on() -> void:
+	groups["three_walked_on"] = int(groups.get("three_walked_on", 0)) + 1
+
+
+const GROUP_TALLIES := ["welcomed_together", "ordered_together", "three_walked_on"]
 
 
 func groups_text() -> String:
 	var kinds := " · ".join(PackedStringArray(groups.keys().filter(func(k): return not str(k).begins_with("paid_") and not GROUP_TALLIES.has(str(k))).map(func(k): return "%s %d" % [k, int(groups[k])])))
-	return "Came in together: %s · welcomed as a pair %d, one ordered for both %d · paid: one for both %d, a bill fight %d, split %d" % [kinds if kinds != "" else "nobody",
-		int(groups.get("welcomed_together", 0)), int(groups.get("ordered_together", 0)),
+	return "Came in together: %s · threes walked on (no room) %d · welcomed together %d, one ordered for all %d · paid: one for both %d, a bill fight %d, split %d" % [kinds if kinds != "" else "nobody",
+		int(groups.get("three_walked_on", 0)), int(groups.get("welcomed_together", 0)), int(groups.get("ordered_together", 0)),
 		int(groups.get("paid_one_pays", 0)), int(groups.get("paid_fight", 0)), int(groups.get("paid_split", 0))]
 
 
@@ -1244,7 +1252,7 @@ func panel_text(seated: int, cooking: int) -> String:
 		lines.append("Street: %s" % counts_text(street))
 	lines.append("Greetings: %d proper, %d quick" % [proper_greetings, quick_greetings])
 	lines.append("Invented ahead: %d (%d came in, %d too old or name taken)" % [prepared, prepared_used, prepared_stale])
-	lines.append("Wait for the owner: avg %d min, longest %d" % [roundi(average(greet_waits)), roundi(longest(greet_waits))])
+	lines.append("Wait for the owner: avg %d min, longest %d · greeted alongside a chat %d" % [roundi(average(greet_waits)), roundi(longest(greet_waits)), greeted_alongside])
 	lines.append("Wait for first drinks: avg %d min, longest %d" % [roundi(average(serve_waits)), roundi(longest(serve_waits))])
 	if owner_lines_each.is_empty():
 		lines.append("Lines with the owner each: (nobody's left yet)")
@@ -1450,7 +1458,7 @@ func panel_text(seated: int, cooking: int) -> String:
 		lines.append("Signature dishes: %s%s" % [" · ".join(PackedStringArray(house.keys().map(func(d): return "%s %d ordered" % [d, int(house[d])]))) if not house.is_empty() else "none",
 			(" (new tonight, by the %s)" % story["signatures_by"]) if story.has("signatures_by") else ""])
 	lines.append("Menu board opened: %d" % menu_opened)
-	lines.append("Orders %d first, %d more%s · %s" % [first_orders, extra_orders, ((" · sides added %d" % sides_added) if sides_added > 0 else "") + ((" · unsaid dropped %d" % unsaid_dropped) if unsaid_dropped > 0 else ""), counts_text(ordered) if not ordered.is_empty() else "nothing yet"])
+	lines.append("Orders %d first, %d more%s · %s" % [first_orders, extra_orders, ((" · sides added %d" % sides_added) if sides_added > 0 else "") + ((" · unsaid dropped %d" % unsaid_dropped) if unsaid_dropped > 0 else "") + ((" · wished for, then ordered %d" % wishes_ordered) if wishes_ordered > 0 else ""), counts_text(ordered) if not ordered.is_empty() else "nothing yet"])
 	if not specials.is_empty():
 		lines.append("Specials: %s · cravings given %d" % [" · ".join(PackedStringArray(specials.map(func(id): return "%s %d ordered" % [id, int(ordered.get(id, 0))]))), cravings])
 	if not sold_out.is_empty():
@@ -2050,7 +2058,7 @@ func summary(context: Dictionary) -> Dictionary:
 			"average_seated": average_seated(), "two_or_more_percent": percent(together_seconds, real_seconds),
 			"quick_greetings": quick_greetings, "proper_greetings": proper_greetings,
 			"invented_ahead": {"invented": prepared, "came_in": prepared_used, "thrown_away": prepared_stale},
-			"greet_wait_minutes": {"average": average(greet_waits), "longest": longest(greet_waits)},
+			"greet_wait_minutes": {"average": average(greet_waits), "longest": longest(greet_waits)}, "greeted_alongside": greeted_alongside,
 			"first_drinks_wait_minutes": {"average": average(serve_waits), "longest": longest(serve_waits)},
 			"owner_lines_each": {"average": average(owner_lines_each), "fewest": shortest(owner_lines_each), "most": longest(owner_lines_each)},
 		},
@@ -2074,7 +2082,7 @@ func summary(context: Dictionary) -> Dictionary:
 			"reactions": {"asked": reactions_asked, "shown": reactions_shown.duplicate(), "from": moments_from.duplicate(true), "sizes": reaction_sizes.duplicate(), "none": reactions_none, "dropped": reactions_dropped, "put_off": reactions_put_off, "skipped": reactions_skipped}},
 		"food": {
 			"ordered": ordered.duplicate(), "first_orders": first_orders, "extra_orders": extra_orders,
-			"specials": specials.duplicate(), "sold_out": sold_out.duplicate(), "cravings": cravings, "sides_added": sides_added, "unsaid_dropped": unsaid_dropped,
+			"specials": specials.duplicate(), "sold_out": sold_out.duplicate(), "cravings": cravings, "sides_added": sides_added, "wishes_ordered": wishes_ordered, "unsaid_dropped": unsaid_dropped,
 			"dishes_cooked": dishes_cooked,
 			"food_wait_minutes": {"average": average(food_waits), "longest": longest(food_waits)},
 		},
