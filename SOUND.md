@@ -161,6 +161,7 @@ What each event in `bar/night_events.gd` sounds like in the tent itself (any cap
 | `bill_fight` | 🔇 | — |
 | `dozed_off` | 🔇 | a soft snore under the tent's noise while they sleep (2), a startled snort as they wake |
 | `drunk_call` | 🔇 | a phone's ringing tone, small and tinny, under the counter's hush (the caption's heartbeat sting carries it on TV) |
+| `piggyback` | 🔇 | a grunt as they're hoisted up, then slow, heavy footsteps off into the street |
 | `menu_changed` | 🔇 | chalk on the board (2) |
 | `saved_for_them` | 🔇 | a ladle in the pot (2) |
 | `camera_on` | 🔇 | the camera's beep for REC (1) |

@@ -182,6 +182,9 @@ const CAPTIONS := {
 	# Someone says hwaiting, and the counter joins in.
 	"hwaiting": {"words": [["화이팅!", "HWAITING! <GO FOR IT|YOU'VE GOT THIS|EVERYONE'S WITH YOU>!"], ["다 같이!", "ALL TOGETHER NOW!"]],
 		"icon": "✊", "colour": "ffd23f", "sound": "tv_fanfare", "emergency": false, "always": true},
+	# 업어줄게: I'll carry you (on my back). One of them carried home (bar/piggyback.gd).
+	"piggyback": {"words": [["업어줄게!", "{name}, <CARRIED HOME|ON A PIGGYBACK|ONE TOO MANY>!"], ["업혀!", "HOP ON!"]],
+		"icon": "🎒", "colour": "ffb36b", "sound": "tv_heartbeat", "emergency": false, "always": true},
 	# 술김에: on the strength of the drink. Someone a few drinks in rings their ex (rules/drinking.gd).
 	"drunk_call": {"words": [["술김에?!", "{name}'S <CALLING THEIR EX|DRUNK-DIALLING>?!"], ["술김에…", "<DON'T DO IT|IT'S PAST ONE|SOMEONE TAKE THE PHONE>…"]],
 		"icon": "📞", "colour": "ff7a7a", "sound": "tv_heartbeat", "emergency": false, "always": true},
@@ -212,7 +215,7 @@ const FACES := {
 	# One customer
 	"new_face": "calm", "late_guest": "awkward", "solo": "sad", "regular_back": "warm", "founding": "warm",
 	"new_regular": "sweet", "big_spender": "funny", "bill": "warm", "eating": "sweet", "cheers": "funny",
-	"another_round": "funny", "hwaiting": "warm", "joins": "funny", "first_snow": "shock", "cliffhanger": "shock", "cameo": "shock", "drunk_call": "awkward",
+	"another_round": "funny", "hwaiting": "warm", "joins": "funny", "first_snow": "shock", "cliffhanger": "shock", "cameo": "shock", "drunk_call": "awkward", "piggyback": "sweet",
 	# Two of them
 	"couple": "sweet", "jjin_chin": "funny", "bill_fight": "shock", "sunbae_treat": "warm", "hoesik_escape": "funny",
 	"chat_start": "awkward", "friendlier": "sweet", "game_love_shot": "awkward", "game_spoon_mic": "funny",
@@ -563,6 +566,8 @@ static func for_event(event: String, facts: Dictionary) -> Dictionary:
 			return {"kind": "hwaiting", "fill": {}}
 		"drunk_call":
 			return {"kind": "drunk_call", "fill": {"name": facts.get("name", "")}}
+		"piggyback":
+			return {"kind": "piggyback", "fill": {"name": facts.get("name", "")}}
 		"cliffhanger_answered":
 			return {"kind": "cliffhanger", "fill": {"name": facts.get("name", "")}}
 		"guest_revealed":

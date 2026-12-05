@@ -171,6 +171,7 @@ var sides_added := 0  # sides an order line asked for that the AI left out, adde
 var unsaid_dropped := 0  # things in an order the line never asked for, taken off (Orders.drop_unsaid)
 var dozed_off := 0  # nodded off face-down on the counter (rules/drinking.gd)
 var drunk_calls := 0  # rang their ex from the counter, a few drinks in (rules/drinking.gd)
+var piggybacks := 0  # one of a group carried home on another's back (bar/piggyback.gd)
 var menu_opened := 0  # times the menu board was clicked open
 var rituals := {}  # drinking rituals seen: tornado, kya, turned_away (and table games, as events)
 ## Out in the street and coming in: who walked by (alone, in twos, in threes), on phones,
@@ -1461,7 +1462,7 @@ func panel_text(seated: int, cooking: int) -> String:
 		lines.append("Signature dishes: %s%s" % [" · ".join(PackedStringArray(house.keys().map(func(d): return "%s %d ordered" % [d, int(house[d])]))) if not house.is_empty() else "none",
 			(" (new tonight, by the %s)" % story["signatures_by"]) if story.has("signatures_by") else ""])
 	lines.append("Menu board opened: %d" % menu_opened)
-	lines.append("Drinking too much: dozed off on the counter %d, rang an ex %d" % [dozed_off, drunk_calls])
+	lines.append("Drinking too much: dozed off on the counter %d, rang an ex %d, piggybacked home %d" % [dozed_off, drunk_calls, piggybacks])
 	lines.append("Orders %d first, %d more%s · %s" % [first_orders, extra_orders, ((" · sides added %d" % sides_added) if sides_added > 0 else "") + ((" · unsaid dropped %d" % unsaid_dropped) if unsaid_dropped > 0 else "") + ((" · wished for, then ordered %d" % wishes_ordered) if wishes_ordered > 0 else ""), counts_text(ordered) if not ordered.is_empty() else "nothing yet"])
 	if not specials.is_empty():
 		lines.append("Specials: %s · cravings given %d" % [" · ".join(PackedStringArray(specials.map(func(id): return "%s %d ordered" % [id, int(ordered.get(id, 0))]))), cravings])
@@ -2054,7 +2055,7 @@ func summary(context: Dictionary) -> Dictionary:
 			"hwaiting_chorus": int(event_counts.get("cheered_on", 0)), "first_snow": int(event_counts.get("first_snow", 0)) > 0},
 		"pd": {"edit": story.get("edit", {}).duplicate(), "pins": {"made": pins_made, "dropped": pins_dropped, "from_bubbles": pins_from_bubbles, "kept": pinned.duplicate(true), "bumps": pin_bumps.duplicate(), "cut": night_cut.duplicate(), "clips": clips.duplicate(true)}, "next_time": next_time.duplicate(true), "teaser_paid": teaser_paid.duplicate(), "edits": {"offered": edits_offered, "made": edits_made.duplicate(), "missed": edits_missed, "log": edit_log.duplicate(true)}, "minute": minute_ratings.duplicate(true), "camera": camera_follows(), "moment_shots": moment_shots.duplicate(), "leads": leads.duplicate(), "requests": requests.duplicate(), "lines_on_camera": [camera_lines_on, camera_lines], "plants": plants(), "card_turns": card_turns, "remembering": {"so_far_prompts": so_far_prompts, "stays": card_stays.duplicate(), "recalls": recalls.duplicate(true), "goodbyes": card_goodbyes, "dark_lines": dark_lines}, "written": written.duplicate(true), "written_refused": written_refused, "hand": hand.duplicate(true), "autopilot": autopilot.duplicate(true), "crew": crew_run.duplicate(true), "transcript": transcript_use.duplicate(), "top_bar": top_bar.duplicate(true), "esc_menu": {"opened": esc_menu, "quit": quit_asked.duplicate(), "settings": settings.duplicate()},
 			"noticed_camera": [int(hints_given.get("camera", 0)), int(hints_taken.get("camera", 0))]},
-		"menu": {"chosen_by": story.get("menu_by", ""), "its_own": story.get("menu_own", []), "board_opened": menu_opened, "dozed_off": dozed_off, "drunk_calls": drunk_calls,
+		"menu": {"chosen_by": story.get("menu_by", ""), "its_own": story.get("menu_own", []), "board_opened": menu_opened, "dozed_off": dozed_off, "drunk_calls": drunk_calls, "piggybacks": piggybacks,
 			"signatures": signature_orders(), "signatures_by": story.get("signatures_by", ""), "change": story.get("menu_change", {})},
 		"who": {"genders": who.duplicate(), "ages": ages.duplicate(), "company": company_mix.duplicate(), "tipsy": tipsy},
 		"people": {

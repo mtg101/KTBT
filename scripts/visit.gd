@@ -115,6 +115,7 @@ const PinCut = preload("res://scripts/rules/pin_cut.gd")
 const WindDown = preload("res://scripts/bar/wind_down.gd")
 const ThreeAm = preload("res://scripts/bar/three_am.gd")
 const RequestWords = preload("res://scripts/bar/request_words.gd")
+const Piggyback = preload("res://scripts/bar/piggyback.gd")
 const RegularsHere = preload("res://scripts/bar/regulars_here.gd")
 const OnTv = preload("res://scripts/bar/on_tv.gd")
 const VoicesHere = preload("res://scripts/bar/voices_here.gd")
@@ -494,6 +495,7 @@ var _voices_here := VoicesHere.new(_night)  # each line heard: babbled, or said 
 var _on_tv := OnTv.new(_night)  # the show on screen: captions, the AI's reaction check and the edit, the faces on them (scripts/bar/on_tv.gd)
 var _next_episode := NextEpisode.new(_night)  # last night's episode: "Previously on…", the PD's edit, its titles (scripts/bar/next_episode.gd)
 var _request_words := RequestWords.new(_night)  # the viewers' requests in their own words, the AI's (scripts/bar/request_words.gd)
+var _piggyback := Piggyback.new(_night)  # the piggyback home: one of a group carried out on another's back (scripts/bar/piggyback.gd)
 var _three_am := ThreeAm.new(_night)  # 3am: the cut, the teaser, the ratings, the end card, the diary and its posts (scripts/bar/three_am.gd)
 ## Tonight's debug stats (see night_stats.gd), shown in the stats panel and logged at the end (kept by the night).
 var _stats: NightStats:
@@ -718,6 +720,7 @@ func _ready() -> void:
 	_build_ui()
 	_build_loading()
 	_wire_voices_here()
+	_wire_piggyback()
 	_wire_on_tv()
 	_wire_three_am()
 	_wire_next_episode()
@@ -2544,6 +2547,9 @@ func _minute_bump(kind: String, facts: Dictionary, _about: Variant, _spot: Vecto
 			one = _minutes.add("first_snow", _clock, "the first snow", false, 0, "first_snow")
 		"cheered_on":
 			one = _minutes.add("cheered_on", _clock, "the whole counter cheering")
+		"piggyback":
+			var carried := str(facts.get("name", ""))
+			one = _minutes.add("piggyback", _clock, "%s carried home" % _minute_name(carried), _on_camera_named(carried) or _on_camera_named(str(facts.get("carrier", ""))))
 		"drunk_call":
 			var caller := str(facts.get("name", ""))
 			one = _minutes.add("drunk_call", _clock, "%s ringing their ex" % _minute_name(caller), _on_camera_named(caller))
@@ -4378,6 +4384,12 @@ func _settle_up(guest: Guest) -> void:
 	_clear_table(guest)
 	if _camera.is_on(guest):
 		_camera_off("left")
+	if not guest.together.is_empty():  # (a group: one of them carried home? decided as the first goes)
+		var drinks := {str(guest.customer["name"]): _drinks_had(guest)}
+		for other in _guests:
+			if other != guest and is_same(other.together, guest.together):
+				drinks[str(other.customer["name"])] = _drinks_had(other)
+		_piggyback.plan(guest.together, drinks)
 	_walk_out(guest)  # off they go; the owner gets on with the next thing
 	_guests.erase(guest)
 	_refresh_tags()
@@ -5143,6 +5155,9 @@ func _walk_out(guest: Guest) -> void:
 		gear = guest.rain_gear if not guest.rain_gear.is_empty() else _street.pick_rain_gear()
 	_stop_swaying(guest.node)
 	_street.gear_up(guest.node, gear, guest.node.position.x < away, guest.rain_gear.is_empty())  # (counted only if it's new)
+	if _piggyback.walk_out(guest.together, str(guest.customer["name"]), guest.node, away):
+		guest.walk = null
+		return  # (one of tonight's piggyback: waiting for the other, or off on their back)
 	# A few drinks in, they wobble home (slower, zigzagging), unless they're running for it.
 	var wobbly := _drinks_had(guest) >= TIPSY_DRINKS and not _people_view.is_running(guest.node)
 	if wobbly:
@@ -5479,6 +5494,14 @@ func _wire_voices_here() -> void:
 	part.in_tree = is_inside_tree
 	part.drinks_had = _drinks_had
 	part.talking = _people_view.talking
+
+## The piggyback part (bar/piggyback.gd) handed the scene's doings.
+func _wire_piggyback() -> void:
+	_piggyback.narrate = _narrate
+	_piggyback.event = _event
+	_piggyback.scaled = _scaled
+	_piggyback.content = func(): return ContentSetting.level
+
 
 ## The TV part (bar/on_tv.gd) handed the scene's parts, live state and doings.
 func _wire_on_tv() -> void:

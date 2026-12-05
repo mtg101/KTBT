@@ -5,7 +5,8 @@ extends RefCounted
 ## the counter's chats); they wake when their time's up, or after a while, and their conversation
 ## knows. And after 1am, someone a few drinks in (most likely someone heartbroken) rings their ex
 ## from the counter, once a night, in front of everyone (술김에?! on TV). Pure: the rolls are passed
-## in. (The piggyback home is still in PLAN.)
+## in. And the piggyback home: one of a group who's had CARRY_FROM drinks or more, carried out on
+## the back of whichever of them had fewest.
 
 const DOZE_FROM := 4  # drinks on their table (bottles, glasses) before they might
 const CHECK_EVERY := 15.0  # game minutes between looks round the counter for someone nodding off
@@ -72,3 +73,30 @@ static func calls_ex(drinks: int, clock: float, roll: float, sad: bool, called: 
 ## Their moment (roll: 0 to 1, how the call goes).
 static func call_moment(roll: float) -> String:
 	return CALL_MOMENT % CALL_HOW[clampi(int(roll * CALL_HOW.size()), 0, CALL_HOW.size() - 1)]
+
+
+const CARRY_FROM := 4  # drinks before someone leaving with others is carried home
+const CARRIES := "%s can barely stand. %s crouches down: \"Hop on.\" And %s climbs onto %s's back."
+## For the night's story.
+const CARRY_STORY := "%s, a few too many in, was piggybacked home by %s."
+
+
+## Who's carried home and who carries them, as a group goes, or {} if nobody: drinks, each of
+## them's (name -> drinks tonight). The drunkest, past CARRY_FROM, on the back of whoever had
+## fewest (if they had fewer). Never at Family.
+static func piggyback(drinks: Dictionary, content: String = "standard") -> Dictionary:
+	if content == "family" or drinks.size() < 2:
+		return {}
+	var carried := ""
+	var carrier := ""
+	for who in drinks:
+		if carried == "" or int(drinks[who]) > int(drinks[carried]):
+			carried = str(who)
+	if int(drinks[carried]) < CARRY_FROM:
+		return {}
+	for who in drinks:
+		if str(who) != carried and (carrier == "" or int(drinks[who]) < int(drinks[carrier])):
+			carrier = str(who)
+	if int(drinks[carrier]) >= int(drinks[carried]):
+		return {}
+	return {"carried": carried, "carrier": carrier}

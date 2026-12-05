@@ -149,6 +149,8 @@ const MEANINGS := {
 	"정전?!": "jeongjeon?!: a power cut?!",
 	"전화 왔다!": "jeonhwa watda!: there's a call!",
 	"술김에": "sulgime: on the strength of the drink (said of something you'd never do sober)",
+	"업어줄게": "eobeojulge: I'll carry you (on my back)",
+	"업혀": "eopyeo: hop on (my back)",
 	"냥이 출근!": "nyangi chulgeun!: the cat clocks in for work",
 	"귀가!": "gwiga!: home again",
 	"조기 마감!": "jogi magam!: closing early",

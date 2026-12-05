@@ -579,6 +579,9 @@ static func diary_facts(events: Array, context: Dictionary) -> Dictionary:
 				happenings.append({"at": int(event.get("at", -1)), "text": Drinking.STORY % str(event.get("name", "")), "who": [str(event.get("name", ""))]})
 			"drunk_call":
 				happenings.append({"at": int(event.get("at", -1)), "text": Drinking.CALL_STORY % str(event.get("name", "")), "who": [str(event.get("name", ""))]})
+			"piggyback":
+				happenings.append({"at": int(event.get("at", -1)), "text": Drinking.CARRY_STORY % [str(event.get("name", "")), str(event.get("carrier", ""))],
+					"who": [str(event.get("name", "")), str(event.get("carrier", ""))]})
 			"walked_on":
 				walked_on += 1
 			"sat_down":
