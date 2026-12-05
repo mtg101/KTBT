@@ -12,6 +12,15 @@ const Regulars = preload("res://scripts/rules/regulars.gd")
 const NightStats = preload("res://scripts/bar/night_stats.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
 const SCENE := "res://scenes/visit.tscn"
+const TEST_SAVES := "user://test_saves_fave_tropes/"
+const TEST_STATS := "user://test_stats_fave_tropes/"
+const TEST_TRANSCRIPTS := "user://test_transcripts_fave_tropes/"
+
+
+func _setup() -> void:
+	Hooks.random_seed = 1357
+	Hooks.run_clock = false  # (the clock held: a slow machine ran the whole night out before anything happened, GitHub 5 Dec)
+
 
 
 func test_everyone_has_a_type_and_a_year_s_animal() -> void:

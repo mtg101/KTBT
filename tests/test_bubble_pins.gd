@@ -5,6 +5,15 @@ extends "res://tests/support/bar_test.gd"
 ## it as the transcript's 📌 does, counted (visit.gd's _pin_from_bubble, night_stats).
 
 const SCENE := "res://scenes/visit.tscn"
+const TEST_SAVES := "user://test_saves_bubble_pins/"
+const TEST_STATS := "user://test_stats_bubble_pins/"
+const TEST_TRANSCRIPTS := "user://test_transcripts_bubble_pins/"
+
+
+func _setup() -> void:
+	Hooks.random_seed = 8642
+	Hooks.run_clock = false  # (the clock held: a slow machine ran the whole night out before anything happened, GitHub 5 Dec)
+
 
 
 func _bubble(pin_id: int, clicked: Array, pinned: Array) -> Bubble:

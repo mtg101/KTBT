@@ -13,6 +13,15 @@ const NightStats = preload("res://scripts/bar/night_stats.gd")
 const Seasons = preload("res://scripts/rules/seasons.gd")
 
 const SCENE := "res://scenes/visit.tscn"
+const TEST_SAVES := "user://test_saves_weather_turns/"
+const TEST_STATS := "user://test_stats_weather_turns/"
+const TEST_TRANSCRIPTS := "user://test_transcripts_weather_turns/"
+
+
+func _setup() -> void:
+	Hooks.random_seed = 9753
+	Hooks.run_clock = false  # (the clock held: a slow machine ran the whole night out before anything happened, GitHub 5 Dec)
+
 const OPEN := 18 * 60
 const CLOSE := 27 * 60
 

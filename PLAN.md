@@ -4,7 +4,14 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-**The long run** (below, in Checks waiting on a long run, parked), once the user's answered its three questions (Q1 to Q3).
+**The long run** (below, in Checks waiting on a long run, parked), once the user's answered its three questions (Q1 to Q3). Tonight, before bed (the user, 5 Dec).
+
+**Before the long run: what it would measure** (the user: "let's get some things in before then that would benefit from a long run test"). Waiting on the user's pick; recommended: 1, 2, 3 and 5 (about 2½ hours), 4 if there's time. The user: "those are long times for 'quick fixes' - what about finishing up one of the areas?" Recommended instead: **finish Seasons and the platform ladder** (the niece or nephew higher up, the channels' history told, the season on TV): tonight's two seasons cross a season's end, so the run shows all three. Customers coming in together is the bigger area (threes and fours a mechanic of its own), for another day with a mockup.
+1. Stage 8's fix: the crew trying the menu board (below; the long run's Q1).
+2. Stage 4's cheap parts: the stock openers named from the start of the night, what's on the table beside the order, bad examples in the made-up-Korean rule (below).
+3. Speaking for the right person (Customers coming in together): the checks knowing every name in the chat.
+4. Greeted together, sometimes (Stage 7's bottleneck; Customers coming in together): one welcome for a pair. The biggest; dropped first if short of time.
+5. The niece or nephew, higher up (Seasons and the platform ladder): prompts only.
 
 ## Future ideas and improvements
 
