@@ -45,7 +45,7 @@ func can_chat(guest: Variant) -> bool:
 ## Someone who can talk in a chat they're already in (a quiet one drawn in too): settled in
 ## and not about to leave.
 func can_talk(guest: Variant) -> bool:
-	return guest.stay_left >= CHAT_MIN_STAY_LEFT and not guest.order.is_empty()
+	return guest.stay_left >= CHAT_MIN_STAY_LEFT and not guest.order.is_empty() and not ("dozing_until" in guest and float(guest.dozing_until) > 0.0)  # (not asleep on the counter: rules/drinking.gd)
 
 
 ## Quiet customers a chatty one could turn to, when there's nobody else free to chat with: a

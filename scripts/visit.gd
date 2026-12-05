@@ -71,6 +71,8 @@ const Spoken = preload("res://scripts/sound/spoken.gd")
 const KoreanWords = preload("res://scripts/rules/korean_words.gd")
 const Bonds = preload("res://scripts/rules/bonds.gd")
 const Groups = preload("res://scripts/rules/groups.gd")
+const Drinking = preload("res://scripts/rules/drinking.gd")
+const DozingLook = preload("res://scripts/ui/dozing_look.gd")
 const Names = preload("res://scripts/rules/names.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const Seasons = preload("res://scripts/rules/seasons.gd")
@@ -259,6 +261,7 @@ class Guest:
 	## so a line the AI wrote before it happened can be asked for again.
 	var version := 0
 	var quick_greeting := false  # greeted in a rush: the owner's first proper word comes later
+	var dozing_until := 0.0  # asleep on the counter till then (game minutes: rules/drinking.gd), or 0
 	var chatted := false  # they've had a chat with another customer
 	var chat_lines: Array = []  # {"speaker", "text"}: what was said in their chats at the counter
 	var first_order: Array = []  # what they ordered as they sat down (for a regular's usual)
@@ -400,6 +403,8 @@ var _ready_dishes: Array:  # (cooked, waiting to be carried over)
 ## The owner's voice: one AI call at a time, so one conversation task at a time.
 var _owner_working := false
 var _greeting := false  # the owner's greeting someone who isn't on their stool yet
+var _dozed_tonight := 0  # nodded off on the counter tonight (rules/drinking.gd)
+var _doze_next := 0.0  # game minutes: when to look round for someone nodding off
 var _greeting_alongside := false  # ...alongside the owner's chat with someone else, from the door till they've ordered (_greet)
 var _greeting_regular := ""  # ...a regular's id, if it's one of them
 ## The next new customer, invented ahead while the owner was free ({"customer", "at"}: game
@@ -1808,6 +1813,8 @@ func _start_night() -> void:
 	_names_tonight.clear()
 	_night_chats.clear()
 	_night_groups.clear()
+	_dozed_tonight = 0
+	_doze_next = 0.0
 	_jobs_tonight.clear()
 	_looks_tonight.clear()
 	_voices_tonight.clear()
@@ -1917,6 +1924,7 @@ func _process(delta: float) -> void:
 				_arrive(_next_arrival)
 			_next_arrival += NightRules.next_arrival_gap(int(_next_arrival), randf(), _busier)
 	_give_up_waiting()
+	_dozing_tick()
 	if not _dawn_shown and _clock >= Captions.DAWN_AT and not _guests.is_empty():
 		_dawn_shown = true
 		_event("dawn")
@@ -1996,6 +2004,45 @@ func _arrive_together(when: float, kind: String, regular_ids: Array = []) -> voi
 
 
 ## Someone who's waited too long with every stool taken gives up and walks on.
+## Drinking too much (rules/drinking.gd): someone who's had DOZE_FROM drinks nods off now and
+## then, face-down on the counter, out of the talk till they wake (after a while, or when it's
+## time to go).
+func _dozing_tick() -> void:
+	for guest in _guests:
+		if guest.dozing_until > 0.0 and (guest.time_up() or _clock >= guest.dozing_until):
+			_wakes(guest)
+	if _clock < _doze_next or not _night_open:
+		return
+	_doze_next = _clock + Drinking.CHECK_EVERY
+	var someone_dozing: bool = _guests.any(func(g): return g.dozing_until > 0.0)
+	for guest in _guests:
+		if guest.time_up() or _chat_of(guest) != null or (guest == _attending and _owner_working):
+			continue
+		if Drinking.dozes_off(_served_of(guest, "drink"), _scenery_dice.randf(), _dozed_tonight, someone_dozing, ContentSetting.level):
+			_dozes(guest)
+			return
+
+
+func _dozes(guest: Guest) -> void:
+	guest.dozing_until = _clock + Drinking.doze_minutes(_scenery_dice.randf())
+	_dozed_tonight += 1
+	_stats.dozed_off += 1
+	var who := str(guest.customer["name"])
+	_narrate(Drinking.NODS_OFF % [who, who.get_slice(" ", 1) if who.contains(" ") else who])
+	_narrate(Drinking.DRAPES % [_owner_display(), who])
+	DozingLook.doze(guest.node)
+	_event("dozed_off", {"name": who, "drinks": _served_of(guest, "drink")}, guest.node)
+	DebugLog.say("Drinking", "%s nodded off after %d drinks, till %s" % [who, _served_of(guest, "drink"), NightRules.clock_text(int(guest.dozing_until))])
+
+
+func _wakes(guest: Guest) -> void:
+	guest.dozing_until = 0.0
+	if is_instance_valid(guest.node):
+		DozingLook.wake(guest.node)
+	_narrate(Drinking.WAKES % str(guest.customer["name"]))
+	guest.transcript.append({"action": Drinking.TOLD % _owner["name"]})
+
+
 func _give_up_waiting() -> void:
 	var gone := 0
 	while not _waiting.is_empty() and _seats_for_next() > _free_seats().size() and _clock - float(_waiting[0]) > NightRules.GIVE_UP_MINUTES and str(_waiting_who[0]) != Guests.STAR_ID:  # (a booked star waits for a stool)
@@ -3511,7 +3558,7 @@ func _cat_keeps(guest: Guest) -> bool:
 func _left_alone_longest() -> Guest:
 	var best: Guest = null
 	for guest in _guests:
-		if not guest.time_up() and (best == null or _neediness(guest) < _neediness(best)):
+		if not guest.time_up() and guest.dozing_until <= 0.0 and (best == null or _neediness(guest) < _neediness(best)):  # (not someone asleep on the counter)
 			best = guest
 	return best
 

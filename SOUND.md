@@ -159,6 +159,7 @@ What each event in `bar/night_events.gd` sounds like in the tent itself (any cap
 | `replay` | 🔇 (the replay plays its own whoosh as it starts: bar/replays.gd) | the moment's own sting again, slowed down with it, or a tape-rewind zip before it |
 | `weather_turned` | ✅ the weather's own loops, mixing across to the new weather (the ambience follows the weather each frame) | a roll of thunder as a summer storm comes in |
 | `bill_fight` | 🔇 | — |
+| `dozed_off` | 🔇 | a soft snore under the tent's noise while they sleep (2), a startled snort as they wake |
 | `menu_changed` | 🔇 | chalk on the board (2) |
 | `saved_for_them` | 🔇 | a ladle in the pot (2) |
 | `camera_on` | 🔇 | the camera's beep for REC (1) |

@@ -55,6 +55,8 @@ static func problem_kind(problem: String) -> String:
 		return "brackets (translations, asides)"
 	if p.contains("only just met"):
 		return "oppa, hyung, nuna or eonni"
+	if p.contains("write only what"):
+		return "someone else's line"
 	if p.contains("isn't on the table") or p.contains("isn't in \"items\"") or p.contains("asks for more"):
 		return "food that wasn't ordered"
 	if p.contains("isn't on the menu"):

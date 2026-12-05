@@ -1085,6 +1085,19 @@ func test_turns_of_phrase_count_however_theyre_said() -> void:
 ## sooner, a wish for something not on the table let through (and ordered next), Korean grammar's
 ## bad examples in the rule, and what's on the table beside the line asked for.
 func test_fewer_lines_thrown_away() -> void:
+	# Speaking for the right person: in a three-way chat, a line that's someone else's is sent back,
+	# one that carries on into theirs is cut there (full names, or given names).
+	var three := ["Kim Min-ji", "Park Ji-ho", "Lee Seo-yeon"]
+	var theirs := {"line": "Park Ji-ho: I told you so, Min-ji."}
+	assert_str(Talk.validate_line(theirs, "Kim Min-ji", "", [], three)).contains("Park Ji-ho's, not Kim Min-ji's")
+	assert_str(Text.problem_kind(Talk.validate_line(theirs.duplicate(), "Kim Min-ji", "", [], three))).is_equal("someone else's line")
+	var on := {"line": "You never listen, Ji-ho. Seo-yeon: She's right, you know."}
+	assert_str(Talk.validate_line(on, "Kim Min-ji", "", [], three)).is_empty()
+	assert_str(str(on["line"])).is_equal("You never listen, Ji-ho.")
+	var own := {"line": "Min-ji: Fine, I'll pour."}
+	assert_str(Talk.validate_line(own, "Kim Min-ji", "", [], three)).is_empty()  # (their own given name: not someone else's)
+	assert_str(Talk.validate_line({"line": "Ask Ji-ho, he knows: the pajeon here is the best."}, "Kim Min-ji", "", [], three)).is_empty()  # (a name, not a speaker)
+
 	var stats := preload("res://scripts/bar/night_stats.gd").new()
 	stats.record_line("Can't talk right now, I'm trying to drown my sorrows.")
 	stats.record_line("You're trying to drown your sorrows?", ["Kang Yoon-ah"])
@@ -1100,6 +1113,13 @@ func test_fewer_lines_thrown_away() -> void:
 	# What's on the table, right beside the line asked for.
 	var asked := str(Prompts.dialogue_messages({"name": "Park Mi-sook", "age": 58, "title": "Imo", "archetype": "a gruff ajumma", "appearance": "short grey perm", "personality": "blunt", "speech_style": "short", "secret": "a son abroad"}, _customer(), {"day": "Friday", "time": "9pm", "weather": "rain"}, "Pajeon, Beer", [], false, "")[1]["content"])
 	assert_str(asked.substr(asked.find("Write the next line"))).contains("On the table right now: Pajeon, Beer")
+	# The smaller three: a teaser that runs on keeps its last question; a title too long its part
+	# before the colon; the diary told who didn't come in, to leave them out.
+	assert_str(Story.last_question("Min-ji finally said it out loud, and the whole counter went quiet for a moment. Ji-ho just stared. Will she come back tomorrow?")).is_equal("Will she come back tomorrow?")
+	assert_str(Story.last_question("Will he call her?")).is_equal("Will he call her?")
+	assert_str(Story.short_title("The Night of the Spilled Makgeolli: A Story of Two Friends")).is_equal("The Night of the Spilled Makgeolli")
+	assert_str(Story.short_title("Rain on the Tarp")).is_equal("Rain on the Tarp")
+	assert_str(Prompts.diary_facts_text({"day": "Friday", "weather": "rain", "not_here": ["Choi Da-eun"]})).contains("Not in tonight, so leave them out of it: Choi Da-eun.")
 
 
 func test_food_already_served_isnt_still_on_its_way() -> void:

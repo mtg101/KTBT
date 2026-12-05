@@ -249,6 +249,33 @@ static func close_term(line: String, names: Array = []) -> String:
 	return ""
 
 
+## Whether a line speaks for someone else in the conversation (names: everyone in it): written
+## as theirs ("Park Ji-ho: ...", or "Ji-ho: ..." by their given name), at the start or partway
+## through. {"name": whose, "at": where their part starts in the line}, at -1 if it doesn't.
+static func speaks_for(line: String, speaker: String, alias: String, names: Array) -> Dictionary:
+	var lower := line.to_lower()
+	var found := {"name": "", "at": -1}
+	var own := [speaker.to_lower(), alias.to_lower()]
+	for person in names:
+		var full := str(person)
+		if full == "" or full.to_lower() in own:
+			continue
+		for said in [full, full.get_slice(" ", 1) if full.contains(" ") else ""]:
+			if said == "" or said.to_lower() in own or (speaker.contains(" ") and said.to_lower() == speaker.get_slice(" ", 1).to_lower()):
+				continue
+			var tag := str(said).to_lower() + ":"
+			var at := -1
+			if lower.begins_with(tag):
+				at = 0
+			else:
+				var mid := lower.find(" " + tag)
+				if mid >= 0:
+					at = mid + 1
+			if at >= 0 and (int(found["at"]) < 0 or at < int(found["at"])):
+				found = {"name": full, "at": at}
+	return found
+
+
 ## A line of dialogue is {"line": "..."}. Tidies the usual small-model habits: a "Name:"
 ## prefix, quotes around the line, or carrying on to write the other person's reply.
 ## If items (what's on the table) is given, the line mustn't mention other menu items.
@@ -270,6 +297,13 @@ static func validate_line(data: Variant, speaker: String, alias: String, items: 
 	for prefix in [speaker, alias]:
 		if prefix != "" and line.to_lower().begins_with(prefix.to_lower() + ":"):
 			line = line.substr(prefix.length() + 1).strip_edges()
+	# ...or speaks for someone else in the conversation (in a three-way chat, small models are likelier
+	# to): a line that's someone else's is sent back; one that carries on into theirs is cut there.
+	var other := speaks_for(line, speaker, alias, names)
+	if other["at"] == 0:
+		return "the line is %s's, not %s's: write only what %s says" % [other["name"], speaker, speaker]
+	if int(other["at"]) > 0:
+		line = line.substr(0, int(other["at"])).strip_edges()
 	line = Text.unquote(line)
 	if line == "":
 		return "the line was empty"

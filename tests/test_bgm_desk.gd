@@ -125,10 +125,9 @@ func test_a_tune_made_ahead_is_ready_without_being_made_on_the_spot() -> void:
 	Music.make_ahead(["happy_birthday", "no_such_tune"])
 	assert_bool(Music.is_making("happy_birthday")).is_true()
 	assert_bool(Music.is_making("no_such_tune")).is_false()
-	var waited := 0
-	while not Music.is_ready("happy_birthday") and waited < 400:
+	var started := Time.get_ticks_msec()
+	while not Music.is_ready("happy_birthday") and Time.get_ticks_msec() - started < 20000:  # (real time, not frames: a headless frame can be very quick, and 400 of them ran out under a full run's load, 5 Dec)
 		await get_tree().process_frame
-		waited += 1
 	assert_bool(Music.is_ready("happy_birthday")).is_true()
 	var made := Music.tune_called("happy_birthday")
 	assert_object(made).is_not_null()

@@ -34,6 +34,7 @@ const WHY := {
 	"same name": "the wrong name",
 	"sold out": "it's sold out",
 	"too long": "far too long",
+	"someone else's line": "said someone else's line",
 }
 
 

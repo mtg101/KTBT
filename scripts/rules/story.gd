@@ -7,6 +7,7 @@ const Menu = preload("res://scripts/rules/menu.gd")
 const Names = preload("res://scripts/rules/names.gd")
 const People = preload("res://scripts/rules/people.gd")
 const Groups = preload("res://scripts/rules/groups.gd")
+const Drinking = preload("res://scripts/rules/drinking.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const Orders = preload("res://scripts/rules/orders.gd")
 const Talk = preload("res://scripts/rules/talk.gd")
@@ -96,6 +97,31 @@ static func diary_stamp(facts: Dictionary) -> String:
 	if weather.contains("rain") or weather.contains("drizzle") or weather.contains("shower"):
 		return "rain"
 	return "soju"
+
+
+## A teaser that runs on (Stage 4: 8 sent back on 30 Nov, "not one short question"): its last
+## question, if it's a few sentences and that fits; otherwise as it was.
+static func last_question(teaser: String) -> String:
+	if teaser.length() <= MAX_RECAP_TEASER and teaser.count("?") <= 1:
+		return teaser
+	var found := RegEx.create_from_string("[^.?!]*[?]").search_all(teaser)
+	for k in range(found.size() - 1, -1, -1):
+		var question := found[k].get_string().strip_edges()
+		if question.length() >= 10 and question.length() <= MAX_RECAP_TEASER:
+			return question
+	return teaser
+
+
+## A title that's too long (Stage 4: 6 sent back on 30 Nov): its part before a colon or a dash, if
+## that's a title on its own; otherwise as it was.
+static func short_title(english: String) -> String:
+	if english.length() <= TITLE_MOST:
+		return english
+	for mark in [": ", " – ", " — ", " - "]:
+		var first := english.get_slice(mark, 0).strip_edges()
+		if english.contains(mark) and first.length() >= 3 and first.length() <= TITLE_MOST:
+			return first
+	return english
 
 
 ## Checks the AI's diary entry {"entry"} against the night's facts: the right length, nobody
@@ -229,7 +255,7 @@ static func validate_recap(data: Variant, facts: Dictionary) -> String:
 	for beat in beats:
 		if beat.length() > MAX_RECAP_BEAT:
 			return "a beat of the recap is too long: one short sentence each"
-	var teaser := Text.unquote(Text.tidy_text(data["teaser"]))
+	var teaser := last_question(Text.unquote(Text.tidy_text(data["teaser"])))
 	if teaser == "" or teaser.length() > MAX_RECAP_TEASER:
 		return "the teaser should be one short question"
 	if not teaser.ends_with("?"):
@@ -549,6 +575,8 @@ static func diary_facts(events: Array, context: Dictionary) -> Dictionary:
 			"cat_moved":
 				if str(event.get("spot", "")) == "lap" and bool(event.get("new_lap", false)) and not laps.has(str(event.get("with", ""))):
 					laps.append(str(event.get("with", "")))
+			"dozed_off":
+				happenings.append({"at": int(event.get("at", -1)), "text": Drinking.STORY % str(event.get("name", "")), "who": [str(event.get("name", ""))]})
 			"walked_on":
 				walked_on += 1
 			"sat_down":
@@ -778,7 +806,7 @@ static func validate_titles(data: Variant, facts: Dictionary) -> String:
 	for title in data["titles"]:
 		if typeof(title) != TYPE_DICTIONARY:
 			return "each title should be {\"hangul\", \"english\"}"
-		var english := Text.unquote(Text.tidy_text(str(title.get("english", ""))))
+		var english := short_title(Text.unquote(Text.tidy_text(str(title.get("english", "")))))
 		var hangul := Text.unquote(Text.tidy_text(str(title.get("hangul", ""))))
 		if english.length() < 3 or english.length() > TITLE_MOST:
 			return "a title's English should be a few words, %d characters at most (\"%s\")" % [TITLE_MOST, english]

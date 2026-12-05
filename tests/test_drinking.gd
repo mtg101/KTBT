@@ -1,0 +1,59 @@
+extends "res://tests/support/bar_test.gd"
+## Tests for drinking too much (rules/drinking.gd, ui/dozing_look.gd): past four drinks someone
+## nods off now and then, one at a time and twice a night at most; face-down on the counter (slumped,
+## "z z z"), the owner draping a jacket over them; out of the talk while they sleep; waking after a
+## while, their conversation told; counted, and in the night's story.
+
+const Drinking = preload("res://scripts/rules/drinking.gd")
+const DozingLook = preload("res://scripts/ui/dozing_look.gd")
+const Story = preload("res://scripts/rules/story.gd")
+const SCENE := "res://scenes/visit.tscn"
+const TEST_SAVES := "user://test_saves_drinking/"
+const TEST_STATS := "user://test_stats_drinking/"
+const TEST_TRANSCRIPTS := "user://test_transcripts_drinking/"
+
+
+func _setup() -> void:
+	Hooks.random_seed = 2468
+	Hooks.run_clock = false  # (the clock held: a slow machine ran the whole night out before anything happened, GitHub 5 Dec)
+
+
+func test_who_nods_off_and_for_how_long() -> void:
+	assert_bool(Drinking.dozes_off(Drinking.DOZE_FROM - 1, 0.0, 0, false)).is_false()  # (not had enough)
+	assert_bool(Drinking.dozes_off(Drinking.DOZE_FROM, 0.0, 0, false)).is_true()
+	assert_bool(Drinking.dozes_off(Drinking.DOZE_FROM, Drinking.DOZE_CHANCE, 0, false)).is_false()  # (now and then)
+	assert_bool(Drinking.dozes_off(9, 0.0, 0, true)).is_false()  # (one at a time)
+	assert_bool(Drinking.dozes_off(9, 0.0, Drinking.MOST_A_NIGHT, false)).is_false()  # (twice a night at most)
+	assert_bool(Drinking.dozes_off(9, 0.0, 0, false, "family")).is_false()  # (Family: merry, never drunk)
+	assert_bool(Drinking.dozes_off(9, 0.0, 0, false, "late_night")).is_true()
+	assert_float(Drinking.doze_minutes(0.0)).is_equal(Drinking.DOZE_MINUTES.x)
+	assert_float(Drinking.doze_minutes(1.0)).is_equal(Drinking.DOZE_MINUTES.y)
+	# In the night's story.
+	var facts := Story.diary_facts([{"kind": "dozed_off", "name": "Kim Min-ji", "at": 1400}], {"day": "Friday", "weather": "rain"})
+	assert_bool(facts["happenings"].any(func(h): return str(h["text"]).contains("Kim Min-ji had one too many and dozed off"))).is_true()
+
+
+func test_someone_nods_off_on_the_counter_and_wakes() -> void:
+	Hooks.stay_minutes_override = 600
+	var runner := scene_runner(SCENE)
+	var scene = runner.scene()
+	assert_bool(await _wait_until(func(): return not scene.busy and not scene._owner.is_empty())).is_true()
+	scene._arrive(scene._clock)
+	assert_bool(await _wait_until(func(): return scene._guests.size() == 1 and not scene._guests[0].order.is_empty())).override_failure_message("nobody came in").is_true()
+	var guest = scene._guests[0]
+	scene._dozes(guest)
+	assert_bool(DozingLook.is_dozing(guest.node)).is_true()
+	assert_bool(guest.dozing_until > scene._clock).is_true()
+	assert_object(scene._left_alone_longest()).is_null()  # (out of the owner's turns...)
+	assert_bool(scene._counter_chats.can_talk(guest)).is_false()  # (...and the chats)
+	assert_str(_transcript(runner)).contains("nods off, face-down").contains("fetches a jacket").contains("drapes it over")
+	assert_str(scene._stats.panel_text(0, 0)).contains("dozed off on the counter 1")
+	# A while later: awake, and their conversation knows.
+	guest.dozing_until = scene._clock - 1.0
+	assert_bool(await _wait_until(func(): return not DozingLook.is_dozing(guest.node))).override_failure_message("never woke").is_true()
+	assert_float(guest.dozing_until).is_equal(0.0)
+	assert_bool(guest.transcript.any(func(e): return str(e.get("action", "")).contains("You dozed off face-down"))).is_true()
+	assert_str(_transcript(runner)).contains("wakes with a start")
+	for each in scene._guests:
+		each.stay_left = 0.0
+	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()

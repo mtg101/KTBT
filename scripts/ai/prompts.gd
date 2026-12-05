@@ -1133,6 +1133,9 @@ static func diary_facts_text(facts: Dictionary) -> String:
 	var pronouns: Dictionary = facts.get("pronouns", {})
 	for name in facts.get("missing", []):
 		lines.append("- %s%s, a regular, didn't come in tonight." % [name, (" (%s)" % pronouns[name]) if pronouns.has(name) else ""])
+	var others: Array = facts.get("not_here", [])
+	if not others.is_empty():  # (Stage 4: the diary named regulars who weren't there, 7 on 30 Nov)
+		lines.append("- Not in tonight, so leave them out of it: %s." % ", ".join(PackedStringArray(others.slice(0, 8).map(func(n): return str(n)))))
 	var line: Dictionary = facts.get("line", {})
 	var kept: Array = facts.get("pinned", [])
 	if not kept.is_empty():
@@ -1215,14 +1218,14 @@ You're the narrator of a K-drama about %s, a pojangmacha under a Seoul overpass.
 Last time:
 %s
 
-Write the recap: two or three beats, each one short, dramatic sentence in the present tense, picking the moments a viewer would remember (a confession, a new face, a friendship, someone who didn't come)%s; then a teaser for tonight, a short question about last time's story that makes the viewer want to watch (in the spirit of "%s", but your own, and about these people).
+Write the recap: two or three beats, each one short, dramatic sentence in the present tense, picking the moments a viewer would remember (a confession, a new face, a friendship, someone who didn't come)%s; then a teaser for tonight, one short question (one sentence, %d characters at most) about last time's story that makes the viewer want to watch (in the spirit of "%s", but your own, and about these people).
 
 Only what's above: no other names, no numbers but the ones above, nothing invented.
 
 Then say what the teaser asks, so the show knows if it comes true tonight: a "kind" from this list, and "who" (the full names it's about, if any): %s.
 
 %sReply with ONLY a JSON object: {"beats": ["...", "..."], "teaser": "...?", "cliffhanger": {"kind": "...", "who": ["..."]}%s}""" % [describe_owner(facts.get("owner_data", {})) if not facts.get("owner_data", {}).is_empty() else "", facts.get("bar", ""), _episode_words(facts).left(1).to_upper() + _episode_words(facts).substr(1), recap_of, "\n".join(lines),
-		_recap_scenes_text(facts.get("scenes", []), last, facts.get("online", {})),
+		_recap_scenes_text(facts.get("scenes", []), last, facts.get("online", {})), Story.MAX_RECAP_TEASER,
 		str(facts.get("teaser_example", Story.RECAP_TEASER_EXAMPLES[0])), Story.cliffhanger_kinds_text(), _payoff_text(last.get("next_time", {})),
 		"" if last.get("next_time", {}).get("clips", []).is_empty() else ", \"payoff\": \"...\""]
 	return [
