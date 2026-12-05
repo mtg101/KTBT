@@ -1322,6 +1322,8 @@ func panel_text(seated: int, cooking: int) -> String:
 		+ ((" · model warmed up at the title: %s" % warm_up_text(story["warm_up"])) if story.get("warm_up", {}) is Dictionary and not story.get("warm_up", {}).is_empty() else ""))
 	if story.get("opening_steps", {}) is Dictionary and not (story.get("opening_steps", {}) as Dictionary).is_empty():  # (a new bar: how long each step of making it took, visit.gd _step_done)
 		lines.append("Making the bar: %s · %s" % [span_text(total_seconds(story["opening_steps"])), opening_steps_text(story["opening_steps"])])
+	if story.get("cast_board", {}) is Dictionary and not (story.get("cast_board", {}) as Dictionary).is_empty():  # (a new bar's casting reveals, ui/cast_board.gd)
+		lines.append("The cast board: " + cast_board_text(story["cast_board"]))
 	if not art.is_empty():
 		lines.append("Art: images %d · drawn in code %d · lit by the hour %d%s · words in pixels %d · poses %d · glasses raised %d · mouthfuls %d · the owner: poured %d, carried %d, stirred %d, waved %d%s" % [art.get("images", []).size(), art.get("drawn", []).size(), int(art.get("lit", 0)),
 			(" (a bulb's pool +%.1f steps over the counter's end)" % float(art["pools"])) if art.has("pools") else "", int(art.get("pixel_words", 0)), poses, int(gestures.get("drink", 0)), int(gestures.get("eat", 0)),
@@ -1473,6 +1475,13 @@ const PEOPLE_CARDS_SAID := {"customer": "customers", "owner": "the owner", "cat"
 ## keep the library's; the pictures made and failed, the casting rounds, ComfyUI and how long.
 ## A new bar's steps and how long each took, in order: "owner 12s · sign 4s · faces 2m08s", then
 ## what was shown once it was made, not part of making it: "· then the series opener shown 19s".
+## A new bar's cast board, as it went (ui/cast_board.gd counts): "7 cards revealed, 5 shown again
+## (meeting the cast), 2 hovered, 3 waiting at once at most".
+static func cast_board_text(c: Dictionary) -> String:
+	return "%d cards revealed, %d shown again (meeting the cast), %d hovered, %d waiting at once at most" % [int(c.get("revealed", 0)), int(c.get("again", 0)),
+		int(c.get("hovered", 0)), int(c.get("queued_most", 0))]
+
+
 static func opening_steps_text(steps: Dictionary) -> String:
 	var parts: Array = []
 	var shown: Array = []

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KTBT mockup: making a bar, the casting reveals</title>
+<!-- A layout mockup for PLAN's Next stages, Stage 1 (5 Dec 2026): more going on while a new bar's made. The loading screen as it is (the title card, the tent, the crew's captions either side, the status line, Step in), with each step of making the bar revealed as it's done: a card slammed in over the tent, held a few seconds, then shrunk onto the cast board along the bottom. Shown: the first founding regular's card, just slammed in; the owner, the sign, the cat and the menu already on the board; the second regular and the owner's casting photos still to come. Sample bar, people and lines are made up; grey shapes stand for people drawn as in the tent. Hover Korean for its meaning. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&amp;family=Noto+Sans+KR:wght@400;700;900&amp;display=swap">
+<style>
+body{margin:0}
+.note{font-size:15px;color:#a9a6c2;margin:0;line-height:1.4}
+.box{position:absolute;width:330px;border:2px dashed #4a4770;border-radius:6px;padding:10px 14px;background:rgba(20,19,42,0.85)}
+.pixel{font-family:Silkscreen,'Noto Sans KR',sans-serif}
+/* someone drawn as in the tent (a stand-in) */
+.person{position:relative;background:#3c2a5c;border:1px solid #5a4a80;border-radius:40% 40% 6px 6px}
+.person::before{content:"";position:absolute;left:50%;top:-38%;width:56%;height:44%;margin-left:-28%;background:#5a4a80;border-radius:50%}
+/* the cast board */
+.slot{width:142px;height:112px;border-radius:6px;background:#22203a;border:2px solid #3a3760;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:6px;box-sizing:border-box}
+.slot .tag{position:absolute;left:0;top:0;right:0;font-family:Silkscreen,'Noto Sans KR',sans-serif;font-size:11px;color:#14132a;background:#ffd27f;padding:2px 6px;text-align:left}
+.slot .name{font-size:13px;color:#fff4e0;font-weight:700;line-height:1.15;text-align:center}
+.slot .sub{font-size:11px;color:#a9a6c2;text-align:center}
+.slot.todo{background:transparent;border:2px dashed #4a4770;justify-content:center}
+.slot.todo .tag{background:transparent;color:#6a6790}
+.cap{position:absolute;padding:8px 14px;border-radius:8px;font-weight:900;border:3px solid #1a1840;box-shadow:4px 5px 0 rgba(0,0,0,0.3)}
+.cap small{display:block;font-family:Silkscreen,sans-serif;font-size:13px;font-weight:400}
+</style>
+</head>
+<body style="background:#14132a">
+<div style="width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden;color:#fff4e0;font-family:'Noto Sans KR',system-ui,sans-serif;background:linear-gradient(#1a1840,#3c2a5c)">
+
+<!-- the loading screen as it is: ribbons, the KTBT bug and its standby light, the title card -->
+<div style="position:absolute;left:-120px;top:-120px;width:420px;height:420px;background:repeating-linear-gradient(135deg,transparent 0 70px,#ff7eb6 70px 110px,transparent 110px 160px);transform:rotate(0deg);opacity:0.9;clip-path:polygon(0 0,100% 0,0 100%)"></div>
+<div style="position:absolute;right:-120px;bottom:-120px;width:420px;height:420px;background:repeating-linear-gradient(135deg,transparent 0 70px,#7ee8c8 70px 110px,transparent 110px 160px);opacity:0.9;clip-path:polygon(100% 0,100% 100%,0 100%)"></div>
+<div class="pixel" style="position:absolute;left:60px;top:40px;font-size:34px;color:#fff4e0">KTBT</div>
+<div class="pixel" style="position:absolute;left:190px;top:44px;font-size:20px;color:#a9a6c2;border:2px solid #6a6790;border-radius:6px;padding:4px 10px" title="방송 준비중 (bangsong junbijung): getting the show ready">● <span title="방송 준비중 (bangsong junbijung): getting the show ready">방송 준비중</span> · STANDBY</div>
+<div style="position:absolute;left:0;right:0;top:170px;text-align:center;font-size:104px;font-weight:900;color:#fff4e0;text-shadow:6px 8px 0 #c2406f;opacity:0.35">Korean Tent Bar Tropes</div>
+
+<!-- the tent, behind (dimmed while a card's up) -->
+<div style="position:absolute;left:660px;top:470px;width:600px;height:300px;opacity:0.35">
+<div style="position:absolute;left:0;right:0;top:0;height:120px;background:#e8833a;border-radius:20px 20px 0 0"></div>
+<div style="position:absolute;left:40px;right:40px;top:120px;bottom:0;background:#ffd27f;opacity:0.5"></div>
+</div>
+
+<!-- the crew's captions either side, now keyed to the step it's on -->
+<div class="cap" style="left:110px;top:640px;background:#ffd27f;color:#1a1840;transform:rotate(-4deg);font-size:30px"><span title="단골 섭외 중 (dangol seobwoe jung): casting the regulars">단골 섭외 중</span> 📋<small>CASTING THE REGULARS…</small></div>
+<div class="cap" style="right:430px;top:120px;background:#ff7eb6;color:#1a1840;transform:rotate(3deg);font-size:28px"><span title="두근두근 (dugeun dugeun): heart pounding">두근두근</span> 💓<small>DUGEUN DUGEUN!</small></div>
+
+<!-- the card just slammed in: a founding regular -->
+<div style="position:absolute;left:560px;top:330px;width:800px;height:440px;background:#22203a;border:4px solid #ffd27f;border-radius:14px;box-shadow:10px 12px 0 rgba(0,0,0,0.4);transform:rotate(-1.5deg);overflow:hidden">
+<div style="position:absolute;left:-10px;top:22px;background:#ff7eb6;color:#1a1840;padding:8px 26px 8px 34px;font-weight:900;font-size:34px;transform:rotate(-3deg);border:3px solid #1a1840;box-shadow:4px 5px 0 rgba(0,0,0,0.3)"><span title="단골 공개 (dangol gonggae): the regular revealed">단골 공개!</span> <span class="pixel" style="font-size:20px;font-weight:400">A REGULAR</span></div>
+<div class="person" style="position:absolute;left:80px;top:215px;width:160px;height:190px"></div>
+<div style="position:absolute;left:300px;top:130px;right:40px">
+<div style="font-size:46px;font-weight:900;color:#fff4e0;line-height:1.1">Kim Jo-hyun <span style="font-size:30px;color:#ffd27f" title="김조현: Kim Jo-hyun, his name in Hangul">김조현</span></div>
+<div class="pixel" style="font-size:18px;color:#7ee8c8;margin-top:10px">30S · OFFICE WORKER · FOUNDING REGULAR</div>
+<div style="font-size:24px;color:#d8d5ee;margin-top:22px;line-height:1.4;font-style:italic">Comes in after overtime, loosens his tie at the door, and always orders the fish cake soup he never finishes.</div>
+<div style="font-size:20px;color:#a9a6c2;margin-top:18px">His usual: <span style="color:#fff4e0">어묵탕</span> <span style="color:#6a6790">(fish cake soup)</span> and a soju</div>
+</div>
+<!-- the stamp, as the card lands -->
+<div class="pixel" style="position:absolute;right:30px;top:34px;font-size:16px;color:#ff7eb6;border:3px solid #ff7eb6;border-radius:6px;padding:4px 10px;transform:rotate(-8deg)" title="출연 확정 (churyeon hwakjeong): booked for the show">출연 확정 · BOOKED</div>
+</div>
+
+<!-- the cast board, filling up along the bottom (left of Step in) -->
+<div style="position:absolute;left:40px;top:818px;display:flex;gap:10px;align-items:flex-end">
+<div class="pixel" style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:13px;color:#a9a6c2;height:112px;text-align:center" title="출연진 (churyeonjin): the cast">THE CAST</div>
+<div class="slot"><div class="tag" title="사장님 (sajangnim): the owner, the boss">사장님 · OWNER</div><div class="person" style="width:30px;height:32px;margin-bottom:4px"></div><div class="name">Lee Eun-young</div><div class="sub">50s · ex-cook</div></div>
+<div class="slot"><div class="tag" title="간판 (ganpan): the sign">간판 · SIGN</div><div style="font-size:24px;font-weight:900;color:#ff9a4f;margin-bottom:4px" title="별빛 포차 (byeolbit pocha): Starlight Pocha">별빛 포차</div><div class="name">Byeolbit Pocha</div><div class="sub">"starlight"</div></div>
+<div class="slot"><div class="tag" title="고양이 (goyangi): cat">고양이 · CAT</div><div style="font-size:34px;margin-bottom:2px">🐈</div><div class="name">Nabi <span style="color:#ffd27f" title="나비 (nabi): butterfly, the old name for a cat">나비</span></div><div class="sub">a grey tabby</div></div>
+<div class="slot"><div class="tag" title="메뉴 (menyu): the menu">메뉴 · MENU</div><div style="font-size:13px;color:#fff4e0;line-height:1.35;text-align:center;margin-bottom:6px">★ <span title="닭발 (dakbal): spicy chicken feet">닭발</span> chicken feet<br>★ <span title="계란말이 (gyeranmari): rolled omelette">계란말이</span> omelette</div><div class="sub">signature dishes</div></div>
+<div class="slot" style="border-color:#ffd27f;box-shadow:0 0 0 3px rgba(255,210,127,0.25)"><div class="tag" title="단골 (dangol): a regular">단골 · REGULAR</div><div class="sub" style="margin-bottom:30px;color:#ffd27f">landing…</div></div>
+<div class="slot todo"><div class="tag" title="단골 (dangol): a regular">단골 · REGULAR</div><div style="font-size:30px;color:#4a4770">?</div><div class="sub" title="섭외 중 (seobwoe jung): casting">섭외 중… casting</div></div>
+<div class="slot todo"><div class="tag">📷 · PHOTO</div><div style="font-size:30px;color:#4a4770">?</div><div class="sub">the owner's<br>casting photos</div></div>
+</div>
+
+<!-- Step in, and the status line, as they are -->
+<div style="position:absolute;left:1160px;top:950px;width:720px;height:48px;border:2px solid #4a4770;border-radius:6px;background:#2a2848;color:#ff4f6d;font-size:22px;display:flex;align-items:center;justify-content:center">Step in: set the show up (Enter)</div>
+<div style="position:absolute;left:0;right:0;top:1010px;text-align:center;font-size:22px;color:#c9c6e2">The casting team are finding the regulars...</div>
+
+<!-- how it works -->
+<div class="box" style="right:40px;top:350px">
+<p class="note"><b style="color:#d8d5ee">As each step's done</b> (the owner, the sign, the cat, the menu, each founding regular, the owner's photo), its card is slammed in over the tent with the stamp's sound and 출연 확정, held about 3 seconds, then shrinks onto its slot on the cast board. The sign, the cat and the tarp come within a second of each other, so the cards queue: each still gets its 3 seconds.</p>
+</div>
+<div class="box" style="right:40px;top:560px">
+<p class="note"><b style="color:#d8d5ee">The long wait</b> (the owner's casting photos, about a minute): the board's full but for the photo, so the cards come up again one by one, slower (<span title="출연진 소개 (churyeonjin sogae): meeting the cast">출연진 소개</span> · MEET THE CAST), and each photo, as it's taken, lands in the 📷 slot. Faces off, or offline: the owner as drawn, no photo slot.</p>
+</div>
+<div class="box" style="left:40px;top:350px;width:330px">
+<p class="note"><b style="color:#d8d5ee">Hover a slot</b> for its card again. Each card's Korean has its meaning on hover. Step in, the status line and the crew's captions work as now; the captions now say what it's on. New bars only: reopening is quick.</p>
+</div>
+
+</div>
+</body>
+</html>

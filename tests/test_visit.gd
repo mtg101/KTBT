@@ -1990,6 +1990,12 @@ func test_a_loading_screen_covers_a_new_bar_being_set_up() -> void:
 	assert_array(steps.keys().slice(0, 4)).is_equal(["owner", "sign", "cat", "tarp"])
 	assert_array(steps.keys()).contains(["faces", "waiting on the PD", "channel"])
 	assert_float(float(steps["owner"])).is_greater(0.0)  # (the canned AI takes a moment to think)
+	# Each thing made revealed on the cast board as it's done (ui/cast_board.gd), counted.
+	var board := loading.find_child("CastBoard", true, false)
+	assert_object(board).override_failure_message("no cast board on a new bar's loading screen").is_not_null()
+	assert_str(str(board.cards[0].get("name", ""))).is_equal(str(Game.bar["owner"]["name"]))
+	assert_str(str(board.cards[1].get("big", ""))).is_equal(str(Game.bar["look"]["hangul"]))  # (the sign, as the tarp's done)
+	assert_int(int(runner.scene()._stats.story.get("cast_board", {}).get("revealed", 0))).is_greater_equal(1)  # (each held 3 seconds: the rest still queued as the bar opens)
 
 
 func test_passers_by_carry_umbrellas_in_the_rain() -> void:

@@ -22,7 +22,7 @@ Night after night, the bar fills with characters who fit the hour: salarymen fle
 
 **How we work:** every change ships with tests, stats and docs (the definition of done is in [ARCHITECTURE.md](ARCHITECTURE.md)). A new chat with Claude starts from [START-HERE.md](START-HERE.md): the map, the gotchas and how to work, in two pages. Claude Code loads it through [CLAUDE.md](CLAUDE.md), which adds what's different there.
 
-**Next up:** the AI voices by ear (the Korean words' sounds, the blends): see [PLAN.md](PLAN.md).
+**Next up:** four smaller things (more going on while a bar is made, weather that changes in the night, older saves kept up to date, pinning lines more easily), then a long autoplay run to check the parked work: see [PLAN.md](PLAN.md). The rest of the instant replays and videos (more to share, a promo) is in its ideas for later.
 
 ### What's in it so far
 
@@ -41,7 +41,7 @@ Night after night, the bar fills with characters who fit the hour: salarymen fle
 - **The mood of a night:** lighter before midnight (teasing between friends, the owner's nagging, food fights, embarrassing stories), more open after it, and teasing that stays warm (see [CONCEPT.md](CONCEPT.md), "Cheeky, not 'bants'").
 - **Voices:** everyone's lines babbled as they're said, each in a voice of their own from who they are (deeper and slower for an old ajusshi, quicker for someone quick and teasing, wobbling after a few drinks; a regular's the same every visit): the people on camera at full, everyone else a murmur, with its own Voices slider. **With Reading pauses on, every line is said** by MOSS-TTS-Nano, a small local voice model on the CPU that speaks Korean as well as English (set up as [TOOLCHAIN.md](TOOLCHAIN.md#6d-voices-moss-tts-nano-optional) says; the game starts it), one at a time, each person in a voice copied from one of 16 clips by gender and age, the Korean words in Korean, at the Voice speed (1.5x to start with, as a podcast app speeds up); babble if MOSS isn't there.
 - **Offline mode:** runs without the AI too.
-- **For testing:** a debug stats panel, nightly stats logs and night transcripts, and 1324 automated tests (rules, prompts, asking the AI, offline mode, saves, stats, and whole visits, bars and nights played by clicking).
+- **For testing:** a debug stats panel, nightly stats logs and night transcripts, and 1331 automated tests (rules, prompts, asking the AI, offline mode, saves, stats, and whole visits, bars and nights played by clicking).
 
 The bar runs itself; you play its PD. Talking to customers yourself comes later.
 
@@ -186,6 +186,7 @@ The bar runs itself; you play its PD. Talking to customers yourself comes later.
 | `scripts/ui/dish_view.gd` | A dish or drink on the table in pixel art, painted from its shapes (see `rules/dish_art.gd`) on their colours' ramps, lit from above, a darker edge round it, lit by the hour |
 | `scripts/ui/ktv_style.gd` | The game's look in one place: the K-TV palette, labels, pills and title-card text |
 | `scripts/ui/loading_screen.gd` | The loading screen shown while a bar is set up or reopened, over its own tent (a placeholder for a new bar until its look is chosen), with the channel the show's on and, beside its bug, the light: an amber "● 방송 준비중 · STANDBY" blinking slowly before air (its Korean on hover), the red "● ON AIR" for a second as the bar opens |
+| `scripts/ui/cast_board.gd` | The cast board on a new bar's loading screen: each thing made (`rules/cast_cards.gd`) slammed in over the tent with the stamp and 출연 확정, held, then shrunk onto its slot along the bottom; in the long wait for the faces the cast's met again (출연진 소개); a slot hovered shows its card. |
 | `scripts/ui/menu_board.gd` | The menu board, in the bar's style: click it to read the whole menu (specials, food, drinks, the favourite and sold-out marked) |
 | `scripts/ui/recap_screen.gd` | "Previously on…": the K-drama recap, in one of four K-TV styles, with a post's or comment's card beside a beat that cuts to the internet |
 | `scripts/ui/show_setup.gd` | Setting up the show (the production meeting): while a new bar's being made, the PD chooses where it starts on the ladder and the owner's casting photo, with a call sheet of the show at a glance (more of the setup later) |

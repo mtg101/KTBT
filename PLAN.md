@@ -4,12 +4,21 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-**Instant replays and videos** (the user's pick, 5 Dec). Built (DEVLOG 5 Dec): the recorder, the replays and their tropes, the films, and Share ▸ (stills and MP4s with the night's own sound, branded, both shapes, each share in its own folder in Downloads\KTBT) with the side panel's ▶ Moments. What's left of Stage 5 (clips and stills to share, branded: the user, "great viral promotion"):
+**Low-hanging fruit, four stages** (the user's pick, 5 Dec, in this order; from Richer play; the first, making a bar, is in the DEVLOG). Each a part of its own in `scripts/bar/` or `scripts/ui/`, wired by visit.gd, with its own tests, counted and logged. The long run below waits till they're done.
 
-- **Stills from the rest:** the posts, the end card, the diary page, the season page, each with Share ▸.
-- **A promo:** the night's best bits cut together, up to about 30 seconds (Pretending to release's "A promo video").
-- **GIFs, maybe,** for wherever video isn't taken (MP4 may be enough).
-- **ffmpeg with the game when it's exported:** beside the game (`Share.ffmpeg_places` looks there first), its licence in LICENSE-ASSETS (GPL, as the game's code; `tools/get_ffmpeg.py` fetches BtbN's build for the editor).
+**Stage 2: weather that changes** (the user: "one weather at 6pm today; it could change during the night (rain setting in after midnight), the sound and visuals fading across").
+- Now: one weather a night, picked at 6pm (`Seasons.next_weather`). The rain card already changes it mid-night (`_change_weather` in visit.gd): the AI's told, and the sound follows (the ambience mixes to it each frame), but the picture swaps at once and the street's stars don't follow.
+- Build (`bar/weather_turns.gd`): at 6pm, whether tonight turns, when, and to what, from a table of turns by season in `rules/seasons.gd` (rain setting in, easing off, snow starting, fog lifting, the monsoon's downpour); at its time the picture fades across (the rain or snow thinning in or out, the light, the stars), a line narrated ("Rain starts drumming on the tarp."), the top bar's icon, the AI told so people remark on it, a new night event kind (`night_events.gd` KINDS), and both weathers in the diary. The rain card fades the same way, and below freezing gives sleet or snow, not "a sudden downpour" (the 30 Nov run's Stage 8 item, done here).
+- Decided (the user, 5 Dec): about one night in four, once at most, mostly into or out of rain or snow, to start with; it changes the look (the sound already follows, and the AI's told, as with the rain card), not who comes in or stays.
+
+**Stage 3: older saves kept up to date.**
+- Now: checked against the 18 bars saved on this PC (5 Dec): all at version 1 (`save_store.gd` VERSION, never read), and all have a cat (the "bars saved before cats have none" case is gone from this PC, but the code still allows it). What older bars lack against a new one (the owner's and regulars' voices, the owner's kind, the show's content setting and season length, the menu's changes, faces on bars made with faces off) is all read with a default or filled in the first time it's needed, so nothing's broken; the upgrades just go by what's missing, with no record of what a bar's been through.
+- Build: upgrades by version (`save_upgrades.gd`: today's by-what's-missing becomes the step to version 2; each new upgrade a numbered step after it, the bar saved with its version); a cat for a bar without one (`ai_needs` "cat", as `_name_cat`); and a test that takes a bar as each past version left it (from the saves' shapes, nothing of their content) up to a new bar's keys.
+- Decided (the user, 5 Dec): an owner with no face of their own (bars made with faces off, as autoplay's are) gets one after closing, with the regulars' (the summary page's shoot).
+
+**Stage 4: chasing pins** (the user: "the transcript moves really fast, so if you want to pin a line you always have to scroll up and find it").
+- Now: a line's pinned by its 📌 at its end in the transcript; the transcript follows the latest line, so a busy tent scrolls it away from under the mouse; Talk, search and "↓ new lines" help find it again.
+- Build: pin from the stage: hover a speech bubble and its 📌 shows on it, click to pin (decided, the user, 5 Dec: "as you're looking at the bubble so it'll be easier"). Mockup first. Not now: the transcript holding still under the mouse, or a key to pin the last line.
 
 ## Future ideas and improvements
 
@@ -32,6 +41,11 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 Parked by the user on 3 Dec: no batch just for any one of these; when the user's ready, one long run (or two: the last needs embeddings off) checks them all, so fit it to them: real AI, carrying on a bar with regulars (Jeong-hee-ne Pocha has them), whole seasons for the ratings, `--faces=off --quick-screens`.
 
+**Reviewed 5 Dec, after PD controls 2-6, the voices, the refactor and the replays: all still to check, none overtaken.** The bar is `jeong-hee-ne-pocha-1796317382` (39 nights, 6 regulars; two newer bars share its name with 1 and 4 nights). Nothing built since feeds the ratings (a replay isn't one of `rules/ratings.gd`'s events), the callback line is still 0.38 (`rules/moments.gd`), picking again isn't built, and `embed_model` still turns embeddings off. Autoplay leaves Reading pauses off unless `--reading-pauses`, so the voices don't change the run. A minimized run draws nothing, so the recorder gets no frames: no replays or films in it (they're counted "no frames", harmless), and they aren't what it checks. The questions before it runs:
+- **Q1: Stage 8's two fixes (below) before the run?** Recommended: yes. Neither needs a run to find, and the crew trying the menu board is then in the run to see. (The sleet's now in the weather stage above.)
+- **Q2: how long?** Recommended: 16 whole nights (two seasons) with the real AI, overnight, minimized, then the embeddings-off run as 8 short nights (`--hours=21-24`) on the same bar. Whole nights for the ratings and the owner's waits; two seasons so a crew season shows.
+- **Q3: Stage 3's casting-photo check (in the 30 Nov stage 5) left out?** Recommended: yes. It needs faces on, which would make the run hours longer; the faces have been reworked since (the portrait split, faces of their own), so it wants its own short faces-on check if it's still wanted.
+
 - **Stage 6's ratings.** Stage 6 (ratings that mean something) is built (DEVLOG, 3 Dec). A first reading, from 8 real-AI nights run for threads (3 Dec, nights 21 to 28 of Jeong-hee-ne Pocha): 7.2, 8.5, 8.7, 6.7, 7.1, 8.0, 7.8 and 5.3%, an average of 7.4%, over the 6.5% aimed for, no hit; season 3 went up to the video channel (8.8%), season 4 stayed (7.1%). Too few to move the weights on; one more long run will say. The weights were set by re-scoring one real-AI season (10 nights, one bar). To see: an average about 6 to 6.5%, a hit (10%+) about one night in seven to ten, and a crew season off the phone stream in one (the views just over the 1,000 it needs, so a so-so season won't).
 - **The callback line (regulars who remember).** The 0.38 meaning line came from 34 callbacks read by hand; read the run's (the notes say each one's score, and the ones turned down) and move it if real ones are being turned down or wrong ones still count. The same run shows the 3 Dec memory work at work: the Moments line's "the same again" and "too alike to offer", facts "the same fact reworded", threads "turned down" (and their notes, for what the words still miss).
 - **Picking again later in the visit (regulars who remember, the last feature left; the memory book, picking, callbacks, the same moment not kept twice, facts and threads are in: DEVLOG, 3 Dec).** Moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Read from the run's notes whether the picks have gone stale by the time the talk gets there; only built if they have.
@@ -40,6 +54,8 @@ Parked by the user on 3 Dec: no batch just for any one of these; when the user's
 ### The 30 Nov run's stages 4-8, parked
 
 Parked from Next stages on 2 Dec while the user decides what's next. From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 customers, 14,400 AI calls); each keeps its baseline from that run, so the next batch can show whether it worked. One stage per chat.
+
+Reviewed 5 Dec: all still open. The prompts have grown from what they were on 30 Nov (the PD's cards, leads, viewer requests), so the long run above gives Stage 4 and Stage 7 a fresh baseline first, and stands in for Stage 5's batch.
 
 - **Stage 4: fewer AI lines thrown away** (baseline: 6.7% rejected, 963 of 14,439; 39 given up on). The checks are working (a rejection costs a retry, about a second), so this is about the prompts; read LLM-TUNING.md's entries first, as some of these already have a prompt rule the model ignores:
   - said too often (214): mostly "you look like you've…" (41), "a long day" (24), "try to eat" (20); the prompt already warns once a phrase is in three lines (LLM-TUNING, "Saying the same thing all night"), so warn sooner, or list the model's known stock openers from the start of the night
@@ -53,7 +69,7 @@ Parked from Next stages on 2 Dec while the user decides what's next. From Claude
   - to look at: pouring and greeting not waiting on a line, a helper (a part-timer?) when it's busy, or bringing forward "Greeted and ordering together, sometimes" (Future ideas: Customers coming in together), one welcome for a pair
 - **Stage 8: smaller things:**
   - the autoplay crew never opens the menu board (0 in 46 nights), so it's never tried in a batch
-  - the rain card in midwinter freezing fog gave "a sudden downpour": below freezing, sleet (the weather changing on its own through the night stays in Future ideas: Weather that changes)
+  - the rain card in midwinter freezing fog gave "a sudden downpour": below freezing, sleet (to go with Next stages, Stage 2: weather that changes)
 
 ### Ways of working
 
@@ -72,20 +88,13 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
 
 ### Richer play
 
-- **Chasing pins:**
-  - The transcript moves really fast, so if you want to pin a line you always have to scroll up and find it
-  - No idea yet how to fix this... but it's a good QOL thing to fix
-  - With reading pauses on it's probably fine...
-- **Creating a bar - more visuals:**
-  - it is going to take time to create bars, no matter how efficient we are
-  - so let's make it more interesting while we wait
-  - eg show info of what's created "the owner is ajjuma lee eu-yong", "here's what regular kim jo-hyun looks like"
-  - plus other tropey sayings and popups
-- **Older saves kept up to date** (in `scripts/save/save_upgrades.gd`): upgrade by the save's `version` (`save_store.gd`'s VERSION has been 1 since the start, and nothing reads it) rather than by what's missing. And fill in whatever a new feature needs: a bar from before the cat still has none (`visit.gd`: "bars saved before cats have none, for now").
+- **Instant replays and videos, the rest of Stage 5** (put here for later by the user, 5 Dec; built so far: the recorder, the replays and their tropes, the films, Share ▸ with the night's own sound and ▶ Moments, DEVLOG 5 Dec). Clips and stills to share, branded (the user, "great viral promotion"):
+  - **Stills from the rest:** the posts, the end card, the diary page, the season page, each with Share ▸.
+  - **A promo:** the night's best bits cut together, up to about 30 seconds (Pretending to release's "A promo video").
+  - **GIFs, maybe,** for wherever video isn't taken (MP4 may be enough).
+  - **ffmpeg with the game when it's exported:** beside the game (`Share.ffmpeg_places` looks there first), its licence in LICENSE-ASSETS (GPL, as the game's code; `tools/get_ffmpeg.py` fetches BtbN's build for the editor).
 - **Mouths moving while someone speaks** (once the AI voices are in): a simple open-and-shut on their portrait first; lip-sync from the audio, LivePortrait-style, only if the voices earn it.
 - **People talking over each other, sometimes** (once the AI voices are in: they take turns now, as Reading pauses has every line in the tent wait for the one before): real talk overlaps, so look into letting it. Someone cutting in on the last second of a line; two people starting at once and one giving way; a heated or drunk chat where they talk across each other; the owner calling over a chat; a whole table laughing together. Which lines may overlap (the AI could mark an interruption, or a rule from mood and drinks), how much, and what it does to the bubbles, the transcript and the camera's one-at-a-time.
-- **Weather that changes:** 
-  - one weather at 6pm today; it could change during the night (rain setting in after midnight), the sound and visuals fading across.
 - **My fave tropes:** I'm creating a tropey Korean game... I know some tropes I want to hear!
   - repeating words: chijeu chijeu, gogi gogi, etc
   - ye jeon-ha / ma-ma (sarcasm in a tent bar :)

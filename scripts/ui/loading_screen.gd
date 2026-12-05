@@ -54,6 +54,7 @@ signal caption_popped(english: String)
 
 ## Reopening a saved bar, not setting up a new one: REOPEN_LINES.
 var reopening := false
+var _reel: Node  # the crew's captions (CaptionReel)
 
 ## The bar being set up or reopened (Game.bar): its tent's drawn with its own look. Empty for a
 ## new bar: a placeholder tent until its look's chosen (show_bar).
@@ -85,6 +86,7 @@ func _ready() -> void:
 	_build_sparkles()
 	_build_on_air()
 	var reel := CaptionReel.new()
+	_reel = reel
 	reel.name = "CaptionReel"
 	reel.size = SIZE
 	add_child(reel)
@@ -107,6 +109,26 @@ func _ready() -> void:
 	_status.text = status
 	_status.visible = not backdrop
 	add_child(_status)
+
+
+## The step a new bar's on now (visit.gd, as each is done: "sign", "cat", "tarp", "menu",
+## "regulars", "faces"; "" when it's none of those): the crew's captions say so, with the rest.
+func working_on(step: String) -> void:
+	if _reel == null or reopening or backdrop:
+		return
+	var line: Array = STEP_LINES.get(step, [])
+	_reel.lines = ([line, line] + LINES) if not line.is_empty() else LINES  # (its own twice: the likeliest)
+
+
+## A caption for each step of making a bar, while it's on it.
+const STEP_LINES := {
+	"sign": ["간판 제작 중", "PAINTING THE SIGN…", "🎨", "7fd8ff"],
+	"cat": ["고양이 오디션", "CAT AUDITIONS IN PROGRESS", "🐈", "ffc46b"],
+	"tarp": ["간판 다는 중", "UP GOES THE SIGN…", "🏮", "ff9a4f"],
+	"menu": ["메뉴 준비 중", "WRITING THE MENU…", "🍢", "ffc46b"],
+	"regulars": ["단골 섭외 중", "CASTING THE REGULARS…", "📋", "ffd27f"],
+	"faces": ["프로필 촬영 중", "THE PROFILE SHOOT…", "📷", "ff7eb6"],
+}
 
 
 ## Captions for the title screen.

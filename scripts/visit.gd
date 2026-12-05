@@ -145,6 +145,8 @@ const Leads = preload("res://scripts/rules/leads.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const SetupChoices = preload("res://scripts/rules/setup_choices.gd")
 const ContentSetting = preload("res://scripts/rules/content_setting.gd")
+const CastBoard = preload("res://scripts/ui/cast_board.gd")
+const CastCards = preload("res://scripts/rules/cast_cards.gd")
 
 const HUNGRY_CHANCE := 0.15  # How often a customer is hungry enough to order two main dishes.
 const ROUGH_NIGHT_CHANCE := 0.2  # How often a customer is having a rough enough night to order two drinks.
@@ -453,6 +455,7 @@ var _bubbles_toggle: CheckBox
 var _sound_toggle: CheckBox
 var _music: Music  # Arirang, now and then
 var _loading: LoadingScreen  # the loading screen while a bar is set up (a new one, or reopened)
+var _cast_board: CastBoard  # ...and on it, a new bar's casting reveals (ui/cast_board.gd)
 var _loading_note := ""  # what it's waiting on when the typing label says nothing ("Previously on…")
 var _loading_said := ""  # ...and what the status said last, and since when (real seconds)
 var _loading_since := 0.0
@@ -861,6 +864,42 @@ func _step_done(step: String) -> void:
 	_step_from = now
 	_opening_steps[step] = float(_opening_steps.get(step, 0.0)) + took
 	DebugLog.say("Opening", "%s took %.1fs" % [step, took])
+	_cast_step(step)
+
+
+## A new bar's cast board, on the loading screen (once: a try again keeps it): its slots, for
+## what'll be made (docs/mockups/making-a-bar.html).
+func _wire_cast_board() -> void:
+	if _cast_board != null or _loading == null:
+		return
+	_cast_board = CastBoard.new()
+	_loading.add_child(_cast_board)
+	_cast_board.set_slots(CastCards.slots_for(Hooks.bar_menus, 2 if Hooks.founding_regulars else 0, _faces.why_no_faces() == ""))
+	_loading.working_on("owner")
+
+
+## A step of making the bar done: what it made, revealed on the cast board, and the crew's
+## captions on to the next step.
+func _cast_step(step: String) -> void:
+	if _cast_board == null or not is_instance_valid(_cast_board):
+		return
+	match step:
+		"owner":
+			_cast_board.reveal(CastCards.owner_card(_owner))
+		"cat":
+			_cast_board.reveal(CastCards.cat_card(Game.bar.get("cat", {}), CatRules.CAT_PERSONALITIES))
+		"tarp":  # (the sign's Hangul comes with the tent's look)
+			_cast_board.reveal(CastCards.sign_card(Game.bar))
+		"menu":
+			_cast_board.reveal(CastCards.menu_card(Game.bar.get("menu", []), str(_owner.get("name", ""))))
+		"regulars":
+			for regular in Game.bar.get("regulars", []).filter(func(r): return bool(r.get("founding", false))):
+				_cast_board.reveal(CastCards.regular_card(regular, Game.bar.get("menu", [])))
+		"faces":
+			if _faces.casting_pick >= 0 and _faces.casting_pick < _faces.casting_photos.size():
+				var photo: Dictionary = _faces.casting_photos[_faces.casting_pick]
+				_cast_board.reveal(CastCards.photo_card(_owner, PeopleArt.paint_portrait(_owner.get("look", {}), photo["split"]["layer"]), _faces.casting_photos.size()))
+	_loading.working_on({"owner": "sign", "sign": "cat", "cat": "tarp", "tarp": "menu", "menu": "regulars", "regulars": "faces"}.get(step, ""))
 
 
 ## The loading screen goes: with the bar open (on_air), its light flips to ON AIR, with a bell,
@@ -928,6 +967,7 @@ func _invent_owner() -> void:
 	_offer_setup()
 	_narrate("Somewhere under a Seoul overpass, someone is unrolling a tarp...")
 	_typing_label.text = "The casting team are finding the tent's owner..."
+	_wire_cast_board()
 	var rolled_gender: String = ["woman", "man"].pick_random()
 	var rolled_age := Looks.pick_age_range(randf(), true)
 	# The game decides their age range and how they look (the PD's picks first); the AI invents who they are.
@@ -947,7 +987,6 @@ func _invent_owner() -> void:
 		_end_loading(false)  # so the player can see why, and try again (not on air)
 		_owner_working = false
 		return
-	_step_done("owner")
 	_owner = result
 	_owner["gender"] = gender
 	_owner["title"] = Prompts.OWNER_ADDRESS[gender]["title"]
@@ -955,6 +994,7 @@ func _invent_owner() -> void:
 	if str(picks.get("type", "")) != "":
 		_owner["kind"] = str(picks["type"])  # (the PD's casting: SetupChoices.owner_fits)
 	People.fill_owner_life(_owner, randf())  # (anything the AI left out)
+	_step_done("owner")  # (once they're whole: their card on the cast board)
 	_people_view.dress(_owner_node, look)
 	_people_view.ready_gestures(_owner_node)
 	_owner_tag.text = _owner_label()
@@ -998,6 +1038,8 @@ func _invent_owner() -> void:
 		if _closed():
 			return
 	_before_night["opening_steps"] = _opening_steps.duplicate()  # (for the stats: "Making the bar:")
+	if _cast_board != null:
+		_before_night["cast_board"] = _cast_board.counts.duplicate()
 	DebugLog.say("Opening", "the bar took %s to make: %s" % [NightStats.span_text(NightStats.total_seconds(_opening_steps)), NightStats.opening_steps_text(_opening_steps)])
 	_narrate("%s opens up for the night." % _owner_display())
 	_update_info()
