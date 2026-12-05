@@ -16,7 +16,7 @@ const KINDS := ["arrived", "walked_on", "sat_down", "greeted", "ordered", "drink
 	"paid", "left", "chat_started", "chat_continued", "joined_chat", "owner_joined", "cat_moved",
 	"became_regular", "friendlier", "big_moment", "dawn", "last_orders", "cat_stole", "closed_early", "first_snow", "cheered_on", "table_game", "table_game_offered", "cliffhanger_answered", "menu_changed",
 	"camera_on", "camera_off", "plant_played", "saved_for_them", "bill_fight",
-	"owner_noticed_camera", "owner_on_camera", "cat_kept", "cat_fed", "cat_answered", "cat_ignored", "guest_revealed", "request_followed", "callback", "replay"]
+	"owner_noticed_camera", "owner_on_camera", "cat_kept", "cat_fed", "cat_answered", "cat_ignored", "guest_revealed", "request_followed", "callback", "replay", "weather_turned"]
 
 var timeline: Array = []  # tonight's events, in order: {"kind", "at" (the clock), and their facts}
 

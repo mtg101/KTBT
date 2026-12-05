@@ -259,7 +259,9 @@ func write_diary() -> void:
 		by = "owner" if text != "" else "game"
 	if text == "":
 		text = Story.stitched_diary(facts)
-	var entry := {"episode": night.number, "night": night.number, "day": night.day, "weather": night.weather,
+	var turned: Dictionary = night.stats.story.get("weather_turn", {})  # (the weather turned in the night: both, bar/weather_turns.gd)
+	var weather_words := night.weather if turned.is_empty() else "%s, then %s" % [turned["from"], turned["to"]]
+	var entry := {"episode": night.number, "night": night.number, "day": night.day, "weather": weather_words,
 		"text": text, "stamp": Story.diary_stamp(facts), "by": by, "facts": facts, "when": int(Time.get_unix_time_from_system()),
 		"ratings": night_ratings.duplicate(true), "clips": night_clips.duplicate(true),
 		"season": int(night.show_place["season"]), "season_episode": int(night.show_place["episode"]), "finale": bool(night.show_place["finale"])}

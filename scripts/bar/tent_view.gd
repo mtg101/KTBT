@@ -364,6 +364,20 @@ func lights_out(off: bool) -> void:
 	PixelLight.bulbs_off()
 
 
+## The weather changing in the night (a turn, or the rain card): what's falling fades out, then
+## the new fades in (seconds in all); at once if the tent's not on screen.
+func fade_weather(kind: String, seconds: float) -> void:
+	if weather_back == null or not weather_back.is_inside_tree() or seconds <= 0.0:
+		show_weather(kind)
+		return
+	var fade := weather_back.create_tween()
+	fade.tween_property(weather_back, "modulate:a", 0.0, seconds / 2.0)
+	fade.parallel().tween_property(weather_front, "modulate:a", 0.0, seconds / 2.0)
+	fade.tween_callback(show_weather.bind(kind))
+	fade.tween_property(weather_back, "modulate:a", 1.0, seconds / 2.0)
+	fade.parallel().tween_property(weather_front, "modulate:a", 1.0, seconds / 2.0)
+
+
 ## Tonight's weather, as you'd see it: rain or snow falling, fog drifting, a warm haze, and
 ## the bulbs swinging (more in a breeze).
 func show_weather(kind: String) -> void:

@@ -147,6 +147,8 @@ const SetupChoices = preload("res://scripts/rules/setup_choices.gd")
 const ContentSetting = preload("res://scripts/rules/content_setting.gd")
 const CastBoard = preload("res://scripts/ui/cast_board.gd")
 const CastCards = preload("res://scripts/rules/cast_cards.gd")
+const WeatherTurnsPart = preload("res://scripts/bar/weather_turns.gd")
+const WeatherTurns = preload("res://scripts/rules/weather_turns.gd")
 
 const HUNGRY_CHANCE := 0.15  # How often a customer is hungry enough to order two main dishes.
 const ROUGH_NIGHT_CHANCE := 0.2  # How often a customer is having a rough enough night to order two drinks.
@@ -456,6 +458,8 @@ var _sound_toggle: CheckBox
 var _music: Music  # Arirang, now and then
 var _loading: LoadingScreen  # the loading screen while a bar is set up (a new one, or reopened)
 var _cast_board: CastBoard  # ...and on it, a new bar's casting reveals (ui/cast_board.gd)
+var _weather_turns := WeatherTurnsPart.new()  # tonight's weather turning, once at most (bar/weather_turns.gd)
+const WEATHER_FADE := 6.0  # real seconds the weather's picture takes to fade across
 var _loading_note := ""  # what it's waiting on when the typing label says nothing ("Previously on…")
 var _loading_said := ""  # ...and what the status said last, and since when (real seconds)
 var _loading_since := 0.0
@@ -708,6 +712,7 @@ func _ready() -> void:
 	_wire_next_episode()
 	_wire_regulars_here()
 	_wire_faces()
+	_wire_weather_turns()
 	if _reading_toggle.button_pressed:
 		_voices_here.start_voices()  # (loading behind the loading screen, not babbling the first lines: the user, 5 Dec)
 	_update_crew()
@@ -866,6 +871,15 @@ func _step_done(step: String) -> void:
 	DebugLog.say("Opening", "%s took %.1fs" % [step, took])
 	_cast_step(step)
 
+
+## Tonight's weather turning (bar/weather_turns.gd): planned as the night opens, played on the clock.
+func _wire_weather_turns() -> void:
+	_weather_turns.night = _night
+	_weather_turns.on = Hooks.weather_turns
+	_weather_turns.turn = func(weather: String) -> void:
+		_change_weather(weather)
+		Game.bar["last_weather"] = weather  # (tomorrow's follows on from how tonight ended)
+	_weather_turns.narrate = _narrate
 
 ## A new bar's cast board, on the loading screen (once: a try again keeps it): its slots, for
 ## what'll be made (docs/mockups/making-a-bar.html).
@@ -1656,6 +1670,10 @@ func _start_night() -> void:
 	_narrate_board()
 	_choose_hours()
 	_clock = float(_hours["open"])
+	var turn_dice := RandomNumberGenerator.new()
+	turn_dice.randomize()  # (its own dice: the game's other rolls don't shift)
+	var snowed := int(Game.bar.get("snowed_winter", -1)) == Seasons.winter_number(int(Game.bar.get("first_date", 0)), _night_number)
+	_weather_turns.new_night(str(_night_date.get("season", "")), _night_weather, int(_hours["open"]), int(_hours["close"]), turn_dice, snowed)
 	_night_visits = 0
 	_night_lines = []
 	_stats = NightStats.new()
@@ -1842,6 +1860,8 @@ func _process(delta: float) -> void:
 		_lights_out -= delta
 		_tent_view.lights_out(int(_lights_out * 8.0) % 3 != 0)  # (stuttering back on)
 	_street_lights.set_minutes(_clock)
+	if _night_open:
+		_weather_turns.tick(_clock)
 	if _loading != null and _loading.visible:
 		_loading.status = _loading_status()
 	_ambience.set_scene({"weather": _weather_kind, "people": _guests.size(), "cooking": not _kitchen.is_empty(),
@@ -6257,8 +6277,12 @@ func _card_happens(card: String, text: String, aimed: Array, what: String) -> vo
 			_regulars_due.sort_custom(func(x, y): return float(x["time"]) < float(y["time"]))
 			_narrate("The PD rings %s: could they come down to the tent tonight?" % who)
 		"weather":
-			_change_weather(what if what != "" else str(data["weather"]))  # (wild weather: this time's)
-			_narrate("Out of nowhere, the heavens open: rain drums on the tarp." if what == "" else Plants.happened(card, "", "", what))
+			var freezing := what == "" and WeatherTurns.freezing(str(_night_date.get("season", "")), _night_weather)  # (below freezing: sleet, not a downpour)
+			_change_weather(what if what != "" else WeatherTurns.card_weather(str(data["weather"]), str(_night_date.get("season", "")), _night_weather))  # (wild weather: this time's)
+			if freezing:
+				_narrate(WeatherTurns.FREEZING_CARD_SAID)
+			else:
+				_narrate("Out of nowhere, the heavens open: rain drums on the tarp." if what == "" else Plants.happened(card, "", "", what))
 		"first_snow":
 			_change_weather(Seasons.FIRST_SNOW)
 			Game.bar["snowed_winter"] = Seasons.winter_number(int(Game.bar.get("first_date", 0)), _night_number)
@@ -6482,7 +6506,9 @@ func _note_happened(transcript: Array, what: String) -> void:
 ## everyone's prompts from now on.
 func _change_weather(weather: String) -> void:
 	_night_weather = weather
-	_show_weather(NightRules.weather_kind(_night_weather))
+	_weather_kind = NightRules.weather_kind(_night_weather)
+	_tent_view.fade_weather(_weather_kind, WEATHER_FADE)  # (the sound follows by itself: the ambience mixes to the weather each frame)
+	_street_lights.tonight(Seasons.day_of_year(int(Game.bar.get("first_date", 0)), _night_number), _weather_kind)  # (the stars, the wet road)
 	_stats.story["weather_changed"] = _night_weather
 	for guest in _guests:
 		guest.moment["weather"] = _night_weather

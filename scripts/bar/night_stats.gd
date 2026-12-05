@@ -1190,6 +1190,8 @@ func panel_text(seated: int, cooking: int) -> String:
 	if story.has("date"):
 		lines.append("[b]TONIGHT[/b]")
 		lines.append("%s, %s · %s" % [story["date"], story.get("season", ""), story.get("weather", "")])
+		if story.get("weather_turn", {}) is Dictionary and not (story.get("weather_turn", {}) as Dictionary).is_empty():  # (bar/weather_turns.gd)
+			lines.append(weather_turn_text(story["weather_turn"]))
 		if hours_text() != "":
 			lines.append(hours_text())
 		lines.append("")
@@ -1475,6 +1477,11 @@ const PEOPLE_CARDS_SAID := {"customer": "customers", "owner": "the owner", "cat"
 ## keep the library's; the pictures made and failed, the casting rounds, ComfyUI and how long.
 ## A new bar's steps and how long each took, in order: "owner 12s · sign 4s · faces 2m08s", then
 ## what was shown once it was made, not part of making it: "· then the series opener shown 19s".
+## Tonight's weather turning: "The weather turned at 1:20am: snow starting to fall on the tarp".
+static func weather_turn_text(turn: Dictionary) -> String:
+	return "The weather turned at %s: %s" % [NightRules.clock_text(int(turn.get("at", 0))), str(turn.get("to", ""))]
+
+
 ## A new bar's cast board, as it went (ui/cast_board.gd counts): "7 cards revealed, 5 shown again
 ## (meeting the cast), 2 hovered, 3 waiting at once at most".
 static func cast_board_text(c: Dictionary) -> String:

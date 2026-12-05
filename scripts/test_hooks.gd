@@ -114,6 +114,8 @@ static var titles := true
 static var socials := true
 ## false: 3am's viewer comments have the game's own words (Viewers.stitched_words), not the AI's.
 static var viewers := true
+## false: tonight's weather never turns on its own (bar/weather_turns.gd), so a test's weather stays put.
+static var weather_turns := true
 ## >= 0: a fixed roll for whether the writers' "Previously on…" ends on a post or comment
 ## (Story.online_pick: 0.0 whenever there's one, 1.0 never); -1 for the bar's own dice.
 static var online_roll := -1.0
@@ -176,6 +178,7 @@ static func for_tests(saves: String, stats: String, transcripts: String) -> void
 	titles = false
 	socials = false
 	viewers = false
+	weather_turns = false
 	online_roll = 1.0  # no post or comment in the writers' recap unless a test says so
 	cut_seconds = -1.0
 	next_time_scale = -1.0
@@ -238,6 +241,7 @@ static func restore() -> void:
 	titles = true
 	socials = true
 	viewers = true
+	weather_turns = true
 	online_roll = -1.0
 	cut_seconds = -1.0
 	next_time_scale = -1.0

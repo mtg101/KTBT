@@ -59,6 +59,7 @@ While a new bar's being made, the loading screen offers "📋 The PD sets up the
 
 **The game owns the facts; the AI owns the flavour.**
 
+- The weather can turn in the night, about one night in four (rain setting in after midnight, the snow stopping, the fog lifting): the picture fades across, the sound follows, and the night's talk knows.
 - The game decides the time, weather, menu, prices, seats, when people arrive and leave, and how everyone looks (gender, age range, hair, clothes).
 - The AI invents people and dialogue *within* those limits.
 - Anything the AI returns that the game depends on (customer profiles, orders) comes back as JSON and is checked by the game. An order for something not on the menu is rejected and retried.

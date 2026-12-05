@@ -4,12 +4,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-**Low-hanging fruit, four stages** (the user's pick, 5 Dec, in this order; from Richer play; the first, making a bar, is in the DEVLOG). Each a part of its own in `scripts/bar/` or `scripts/ui/`, wired by visit.gd, with its own tests, counted and logged. The long run below waits till they're done.
-
-**Stage 2: weather that changes** (the user: "one weather at 6pm today; it could change during the night (rain setting in after midnight), the sound and visuals fading across").
-- Now: one weather a night, picked at 6pm (`Seasons.next_weather`). The rain card already changes it mid-night (`_change_weather` in visit.gd): the AI's told, and the sound follows (the ambience mixes to it each frame), but the picture swaps at once and the street's stars don't follow.
-- Build (`bar/weather_turns.gd`): at 6pm, whether tonight turns, when, and to what, from a table of turns by season in `rules/seasons.gd` (rain setting in, easing off, snow starting, fog lifting, the monsoon's downpour); at its time the picture fades across (the rain or snow thinning in or out, the light, the stars), a line narrated ("Rain starts drumming on the tarp."), the top bar's icon, the AI told so people remark on it, a new night event kind (`night_events.gd` KINDS), and both weathers in the diary. The rain card fades the same way, and below freezing gives sleet or snow, not "a sudden downpour" (the 30 Nov run's Stage 8 item, done here).
-- Decided (the user, 5 Dec): about one night in four, once at most, mostly into or out of rain or snow, to start with; it changes the look (the sound already follows, and the AI's told, as with the rain card), not who comes in or stays.
+**Low-hanging fruit, four stages** (the user's pick, 5 Dec, in this order; from Richer play; the first two, making a bar and the weather, are in the DEVLOG). Each a part of its own in `scripts/bar/` or `scripts/ui/`, wired by visit.gd, with its own tests, counted and logged. The long run below waits till they're done.
 
 **Stage 3: older saves kept up to date.**
 - Now: checked against the 18 bars saved on this PC (5 Dec): all at version 1 (`save_store.gd` VERSION, never read), and all have a cat (the "bars saved before cats have none" case is gone from this PC, but the code still allows it). What older bars lack against a new one (the owner's and regulars' voices, the owner's kind, the show's content setting and season length, the menu's changes, faces on bars made with faces off) is all read with a default or filled in the first time it's needed, so nothing's broken; the upgrades just go by what's missing, with no record of what a bar's been through.
@@ -42,7 +37,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 Parked by the user on 3 Dec: no batch just for any one of these; when the user's ready, one long run (or two: the last needs embeddings off) checks them all, so fit it to them: real AI, carrying on a bar with regulars (Jeong-hee-ne Pocha has them), whole seasons for the ratings, `--faces=off --quick-screens`.
 
 **Reviewed 5 Dec, after PD controls 2-6, the voices, the refactor and the replays: all still to check, none overtaken.** The bar is `jeong-hee-ne-pocha-1796317382` (39 nights, 6 regulars; two newer bars share its name with 1 and 4 nights). Nothing built since feeds the ratings (a replay isn't one of `rules/ratings.gd`'s events), the callback line is still 0.38 (`rules/moments.gd`), picking again isn't built, and `embed_model` still turns embeddings off. Autoplay leaves Reading pauses off unless `--reading-pauses`, so the voices don't change the run. A minimized run draws nothing, so the recorder gets no frames: no replays or films in it (they're counted "no frames", harmless), and they aren't what it checks. The questions before it runs:
-- **Q1: Stage 8's two fixes (below) before the run?** Recommended: yes. Neither needs a run to find, and the crew trying the menu board is then in the run to see. (The sleet's now in the weather stage above.)
+- **Q1: Stage 8's fix (below) before the run?** Recommended: yes. It doesn't need a run to find, and the crew trying the menu board is then in the run to see.
 - **Q2: how long?** Recommended: 16 whole nights (two seasons) with the real AI, overnight, minimized, then the embeddings-off run as 8 short nights (`--hours=21-24`) on the same bar. Whole nights for the ratings and the owner's waits; two seasons so a crew season shows.
 - **Q3: Stage 3's casting-photo check (in the 30 Nov stage 5) left out?** Recommended: yes. It needs faces on, which would make the run hours longer; the faces have been reworked since (the portrait split, faces of their own), so it wants its own short faces-on check if it's still wanted.
 
@@ -69,7 +64,6 @@ Reviewed 5 Dec: all still open. The prompts have grown from what they were on 30
   - to look at: pouring and greeting not waiting on a line, a helper (a part-timer?) when it's busy, or bringing forward "Greeted and ordering together, sometimes" (Future ideas: Customers coming in together), one welcome for a pair
 - **Stage 8: smaller things:**
   - the autoplay crew never opens the menu board (0 in 46 nights), so it's never tried in a batch
-  - the rain card in midwinter freezing fog gave "a sudden downpour": below freezing, sleet (to go with Next stages, Stage 2: weather that changes)
 
 ### Ways of working
 
