@@ -3,13 +3,14 @@
 back together: one pass or fail, the failures with their messages, the slowest files, and a line
 in reports/test_runs.log for every run.
 
-    python tools/run_tests.py                  # every test, in 3 shards
+    python tools/run_tests.py                  # every test, in 6 shards
     python tools/run_tests.py --quick          # leaving out the slow checks (QUICK_SKIP below)
     python tools/run_tests.py --shards 1       # one Godot, in the project itself
     python tools/run_tests.py test_menu test_rules   # just these files
 
 Why shards work: most of a scene test is waiting for the night's (scaled-down) time to pass, not
-the CPU, so three Godots side by side take little longer than one. A big file (test_visit) is
+the CPU, so six Godots side by side take little longer than one (the PC has 16 cores: 6 was the
+quickest, 77-83s, 5 Dec; 3 took 117s, 8 more). A big file (test_visit) is
 split between them too: each shard adds the file and leaves out (-i) the others' tests.
 
 Each shard past the first runs in its own copy of the project (in the system's temp folder,
@@ -211,10 +212,25 @@ def read_results(path):
     return cases
 
 
+KEEP_REPORTS = 3  # GdUnit's own report folders kept in each shard's (the newest)
+
+
+def clear_old_reports(folder):
+    """GdUnit's old report folders cleared, all but the newest few. GdUnit means to keep 20 and
+    clear the rest itself, but on Windows its deletes fail, so they piled up (234 by 5 Dec) and
+    every run stood still for 40 seconds at the end, failing to delete each one."""
+    if not folder.is_dir():
+        return
+    old = sorted((p for p in folder.iterdir() if p.is_dir() and re.fullmatch(r"report_\d+", p.name)),
+                 key=lambda p: int(p.name.split("_")[1]))
+    for path in old[:-KEEP_REPORTS]:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Run KTBT's tests in several Godots at once.")
     ap.add_argument("files", nargs="*", help="test files to run (test_menu or tests/test_menu.gd); every one if none")
-    ap.add_argument("--shards", type=int, default=3, help="how many Godots at once (default 3)")
+    ap.add_argument("--shards", type=int, default=6, help="how many Godots at once (default 6)")
     ap.add_argument("--quick", action="store_true", help="leave out the slow library checks (QUICK_SKIP)")
     ap.add_argument("--godot", default="", help="the Godot to run (else GODOT_BIN or tools/godot_path.txt)")
     args = ap.parse_args()
@@ -240,6 +256,9 @@ def main():
     for p in importing:
         p.wait()
 
+    for k in range(len(work)):
+        clear_old_reports(folders[k] / "reports" / ("shard_%d" % k))
+
     runs = []
     for k, (seconds, pieces) in enumerate(work):
         folder = folders[k]
@@ -264,9 +283,13 @@ def main():
         runs.append({"k": k, "count": count, "dir": report_dir, "gdunit": gdunit_dir, "log": log, "out": report_dir / "output.txt",
                      "proc": subprocess.Popen(cmd, cwd=str(folder), stdout=log, stderr=subprocess.STDOUT)})
 
-    # Every 10 seconds, how far each shard's got (from its output).
+    # Every 10 seconds, how far each shard's got (from its output); done as soon as they all are.
+    next_note = time.time() + 10
     while any(r["proc"].poll() is None for r in runs):
-        time.sleep(10)
+        time.sleep(0.5)
+        if time.time() < next_note and any(r["proc"].poll() is None for r in runs):
+            continue
+        next_note = time.time() + 10
         bits = []
         for r in runs:
             done = len(re.findall(r" (PASSED|FAILED|ERROR|SKIPPED)", r["out"].read_text(encoding="utf-8", errors="replace")))

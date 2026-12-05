@@ -4,15 +4,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-### Voices: MOSS in a night
-
-MOSS-TTS-Nano says every line now, the Korean words in Korean (DEVLOG, 5 Dec). What's left:
-- **The last of the wait.** Streamed, with 0.3 seconds in hand, about half the lines wait 0.9 seconds for their voice, and a few (4 a night) are babbled as too late (DEVLOG, 5 Dec). The late ones a night's notes showed were two identical welcomes at once (DEVLOG, 5 Dec). Next: the next line written sooner, so its voice starts sooner.
-- **The user hears it:** the voices (16 clips, `logs/voices/moss/compare.html`: young, mid, old, soft) and the Korean in a real night.
-
-**Questions for the user:**
-2. **The next line written before this one's shown, so its voice starts sooner?** *Recommended: not yet, hear a voiced night first:* what's left of the wait is mostly the AI writing, a 0.9-second beat between lines is about a natural pause, and writing ahead risks a line that misses what just happened (a PD's card, someone at the door, the line before).
-1. **English with a Korean accent?** *Recommended: not yet* (parked, More local AI): the Korean words said right first; MOSS reading English in a Korean voice's clip might come later, to hear.
+(None: the user's to pick, from the ideas below.)
 
 ## Future ideas and improvements
 
@@ -74,9 +66,6 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
   - let's review code structure and see if we should refactor anything
 - **review what's LLM generated and what's not:**
   - eg for now the viewer requests are written by the game, but having them LLM too would be better
-- **tests length check:**
-  - how long are tests taking now?
-  - can we bring that down?
 - **The LLM inside the game: NobodyWho** (the user heard of it, 4 Dec): a Godot plugin that runs the model in the game itself through llama.cpp (GGUF models, as Ollama's are), so players wouldn't install and run Ollama alongside. It has embeddings too (the regulars' memories use Ollama's now). Licence EUPL-1.2, a weak copyleft: changes to the plugin itself must be shared, which sits with the game's GPL-3. To look at: whether it keeps up with what Ollama gives us (llama3.1:8b and the embeddings model on the GPU, a reply given up on and asked again, the warm-up as the title opens, the faces taking turns with it for the GPU), how it'd fit `ai/ollama_client.gd` (one client swapped for another, the canned AI still offline), and what a player's download becomes (the game plus a model file, no Ollama).
 
 ### Richer play
@@ -124,7 +113,8 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
   - be able to popout chat or who's here or other info windows into their own windows you can resize
   - let's the PD set up their control desk how they like :)
 - **More local AI:**
-  - **English with a Korean accent** (after the Korean-speaking voices in Next stages): accents need tuning: a Korean voice reading the English as written, the English written out in Hangul (Konglish), or rules swapping the sounds of an English voice (risks sounding like a caricature). Download, don't ship: players fetch the model themselves, as with Ollama's.
+  - **The voices' last beat:** about half the lines wait 0.9 seconds for their voice (DEVLOG, 5 Dec), mostly the AI writing them. The next line could be written before this one's shown, so its voice starts sooner; but it risks a line that misses what just happened (a PD's card, someone at the door, the line before). Only if the pause starts to bother.
+  - **English with a Korean accent** (the Korean words are said right now: DEVLOG, 5 Dec): accents need tuning: a Korean voice reading the English as written, the English written out in Hangul (Konglish), or rules swapping the sounds of an English voice (risks sounding like a caricature). Download, don't ship: players fetch the model themselves, as with Ollama's.
   - Speech-to-text (Whisper, faster-whisper or whisper.cpp). The player could talk to NPCs out loud. It handles Korean as well as English, so it pairs well with the voice plan. It also helps with testing, because you can transcribe your own playthroughs.
   - Small classifiers for emotion or sentiment. Tag each NPC line with a mood so you can drive portrait expressions, music shifts or relationship stats. Your LLM can do this too, but a dedicated small model is much faster and gives the same answer every time.
   - Portrait animation (LivePortrait, SadTalker-style lip sync). Takes your ComfyUI portraits and makes them blink, nod or lip-sync to the TTS audio. Baking a few loops ahead of time is more practical than doing it live.
