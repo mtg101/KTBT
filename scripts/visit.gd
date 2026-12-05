@@ -650,6 +650,8 @@ func _ready() -> void:
 	_music = Game.start_music()
 	_build_ui()
 	_build_loading()
+	if _reading_toggle.button_pressed:
+		_start_voices()  # (loading behind the loading screen, not babbling the first lines: the user, 5 Dec)
 	_update_crew()
 	_ai.offline_started.connect(_on_offline_started)
 	_ai.answered.connect(_on_ai_answered)
@@ -8344,6 +8346,7 @@ func _build_ui() -> void:
 	_reading_toggle = _options.reading
 	if Game.autoplay != null and bool(Game.autoplay.reading_pauses):
 		_reading_toggle.set_pressed_no_signal(true)  # (a batch's --reading-pauses: for the batch, the setting untouched)
+	_reading_toggle.toggled.connect(func(on: bool): if on: _start_voices())
 	_bubbles_toggle = _options.bubbles
 	_captions_toggle = _options.captions
 	_sound_toggle = _options.sound
@@ -9188,6 +9191,14 @@ const VOICE_GAP := 0.25  # after a line's said, before the next (real seconds)
 const VOICE_DUCK_DB := 4.0  # the tent and music under a voice
 
 
+## The AI voices started now (they take about 10 seconds to load: lines babble till then), so
+## they're ready when the talk starts: as the tent opens with Reading pauses on, or when they're
+## turned on. Once; later calls do nothing.
+func _start_voices() -> void:
+	if _spoken != null and _spoken.state == "off":
+		_spoken.start()
+
+
 ## Whether lines are said in AI voices now: Reading pauses on, and MOSS answering (started the
 ## first time it's wanted: lines babble till it answers).
 func _voicing() -> bool:
@@ -9207,14 +9218,14 @@ func _line_key(who: Dictionary, text: String) -> String:
 ## KoreanWords.for_voice, with the names here) in the speaker's AI voice and speed tonight.
 func _ask_voice(who: Dictionary, text: String, soon := false) -> void:
 	var voice := _voice_for(who)
-	_spoken.counts["speed"] = float(Settings.read("voices/speed"))
+	_spoken.counts["speed"] = Voices.speed_offered(Settings.read("voices/speed"))
 	var said := KoreanWords.for_voice(text, KoreanWords.with_names(KoreanWords.words(), _hangul_names_here()))
 	_spoken.ask(_line_key(who, text), said, str(voice.get("spoken", "")), _spoken_speed(voice), soon)
 
 
 ## The AI voice's speed for someone tonight: the Voice speed setting, nudged by their pace.
 func _spoken_speed(voice: Dictionary) -> float:
-	return Voices.spoken_speed(voice, float(Settings.read("voices/speed")))
+	return Voices.spoken_speed(voice, Voices.speed_offered(Settings.read("voices/speed")))
 
 
 ## The names of the people here with their Hangul ([[name, hangul]]), for the AI voices.

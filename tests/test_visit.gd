@@ -2156,9 +2156,10 @@ func test_sound_is_on_by_default_can_be_turned_off_and_has_a_volume() -> void:
 	assert_float(Settings.level("voices/volume")).is_equal_approx(0.3, 0.001)
 	var speed := runner.find_child("VoiceSpeed") as OptionButton  # the AI voices' speed: 1.5x to start with (the user's podcast speed)
 	assert_str(speed.get_item_text(speed.selected)).is_equal("Voice speed: 1.5x")
-	speed.select(3)
-	speed.item_selected.emit(3)
-	assert_float(float(Settings.read("voices/speed"))).is_equal(2.0)  # remembered for next time
+	assert_int(speed.item_count).is_equal(3)  # (1x, 1.25x, 1.5x: 2x went, 5 Dec)
+	speed.select(1)
+	speed.item_selected.emit(1)
+	assert_float(float(Settings.read("voices/speed"))).is_equal(1.25)  # remembered for next time
 	var scene = runner.scene()  # tonight's cues counted in tonight's stats: an event's, and a button's click
 	var background := runner.find_child("BackgroundQuietToggle") as CheckBox  # quiet while the window's behind another: on to start with
 	assert_bool(background.button_pressed).is_true()
@@ -2436,6 +2437,32 @@ func test_with_reading_pauses_on_every_line_is_said() -> void:
 	scene._spoken.play("test", "test:1", 0.0, "on camera")
 	scene._give_time_to_read("Hi.")
 	assert_int(scene._read_until - Time.get_ticks_msec()).is_greater(250)
+	scene._reading_toggle.button_pressed = false
+	_time_up(scene)
+	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
+
+
+## The AI voices start as the tent opens with Reading pauses on (they take seconds to load: the
+## first lines babbled meanwhile, 5 Dec), and when Reading pauses are turned on; not otherwise.
+func test_the_voices_start_as_the_tent_opens() -> void:
+	Hooks.fake_voice = 0.2
+	Settings.save("screen/reading_pauses", true)
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	assert_str(scene._spoken.state).is_equal("ready")
+	scene._reading_toggle.button_pressed = false
+	_time_up(scene)
+	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
+
+
+## Turned on later: they start then.
+func test_the_voices_start_when_reading_pauses_go_on() -> void:
+	Hooks.fake_voice = 0.2
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	assert_str(scene._spoken.state).is_equal("off")
+	scene._reading_toggle.button_pressed = true
+	assert_str(scene._spoken.state).is_equal("ready")
 	scene._reading_toggle.button_pressed = false
 	_time_up(scene)
 	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()

@@ -138,7 +138,7 @@ static func _speeds(group: VBoxContainer) -> OptionButton:
 	var speeds := OptionButton.new()
 	speeds.name = "VoiceSpeed"
 	speeds.focus_mode = Control.FOCUS_NONE
-	var now := float(Settings.read("voices/speed"))
+	var now := Voices.speed_offered(Settings.read("voices/speed"))
 	for k in Voices.VOICE_SPEEDS.size():
 		var speed := float(Voices.VOICE_SPEEDS[k])
 		speeds.add_item("Voice speed: %s" % Settings.value_text(speed, "voices/speed"), k)

@@ -16,7 +16,8 @@ POST /say     {"text": "감사합니다, that was delicious.", "voice": "woman_y
 POST /quit    stops it.
 
 One line at a time (a lock), on 3 threads: the model's steps are small, so more threads don't help
-(tools/moss_trial.py, 4 Dec). Each voice's clip is worked out once, the first time it's wanted, and kept.
+(tools/moss_trial.py, 4 Dec). Each voice's clip is worked out once and kept: all of them just after
+loading, one at a time between lines (each takes about a second), or the first time it's wanted.
 With --parent, it stops by itself when the game's gone. Each line noted in --log.
 """
 
@@ -282,6 +283,15 @@ def main():
             pass  # (each line's noted above instead)
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+
+    def warm():
+        """Each voice's clip worked out now, one at a time between lines, so nobody's first line waits for it."""
+        for voice in voices:
+            with lock:
+                if voice not in codes:
+                    codes[voice] = runtime.encode_reference_audio(os.path.join(CLIPS, voice + ".wav"))
+        note("every voice ready (%d)" % len(voices))
+    threading.Thread(target=warm, daemon=True).start()
 
     if args.parent:
         def watch():

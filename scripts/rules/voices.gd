@@ -77,7 +77,7 @@ const SPOKEN_MID_FROM := 35
 const SPOKEN_OLD_FROM := 55
 const SPOKEN_PACE := [0.9, 1.1]  # a person's own pace on the Voice speed, at least and at most
 ## The Voice speed setting (Options, Sound), as a podcast app has it; the user's, 1.5×, the default.
-const VOICE_SPEEDS := [1.0, 1.25, 1.5, 2.0]
+const VOICE_SPEEDS := [1.0, 1.25, 1.5]  # (2x went, 5 Dec: the user didn't like it, and MOSS can't keep up with it on this PC)
 const VOICE_SPEED := 1.5
 ## How loud an AI voice is off camera (dB): every line's said, so it's turned down, never a murmur.
 const SPOKEN_OFF_CAMERA_DB := -8.0
@@ -146,6 +146,15 @@ static func spoken_clips() -> Array:
 		for band in SPOKEN[gender]:
 			out += SPOKEN[gender][band]
 	return out
+
+
+## The Voice speed setting as one of VOICE_SPEEDS: the nearest (a 2x saved before it went: 1.5x).
+static func speed_offered(setting: Variant) -> float:
+	var best := VOICE_SPEED
+	for speed in VOICE_SPEEDS:
+		if absf(float(speed) - float(setting)) < absf(best - float(setting)):
+			best = float(speed)
+	return best
 
 
 ## The AI voice's speed: the Voice speed setting, nudged by their own pace tonight (the babble's:

@@ -53,7 +53,7 @@ func test_a_first_launch_has_the_defaults() -> void:
 func test_each_setting_is_remembered_across_a_restart() -> void:
 	var changed := {"screen/bubbles": false, "screen/captions": false, "screen/reading_pauses": true,
 		"sound/on": false, "sound/volume": 0.3, "effects/on": false, "effects/volume": 0.4,
-		"music/on": false, "music/volume": 0.0, "sound/background_quiet": false, "voices/on": false, "voices/volume": 0.2, "voices/speed": 2.0}
+		"music/on": false, "music/volume": 0.0, "sound/background_quiet": false, "voices/on": false, "voices/volume": 0.2, "voices/speed": 1.0}
 	assert_array(changed.keys()).contains_exactly_in_any_order(Settings.DEFAULTS.keys())  # (every one)
 	for key in changed:
 		Settings.change(key, changed[key])

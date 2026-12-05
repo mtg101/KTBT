@@ -186,6 +186,8 @@ func test_an_ai_voices_speed_and_loudness() -> void:
 	assert_float(Voices.spoken_speed(voice)).is_equal_approx(Voices.VOICE_SPEED, 0.1)
 	assert_float(Voices.spoken_speed(voice, 1.0)).is_equal_approx(1.0, 0.07)
 	assert_bool(Voices.VOICE_SPEEDS.has(Voices.VOICE_SPEED)).is_true()
+	assert_float(Voices.speed_offered(2.0)).is_equal(1.5)  # (a 2x saved before it went)
+	assert_float(Voices.speed_offered(1.25)).is_equal(1.25)
 	assert_float(Voices.spoken_speed(Voices.tonight(voice, "exhausted", 6))).is_less(Voices.spoken_speed(voice))
 	assert_float(Voices.spoken_speed({"pace": 99.0}, 2.0)).is_equal_approx(2.0 * Voices.SPOKEN_PACE[1], 0.01)
 	assert_float(Voices.spoken_speed({"pace": 1.0}, 1.0)).is_equal_approx(Voices.SPOKEN_PACE[0], 0.01)
