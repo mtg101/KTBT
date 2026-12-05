@@ -45,10 +45,12 @@ const TROPES := {
 		"means": "방금 뭐라고? (banggeum mworago?): what did they just say?: the tape rewound and the line played again, for a line the show can't believe."},
 	"cctv": {"title": "관찰카메라 ▸ CCTV", "sound": "tv_tiptoe",
 		"means": "관찰카메라 (gwanchal kamera): the observation camera: the shows that watch people (and pets) on hidden cameras, grainy, with a timestamp."},
+	"cookie": {"title": "쿠키 영상 ▸ THE COOKIE", "sound": "tv_lonely",
+		"means": "쿠키 영상 (kuki yeongsang): the cookie: a last few seconds after the credits, as films and dramas leave you; here, the tent as the night ends."},
 }
 ## Seconds of frames each plays (before slowing).
 const TROPE_SECONDS := {"replay": AUTO_SECONDS, "triple": AUTO_SECONDS, "first_bite": 2.0, "bite_triple": 2.0, "freeze": 2.0,
-	"reaction": AUTO_SECONDS, "rewind": 2.5, "cctv": 4.0}
+	"reaction": AUTO_SECONDS, "rewind": 2.5, "cctv": 4.0, "cookie": 3.0}
 const TROPE_GAP := 60.0  # real seconds between any two the show plays by itself (one at a time, never two in a minute); the PD's button aside
 const MOST_EACH := 2  # first bites, bill-fight freezes and CCTVs a night, each
 const BITE_SPEED := 1.0 / 3.0  # the first bite: a third of the speed (8 frames a second: the cooking shows' stutter)
@@ -191,6 +193,8 @@ static func trope_beats(trope: String, frames: Array, fps: int, facts: Dictionar
 			return [beat]
 		"cctv":
 			return [{"frames": last.call(TROPE_SECONDS["cctv"]), "crop": crop(centre, frame, TRIPLE_CROPS[0]), "caption": "", "speed": 1.0, "look": "cctv", "tag": ""}]  # (its own ● REC over the picture)
+		"cookie":  # (wide and slow, no caption: the tent, quiet)
+			return [{"frames": last.call(TROPE_SECONDS["cookie"]), "crop": crop(centre, frame, TRIPLE_CROPS[0]), "caption": "", "tag": ""}]
 	return beats(frames, fps, facts, centre, frame, false)
 
 

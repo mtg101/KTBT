@@ -6,6 +6,7 @@ extends RefCounted
 ## user data folder, one per night, to compare runs.
 
 const Text = preload("res://scripts/rules/text.gd")
+const Outtakes = preload("res://scripts/rules/outtakes.gd")
 const Talk = preload("res://scripts/rules/talk.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
@@ -92,6 +93,9 @@ var recorder := {}
 ## The instant replays (bar/replays.gd): played ("auto", "desk", "crew"), "triple", "skipped", "held_ms" (the night held,
 ## all told), and none: "no_frames", "busy", "waiting" (the button pressed before its minute), "small", "too_many", "too_soon".
 var replays := {}
+## The NG outtakes (bar/outtakes.gd): "kept" (tonight's turned-down lines that are bloopers, as
+## they're turned down: rules/outtakes.gd take), "shown", "skipped", "none".
+var outtakes := {}
 ## The ratings so far tonight (Ratings.score, before the luck: that's only known at 3am), kept
 ## up to date as things happen, and the last nights' ratings, for the panel's RATINGS section.
 var ratings_so_far := {}
@@ -979,8 +983,14 @@ func ran_lines() -> PackedStringArray:
 	return lines
 
 
-## A rejected reply, kept (the first few of each kind, cut short if long) for the logs.
-func record_rejected(purpose: String, problem: String, reply: String) -> void:
+## A rejected reply, kept (the first few of each kind, cut short if long) for the logs; one that's
+## someone's line (who: whoever'd have said it, at: the clock) kept for the NG reel too.
+func record_rejected(purpose: String, problem: String, reply: String, speaker: String = "", at: float = 0.0) -> void:
+	var take := Outtakes.take(purpose, problem, reply, speaker, at)
+	var kept_takes: Array = outtakes.get("kept", [])
+	if not take.is_empty() and kept_takes.size() < Outtakes.KEEP:
+		kept_takes.append(take)
+		outtakes["kept"] = kept_takes
 	var kind := Text.problem_kind(problem)
 	var kept: Array = rejected_replies.get(kind, [])
 	if kept.size() >= REPLIES_PER_KIND:
@@ -1330,6 +1340,8 @@ func panel_text(seated: int, cooking: int) -> String:
 		lines.append(recorder_text())
 	if not replays.is_empty():
 		lines.append(replays_text())
+	if not outtakes.is_empty():
+		lines.append(outtakes_text())
 	if art.get("street", {}) is Dictionary and not art.get("street", {}).is_empty():
 		var tonights: Dictionary = art["street"]
 		lines.append("Street: lamps %d · stars %d · moon %s · road %s" % [int(tonights.get("lamps", 0)), int(tonights.get("stars", 0)), str(tonights.get("moon", "?")), str(tonights.get("road", "?"))])
@@ -1862,12 +1874,20 @@ func replays_text() -> String:
 		int(r.get("no_frames", 0)), int(r.get("too_many", 0)), int(r.get("too_soon", 0)), int(r.get("waiting", 0))] + tropes_text()
 
 
+## The NG outtakes, for the summary: "Outtakes: 2 shown at 3am of 5 bloopers kept (skipped)", or "none".
+func outtakes_text() -> String:
+	var kept := (outtakes.get("kept", []) as Array).size()
+	if int(outtakes.get("shown", 0)) == 0:
+		return "Outtakes: none at 3am (%d bloopers kept)" % kept
+	return "Outtakes: %d shown at 3am of %d bloopers kept%s" % [int(outtakes["shown"]), kept, " (skipped)" if int(outtakes.get("skipped", 0)) > 0 else ""]
+
+
 ## The camera's tropes in the replays (bar/replays.gd, Stage 3): " · tropes: the first bite 1 (its
 ## triple 0), freeze 1, reaction box 2, rewind 0, CCTV 1 · none: within the minute 1, first bites
 ## past two 0...", or "" when there were none and none turned down.
 func tropes_text() -> String:
 	var r := replays
-	var kinds := [["first_bite", "the first bite"], ["bite_triple", "its triple"], ["freeze", "freeze"], ["reaction", "reaction box"], ["rewind", "rewind"], ["cctv", "CCTV"]]
+	var kinds := [["first_bite", "the first bite"], ["bite_triple", "its triple"], ["freeze", "freeze"], ["reaction", "reaction box"], ["rewind", "rewind"], ["cctv", "CCTV"], ["cookie", "the cookie"]]
 	var parts := PackedStringArray()
 	var any := 0
 	for kind in kinds:
@@ -1921,6 +1941,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"socials": socials.duplicate(true),
 		"recorder": recorder.duplicate(true),
 		"replays": replays.duplicate(),
+		"outtakes": {"kept": (outtakes.get("kept", []) as Array).size(), "shown": int(outtakes.get("shown", 0)), "skipped": int(outtakes.get("skipped", 0))},
 		"gestures": gestures.duplicate(),
 		"highlights": highlights(),
 		"tonight": {"date": story.get("date", ""), "season": story.get("season", ""), "weather": story.get("weather", ""), "hours": story.get("hours", {}).duplicate()},

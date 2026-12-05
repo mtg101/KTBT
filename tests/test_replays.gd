@@ -412,6 +412,46 @@ func test_the_bill_fight_frozen_and_the_cat_on_cctv() -> void:
 	cat.playing.end(true)
 
 
+func test_the_cookie_kept_at_closing_played_at_3am() -> void:
+	var rec := _recorder(120)
+	var part := _part(rec)
+	part.cat_at = func(): return Vector2(24 + 500, 141 + 100)
+	part.keep_cookie()
+	rec.frames.clear()  # (the recorder stopping lets its frames go: the cookie's kept its own)
+	rec.stamps.clear()
+	var played := [null]
+	var playing_it := func(): played[0] = await part.play_cookie()
+	playing_it.call()
+	assert_object(part.playing).is_not_null()
+	assert_str((part.playing.title.get_child(0) as Label).text).is_equal(Replays.TROPES["cookie"]["title"])
+	assert_int((part.playing.beats[0]["frames"] as Array).size()).is_equal(roundi(Replays.TROPE_SECONDS["cookie"] * 24))
+	var on_cat := Replays.crop(Replays.to_art(Vector2(24 + 500, 141 + 100), Vector2(24, 141), Recorder.PIXEL), Vector2i(624, 127), Replays.TRIPLE_CROPS[0])
+	assert_that(part.playing.beats[0]["crop"]).is_equal(on_cat)  # (on the cat, wide)
+	assert_str(part.playing.line.text).is_equal("")
+	assert_array(_stings).contains(["tv_lonely"])
+	assert_str(str(_lines[-1])).contains("쿠키 영상").contains("the cat")
+	assert_array(_events).is_empty()  # (not a replay of the night's: the night's over)
+	assert_bool(part.night.held).is_false()
+	assert_bool(await _until(func(): return played[0] != null)).is_true()
+	assert_bool(played[0]).is_true()
+	assert_int(int(part.night.stats.replays["cookie"])).is_equal(1)
+	assert_str(part.night.stats.tropes_text()).contains("the cookie 1")
+	# Played once: another call, none (counted).
+	assert_bool(await part.play_cookie()).is_false()
+	assert_int(int(part.night.stats.replays["cookie_none"])).is_equal(1)
+
+
+func test_the_cookie_on_the_owner_or_none() -> void:
+	var part := _part(_recorder(120))
+	part.aim = _two_on_stage
+	part.keep_cookie()  # (no cat about: the owner)
+	assert_str(str(part._cookie["on"])).is_equal("the owner")
+	var empty := _part(_recorder(3))
+	empty.keep_cookie()  # (too few frames: none kept)
+	assert_bool(await empty.play_cookie()).is_false()
+	assert_int(int(empty.night.stats.replays["cookie_none"])).is_equal(1)
+
+
 ## Ji-ho and the owner on stage (the window's points), nobody else.
 func _two_on_stage(who: String) -> Variant:
 	if who == "Kim Ji-ho":

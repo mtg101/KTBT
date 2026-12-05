@@ -130,6 +130,7 @@ const NightEvents = preload("res://scripts/bar/night_events.gd")
 const Snapshots = preload("res://scripts/bar/snapshots.gd")
 const Recorder = preload("res://scripts/bar/recorder.gd")
 const ReplaysPart = preload("res://scripts/bar/replays.gd")
+const OuttakesPart = preload("res://scripts/bar/outtakes.gd")
 const Socials = preload("res://scripts/rules/socials.gd")
 const SocialFeed = preload("res://scripts/ui/social_feed.gd")
 const SummaryPage = preload("res://scripts/ui/summary_page.gd")
@@ -607,6 +608,7 @@ var _ratings_dice := RandomNumberGenerator.new()
 var _snaps: Snapshots  # tonight's snapshots of the stage, for the customers' posts (bar/snapshots.gd)
 var _recorder: Recorder  # the stage's last 8 seconds, for the replays (bar/recorder.gd)
 var _replays: ReplaysPart  # the instant replays on TV, and the desk's ▶ 리플레이 (bar/replays.gd)
+var _outtakes: OuttakesPart  # 3am, after the end card: the NG reel, then the cookie (bar/outtakes.gd)
 var _feed: Control  # the posts round the 3am diary page (ui/social_feed.gd)
 ## How much busier tonight is, from the last few nights' ratings (Ratings.busier), and tonight's
 ## rating once it's in (Ratings.score, with "banner" and "record").
@@ -1949,6 +1951,7 @@ func _end_night() -> void:
 		DebugLog.say("Night", "Closed up early: the tent was empty %.0f seconds after Close the bar (%d game minutes)" % [took, int(_clock - _closed_early_at)])
 	_night_open = false
 	if _recorder != null:
+		_replays.keep_cookie()  # (before the recorder lets its frames go)
 		_recorder.stop()
 	_errands = {}
 	_move_owner(OWNER_HOME_X)
@@ -1983,6 +1986,7 @@ func _end_night() -> void:
 	_summary.visible = true
 	_ambience.cue("bumper", 1.0, 0.0, "into the 3am screens")  # (the show's theme, its bumper)
 	_three_am.end_card()  # (over the whole window, while the owner starts writing: the page is under it)
+	_outtakes.after_end_card()  # (then the NG reel and the cookie over it, as the diary's written)
 	await _regulars_here.regulars_remember_each_other()
 	await _three_am.write_diary()
 	if not _season_ended.is_empty() and not _closed():
@@ -2539,7 +2543,20 @@ func _wire_replays() -> void:
 	_replays.sting = func(sound: String): _ambience.cue(sound, 1.0, 0.0, "a replay")
 	_replays.scaled = _scaled
 	_replays.autopilot = func(): return _autopilot
+	_replays.cat_at = func(): return _snap_aim("cat", "")
 	_soundboard.add_beside_heading(_replays.make_button())
+
+
+func _wire_outtakes() -> void:
+	_outtakes = OuttakesPart.new()
+	_outtakes.night = _night
+	_outtakes.screens = self
+	_outtakes.is_closed = _closed
+	_outtakes.scaled = _scaled
+	_outtakes.screen_speed = _screen_speed
+	_outtakes.sting = func(sound: String): _ambience.cue(sound, 1.0, 0.0, "the 3am screens")
+	_outtakes.narrate = _narrate
+	_outtakes.cookie = _replays.play_cookie
 
 
 ## What's never in a snapshot or the recorder's frames: the bubbles, captions, REC, the age badge,
@@ -2844,11 +2861,11 @@ func _on_ai_answered(purpose: String, seconds: float, problems: Array, ok: bool)
 
 
 ## A reply the AI gave that was turned down, kept (a few of each kind) in the night's log.
-func _on_ai_rejected(purpose: String, problem: String, reply: String) -> void:
+func _on_ai_rejected(purpose: String, problem: String, reply: String, about: String) -> void:
 	if _getting_ready:
 		_setup_ai.append([purpose, problem, reply])
 	else:
-		_stats.record_rejected(purpose, problem, reply)
+		_stats.record_rejected(purpose, problem, reply, about, _clock)  # (someone's line: the NG reel's too)
 
 
 func _on_next_night_pressed() -> void:
@@ -4163,7 +4180,7 @@ func _next_line(guest: Guest) -> void:
 		reply = await _ai.ask_json(
 			Prompts.dialogue_messages(_owner, guest.customer, _moment_now(guest), _table_text(guest), guest.transcript, owner_speaks, direction, _tent_cat.prompt()),
 			_validate_line.bind(speaker, alias, guest.order, [str(_owner["name"]), str(guest.customer["name"])], _tent_cat.fact(), address), {"temperature": 0.85},
-			{"purpose": "line", "title": _owner["title"], "owner_speaks": owner_speaks, "first": i == 0, "last": false,
+			{"purpose": "line", "who": speaker, "title": _owner["title"], "owner_speaks": owner_speaks, "first": i == 0, "last": false,
 				"moment": str(guest.offered[0]["text"]) if i >= 2 and not guest.offered.is_empty() and not guest.called_back else ""})  # (the canned AI's callback)
 		if _closed():  # (the bar closed while it was waiting)
 			return
@@ -4203,7 +4220,7 @@ func _goodbye(guest: Guest) -> void:
 			Prompts.dialogue_messages(_owner, guest.customer, _moment_now(guest), _table_text(guest), guest.transcript, true,
 				"The customer is getting up to go: see them off. " + _address_note(guest), _tent_cat.prompt()),
 			_validate_line.bind(owner_name, str(_owner["title"]), guest.order, [owner_name, speaker], _tent_cat.fact(), _address(null, guest)), {"temperature": 0.85},
-			{"purpose": "line", "title": _owner["title"], "owner_speaks": true, "first": false, "last": false})
+			{"purpose": "line", "who": owner_name, "title": _owner["title"], "owner_speaks": true, "first": false, "last": false})
 		if _closed():  # (the bar closed while it was waiting)
 			return
 		if not send_off.is_empty():
@@ -4226,7 +4243,7 @@ func _goodbye(guest: Guest) -> void:
 	var reply: Dictionary = await _ai.ask_json(
 		Prompts.dialogue_messages(_owner, guest.customer, _moment_now(guest), _table_text(guest), guest.transcript, false, direction + " " + _address_note(guest), _tent_cat.prompt()),
 		_validate_line.bind(speaker, "", guest.order, [owner_name, speaker] + partners, _tent_cat.fact(), _address(guest, null)), {"temperature": 0.85},
-		{"purpose": "line", "title": _owner["title"], "owner_speaks": false, "first": false, "last": true})
+		{"purpose": "line", "who": speaker, "title": _owner["title"], "owner_speaks": false, "first": false, "last": true})
 	_typing_label.text = ""
 	if _closed():  # (the bar closed while it was waiting)
 		return
@@ -4493,7 +4510,7 @@ func _chat_line(chat: Chat, speaker: String, addressee: String, first: bool) -> 
 		reply = await _ai.ask_json(
 			Prompts.counter_chat_messages(_owner, chat.owner_in, people, tables, _with_so_far(moment, _chat_since(chat)), chat.transcript, speaker, addressee, direction, _tent_cat.prompt()),
 			_validate_line.bind(speaker, str(_owner["title"]) if owner_speaks else "", items, names, _tent_cat.fact(), address), {"temperature": 0.85},
-			{"purpose": "chat_line", "owner_speaks": owner_speaks, "first": first})
+			{"purpose": "chat_line", "who": speaker, "owner_speaks": owner_speaks, "first": first})
 		if _closed():  # (the bar closed while it was waiting)
 			return ""
 		if reply.is_empty() or _chat_version(chat) == version or attempt == 1:
@@ -6696,6 +6713,7 @@ func _build_ui() -> void:
 	_soundboard.setup(_ambience, _night)
 	_pd.sound_slot.add_child(_soundboard)
 	_wire_replays()
+	_wire_outtakes()
 	_pd.hover_seen = _desk_hovered
 	_bgm.picked.connect(_soundboard.notice_tune)  # (now and then the counter hears a tune too)
 

@@ -311,6 +311,8 @@ const MEANINGS := {
 	"리액션": "riaeksyeon: reaction; on TV, the reaction cam",
 	"방금 뭐라고": "banggeum mworago: what did they just say?",
 	"관찰카메라": "gwanchal kamera: the observation camera; on TV, the shows that watch people (and pets) on hidden cameras",
+	"쿠키 영상": "kuki yeongsang: the cookie; a few seconds after the credits, as films and dramas leave you",
+	"모음": "moeum: a collection; NG 모음, the reel of takes that went wrong",
 	"뭐야": "mwoya: what?!, what the…",
 	"낚시": "naksi: fishing; on TV, bait",
 	"낚시 예고": "naksi yego: a bait teaser, misleading on purpose",

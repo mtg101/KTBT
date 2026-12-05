@@ -40,11 +40,13 @@ var narrate: Callable  # (text): a line of narration
 var sting: Callable  # (sound): a sound over the tent
 var scaled: Callable = func(seconds: float) -> float: return seconds  # the tent's time scale (tests)
 var autopilot: Callable = func(): return null  # () -> the crew's PD, or null
+var cat_at: Callable = func(): return null  # () -> the cat's spot on the window (Vector2), or null (not on stage)
 var button: HoverButton  # ▶ 리플레이 on the desk
 var playing: ReplayScreen  # the replay on screen, or null
 var _last_auto_at := -1.0
 var _desk_ready_ms := 0
 var _last_ms := -1  # when the last one started (real msec), for TROPE_GAP; -1 none yet tonight
+var _cookie := {}  # the night's last seconds, kept as it closes (before the recorder stops): {"frames", "fps", "size", "centre", "on"}
 var _first_dish := {}  # name -> the clock when their first dish landed (a happy big moment soon after: their first bite's)
 
 
@@ -203,6 +205,56 @@ func play(how: String, who: String, facts: Dictionary, seconds: float, trope: St
 	playing.finished.connect(_done.bind(from))
 	if OS.get_cmdline_user_args().has("--replay-shots"):  # (to look at: the window halfway through, in logs/recorder/)
 		_shoot(Replays.length(beat_list, rec.fps) * scaled.call(1.0) / 2.0, how)
+	return true
+
+
+## The night's closing: keeps its last few seconds of frames for the cookie (the recorder's about
+## to stop and let them go), centred on the cat if she's about, or the owner, or the tent.
+func keep_cookie() -> void:
+	_cookie = {}
+	var rec: Recorder = recorder.call()
+	var frames: Array = rec.last(Replays.TROPE_SECONDS["cookie"]) if rec != null else []
+	if frames.size() < Replays.MIN_FRAMES:
+		DebugLog.say("Replay", "no cookie kept: %d frames held at closing" % frames.size())
+		return
+	var centre := Vector2(rec.size) / 2.0
+	var on := "the tent"
+	var spot: Variant = cat_at.call()
+	if spot is Vector2:
+		centre = Replays.to_art(spot, stage_at.call(), Recorder.PIXEL)
+		on = "the cat"
+	else:
+		var owner_name := str(night.owner.get("name", ""))
+		var at := _art_spot(owner_name, Vector2(-1, -1)) if owner_name != "" else Vector2(-1, -1)
+		if at.x >= 0.0:
+			centre = at
+			on = "the owner"
+	_cookie = {"frames": frames.duplicate(), "fps": rec.fps, "size": rec.size, "centre": centre, "on": on}
+
+
+## The cookie (쿠키 영상), at 3am after the NG reel (bar/outtakes.gd awaits it): the night's last
+## seconds, kept at closing, wide and slow. True once it's played (or skipped); false if none was kept.
+func play_cookie() -> bool:
+	if _cookie.is_empty() or (playing != null and is_instance_valid(playing)) or not is_instance_valid(host):
+		_count("cookie_none")
+		DebugLog.say("Replay", "3am: no cookie (%s)" % ("nothing kept at closing" if _cookie.is_empty() else "the screen's busy"))
+		return false
+	var frames: Array = _cookie["frames"]
+	var beat_list := Replays.trope_beats("cookie", frames, int(_cookie["fps"]), {}, _cookie["centre"], _cookie["size"])
+	playing = ReplayScreen.new()
+	playing.time_scale = scaled.call(1.0)
+	playing.sting = sting
+	playing.setup(beat_list, int(_cookie["fps"]), "", "", NightRules.clock_text(int(clock.call())), "cookie", {"line": ""})
+	host.add_child(playing)
+	sting.call(str(Replays.TROPES["cookie"]["sound"]))
+	_count("cookie")
+	narrate.call("쿠키 영상: one last look, after the credits: %s, as the night ends." % _cookie["on"])
+	DebugLog.say("Replay", "3am: the cookie, %d frames on %s, %.1f s" % [frames.size(), _cookie["on"], Replays.length(beat_list, int(_cookie["fps"]))])
+	_cookie = {}
+	var skipped: bool = await playing.finished
+	playing = null
+	if skipped:
+		_count("cookie_skipped")
 	return true
 
 

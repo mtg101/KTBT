@@ -2,13 +2,14 @@ extends SceneTree
 ## A look at the instant replay's screen (ui/replay_screen.gd) without playing a night: frames cut
 ## from a strip the recorder saved (logs/recorder/*_async60.png, from -- --recorder-bench), played
 ## as a big moment's replay, the triple, and each of the camera's tropes (the first bite, a freeze,
-## the reaction box, rewind, CCTV), the window saved part-way through each into logs/recorder/
+## the reaction box, rewind, CCTV, the cookie) and the NG reel (ui/ng_screen.gd), the window saved part-way through each into logs/recorder/
 ## (preview_<name>.png). Needs a window (it draws):
 ##   godot --path . --script tools/replay_preview.gd
 
 const Replays = preload("res://scripts/rules/replays.gd")
 const ReplayScreen = preload("res://scripts/ui/replay_screen.gd")
 const Recorder = preload("res://scripts/bar/recorder.gd")
+const NgScreen = preload("res://scripts/ui/ng_screen.gd")
 
 const FRAME := Vector2i(624, 127)
 
@@ -46,7 +47,22 @@ func _run() -> void:
 	await _shot(Replays.trope_beats("rewind", frames, 60, {}, centre, FRAME), "rewind", "Ji-ho", "I'm a dentist. Well, I was.", 0, "rewind_tape", {}, false, 6)
 	await _shot(Replays.trope_beats("rewind", frames, 60, {}, centre, FRAME), "rewind", "Ji-ho", "I'm a dentist. Well, I was.", 1, "rewind_again")
 	await _shot(Replays.trope_beats("cctv", frames, 60, {}, centre, FRAME), "cctv", "", "", 0, "cctv", {"line": "", "timestamp": Replays.cctv_time(23 * 60 + 41.1, "2026-12-05")})
+	await _shot(Replays.trope_beats("cookie", frames, 60, {}, centre, FRAME), "cookie", "", "", 0, "cookie", {"line": ""})
+	await _ng()
 	quit()
+
+
+func _ng() -> void:
+	var screen := NgScreen.new()
+	screen.setup([{"who": "Ji-ho", "line": "Another bottle of Soju Co, and one for the owner!", "why": "a real brand", "when": "11:40pm"}])
+	root.add_child(screen)
+	for _k in 40:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var path := "res://logs/recorder/preview_ng.png"
+	root.get_texture().get_image().save_png(path)
+	print("Saved ", ProjectSettings.globalize_path(path))
+	screen.end(true)
 
 
 func _blank(image: Image) -> bool:

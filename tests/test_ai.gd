@@ -42,7 +42,7 @@ func _ai_with(replies: Array) -> Array:
 	ai._client = fake
 	ai.add_child(fake)
 	ai.answered.connect(func(purpose, seconds, problems, ok): _answers.append([purpose, seconds, problems, ok]))
-	ai.rejected.connect(func(purpose, problem, reply): _rejected.append([purpose, problem, reply]))
+	ai.rejected.connect(func(purpose, problem, reply, _about): _rejected.append([purpose, problem, reply]))
 	return [ai, fake]
 
 

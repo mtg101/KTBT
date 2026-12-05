@@ -68,7 +68,7 @@ signal _frame
 signal answered(purpose: String, seconds: float, problems: Array, ok: bool)
 ## Each reply that was rejected, with what it said, for the logs (so a rejection can be checked
 ## afterwards: was the reply wrong, or the check?).
-signal rejected(purpose: String, problem: String, reply: String)
+signal rejected(purpose: String, problem: String, reply: String, about: String)  # (about: whoever the reply was for, the request's "who": the NG reel's)
 
 
 func _process(_delta: float) -> void:
@@ -133,7 +133,7 @@ func _ask(messages: Array, validator: Callable, options: Dictionary, request: Di
 			stopped += 1
 			var stopped_why := "Ollama stopped the reply part-way (%s)" % str(reply[1])
 			problems.append(stopped_why)
-			rejected.emit(str(request.get("purpose", "")), stopped_why, "")
+			rejected.emit(str(request.get("purpose", "")), stopped_why, "", str(request.get("who", "")))
 			last_error = "the AI's reply was rejected %d times (last time because %s)" % [attempt + 1, stopped_why]
 			convo = messages.duplicate()
 			continue
@@ -151,7 +151,7 @@ func _ask(messages: Array, validator: Callable, options: Dictionary, request: Di
 		if problem == "":
 			return data
 		problems.append(problem)
-		rejected.emit(str(request.get("purpose", "")), problem, content)
+		rejected.emit(str(request.get("purpose", "")), problem, content, str(request.get("who", "")))
 		DebugLog.say("AI", "turned down %s (try %d): %s" % [_purpose(request), attempt + 1, problem.left(NOTE_MOST)])
 		last_error = "the AI's reply was rejected %d times (last time because %s)" % [attempt + 1, problem]
 		convo = messages.duplicate()
@@ -179,7 +179,7 @@ func _ask_canned(validator: Callable, request: Dictionary, problems: Array) -> D
 		if problem == "":
 			return data
 		problems.append(problem)
-		rejected.emit(str(request.get("purpose", "")), problem, JSON.stringify(data))
+		rejected.emit(str(request.get("purpose", "")), problem, JSON.stringify(data), str(request.get("who", "")))
 		DebugLog.say("AI", "turned down %s from the canned AI (try %d): %s" % [_purpose(request), attempt + 1, problem.left(NOTE_MOST)])
 		last_error = "the canned reply was rejected %d times (last time because %s)" % [attempt + 1, problem]
 	return {}
