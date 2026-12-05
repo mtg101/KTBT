@@ -116,6 +116,8 @@ const WindDown = preload("res://scripts/bar/wind_down.gd")
 const ThreeAm = preload("res://scripts/bar/three_am.gd")
 const RegularsHere = preload("res://scripts/bar/regulars_here.gd")
 const OnTv = preload("res://scripts/bar/on_tv.gd")
+const VoicesHere = preload("res://scripts/bar/voices_here.gd")
+const VOICE_GAP := VoicesHere.VOICE_GAP  # after a line's said, before the next (real seconds)
 const CutChoice = preload("res://scripts/ui/cut_choice.gd")
 const NextTime = preload("res://scripts/rules/next_time.gd")
 const NextTimeScreen = preload("res://scripts/ui/next_time_screen.gd")
@@ -429,8 +431,6 @@ var _closed_sign: Control  # the 마감 CLOSED board out front
 var _ambience: Ambience  # the tent's background sound
 var _babble: Babble  # everyone's lines babbled, with Reading pauses off (sound/babble.gd)
 var _spoken: Spoken  # every line said in an AI voice, with Reading pauses on (sound/spoken.gd: MOSS)
-var _spoken_who := {}  # speaker key -> [who, who they're talking to], for their voice to follow the camera
-var _voices := {}  # each speaker's voice tonight, by their key (Voices.of: the owner's "owner", a regular's id, anyone else's name)
 var _bubble_layer: Control  # speech bubbles, over everything on the stage
 var _bubbles_shown: Array = []  # Bubble: the newest last
 var _caption_layer: Control  # TV captions, over everything
@@ -482,6 +482,7 @@ const STROLL_Y := Layout.STROLL_Y
 var _read_until := 0
 ## Tonight: what the tent's parts share (scripts/bar/night.gd).
 var _night := Night.new()
+var _voices_here := VoicesHere.new(_night)  # each line heard: babbled, or said in the speaker's AI voice (scripts/bar/voices_here.gd)
 var _on_tv := OnTv.new(_night)  # the show on screen: captions, the AI's reaction check and the edit, the faces on them (scripts/bar/on_tv.gd)
 var _three_am := ThreeAm.new(_night)  # 3am: the cut, the teaser, the ratings, the end card, the diary and its posts (scripts/bar/three_am.gd)
 ## Tonight's debug stats (see night_stats.gd), shown in the stats panel and logged at the end (kept by the night).
@@ -708,11 +709,12 @@ func _ready() -> void:
 	_music = Game.start_music()
 	_build_ui()
 	_build_loading()
+	_wire_voices_here()
 	_wire_on_tv()
 	_wire_three_am()
 	_wire_regulars_here()
 	if _reading_toggle.button_pressed:
-		_start_voices()  # (loading behind the loading screen, not babbling the first lines: the user, 5 Dec)
+		_voices_here.start_voices()  # (loading behind the loading screen, not babbling the first lines: the user, 5 Dec)
 	_update_crew()
 	_ai.offline_started.connect(_on_offline_started)
 	_ai.answered.connect(_on_ai_answered)
@@ -1428,9 +1430,9 @@ func _say_closing() -> void:
 	if reply.is_empty():
 		reply = Story.closing_reason(_weather_kind, randf())
 	_closing_said = str(reply["line"])
-	_voice_ahead(_owner_node, _closing_said)
+	_voices_here.voice_ahead(_owner_node, _closing_said)
 	await _wait_for_reader()
-	await _voice_ready(_owner_node, _closing_said)
+	await _voices_here.voice_ready(_owner_node, _closing_said)
 	var to := "" if _guests.is_empty() else " to everyone"
 	_show("[color=#%s][b]%s%s:[/b][/color] %s\n\n" % [OWNER_TEXT.to_html(false), _esc(_owner_label()), to, Glossary.explain(_esc(_closing_said), _names_here())])
 	_stats.record_line(_closing_said, [owner_name])
@@ -1628,7 +1630,7 @@ func _start_night() -> void:
 	_music.counts = _stats.sound["music"]  # (and tonight's tunes over the music)
 	_babble.counts = _stats.sound["voices"]  # (and tonight's voices: sound/babble.gd)
 	_spoken.counts = _stats.sound["spoken"]  # (and the AI voices': sound/spoken.gd)
-	_voices.clear()  # (each person's voice tonight, afresh: their mood and drinks are tonight's)
+	_voices_here.voices.clear()  # (each person's voice tonight, afresh: their mood and drinks are tonight's)
 	_clear_shoot()  # (last night's shoot gone from the summary page)
 	_stats.sound["background"] = {}
 	Game.quiet_counts = _stats.sound["background"]  # (and the window behind another, quiet: Game.quiet_check)
@@ -1801,7 +1803,7 @@ func _process(delta: float) -> void:
 		_loading.status = _loading_status()
 	_ambience.set_scene({"weather": _weather_kind, "people": _guests.size(), "cooking": not _kitchen.is_empty(),
 		"open": _night_open, "minutes": int(_clock)})
-	_spoken_follow_camera()
+	_voices_here.spoken_follow_camera()
 	if not _night_open or _stopped:
 		return
 	var seconds_per_minute := _scaled(REAL_SECONDS_PER_GAME_MINUTE)
@@ -4805,9 +4807,9 @@ func _chat_line(chat: Chat, speaker: String, addressee: String, first: bool) -> 
 	var to := _owner_label() if addressed == null else _name_label(addressed.customer)
 	var colour := OWNER_TEXT if guest == null else guest.color.lightened(0.35)
 	var speaker_node: Variant = _owner_node if guest == null else guest.node
-	_voice_ahead(speaker_node, line)  # (made while it waits its turn)
+	_voices_here.voice_ahead(speaker_node, line)  # (made while it waits its turn)
 	await _wait_for_reader()
-	await _voice_ready(speaker_node, line)
+	await _voices_here.voice_ready(speaker_node, line)
 	if _closed():  # (the bar closed while it was waiting)
 		return ""
 	chat.transcript.append({"speaker": speaker, "text": line})
@@ -5341,9 +5343,9 @@ func _say(guest: Guest, owner_speaks: bool, text: String) -> void:
 		who += " to %s" % _name_label(guest.customer)
 	var colour := OWNER_TEXT if owner_speaks else guest.color.lightened(0.35)
 	var speaker_node: Variant = _owner_node if owner_speaks else guest.node
-	_voice_ahead(speaker_node, text)  # (made while it waits its turn)
+	_voices_here.voice_ahead(speaker_node, text)  # (made while it waits its turn)
 	await _wait_for_reader()
-	await _voice_ready(speaker_node, text)
+	await _voices_here.voice_ready(speaker_node, text)
 	guest.transcript.append({"speaker": str(_owner["name"]) if owner_speaks else str(guest.customer["name"]), "text": text})
 	_stats.owner_lines += 1
 	_stats.record_line(text, [_owner["name"], guest.customer["name"]], _clock)
@@ -5412,6 +5414,19 @@ func _click_for(node: Node) -> void:
 
 # --- Reactions in the tent (the cheers, the spoon mic, a tornado...) ----------------------------
 
+
+## The voices' part (bar/voices_here.gd) handed the scene's sound, live state and doings.
+func _wire_voices_here() -> void:
+	var part := _voices_here
+	part.babble = _babble
+	part.spoken = _spoken
+	part.ambience = _ambience
+	part.camera = func(): return _camera
+	part.owner_node = func(): return _owner_node
+	part.guests = func(): return _guests
+	part.reading_on = func(): return _reading_toggle != null and _reading_toggle.button_pressed
+	part.in_tree = is_inside_tree
+	part.drinks_had = _drinks_had
 
 ## The TV part (bar/on_tv.gd) handed the scene's parts, live state and doings.
 func _wire_on_tv() -> void:
@@ -5588,7 +5603,7 @@ func _ask_pending_reaction() -> void:
 ## speaker and listener are untyped: either may have walked off (and been freed) while the line
 ## was on its way, and a freed node can't be passed as a Control. Checked here instead.
 func _say_in_bubble(speaker: Variant, listener: Variant, to_label: String, to_colour: Color, colour: Color, text: String) -> float:
-	_babble_line(speaker, listener, text)  # (heard with the bubbles off too)
+	_voices_here.babble_line(speaker, listener, text)  # (heard with the bubbles off too)
 	if not Hooks.bubbles or not _bubbles_toggle.button_pressed or speaker == null or not is_instance_valid(speaker):
 		return 0.0
 	# A speaker's new line replaces their last bubble; others' recent lines stay up, dimmed, so
@@ -7739,7 +7754,7 @@ func _build_ui() -> void:
 	_reading_toggle = _options.reading
 	if Game.autoplay != null and bool(Game.autoplay.reading_pauses):
 		_reading_toggle.set_pressed_no_signal(true)  # (a batch's --reading-pauses: for the batch, the setting untouched)
-	_reading_toggle.toggled.connect(func(on: bool): if on: _start_voices())
+	_reading_toggle.toggled.connect(func(on: bool): if on: _voices_here.start_voices())
 	_bubbles_toggle = _options.bubbles
 	_captions_toggle = _options.captions
 	_sound_toggle = _options.sound
@@ -8303,229 +8318,6 @@ func _reveal_star(guest: Guest) -> void:
 	_booking_noted("revealed", NightRules.clock_text(int(_clock)))
 	DebugLog.say("Booking", "%s found out at %s" % [star_name, NightRules.clock_text(int(_clock))])
 	_event("guest_revealed", {"name": star_name, "star": str(one.get("id", ""))}, guest.node)
-
-
-# --- Babble: each line heard in its speaker's voice ---------------------------------------------
-
-
-## A line heard: with Reading pauses on, said in the speaker's AI voice (_speak_line: MOSS,
-## sound/spoken.gd), else babbled (voices stage 1) in their voice tonight, as loud as the camera
-## says (Voices.camera_db: the people on camera at full, the wide shot a little under, everyone
-## else a murmur). speaker / listener: the owner's node or a guest's (anything else: not a
-## person, silent).
-func _babble_line(speaker: Variant, listener: Variant, text: String) -> void:
-	if _babble == null or speaker == null or not is_instance_valid(speaker):
-		return
-	var who := _speaker_for(speaker)
-	if who.is_empty():
-		return
-	var key := str(who["key"])
-	_voice_for(who)
-	var listened := _speaker_for(listener) if listener != null and is_instance_valid(listener) else {}
-	if _voicing():
-		_speak_line(who, listened, text)
-		return
-	_babble.say(key, _voices[key], text, Voices.camera_db(_on_camera_now(who), _on_camera_now(listened), _camera_on_anyone()))
-
-
-## Someone's voice tonight (_voice_tonight), made the first time they speak: counted and noted.
-func _voice_for(who: Dictionary) -> Dictionary:
-	var key := str(who["key"])
-	if not _voices.has(key):
-		_voices[key] = _voice_tonight(who)
-		_babble.counts["voices"] = int(_babble.counts.get("voices", 0)) + 1
-		var voice: Dictionary = _voices[key]
-		DebugLog.say("Voices", "%s: %s, %.0fHz, %.1f syllables a second%s; AI voice %s at %.2fx" % [who["name"], voice["kind"], float(voice["pitch"]), float(voice["pace"]),
-			", tipsy" if float(voice["wobble"]) > Voices.WOBBLE else "", str(voice.get("spoken", "")), _spoken_speed(voice)])
-	return _voices[key]
-
-
-## Whether the camera's on anyone (not the wide shot).
-func _camera_on_anyone() -> bool:
-	return _camera.following != null or _camera.on_cat or _camera.on_owner
-
-
-# --- The AI voices ------------------------------------------------------------
-# With Reading pauses on, every line's said in the speaker's AI voice (PLAN's Voices; MOSS-TTS-Nano, a
-# local voice model that speaks Korean too, through sound/spoken.gd), the camera deciding only how loud (Voices.spoken_db:
-# off camera turned down, never a murmur). The tent takes turns already (_wait_for_reader), so
-# voices never talk over each other: a line's voice is asked for while it waits its turn
-# (_voice_ahead), waited for a moment once its turn comes (_voice_ready), and said with its bubble;
-# the next line waits till it's said (_give_time_to_read). Babble when it isn't on, isn't ready,
-# or isn't made in time.
-
-const VOICE_WAIT := 6.0  # a line whose turn's come waits this long (real seconds) for its voice at most, then babbles (the 3 Dec night: at 1.5, lines behind others in a busy tent babbled)
-const VOICE_WAIT_NOW := 3.0  # the same for a line that doesn't wait its turn (asked for then, made next)
-var _voice_awaited := {}  # line keys a line's waiting on (_speak_when_made): an identical line at once doesn't take its voice away
-const VOICE_GAP := 0.25  # after a line's said, before the next (real seconds)
-const VOICE_DUCK_DB := 4.0  # the tent and music under a voice
-
-
-## The AI voices started now (they take about 10 seconds to load: lines babble till then), so
-## they're ready when the talk starts: as the tent opens with Reading pauses on, or when they're
-## turned on. Once; later calls do nothing.
-func _start_voices() -> void:
-	if _spoken != null and _spoken.state == "off":
-		_spoken.start()
-
-
-## Whether lines are said in AI voices now: Reading pauses on, and MOSS answering (started the
-## first time it's wanted: lines babble till it answers).
-func _voicing() -> bool:
-	if _spoken == null or _reading_toggle == null or not _reading_toggle.button_pressed:
-		return false
-	if _spoken.state == "off":
-		_spoken.start()
-	return _spoken.state == "ready"
-
-
-## A line's key for its voice: whose, and the line.
-func _line_key(who: Dictionary, text: String) -> String:
-	return "%s:%d" % [who["key"], text.hash()]
-
-
-## Asks for a line's voice: its words for the voice (the Korean ones in Hangul:
-## KoreanWords.for_voice, with the names here) in the speaker's AI voice and speed tonight.
-func _ask_voice(who: Dictionary, text: String, soon := false) -> void:
-	var voice := _voice_for(who)
-	_spoken.counts["speed"] = Voices.speed_offered(Settings.read("voices/speed"))
-	var said := KoreanWords.for_voice(text, KoreanWords.with_names(KoreanWords.words(), _hangul_names_here()))
-	_spoken.ask(_line_key(who, text), said, str(voice.get("spoken", "")), _spoken_speed(voice), soon)
-
-
-## The AI voice's speed for someone tonight: the Voice speed setting, nudged by their pace.
-func _spoken_speed(voice: Dictionary) -> float:
-	return Voices.spoken_speed(voice, Voices.speed_offered(Settings.read("voices/speed")))
-
-
-## The names of the people here with their Hangul ([[name, hangul]]), for the AI voices.
-func _hangul_names_here() -> Array:
-	var out: Array = [[str(_owner.get("name", "")), str(_owner.get("hangul", ""))]]
-	for guest in _guests:
-		out.append([str(guest.customer["name"]), str(guest.customer.get("hangul", ""))])
-	return out
-
-
-## A line's voice asked for while it waits its turn.
-func _voice_ahead(speaker: Variant, text: String) -> void:
-	if not _voicing() or speaker == null or not is_instance_valid(speaker):
-		return
-	var who := _speaker_for(speaker)
-	if not who.is_empty():
-		_ask_voice(who, text)
-
-
-## Its turn's come: a moment's wait for its voice (VOICE_WAIT at most) if it isn't made yet.
-func _voice_ready(speaker: Variant, text: String) -> void:
-	if not _voicing() or speaker == null or not is_instance_valid(speaker):
-		return
-	var who := _speaker_for(speaker)
-	if who.is_empty():
-		return
-	var line_key := _line_key(who, text)
-	if _spoken.asked(line_key) and not _spoken.made(line_key):
-		await _spoken.wait_for(line_key, VOICE_WAIT)
-
-
-## A line said in the speaker's AI voice: made, it's said now; asked for and not made in time, it's
-## babbled; not asked for (a welcome at the door, the chorus: lines that don't wait their turn),
-## it's asked for now, made next, and said as soon as it's made (VOICE_WAIT_NOW at most, else babbled).
-func _speak_line(who: Dictionary, listened: Dictionary, text: String) -> void:
-	var line_key := _line_key(who, text)
-	if not _spoken.asked(line_key):
-		_ask_voice(who, text, true)
-		if not _spoken.made(line_key):
-			_speak_when_made(who, listened, text, line_key)
-			return
-	if not _spoken.made(line_key):
-		if not _voice_awaited.has(line_key):  # (the same line from them already waiting for it, a second welcome at once: that one keeps it)
-			_spoken.drop(line_key)
-		_babble_late(who, listened, text)
-		return
-	_play_spoken(who, listened, line_key)
-
-
-func _speak_when_made(who: Dictionary, listened: Dictionary, text: String, line_key: String) -> void:
-	_voice_awaited[line_key] = true
-	var made_in_time: bool = await _spoken.wait_for(line_key, VOICE_WAIT_NOW)
-	_voice_awaited.erase(line_key)
-	if made_in_time and is_inside_tree():
-		_play_spoken(who, listened, line_key)
-	elif is_inside_tree():
-		_spoken.drop(line_key)
-		_babble_late(who, listened, text)
-
-
-## A line whose voice wasn't made in time: babbled instead (counted, "late").
-func _babble_late(who: Dictionary, listened: Dictionary, text: String) -> void:
-	_spoken.counts["late"] = int(_spoken.counts.get("late", 0)) + 1
-	DebugLog.say("Voices", "%s's line not made in time (%d waiting to be made): babbled «%s»" % [who["name"], _spoken.queued(), text.left(60)])
-	_babble.say(str(who["key"]), _voices[str(who["key"])], text, Voices.camera_db(_on_camera_now(who), _on_camera_now(listened), _camera_on_anyone()))
-
-
-## Plays a made line, as loud as the camera says (and their speech style: Voices.of's db), the
-## tent and music dipped under it.
-func _play_spoken(who: Dictionary, listened: Dictionary, line_key: String) -> void:
-	var key := str(who["key"])
-	var db := Voices.spoken_db(_on_camera_now(who), _on_camera_now(listened), _camera_on_anyone())
-	var heard := "on camera" if db >= Voices.ON_CAMERA_DB else ("the wide shot" if db >= Voices.WIDE_DB else "off camera")
-	var seconds := _spoken.play(key, line_key, db + float(_voices[key].get("db", 0.0)), heard)
-	if seconds > 0.0:
-		_spoken_who[key] = [who, listened]
-		_ambience.duck_under(seconds, VOICE_DUCK_DB)
-
-
-## Each frame: a voice being heard turned up or down as the camera moves (it finishes its line),
-## and the tent kept dipped under it (its length known only as its sound comes in).
-func _spoken_follow_camera() -> void:
-	if _spoken == null:
-		return
-	for key in _spoken.speakers():
-		_ambience.duck_under(_spoken.seconds_left_of(key), VOICE_DUCK_DB)
-		var pair: Array = _spoken_who.get(key, [])
-		if pair.size() == 2 and _voices.has(key):
-			_spoken.set_db(key, Voices.spoken_db(_on_camera_now(pair[0]), _on_camera_now(pair[1]), _camera_on_anyone()) + float(_voices[key].get("db", 0.0)))
-
-
-## Who a speech bubble's node is: {"key", "name", "person" (their facts), "guest" (a Guest, or
-## null for the owner)}, or {} if it's no one's.
-func _speaker_for(node: Variant) -> Dictionary:
-	if node == _owner_node:
-		return {"key": "owner", "name": str(_owner.get("name", "the owner")), "person": _owner, "guest": null}
-	for guest in _guests:
-		if guest.node == node:
-			var id := str(guest.customer.get("regular_id", ""))
-			return {"key": id if id != "" else str(guest.customer.get("name", "")), "name": str(guest.customer.get("name", "")), "person": guest.customer, "guest": guest}
-	return {}
-
-
-## Whether the camera's on someone (as _speaker_for gives them) right now: followed, or whoever
-## the followed cat's with; the owner, when they're followed.
-func _on_camera_now(who: Dictionary) -> bool:
-	if who.is_empty():
-		return false
-	if who["guest"] == null:
-		return _camera.on_owner
-	return _camera.subject() == who["guest"]
-
-
-## Someone's voice tonight: a regular's kept with them (made once, the first time they speak:
-## the same voice every visit), anyone else's from their facts and name; then tonight's mood and
-## drinks on it (Voices.tonight).
-func _voice_tonight(who: Dictionary) -> Dictionary:
-	var person: Dictionary = who["person"]
-	var guest: Variant = who["guest"]
-	# Whose record keeps it: the owner's, or a regular's (a passing customer's isn't kept).
-	var keeper: Dictionary = Game.bar.get("owner", {}) if guest == null else _regular(str(person.get("regular_id", "")))  # (the bar's own record: _owner's a copy)
-	var voice: Variant = keeper.get("voice", {})
-	if not (voice is Dictionary) or (voice as Dictionary).is_empty():
-		voice = Voices.of(person, Voices.roll_for(str(who["key"])))
-		if not keeper.is_empty():
-			keeper["voice"] = voice  # (kept for good: saved with the bar)
-	elif not (voice as Dictionary).has("spoken"):  # (kept before the AI voices, or Kokoro's: theirs added, and kept)
-		voice["spoken"] = Voices.spoken(person, Voices.roll_for(str(who["key"])))
-		(voice as Dictionary).erase("blend")
-	return Voices.tonight(voice, str(person.get("mood", "")), _drinks_had(guest) if guest != null else 0)
 
 
 # --- Regulars (bar/regulars_here.gd: who's coming in, the founding ones, remembering, callbacks) -
