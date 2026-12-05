@@ -298,7 +298,9 @@ static func caption_allowed(kind: String, now: float, last_any: float, last_same
 ## "SHE'S BACK!"), name and friend (full names; captions use the given name), term, cat, owner
 ## (a name: the given name), amount, dish, drink, job, weather, visit, drinks, dishes, seated,
 ## years. roll (0 to 1) picks among the wordings the game has everything for.
-static func caption_words(kind: String, fill: Dictionary = {}, roll: float = 0.0) -> Dictionary:
+## extra: tonight's wordings the AI wrote for this kind ([[hangul, english]]: rules/caption_bank.gd),
+## picked among the game's; "by" says whose ("ai" or "game").
+static func caption_words(kind: String, fill: Dictionary = {}, roll: float = 0.0, extra: Array = []) -> Dictionary:
 	var data: Dictionary = CAPTIONS.get(kind, {})
 	if data.is_empty():
 		return {}
@@ -319,7 +321,7 @@ static func caption_words(kind: String, fill: Dictionary = {}, roll: float = 0.0
 				value = value.to_upper()
 		values[key] = value
 	var usable: Array = []
-	for wording in data["words"]:
+	for wording in data["words"] + extra:
 		if _blanks_filled(str(wording[0]) + str(wording[1]), values):
 			usable.append(wording)
 	if usable.is_empty():
@@ -331,7 +333,7 @@ static func caption_words(kind: String, fill: Dictionary = {}, roll: float = 0.0
 	var chosen: Array = usable[clampi(floori(roll * usable.size()), 0, usable.size() - 1)]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kind + str(roll))  # the same roll, the same pieces
-	return {"hangul": str(chosen[0]).format(values), "english": pick_pieces(str(chosen[1]), rng).format(values)}
+	return {"hangul": str(chosen[0]).format(values), "english": pick_pieces(str(chosen[1]), rng).format(values), "by": "ai" if extra.has(chosen) else "game"}
 
 
 ## Mix and match: each "<A|B|C>" in text becomes one of A, B or C.

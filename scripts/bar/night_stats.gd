@@ -209,6 +209,7 @@ var friendlier_moments := 0  # two regulars on "eonni" (or oppa, hyung, nuna) te
 # TV captions
 var captions := {}  # kind -> how many shown tonight
 var captions_held_back := 0  # ones that would have come too soon after another
+var caption_words := {}  # the captions' words: "written" (the AI's, ahead), "turned_down", "shown_ai", "shown_game" (bar/caption_words.gd)
 var reactions_asked := 0  # times the AI was asked "was that a big moment?"
 var reactions_shown := {}  # mood -> how many shown
 var moments_from := {}  # "light", "deep" or "other" talk (its topic: Talk.LIGHT_TOPICS) -> the AI's mood for each big moment it made -> how many
@@ -1442,6 +1443,8 @@ func panel_text(seated: int, cooking: int) -> String:
 	lines.append("")
 	lines.append("[b]TV CAPTIONS[/b]")
 	lines.append("Shown %d%s%s" % [captions_total(), (" · " + caption_counts()) if not captions.is_empty() else "", (" · held back %d" % captions_held_back) if captions_held_back > 0 else ""])
+	lines.append("Captions' words: the AI's %d written ahead (%d turned down) · shown in the AI's %d, the game's %d" % [int(caption_words.get("written", 0)),
+		int(caption_words.get("turned_down", 0)), int(caption_words.get("shown_ai", 0)), int(caption_words.get("shown_game", 0))])
 	var shown_reactions := 0
 	for mood in reactions_shown:
 		shown_reactions += int(reactions_shown[mood])
@@ -2083,7 +2086,7 @@ func summary(context: Dictionary) -> Dictionary:
 			"verdicts": verdicts.duplicate(), "memories_failed": memories_failed, "friendlier_moments": friendlier_moments,
 			"threads": threads.duplicate(), "moments": moment_counts.duplicate(), "pair_memories": pair_memories.duplicate(), "who_you_know": who_you_know, "closeness": closeness.duplicate(), "groups": groups.duplicate(), "facts_learned": facts_learned.duplicate(), "facts_heard": facts_heard.duplicate(), "facts_reworded": facts_reworded, "bonds": bonds.duplicate(),
 		},
-		"captions": {"shown": captions.duplicate(), "held_back": captions_held_back,
+		"captions": {"shown": captions.duplicate(), "held_back": captions_held_back, "words": caption_words.duplicate(),
 			"reactions": {"asked": reactions_asked, "shown": reactions_shown.duplicate(), "from": moments_from.duplicate(true), "sizes": reaction_sizes.duplicate(), "none": reactions_none, "dropped": reactions_dropped, "put_off": reactions_put_off, "skipped": reactions_skipped}},
 		"food": {
 			"ordered": ordered.duplicate(), "first_orders": first_orders, "extra_orders": extra_orders,

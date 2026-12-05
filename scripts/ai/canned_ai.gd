@@ -173,6 +173,8 @@ func reply(request: Dictionary) -> Variant:
 			var facts: Dictionary = request.get("facts", {})
 			return {"posts": (facts.get("posts", []) as Array).map(func(post): return {"handle": str(post.get("handle", "")),
 				"text": Socials.stitched_words(post, str(facts.get("cat", "")), dice), "tags": Socials.stitched_tags(str(post.get("about", "")), dice)})}
+		"captions":  # (the TV captions written ahead: the game has its own, so none)
+			return {"captions": []}
 		"request":  # (a viewer's request in the night: the game's own words, rules/leads.gd)
 			return {"text": str(request.get("facts", {}).get("said", ""))}
 		"viewers":  # (the viewers' comments, from the game's own words: rules/viewers.gd)

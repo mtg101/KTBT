@@ -121,6 +121,8 @@ static var socials := true
 static var viewers := true
 ## false: the viewers' requests in the night have the game's own words (rules/leads.gd), not the AI's.
 static var request_words := true
+## false: the TV captions are only the game's own words, none written ahead by the AI (bar/caption_words.gd).
+static var caption_words := true
 ## false: tonight's weather never turns on its own (bar/weather_turns.gd), so a test's weather stays put.
 static var weather_turns := true
 ## >= 0: a fixed roll for whether the writers' "Previously on…" ends on a post or comment
@@ -187,6 +189,7 @@ static func for_tests(saves: String, stats: String, transcripts: String) -> void
 	socials = false
 	viewers = false
 	request_words = false
+	caption_words = false
 	weather_turns = false
 	online_roll = 1.0  # no post or comment in the writers' recap unless a test says so
 	cut_seconds = -1.0
@@ -253,6 +256,7 @@ static func restore() -> void:
 	socials = true
 	viewers = true
 	request_words = true
+	caption_words = true
 	weather_turns = true
 	online_roll = -1.0
 	cut_seconds = -1.0

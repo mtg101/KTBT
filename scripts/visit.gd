@@ -116,6 +116,7 @@ const WindDown = preload("res://scripts/bar/wind_down.gd")
 const ThreeAm = preload("res://scripts/bar/three_am.gd")
 const RequestWords = preload("res://scripts/bar/request_words.gd")
 const Piggyback = preload("res://scripts/bar/piggyback.gd")
+const CaptionWords = preload("res://scripts/bar/caption_words.gd")
 const RegularsHere = preload("res://scripts/bar/regulars_here.gd")
 const OnTv = preload("res://scripts/bar/on_tv.gd")
 const VoicesHere = preload("res://scripts/bar/voices_here.gd")
@@ -496,6 +497,7 @@ var _on_tv := OnTv.new(_night)  # the show on screen: captions, the AI's reactio
 var _next_episode := NextEpisode.new(_night)  # last night's episode: "Previously on…", the PD's edit, its titles (scripts/bar/next_episode.gd)
 var _request_words := RequestWords.new(_night)  # the viewers' requests in their own words, the AI's (scripts/bar/request_words.gd)
 var _piggyback := Piggyback.new(_night)  # the piggyback home: one of a group carried out on another's back (scripts/bar/piggyback.gd)
+var _caption_words := CaptionWords.new(_night)  # tonight's TV captions in the AI's words, written ahead (scripts/bar/caption_words.gd)
 var _three_am := ThreeAm.new(_night)  # 3am: the cut, the teaser, the ratings, the end card, the diary and its posts (scripts/bar/three_am.gd)
 ## Tonight's debug stats (see night_stats.gd), shown in the stats panel and logged at the end (kept by the night).
 var _stats: NightStats:
@@ -1712,6 +1714,7 @@ func _start_night() -> void:
 	Game.watchdog.start_night()
 	_stats.sound["files"] = SoundFiles.counts  # (the sounds read from their files, or made: since the game started)
 	_on_tv.new_night()
+	_caption_words.write()  # (not awaited: the game's own words till the AI's come)
 	var owner_hover := (_owner_node.get_node_or_null("Hover") as PortraitHover) if is_instance_valid(_owner_node) else null
 	if owner_hover != null and owner_hover.picked_how != "":  # (their face came as the bar opened, before tonight's stats: counted in them too)
 		_stats.portraits[owner_hover.picked_how] = int(_stats.portraits.get(owner_hover.picked_how, 0)) + 1

@@ -65,7 +65,10 @@ func show_caption(kind: String, fill: Dictionary, about: Variant = null, spot: V
 	last_kind[kind] = now
 	night.stats.captions[kind] = int(night.stats.captions.get(kind, 0)) + 1
 	var roll := randf()  # which of its words, for a kind with several
-	pop(Captions.caption_words(kind, fill, roll), str(data["icon"]), str(data["colour"]), str(data["sound"]), bool(data["emergency"]), about, spot, Captions.CAPTION_SECONDS, faces, false, kind)
+	var words := Captions.caption_words(kind, fill, roll, night.caption_bank.get(kind, []))  # (tonight's in the AI's words too: bar/caption_words.gd)
+	var by := "shown_" + str(words.get("by", "game"))
+	night.stats.caption_words[by] = int(night.stats.caption_words.get(by, 0)) + 1
+	pop(words, str(data["icon"]), str(data["colour"]), str(data["sound"]), bool(data["emergency"]), about, spot, Captions.CAPTION_SECONDS, faces, false, kind)
 
 
 ## Whether there's been long enough since the last reaction to ask for another.

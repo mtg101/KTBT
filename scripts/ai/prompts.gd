@@ -30,6 +30,7 @@ const NextTime = preload("res://scripts/rules/next_time.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
 const Names = preload("res://scripts/rules/names.gd")
 const Leads = preload("res://scripts/rules/leads.gd")
+const CaptionBank = preload("res://scripts/rules/caption_bank.gd")
 
 const STYLE_GUIDE := """You are the writers' room for KTBT (Korean Tent Bar Tropes), a cosy simulation set in a pojangmacha: a street tent bar under a Seoul overpass. Plastic stools, green bottles on every table, steam rising off the pots, bare bulbs swinging in the wind.
 
@@ -1033,6 +1034,36 @@ Reply with ONLY a JSON object: {"comments": [{"viewer": "the viewer above, as it
 		facts["owner"] if str(facts.get("owner", "")) != "" else "an owner", facts.get("show_on", "a phone stream"), facts.get("figure", ""), facts.get("band", ""),
 		facts.get("place", "comments"), "\n".join(lines), Viewers.MOST_CHARS, cheer, Glossary.hangul_tip(cheer), facts.get("figure", ""),
 		", ".join(PackedStringArray(names)) if not names.is_empty() else "none"]
+	return [
+		{"role": "system", "content": style_guide()},
+		{"role": "user", "content": request},
+	]
+
+
+## Tonight's TV captions, written ahead (rules/caption_bank.gd): new English for some of the
+## show's on-screen captions, each wording's Korean kept, its blanks kept as they are.
+static func caption_messages(asked: Array) -> Array:
+	var lines := PackedStringArray()
+	var blanks_used: Array = []
+	for ask in asked:
+		lines.append("- %s: Korean «%s», English now: %s" % [ask["id"], ask["hangul"], ask["english"]])
+		for blank in ask["blanks"]:
+			if not blanks_used.has(blank):
+				blanks_used.append(blank)
+	var blank_lines := PackedStringArray()
+	for blank in blanks_used:
+		blank_lines.append("{%s}: %s" % [blank, CaptionBank.BLANKS.get(blank, blank)])
+	var request := """A reality show set in a Seoul tent bar (a pojangmacha) is on tonight, and like Korean variety TV it pops big captions on screen as things happen: a few Korean words and their English, in capitals. These are some of the show's captions (in [A / B], the game picks one):
+%s
+
+For each, write %d new versions of the English: the same moment, said a fresh way, punchy and playful like a variety show's captions; all in capitals, at most %d words and %d characters.
+
+Rules:
+- Keep any blank in curly brackets exactly as written (it's filled in later), and use only the blanks that caption has.%s
+- No Korean, no numbers or digits, no brands, nothing crude; no brackets or slashes.
+
+Reply with ONLY a JSON object: {"captions": [{"id": "the id above, as it is", "english": ["...", "..."]}, ...one for each caption above]}""" % [
+		"\n".join(lines), CaptionBank.NEW_EACH, CaptionBank.MOST_WORDS, CaptionBank.MOST_CHARS, ("\n- The blanks: " + "; ".join(blank_lines) + ".") if not blank_lines.is_empty() else ""]
 	return [
 		{"role": "system", "content": style_guide()},
 		{"role": "user", "content": request},

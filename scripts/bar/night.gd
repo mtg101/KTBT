@@ -35,6 +35,7 @@ var voices_tonight := {}  # name -> who they are, as the game made them (Socials
 var requests_followed: Array = []  # tonight's viewer requests followed (the 3am comments' cheer)
 var baited_last := false  # last night's teaser was bait: the viewers call it out at 3am
 var cliffhanger := {}  # last time's cliffhanger, watched for tonight: {"kind", "who", "teaser", "answered"} ({}: none)
+var caption_bank := {}  # tonight's TV captions in the AI's words, kind -> [[hangul, english]] (rules/caption_bank.gd: bar/caption_words.gd)
 var rush_shown := false  # tonight's after-work rush has been and gone (its caption: once a night)
 var is_open := false  # the night's open (the tent's up and the clock running; false while it's being got ready and after 3am)
 var before_night := {}  # what happened while the night was got ready (the loading screen, the recap, the edit): for its stats once it opens

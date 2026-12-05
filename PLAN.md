@@ -12,12 +12,7 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 (none currently)
 
 #### Potential issues
-- **pics of people sometimes have 'dotted outlines'?:**
-  - in the bar it's ok I think
-  - I noticed it around shoulders on the intro to the night screens I think
-  - And maybe it was before proper faces ad been made?
-  - Need to find examples before we can fix...
-  - can we make them more cartoony? fix them in post? :)
+(none currently)
 
 ### Checks waiting on a long run, parked
 
@@ -55,19 +50,17 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
 
 ### Tech
 
+- **Picture quality** (later; the user, 5 Dec: from Potential issues): people's pictures have sometimes shown "dotted outlines", round the shoulders on the screens before the night (maybe before the proper faces had been made; no example yet). To look at:
+  - a local AI to check them: a small vision model through Ollama (Qwen2.5-VL or LLaVA, as More local AI's) looking at each portrait and person as it's made, and flagging speckled edges or stray dots, so they're found without the user spotting one;
+  - more cartoony people, or cleaning them up after ("fix them in post": an edge tidy in the split, `rules/portrait_split.gd`).
 - **What's the AI's and what's the game's** (reviewed 5 Dec; offline, the canned AI stands in for all of the AI's, mostly from the game's own words):
-  - **The AI's:** every spoken line (the owner's, each customer's, the chats'), the orders, the customers themselves (names, looks, why they came) and the owner, the bar's name and look, the cat's name, the menu and its changes and signatures, the memories and regulars, the Hangul for names, and at 3am the recap ("Previously on…"), the episode titles, the next-episode teaser, the diary, the customers' posts, the viewers' comments, the closing reason; and now the viewers' requests in the night.
-  - **The game's, always:** the narration in the tent (arrivals, serving, paying, the cat, dozing, the call, the piggyback), the TV captions (CAPTIONS: Korean and English from templates, a name filled in), the PD's cards' moments and what happened, the leads on the desk, the 3am cheer, and a few set lines said aloud (the welcome to a pair or three, "Jal meogeosseumnida!" at the door, the counter's "Hwaiting!").
-  - **Question: which next?** Recommended: the TV captions' English half, written by the AI for the moment (its Korean and the kind kept, the game's words when it's slow or its line fails the checks), as the requests now are. They're the biggest words on screen and the templates repeat over a season. The narration's the next most seen, but it's also the AI's facts (what happened), so it's safer as the game's.
+  - **The AI's:** every spoken line (the owner's, each customer's, the chats'), the orders, the customers themselves (names, looks, why they came) and the owner, the bar's name and look, the cat's name, the menu and its changes and signatures, the memories and regulars, the Hangul for names, and at 3am the recap ("Previously on…"), the episode titles, the next-episode teaser, the diary, the customers' posts, the viewers' comments, the closing reason; the viewers' requests in the night, and some of the TV captions' English, written ahead each night (DEVLOG 5 Dec).
+  - **The game's, always:** the narration in the tent (arrivals, serving, paying, the cat, dozing, the call, the piggyback), the TV captions' Korean, and their English on the nights the AI doesn't write it, the PD's cards' moments and what happened, the leads on the desk, the 3am cheer, and a few set lines said aloud (the welcome to a pair or three, "Jal meogeosseumnida!" at the door, the counter's "Hwaiting!").
+  - What's left the game's is on purpose: the narration's the AI's facts (what happened), safer as the game's; the cards and leads are the game's own rules. Nothing more to hand over for now.
 - **The LLM inside the game: NobodyWho** (the user heard of it, 4 Dec): a Godot plugin that runs the model in the game itself through llama.cpp (GGUF models, as Ollama's are), so players wouldn't install and run Ollama alongside. It has embeddings too (the regulars' memories use Ollama's now). Licence EUPL-1.2, a weak copyleft: changes to the plugin itself must be shared, which sits with the game's GPL-3. To look at: whether it keeps up with what Ollama gives us (llama3.1:8b and the embeddings model on the GPU, a reply given up on and asked again, the warm-up as the title opens, the faces taking turns with it for the GPU), how it'd fit `ai/ollama_client.gd` (one client swapped for another, the canned AI still offline), and what a player's download becomes (the game plus a model file, no Ollama).
 
 ### Richer play
 
-- **Instant replays and videos, the rest of Stage 5** (put here for later by the user, 5 Dec; built so far: the recorder, the replays and their tropes, the films, Share ▸ with the night's own sound and ▶ Moments, DEVLOG 5 Dec). Clips and stills to share, branded (the user, "great viral promotion"):
-  - **Stills from the rest:** the posts, the end card, the diary page, the season page, each with Share ▸.
-  - **A promo:** the night's best bits cut together, up to about 30 seconds (Pretending to release's "A promo video").
-  - **GIFs, maybe,** for wherever video isn't taken (MP4 may be enough).
-- **People talking over each other, sometimes** (once the AI voices are in: they take turns now, as Reading pauses has every line in the tent wait for the one before): real talk overlaps, so look into letting it. Someone cutting in on the last second of a line; two people starting at once and one giving way; a heated or drunk chat where they talk across each other; the owner calling over a chat; a whole table laughing together. Which lines may overlap (the AI could mark an interruption, or a rule from mood and drinks), how much, and what it does to the bubbles, the transcript and the camera's one-at-a-time.
 - **Recordings instead of made-in-code sounds** 
   - (once the made-in-code ones have settled how the sounds work, sound step 1's kit): CC0 recordings and real arrangements of the public-domain tunes (Kenney's packs, Musopen), each cue using a recording when there is one and its made-in-code sound otherwise; every file in LICENSE-ASSETS.md.
 **popout windows** 

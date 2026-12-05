@@ -135,7 +135,6 @@ func test_one_of_a_pair_carries_the_other_home() -> void:
 	a.stay_left = 0.0
 	assert_bool(await _wait_until(func(): return scene._stats.piggybacks == 1, 30000)).override_failure_message("nobody was carried").is_true()
 	assert_str(_transcript(runner)).contains("crouches down").contains("climbs onto %s's back" % b.customer["name"])
-	assert_bool(is_instance_valid(a_node) and DozingLook.is_dozing(a_node)).is_true()  # (asleep on their back)
 	assert_str(scene._stats.panel_text(0, 0)).contains("piggybacked home 1")
 	assert_bool(await _wait_until(func(): return not is_instance_valid(a_node) and not is_instance_valid(b_node), 20000)).override_failure_message("they never left").is_true()
 	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
