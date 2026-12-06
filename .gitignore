@@ -46,5 +46,6 @@ __pycache__/
 /tools/itch_target.txt
 # butler, itch.io's uploader (tools/release.py), downloaded
 /tools/butler/
-# The itch description with the source link filled in (tools/release.py --page)
-/docs/release/page.html
+# The itch page's text fields (tools/release.py --page): the description carries the source link
+/docs/release/itch/*.html
+/docs/release/itch/*.txt

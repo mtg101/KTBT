@@ -3,8 +3,10 @@
   banner.png      the show's title in the game's pixel font over the stage, cut from a still of a real
                   night (a --stills run's, half or full size: the stage is where the game draws it)
   background.png  the game's street fronts in a row under the night sky, dimmed, for behind the page
+  cover.png       630 x 500 (itch's 315:250), from a still of the title screen
+  screenshot_N.png  stills of the game as they are, in the order given
 
-    python tools/art/itch_art.py --still logs/stills/<when>/<still>.png
+    python tools/art/itch_art.py --still <a night's still> [--cover <the title's still>] [--shots <still> ...] [--out <folder>]
 
 The art is the game's own (art/streets, fonts/galmuri), so it's CC BY-SA as the rest (LICENSE-ASSETS).
 """
@@ -75,15 +77,36 @@ def background(seed: int = 7) -> Image.Image:
 	return Image.blend(Image.new("RGB", out.size, NIGHT), out, 0.55)  # (dimmed: the page's text goes over it)
 
 
+def cover(still_path: str) -> Image.Image:
+	"""The title screen's middle (the title, the tent), at itch's cover shape, 630 x 500."""
+	still = Image.open(still_path).convert("RGB")
+	k = still.width / 960.0
+	# The top-left corner's badges (STANDBY, the bar's account) covered by the top-right's, mirrored: the rays match.
+	corner = (0, 0, round(250 * k), round(62 * k))
+	still.paste(still.crop((still.width - corner[2], 0, still.width, corner[3])).transpose(Image.FLIP_LEFT_RIGHT), corner[:2])
+	box = (round(140 * k), 0, round(820 * k), round(540 * k))  # (680 x 540 of a 960 x 540 still: 315:250, the title whole)
+	return still.crop(box).resize((630, 500), Image.LANCZOS)
+
+
 def main() -> None:
 	parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 	parser.add_argument("--still", required=True, help="a still of a night (logs/stills/...), for the banner's stage")
+	parser.add_argument("--cover", default="", help="a still of the title screen, for the cover")
+	parser.add_argument("--shots", nargs="*", default=[], help="stills to use as the page's screenshots, in order")
+	parser.add_argument("--out", default=OUT, help="the folder (docs/release by default)")
 	options = parser.parse_args()
-	os.makedirs(OUT, exist_ok=True)
+	os.makedirs(options.out, exist_ok=True)
 	made = banner(options.still)
-	made.save(os.path.join(OUT, "banner.png"))
-	background().save(os.path.join(OUT, "background.png"))
-	print("wrote docs/release/banner.png (%d x %d) and background.png (1920 x 1080)" % made.size)
+	made.save(os.path.join(options.out, "banner.png"))
+	background().save(os.path.join(options.out, "background.png"))
+	print("wrote banner.png (%d x %d) and background.png (1920 x 1080)" % made.size)
+	if options.cover != "":
+		cover(options.cover).save(os.path.join(options.out, "cover.png"))
+		print("wrote cover.png (630 x 500)")
+	for i, shot in enumerate(options.shots):
+		Image.open(shot).convert("RGB").save(os.path.join(options.out, "screenshot_%d.png" % (i + 1)))
+	if options.shots:
+		print("wrote %d screenshots" % len(options.shots))
 
 
 if __name__ == "__main__":

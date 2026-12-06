@@ -3,7 +3,7 @@
   python tools/release.py --dry-run    export and pack it into build/windows, but don't upload
   python tools/release.py              the same, then push it with butler to the page's windows channel
   python tools/release.py --no-export  pack and push what's already exported
-  python tools/release.py --page       only write docs/release/page.html (the description, to paste into itch)
+  python tools/release.py --page       only write the page's fields into docs/release/itch/, a file each
 
 The export is Godot's, headless, from export_presets.cfg's "Windows Desktop" preset. Beside the game go
 ffmpeg (the share clips), the licences and the players' README (docs/release/README.txt, its {version}
@@ -90,25 +90,25 @@ def push(ver: str) -> int:
 
 
 def inline(text: str) -> str:
+	"""itch_fields.md's inline marks as HTML: `code`, **bold**, *italic*, [words](link)."""
 	text = html.escape(text, quote=False)
 	text = re.sub(r"`(.+?)`", r"<code>\1</code>", text)
 	text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
-	return re.sub(r"\*(.+?)\*", r"<em>\1</em>", text)
+	text = re.sub(r"\*(.+?)\*", r"<em>\1</em>", text)
+	return re.sub(r"\[(.+?)\]\((.+?)\)", r'<a href="\2">\1</a>', text)
 
 
-def write_page() -> str:
-	"""page.md's Description, as HTML: opened in a browser, copied and pasted into itch's description box."""
-	source = read_line(os.path.join(ROOT, "docs", "release", "page.md"))
-	body = source.split("## Description", 1)[1].split("\n## ", 1)[0].strip().split("\n")
+def rich(lines: list) -> str:
+	"""A field's lines as HTML: a line all in bold a heading, "- " and "1. " lists, the rest paragraphs."""
 	out, in_list = [], ""  # (the list open: "ul", "ol" or none)
-	for line in body:
+	for line in lines:
 		line = line.strip()
 		numbered = re.match(r"\d+\. ", line)
 		kind = "ul" if line.startswith("- ") else ("ol" if numbered else "")
 		if in_list != "" and kind != in_list:
 			out.append("</%s>" % in_list)
 			in_list = ""
-		if line.startswith("*(") or line == "":  # (notes to us, and gaps)
+		if line == "":
 			continue
 		if kind != "":
 			if in_list == "":
@@ -116,24 +116,48 @@ def write_page() -> str:
 				in_list = kind
 			out.append("<li>%s</li>" % inline(line[numbered.end():] if numbered else line[2:]))
 			continue
-		heading = re.fullmatch(r"\*\*(.+)\*\*", line)
+		heading = re.fullmatch(r"\*\*([^*]+)\*\*", line)
 		out.append("<h2>%s</h2>" % html.escape(heading.group(1)) if heading else "<p>%s</p>" % inline(line))
 	if in_list != "":
 		out.append("</%s>" % in_list)
-	out.append('<p>Source code: <a href="%s">%s</a> · Ollama: <a href="https://ollama.com">ollama.com</a></p>' % (source_link(), source_link()))
-	page = os.path.join(ROOT, "docs", "release", "page.html")
-	with open(page, "w", encoding="utf-8", newline="\n") as f:
-		f.write("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>KTBT: the itch.io description</title></head><body>\n"
-			+ "<!-- Made by tools/release.py --page from page.md: open in a browser, select all, copy, paste into itch. -->\n"
-			+ "\n".join(out) + "\n</body></html>\n")
-	return page
+	return "\n".join(out)
+
+
+# itch_fields.md's fields, each to a file of its own in docs/release/itch/, numbered in the order of itch's
+# Edit game page: only what goes into the field (plain text, or HTML for itch's <> view).
+FIELD_FILES = {
+	"Short description or tagline": "01_short_description.txt",
+	"Uploads: the Windows file's display name": "02_upload_display_name.txt",
+	"Description": "03_description.html",
+	"Tags": "04_tags.txt",
+	"Statement of AI usage": "05_ai_statement.txt",
+	"Download & install instructions": "06_download_install_instructions.html",
+}
+
+
+def write_page() -> str:
+	"""itch_fields.md's fields written to docs/release/itch/, one file each, beside the pictures
+	(tools/art/itch_art.py). The text files aren't in git: the description carries the source link."""
+	source = read_line(os.path.join(ROOT, "docs", "release", "itch_fields.md")).replace("{source}", source_link())
+	folder = os.path.join(ROOT, "docs", "release", "itch")
+	os.makedirs(folder, exist_ok=True)
+	for section in source.split("\n## ")[1:]:
+		head, _, body = section.partition("\n")
+		found = re.fullmatch(r"(.+?) \[(text|rich|set|image)\]", head.strip())
+		if found is None or found.group(1) not in FIELD_FILES:
+			continue
+		lines = body.strip().split("\n")
+		text = rich(lines) if found.group(2) == "rich" else "\n".join(lines).strip()
+		with open(os.path.join(folder, FIELD_FILES[found.group(1)]), "w", encoding="utf-8", newline="\n") as f:
+			f.write(text + "\n")
+	return folder
 
 
 def main() -> int:
 	parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 	parser.add_argument("--dry-run", action="store_true", help="export and pack, but don't upload")
 	parser.add_argument("--no-export", action="store_true", help="pack and push what's already in build/windows")
-	parser.add_argument("--page", action="store_true", help="only write docs/release/page.html from page.md")
+	parser.add_argument("--page", action="store_true", help="only write the page's fields (itch_fields.md) into docs/release/itch/")
 	options = parser.parse_args()
 	if options.page:
 		print("Written: %s" % write_page())
