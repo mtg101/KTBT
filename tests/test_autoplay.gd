@@ -45,12 +45,17 @@ func test_the_command_line_fits_the_batch_to_what_it_checks() -> void:
 	var text: String = fitted.summary_text("Saeun Pocha")
 	assert_str(text).contains("Why: PD controls Stages 1-6.").contains("Options: hours %s, faces off, canned AI, quick screens, reading pauses (AI voices)." % NightRules.hours_text(fitted.hours))
 	assert_bool(text.find("Why:") < text.find("Options:")).is_true()
+	# --embed=off: no embeddings for the batch (regulars' moments by their words alone).
+	var words_only = Autoplay.from_args(PackedStringArray(["--autoplay=8", "--embed=off"]))
+	assert_dict(words_only.settings_override()).is_equal({"embed_model": ""})
+	assert_str(words_only.options_text()).is_equal("embeddings off")
 
 
 func test_a_bad_batch_option_starts_nothing() -> void:
 	assert_str(Autoplay.args_problem(PackedStringArray(["--autoplay=3", "--faces=off", "--ai=canned"]))).is_empty()
 	assert_str(Autoplay.args_problem(PackedStringArray(["--autoplay=3", "--faces=on"]))).contains("--faces takes off")
 	assert_str(Autoplay.args_problem(PackedStringArray(["--autoplay=3", "--ai=claude"]))).contains("--ai takes canned")
+	assert_str(Autoplay.args_problem(PackedStringArray(["--autoplay=3", "--embed=nomic"]))).contains("--embed takes off")
 	assert_str(Autoplay.args_problem(PackedStringArray(["--autoplay=3", "--hours=9-10"]))).is_not_empty()  # (a bad --hours, as before)
 	assert_object(Autoplay.from_args(PackedStringArray(["--autoplay=3", "--faces=on"]))).is_null()
 	assert_object(Autoplay.from_args(PackedStringArray(["--autoplay=3", "--ai=claude"]))).is_null()

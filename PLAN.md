@@ -4,7 +4,15 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-**The long run** (below, in Checks waiting on a long run, parked), once the user's answered its three questions (Q1 to Q3). Tonight, before bed (the user, 5 Dec).
+**The long run, overnight** (the user, 6 Dec: "you'll have at least 12 hours: plan how you'll use them, more important stuff earlier in case things go wrong"). Blocks in order of importance, each its own batch with its own summary, run one after another by a script outside Claude's session, each with a time limit (stopped if it hangs, and the next starts anyway); timings from the logs (a short real-AI night ~3 min, a whole one 5 to 14):
+1. **The main run:** 16 whole nights, real AI, `--faces=off --quick-screens`, minimized, carrying Jeong-hee-ne Pocha (3 to 4 h): every check in "Checks waiting on a long run" below but embeddings off, and the first real-AI nights of the AI's captions and requests, the 2am call and the piggyback.
+2. **Embeddings off:** 8 short nights on the same bar, `--embed=off` (30 min).
+3. **A new bar:** a season, 8 whole nights, real AI (1.5 h): making a bar and its founding regulars, and a first season with everything new in it.
+4. **Stills:** 2 whole nights on the new bar, `--stills=2`, in front (25 min; the user's asleep): the TV screens, 3am, the piggyback, the mouths, for Claude to look at.
+5. **Faces on:** 3 short nights on the new bar (about 1 h): Stage 3's casting photos (Q3, answered by there being time).
+6. **Soak:** canned AI, short nights, carrying a bar, till about hour 11: crashes, and memory creeping up.
+7. **Claude reads it all** and writes the findings and what to do into PLAN for the morning.
+- **To start it** (the user, at bedtime: Claude starts it, detached, so it outlives the chat): `tools/overnight.sh` (START-HERE's Overnight). Before: the PC left on, Ollama running and nothing else on the GPU, this chat left open for the write-up. The PC's kept awake by the script itself.
 
 ## Future ideas and improvements
 
@@ -17,8 +25,6 @@ Parked by the user on 3 Dec: no batch just for any one of these; when the user's
 
 **Reviewed 5 Dec, after PD controls 2-6, the voices, the refactor and the replays: all still to check, none overtaken.** The bar is `jeong-hee-ne-pocha-1796317382` (39 nights, 6 regulars; two newer bars share its name with 1 and 4 nights). Nothing built since feeds the ratings (a replay isn't one of `rules/ratings.gd`'s events), the callback line is still 0.38 (`rules/moments.gd`), picking again isn't built, and `embed_model` still turns embeddings off. Autoplay leaves Reading pauses off unless `--reading-pauses`, so the voices don't change the run. A minimized run draws nothing, so the recorder gets no frames: no replays or films in it (they're counted "no frames", harmless), and they aren't what it checks. The questions before it runs:
 - **Reading it:** the batch's summary (`logs/autoplay/`) ends with "THE BATCH, ADDED UP": each check below with its baseline, the callbacks' scores near the line listed one by one, and memory and the AI's speed night by night.
-- **Q2: how long?** Recommended: 16 whole nights (two seasons) with the real AI, overnight, minimized, then the embeddings-off run as 8 short nights (`--hours=21-24`) on the same bar. Whole nights for the ratings and the owner's waits; two seasons so a crew season shows.
-- **Q3: Stage 3's casting-photo check (in the 30 Nov stage 5) left out?** Recommended: yes. It needs faces on, which would make the run hours longer; the faces have been reworked since (the portrait split, faces of their own), so it wants its own short faces-on check if it's still wanted.
 
 - **Stage 6's ratings.** Stage 6 (ratings that mean something) is built (DEVLOG, 3 Dec). A first reading, from 8 real-AI nights run for threads (3 Dec, nights 21 to 28 of Jeong-hee-ne Pocha): 7.2, 8.5, 8.7, 6.7, 7.1, 8.0, 7.8 and 5.3%, an average of 7.4%, over the 6.5% aimed for, no hit; season 3 went up to the video channel (8.8%), season 4 stayed (7.1%). Too few to move the weights on; one more long run will say. The weights were set by re-scoring one real-AI season (10 nights, one bar). To see: an average about 6 to 6.5%, a hit (10%+) about one night in seven to ten, and a crew season off the phone stream in one (the views just over the 1,000 it needs, so a so-so season won't).
 - **The callback line (regulars who remember).** The 0.38 meaning line came from 34 callbacks read by hand; read the run's (the notes say each one's score, and the ones turned down) and move it if real ones are being turned down or wrong ones still count. The same run shows the 3 Dec memory work at work: the Moments line's "the same again" and "too alike to offer", facts "the same fact reworded", threads "turned down" (and their notes, for what the words still miss).

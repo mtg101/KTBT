@@ -40,9 +40,10 @@ const MOST_NIGHTS := 30
 ## this much faster, and the summary page stays up QUICK_PAUSE seconds.
 const QUICK_SCREENS := 4.0
 const QUICK_PAUSE := 2.0
-## What --faces and --ai take, and the AI setting each one stands in for (ai_settings.gd).
+## What --faces, --ai and --embed take, and the AI setting each one stands in for (ai_settings.gd).
 const FACES_OPTIONS := {"off": "off"}
 const AI_OPTIONS := {"canned": "canned"}
+const EMBED_OPTIONS := {"off": ""}  # (embed_model "": regulars' moments picked by their words alone)
 
 ## Where the summaries go (tests set their own): beside the night logs, in autoplay/.
 static var folder := ""
@@ -52,6 +53,7 @@ var bar_id := ""  # the bar to carry on ("": a new one, autoplay's own)
 var hours := {}  # every night's opening hours ({"open", "close"}: --hours), {}: the bar's own
 var faces := ""  # --faces: the faces setting for the batch ("off"), "": the PC's own (ai_settings.cfg)
 var ai := ""  # --ai: the AI backend for the batch ("canned"), "": the PC's own
+var embed := ""  # --embed: "off" for no embeddings this batch, "": the PC's own
 var quick_screens := false  # --quick-screens
 var reading_pauses := false  # --reading-pauses
 var why := ""  # --why: what the batch is for
@@ -125,6 +127,8 @@ static func args_problem(args: PackedStringArray) -> String:
 			return "--faces takes %s, not \"%s\"" % [" or ".join(PackedStringArray(FACES_OPTIONS.keys())), arg.trim_prefix("--faces=")]
 		if arg.begins_with("--ai=") and not AI_OPTIONS.has(arg.trim_prefix("--ai=")):
 			return "--ai takes %s, not \"%s\"" % [" or ".join(PackedStringArray(AI_OPTIONS.keys())), arg.trim_prefix("--ai=")]
+		if arg.begins_with("--embed=") and not EMBED_OPTIONS.has(arg.trim_prefix("--embed=")):
+			return "--embed takes %s, not \"%s\"" % [" or ".join(PackedStringArray(EMBED_OPTIONS.keys())), arg.trim_prefix("--embed=")]
 	return ""
 
 
@@ -146,6 +150,8 @@ static func from_args(args: PackedStringArray) -> Variant:
 			options["faces"] = arg.trim_prefix("--faces=")
 		elif arg.begins_with("--ai="):
 			options["ai"] = arg.trim_prefix("--ai=")
+		elif arg.begins_with("--embed="):
+			options["embed"] = arg.trim_prefix("--embed=")
 		elif arg == "--quick-screens":
 			options["quick"] = true
 		elif arg == "--reading-pauses":
@@ -164,6 +170,7 @@ static func from_args(args: PackedStringArray) -> Variant:
 		batch.hours = NightRules.parse_hours(hours_text)
 	batch.faces = str(options.get("faces", ""))
 	batch.ai = str(options.get("ai", ""))
+	batch.embed = str(options.get("embed", ""))
 	batch.quick_screens = bool(options.get("quick", false))
 	batch.reading_pauses = bool(options.get("reading", false))
 	batch.why = str(options.get("why", ""))
@@ -180,6 +187,8 @@ func settings_override() -> Dictionary:
 		settings["faces"] = FACES_OPTIONS[faces]
 	if ai != "":
 		settings["backend"] = AI_OPTIONS[ai]
+	if embed != "":
+		settings["embed_model"] = EMBED_OPTIONS[embed]
 	return settings
 
 
@@ -198,6 +207,8 @@ func options_text() -> String:
 		parts.append("faces %s" % faces)
 	if ai != "":
 		parts.append("%s AI" % ai)
+	if embed != "":
+		parts.append("embeddings %s" % embed)
 	if quick_screens:
 		parts.append("quick screens")
 	if reading_pauses:
