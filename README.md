@@ -30,6 +30,16 @@ It's 6pm on a Seoul side street. The tarp goes up, and a pojangmacha (포장마�
 
 ## Playing it
 
+| | Minimum | Recommended |
+|---|---|---|
+| **System** | Windows 10 or 11, 64-bit | the same |
+| **Processor** | 4 cores | 8 cores |
+| **Memory** | 16 GB | 32 GB |
+| **Graphics** | NVIDIA, 10 GB (RTX 3080 or similar) | NVIDIA, 12 GB (RTX 3080 Ti, 4070 or better) |
+| **Disk** | 7 GB (the game 0.3 GB, the AI models 6 GB) | the same, on an SSD |
+
+Offline mode (pre-written customers, no AI) runs on any 64-bit Windows PC with 4 GB and a Vulkan or DirectX 12 card. The faces are optional: ComfyUI and 9 GB more.
+
 Download it from [itch.io](https://mtg101.itch.io/ktbt) (Windows), install Ollama, and pull the two models (`ollama pull llama3.1:8b`, `ollama pull embeddinggemma`): the page's install instructions go step by step.
 
 ## Building it

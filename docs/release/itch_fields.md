@@ -64,9 +64,10 @@ You don't run the bar. You're the PD of the reality show filming it.
 - Every Korean word explained on hover: the menu, the terms of address (oppa, eonni, imo…), the captions.
 
 **What your PC needs**
-- Windows 10 or 11, 64-bit.
-- For the AI: an NVIDIA graphics card with about 10 GB of memory, 16 GB of RAM, and about 7 GB of disk.
-- Offline mode runs on any PC that runs Godot games.
+- **Minimum:** Windows 10 or 11 (64-bit), a 4-core processor, 16 GB of RAM, an NVIDIA graphics card with 10 GB of video memory (an RTX 3080 or similar), and 7 GB of disk (the game 0.3 GB, the AI models 6 GB).
+- **Recommended:** an 8-core processor, 32 GB of RAM, an NVIDIA graphics card with 12 GB (an RTX 3080 Ti, 4070 or better), and an SSD. Tested on an i9-9900K, 48 GB and an RTX 3080 Ti.
+- **Offline mode** (pre-written customers, no AI): any 64-bit Windows PC with 4 GB of RAM and a graphics card that runs Vulkan or DirectX 12.
+- **Faces of their own** (optional, off at first): ComfyUI and 9 GB more disk; on a card under 12 GB, about 8 GB more RAM while they're made.
 
 **Open source**
 The code is GPL 3, and the art, sounds and writing are CC BY-SA 4.0: [the whole game is on GitHub]({source}), to read, change and share. The music is our own arrangements of public-domain pieces, and the sound effects are made in code. Made with [Godot](https://godotengine.org); the AI runs on [Ollama](https://ollama.com).

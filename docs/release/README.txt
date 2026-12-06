@@ -24,6 +24,21 @@ ABOUT THE AI: PLEASE READ FIRST
    image model. In the game, an AI writes what everyone says.
 
 
+WHAT YOUR PC NEEDS
+------------------
+
+Minimum:      Windows 10 or 11 (64-bit), a 4-core processor, 16 GB of RAM,
+              an NVIDIA graphics card with 10 GB of video memory (an RTX 3080
+              or similar), 7 GB of disk (the game 0.3 GB, the AI models 6 GB).
+Recommended:  an 8-core processor, 32 GB of RAM, an NVIDIA graphics card with
+              12 GB (an RTX 3080 Ti, 4070 or better), an SSD.
+              (Tested on an i9-9900K, 48 GB and an RTX 3080 Ti.)
+Offline mode: any 64-bit Windows PC with 4 GB of RAM and a graphics card that
+              runs Vulkan or DirectX 12.
+Faces (optional): ComfyUI and 9 GB more disk; on a card under 12 GB, about
+              8 GB more RAM while they're made.
+
+
 SETTING UP THE AI
 -----------------
 
