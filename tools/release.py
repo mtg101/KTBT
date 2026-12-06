@@ -132,6 +132,7 @@ FIELD_FILES = {
 	"Tags": "04_tags.txt",
 	"Statement of AI usage": "05_ai_statement.txt",
 	"Download & install instructions": "06_download_install_instructions.html",
+	"Gameplay video or trailer": "07_trailer_link.txt",
 }
 
 

@@ -103,7 +103,7 @@ itch/cover.png | 630 × 500 | The title screen.
 
 ## Gameplay video or trailer [text]
 
-(To come: the trailer's YouTube link.)
+https://youtu.be/_BlR9lDSKo4
 
 ## Screenshots [image]
 

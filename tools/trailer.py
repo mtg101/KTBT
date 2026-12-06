@@ -1,0 +1,180 @@
+"""Cuts KTBT's trailer from footage of real nights (PLAN: pretending to release it, the videos):
+title cards in the game's pixel font, the night's stills played as the stage in letterbox, the game's
+own shared clips, the game's music under it and its stings on the cuts. Every shot is in SHOTS below,
+so a new cut is a new list; ffmpeg does the work (the game's own, in ffmpeg/), nothing opens.
+
+    python tools/trailer.py [--out build/trailer/ktbt_trailer.mp4]
+
+The stand-in (6 Dec) is cut from the overnight stills (half size) and the four clips the game shared;
+the real one from a night recorded at full size.
+"""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FFMPEG = os.path.join(ROOT, "ffmpeg", "ffmpeg.exe")
+FONT = os.path.join(ROOT, "fonts", "galmuri", "Galmuri11.ttf")
+SIZE = (1920, 1080)
+FPS = 30
+NIGHT = (15, 16, 32)
+GOLD = (242, 193, 74)
+PAPER = (239, 230, 210)
+PINK = (242, 137, 154)
+STAGE_HALF = (12, 30, 948, 258)  # the stage in a half-size still (960 x 540)
+MUSIC = "ganggangsullae"  # (sounds/<name>.wav: the game's own arrangement, 40 seconds)
+
+STILLS = "logs/stills/2026-12-06_05-32-45"
+SHARED = "logs/shared/Jeong-hee-ne Pocha S1E5 - Yeong-seon, the first bite/Jeong-hee-ne Pocha S1E5 - Yeong-seon, the first bite.mp4"
+RECORDER = "logs/recorder/shared/Byeolbit Pocha S1E5 - Ji-ho, the %s/Byeolbit Pocha S1E5 - Ji-ho, the %s.mp4"
+
+# Each shot: (kind, what, seconds, sting at its start or "").
+#   title: a still shown whole, the picture slowly pushed in;  card: lines of text (gold first, then paper)
+#   stage: stills (first, last) in order, the stage cut out and letterboxed;  still: a still shown whole
+#   clip: (file, from second)
+SHOTS = [
+	("title", STILLS + "/00001_visit.png", 3.0, "open_tarp"),
+	("card", ["Every night is an episode.", "포장마차 · 6pm to 3am"], 2.2, "tv_dugeun"),
+	("stage", (STILLS, 228, 234), 3.5, "rain"),
+	("clip", (SHARED, 0.8), 4.0, "whoosh"),
+	("card", ["You don't run the bar.", "You're the show's PD."], 2.4, "tv_dugeun"),
+	("still", STILLS + "/00216_22-26.png", 3.0, "screen_stamp"),
+	("clip", (RECORDER % ("triple replay", "triple replay"), 0.0), 4.0, "whoosh"),
+	("clip", (RECORDER % ("freeze", "freeze"), 0.3), 3.5, ""),
+	("card", ["Every customer, every word:", "written by an AI on your own PC."], 3.2, "tv_dugeun"),
+	("still", STILLS + "/00296_visit.png", 2.6, "whoosh"),
+	("still", STILLS + "/00150_visit.png", 2.4, "screen_stamp"),
+	("clip", (RECORDER % ("reaction", "reaction"), 0.0), 3.0, "tv_kaching"),
+	("end", STILLS + "/00001_visit.png", 4.5, "tv_fanfare"),
+]
+
+
+def run(args: list) -> None:
+	done = subprocess.run([FFMPEG, "-v", "error", "-y"] + args, capture_output=True, text=True)
+	if done.returncode != 0:
+		sys.exit("trailer: ffmpeg failed:\n" + done.stderr[-2000:])
+
+
+def pixel_text(text: str, colour, scale: int) -> Image.Image:
+	font = ImageFont.truetype(FONT, 11)
+	left, top, right, bottom = font.getbbox(text)
+	small = Image.new("RGBA", (right - left + 2, bottom - top + 2), (0, 0, 0, 0))
+	draw = ImageDraw.Draw(small)
+	draw.text((1 - left, 1 - top), text, font=font, fill=(0, 0, 0, 255))
+	draw.text((-left, -top), text, font=font, fill=colour + (255,))
+	return small.resize((small.width * scale, small.height * scale), Image.NEAREST)
+
+
+def card(lines: list) -> Image.Image:
+	out = Image.new("RGB", SIZE, NIGHT)
+	pictures = [pixel_text(line, GOLD if i == 0 else PAPER, 6 if i == 0 else 4) for i, line in enumerate(lines)]
+	y = (SIZE[1] - sum(p.height for p in pictures) - 40 * (len(pictures) - 1)) // 2
+	for p in pictures:
+		out.paste(p, ((SIZE[0] - p.width) // 2, y), p)
+		y += p.height + 40
+	return out
+
+
+def letterbox(still: str) -> Image.Image:
+	"""The stage cut from a still, as wide as the screen, black above and below (the show's TV look)."""
+	image = Image.open(still).convert("RGB")
+	k = image.width / 960.0
+	stage = image.crop(tuple(round(v * k) for v in STAGE_HALF))
+	stage = stage.resize((SIZE[0], round(stage.height * SIZE[0] / stage.width)), Image.LANCZOS)
+	out = Image.new("RGB", SIZE, (0, 0, 0))
+	out.paste(stage, (0, (SIZE[1] - stage.height) // 2))
+	return out
+
+
+def whole(still: str) -> Image.Image:
+	return Image.open(still).convert("RGB").resize(SIZE, Image.LANCZOS)
+
+
+def end_card(still: str) -> Image.Image:
+	out = whole(still)
+	band = Image.new("RGB", (SIZE[0], 150), NIGHT)
+	out.paste(band, (0, SIZE[1] - 150))
+	line = pixel_text("Free on itch.io  ·  Windows  ·  the AI runs on your own PC", PAPER, 3)
+	out.paste(line, ((SIZE[0] - line.width) // 2, SIZE[1] - 150 + (150 - line.height) // 2), line)
+	return out
+
+
+def still_video(picture: Image.Image, seconds: float, out: str, work: str, push: bool = False) -> None:
+	path = os.path.join(work, os.path.basename(out) + ".png")
+	picture.save(path)
+	frames = round(seconds * FPS)
+	zoom = "zoompan=z='1+0.06*on/%d':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=%d:s=%dx%d:fps=%d," % (frames, frames, SIZE[0], SIZE[1], FPS) if push else ""
+	run(["-loop", "1", "-i", path, "-t", "%.3f" % seconds, "-vf", zoom + "scale=%d:%d,fps=%d,format=yuv420p" % (SIZE[0], SIZE[1], FPS),
+		"-c:v", "libx264", "-preset", "medium", "-crf", "18", "-an", out])
+
+
+def make_shot(shot: tuple, index: int, work: str) -> str:
+	kind, what, seconds, _sting = shot
+	out = os.path.join(work, "shot_%02d.mp4" % index)
+	if kind == "title":
+		still_video(whole(what), seconds, out, work, push=True)
+	elif kind == "card":
+		still_video(card(what), seconds, out, work)
+	elif kind == "still":
+		still_video(whole(what), seconds, out, work, push=True)
+	elif kind == "end":
+		still_video(end_card(what), seconds, out, work)
+	elif kind == "stage":
+		folder, first, last = what
+		names = sorted(f for f in os.listdir(os.path.join(ROOT, folder)) if f.endswith(".png") and not f.startswith("sheet") and first <= int(f[:5]) <= last)
+		listing = os.path.join(work, "stage_%02d.txt" % index)
+		each = seconds / len(names)
+		with open(listing, "w", encoding="utf-8") as f:
+			for i, name in enumerate(names):
+				frame = os.path.join(work, "stage_%02d_%02d.png" % (index, i))
+				letterbox(os.path.join(ROOT, folder, name)).save(frame)
+				f.write("file '%s'\nduration %.3f\n" % (frame.replace("\\", "/"), each))
+			f.write("file '%s'\n" % frame.replace("\\", "/"))
+		run(["-f", "concat", "-safe", "0", "-i", listing, "-t", "%.3f" % seconds, "-vf", "scale=%d:%d,fps=%d,format=yuv420p" % (SIZE[0], SIZE[1], FPS),
+			"-c:v", "libx264", "-preset", "medium", "-crf", "18", "-an", out])
+	elif kind == "clip":
+		path, start = what
+		run(["-ss", "%.3f" % start, "-i", os.path.join(ROOT, path), "-t", "%.3f" % seconds,
+			"-vf", "scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2,fps=%d,format=yuv420p" % (SIZE + SIZE + (FPS,)),
+			"-c:v", "libx264", "-preset", "medium", "-crf", "18", "-an", out])
+	return out
+
+
+def main() -> None:
+	parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+	parser.add_argument("--out", default=os.path.join(ROOT, "build", "trailer", "ktbt_trailer.mp4"))
+	options = parser.parse_args()
+	os.makedirs(os.path.dirname(options.out), exist_ok=True)
+	work = tempfile.mkdtemp(prefix="ktbt_trailer_")
+	try:
+		parts, stings, at = [], [], 0.0
+		for i, shot in enumerate(SHOTS):
+			parts.append(make_shot(shot, i, work))
+			if shot[3] != "":
+				stings.append((shot[3], at))
+			at += shot[2]
+		listing = os.path.join(work, "shots.txt")
+		with open(listing, "w", encoding="utf-8") as f:
+			f.writelines("file '%s'\n" % p.replace("\\", "/") for p in parts)
+		picture = os.path.join(work, "picture.mp4")
+		run(["-f", "concat", "-safe", "0", "-i", listing, "-vf", "fps=%d,format=yuv420p" % FPS, "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-an", picture])  # (re-encoded: copying scrambled the shots' times)
+		# The sound: the music under it all, fading out at the end, and each shot's sting at its start.
+		inputs = ["-i", picture, "-i", os.path.join(ROOT, "sounds", MUSIC + ".wav")]
+		mix = ["[1:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:%.3f,afade=t=out:st=%.3f:d=2.5,volume=0.55[m]" % (at, at - 2.5)]  # (padded: the music may be shorter than the cut)
+		for j, (sting, when) in enumerate(stings):
+			inputs += ["-i", os.path.join(ROOT, "sounds", sting + ".wav")]
+			mix.append("[%d:a]aresample=48000,aformat=channel_layouts=stereo,adelay=%d|%d,volume=0.9[s%d]" % (j + 2, when * 1000, when * 1000, j))
+		mix.append("[m]%samix=inputs=%d:normalize=0:duration=first[a]" % ("".join("[s%d]" % j for j in range(len(stings))), len(stings) + 1))
+		run(inputs + ["-filter_complex", ";".join(mix), "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest", options.out])
+		print("wrote %s (%.1f s, %d shots)" % (options.out, at, len(SHOTS)))
+	finally:
+		shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+	main()

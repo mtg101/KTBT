@@ -13,7 +13,7 @@ For an **.html file**, first click the **`<>`** button at the left of the itch b
 4. **Pricing:** click **No payments**.
 5. **Uploads:** under ktbt-windows.zip, click **Change display name** and paste [02_upload_display_name.txt](itch/02_upload_display_name.txt). Leave it as Executable, with Windows ticked.
 6. **Upload Cover Image** (top right): upload [cover.png](itch/cover.png).
-7. **Gameplay video or trailer:** leave empty for now (the trailer's still to make).
+7. **Gameplay video or trailer:** paste [07_trailer_link.txt](itch/07_trailer_link.txt) (the YouTube link).
 8. **Add screenshots:** upload all five: [screenshot_1.png](itch/screenshot_1.png), [screenshot_2.png](itch/screenshot_2.png), [screenshot_3.png](itch/screenshot_3.png), [screenshot_4.png](itch/screenshot_4.png), [screenshot_5.png](itch/screenshot_5.png).
 9. **Description:** delete everything in the box, click **`<>`**, paste [03_description.html](itch/03_description.html), click **`<>`** again.
 10. **Genre:** Simulation.
@@ -37,5 +37,5 @@ For an **.html file**, first click the **`<>`** button at the left of the itch b
 
 ## Still to come
 
-- The trailer (step 7) and sharper screenshots (step 8): both need the game run in front of the screen.
+- The real trailer, from a night recorded at full size (the one on YouTube now is a stand-in): `python tools/trailer.py` cuts it again; upload it, put its link in [itch_fields.md](itch_fields.md), and paste it into step 7.
 - If the wording changes, Claude edits [itch_fields.md](itch_fields.md) and runs `python tools/release.py --page`, which rewrites the files above.
