@@ -31,6 +31,8 @@ static func numbers(stats: NightStats, season_end: String = "", meaning_line: fl
 	return {"ai_calls": stats.ai_calls, "rejected": stats.rejected, "gave_up": stats.gave_up, "rejections": stats.rejections.duplicate(),
 		"ai_average": NightStats.average(seconds), "ai_slow": percentile(seconds, 0.95), "ai_slowest": NightStats.longest(seconds),
 		"greet_waits": stats.greet_waits.duplicate(), "serve_waits": stats.serve_waits.duplicate(), "greeted_alongside": stats.greeted_alongside,
+		"queue_urgent": stats.queue_urgent.duplicate(), "queue_rest": stats.queue_rest.duplicate(),
+		"prepared": stats.prepared, "prepared_used": stats.prepared_used, "prepared_stale": stats.prepared_stale,
 		"waiting_on_voice": stats.waiting_on_voice_seconds, "real_seconds": stats.real_seconds, "arrived": stats.arrived,
 		"moments": stats.moment_counts.duplicate(), "facts_reworded": stats.facts_reworded, "threads": stats.threads.duplicate(),
 		"callback_scores": stats.callback_scores.duplicate(true),
@@ -113,8 +115,16 @@ static func _owner(nights: Array) -> Array:
 	var seconds := 0.0
 	var alongside := 0
 	var arrived := 0
+	var urgent: Array = []
+	var rest: Array = []
+	var ahead := [0, 0, 0]  # invented ahead, came in, thrown away
 	for night in nights:
 		var n: Dictionary = night["numbers"]
+		urgent.append_array(n.get("queue_urgent", []))  # (nights from before 6 Dec have none)
+		rest.append_array(n.get("queue_rest", []))
+		ahead[0] += int(n.get("prepared", 0))
+		ahead[1] += int(n.get("prepared_used", 0))
+		ahead[2] += int(n.get("prepared_stale", 0))
 		greet.append_array(n["greet_waits"])
 		drinks.append_array(n["serve_waits"])
 		voice += float(n["waiting_on_voice"])
@@ -125,7 +135,9 @@ static func _owner(nights: Array) -> Array:
 			WAITS_BEFORE["greet"][0], WAITS_BEFORE["greet"][1], WAITS_BEFORE["drinks"][0], WAITS_BEFORE["drinks"][1], WAITS_BEFORE["waiting_on_voice"]],
 		"  greeted after %.1f min on average, longest %d; first drinks %.1f, longest %d (game minutes, %d customers)" % [NightStats.average(greet),
 			roundi(NightStats.longest(greet)), NightStats.average(drinks), roundi(NightStats.longest(drinks)), arrived],
-		"  someone waiting on the owner's voice %d%% of the night; greeted alongside a chat %d" % [NightStats.percent(voice, seconds), alongside]]
+		"  someone waiting on the owner's voice %d%% of the night; greeted alongside a chat %d" % [NightStats.percent(voice, seconds), alongside],
+		"  the AI's queue: a newcomer's calls waited %.1fs for their turn on average (longest %.1f), the rest %.1fs (longest %.1f); invented ahead %d, came in %d, thrown away %d" % [
+			NightStats.average(urgent), NightStats.longest(urgent), NightStats.average(rest), NightStats.longest(rest), ahead[0], ahead[1], ahead[2]]]
 
 
 static func _remembering(nights: Array, meaning_line: float) -> Array:

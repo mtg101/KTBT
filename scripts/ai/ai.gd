@@ -20,6 +20,8 @@ const DebugLog = preload("res://scripts/debug_log.gd")
 @export var max_attempts := 3
 ## In "auto" mode, how long to wait for Ollama to answer "are you there?" before going offline.
 const SERVER_CHECK_SECONDS := 3.0
+## An urgent ask (a newcomer's way in) that waited this long for its turn is noted (_turn).
+const SLOW_TURN_SECONDS := 3.0
 ## A reason in the notes is cut to this many characters.
 const NOTE_MOST := 200
 ## What some embedding models want before each text, by what it is: the task marks each was trained
@@ -56,6 +58,8 @@ var _checking_server := false
 var embed_off := ""  # why embeddings are off for this session ("" while they're on: see embed)
 var _embedded := false  # the embedding model's been used (so let_go unloads it too)
 var _calls := 0  # (each call to Ollama numbered, for what's being waited on: DebugLog.waiting)
+var _queue: Array = []  # asks waiting for Ollama's turn: [0 urgent or 1 not, _ticket] (_turn)
+var _ticket := 0
 
 signal _server_checked
 ## Every frame, while this node's alive. Waits are on it rather than on the scene tree, so a wait
@@ -68,6 +72,9 @@ signal _frame
 signal answered(purpose: String, seconds: float, problems: Array, ok: bool)
 ## Each reply that was rejected, with what it said, for the logs (so a rejection can be checked
 ## afterwards: was the reply wrong, or the check?).
+## Each call to Ollama as its turn comes, for the stats: how long it waited behind the others,
+## and whether it was urgent (a newcomer's way in: _turn).
+signal queued(purpose: String, seconds: float, urgent: bool)
 signal rejected(purpose: String, problem: String, reply: String, about: String)  # (about: whoever the reply was for, the request's "who": the NG reel's)
 
 
@@ -121,8 +128,7 @@ func _ask(messages: Array, validator: Callable, options: Dictionary, request: Di
 			await _frame
 			reply = [false, "Can't reach Ollama (simulated for a test)."]
 		else:
-			while _client.busy:  # (another's reply still coming: one at a time, in turn; a greeting alongside the owner's chat)
-				await _frame
+			await _turn(request)  # (another's reply still coming: one at a time, the urgent first)
 			_client.chat(convo, true, options)
 			reply = await _client.finished
 		DebugLog.done(waiting)
@@ -160,6 +166,41 @@ func _ask(messages: Array, validator: Callable, options: Dictionary, request: Di
 		convo.append({"role": "assistant", "content": content})
 		convo.append({"role": "user", "content": "That reply can't be used because %s. Try again, replying with only the JSON object." % problem})
 	return {}
+
+
+## Waits for Ollama's turn: one reply at a time, and while one's coming the others queue, the
+## urgent (request "urgent": someone at the tarp being invented, or waiting on their order) ahead
+## of the rest, otherwise in the order they asked. (Stage 7, 6 Dec: whoever's frame came first got
+## it, so a newcomer's order waited behind chat lines and their retries: greeted after 17.6 game
+## minutes, a first drink after 40, against 4 and 11 with the canned AI.) Emits queued.
+func _turn(request: Dictionary) -> void:
+	var urgent := bool(request.get("urgent", false))
+	var asked := Time.get_ticks_msec()
+	if _client.busy or not _queue.is_empty():
+		_ticket += 1
+		var mine := [0 if urgent else 1, _ticket]
+		_queue.append(mine)
+		while _client.busy or _next_in_queue() != mine:
+			await _frame
+		_queue.erase(mine)
+	var waited := (Time.get_ticks_msec() - asked) / 1000.0
+	if urgent and waited >= SLOW_TURN_SECONDS:
+		DebugLog.say("AI", "%s waited %.1fs for its turn (%d still queued)" % [_purpose(request), waited, _queue.size()])
+	queued.emit(_purpose(request), waited, urgent)
+
+
+## Whose turn's next: the first urgent ask, or if none, the first ask.
+func _next_in_queue() -> Array:
+	var best: Array = []
+	for one in _queue:
+		if best.is_empty() or int(one[0]) < int(best[0]) or (int(one[0]) == int(best[0]) and int(one[1]) < int(best[1])):
+			best = one
+	return best
+
+
+## The queue as it stands, for the tests: [0 urgent or 1 not, the order asked] for each waiting.
+func queue_order() -> Array:
+	return _queue.duplicate(true)
 
 
 static func _purpose(request: Dictionary) -> String:

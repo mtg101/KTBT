@@ -415,6 +415,7 @@ var _greeting_regular := ""  # ...a regular's id, if it's one of them
 ## The next new customer, invented ahead while the owner was free ({"customer", "at"}: game
 ## minutes), so when someone ducks under the tarp only their order waits for the AI. {}: none.
 var _prepared := {}
+var _preparing := false  # the next customer's being invented ahead right now (_prepare_customer)
 ## The owner's hands: carrying a dish over, which happens whatever the voice is doing.
 var _carrying := false
 var _owner_tween: Tween
@@ -735,6 +736,7 @@ func _ready() -> void:
 	_update_crew()
 	_ai.offline_started.connect(_on_offline_started)
 	_ai.answered.connect(_on_ai_answered)
+	_ai.queued.connect(_on_ai_queued)
 	_ai.rejected.connect(_on_ai_rejected)
 	if _ai.offline:
 		_show_offline_mode()
@@ -1945,6 +1947,8 @@ func _process(delta: float) -> void:
 		_call_last_orders()
 	if not _carrying and not _ready_dishes.is_empty():
 		_carry_dish()
+	if not _preparing and _should_prepare():
+		_prepare_customer()  # (in the background: it doesn't need the owner)
 	if _owner_working:
 		if Hooks.greet_alongside and _can_greet():
 			_greet(true)  # (someone new isn't kept waiting for the owner's chat to finish)
@@ -3084,6 +3088,12 @@ func _open_diary() -> void:
 ## Every answer from the AI, for the stats: tonight's (and its diary, after), or, while the next
 ## night's being got ready, kept for its stats, so the menu, the signature dishes and the
 ## recap's rejected tries are counted too.
+## A call to the AI got its turn: how long it waited behind the others (ai.gd _turn).
+func _on_ai_queued(_purpose: String, seconds: float, urgent: bool) -> void:
+	if not _getting_ready:
+		_stats.record_queue(seconds, urgent)
+
+
 func _on_ai_answered(purpose: String, seconds: float, problems: Array, ok: bool) -> void:
 	if _getting_ready:
 		_setup_ai.append([purpose, seconds, problems.duplicate(), ok])
@@ -3336,12 +3346,6 @@ func _next_task() -> void:
 		if randf() < chance:
 			_counter_chat()
 			return
-	# Inventing the next customer comes after customers' chances to chat (which don't need
-	# the owner), so it only ever takes a turn the owner would have spent talking. (Before
-	# them, chats fell from about 15% of lines to 6%.)
-	if _should_prepare():
-		_prepare_customer()
-		return
 	if lonely != null:
 		_talk(lonely)
 
@@ -3593,11 +3597,12 @@ func _cat_keeps(guest: Guest) -> bool:
 	return true
 
 
-## Whoever's waited longest for the owner. People here to talk get seen to sooner.
+## Whoever's waited longest for the owner. People here to talk get seen to sooner. Not someone
+## still ordering (greeted alongside a chat: their order line's still to come).
 func _left_alone_longest() -> Guest:
 	var best: Guest = null
 	for guest in _guests:
-		if not guest.time_up() and guest.dozing_until <= 0.0 and (best == null or _neediness(guest) < _neediness(best)):  # (not someone asleep on the counter)
+		if not guest.time_up() and guest.dozing_until <= 0.0 and not guest.first_order.is_empty() and (best == null or _neediness(guest) < _neediness(best)):  # (not someone asleep on the counter)
 			best = guest
 	return best
 
@@ -3928,6 +3933,10 @@ func _greet(alongside: bool = false) -> void:
 	_greeting = false
 	_greeting_regular = ""
 	if alongside:
+		# The door's free once they're on their stools: the next one in can be welcomed while these
+		# order (Stage 7, 6 Dec: held till the order was said, each greeting waited out the last's
+		# AI calls, 17.6 game minutes with the real AI).
+		_greeting_alongside = false
 		first.quick_greeting = true  # (the owner's first proper word comes when they've a moment)
 		for other in others:
 			other.quick_greeting = true
@@ -3941,8 +3950,7 @@ func _greet(alongside: bool = false) -> void:
 		for other in others:
 			if not _closed() and _guests.has(other):
 				await _takes_order(other, turned_up, [], alongside)
-	if alongside:
-		_greeting_alongside = false
+	if alongside:  # (the door's already free: _greeting_alongside went as they sat down)
 		return
 	if _closed():
 		return
@@ -4109,7 +4117,7 @@ func _takes_order(guest: Guest, turned_up: float, with: Array = [], alongside: b
 	var order: Dictionary = await _ai.ask_json(
 		Prompts.order_messages(_owner, customer, _moment_now(guest), Menu.prompt_list(Menu.shuffled_ids(), _specials), guest.transcript, hungry, rough_night, situation, for_two),
 		_validate_order.bind(max_mains, max_drinks, int(limits["items"]) if not with.is_empty() else Orders.MAX_ORDER_ITEMS), {"temperature": 0.7},
-		{"purpose": "order", "title": _owner["title"], "max_mains": max_mains, "max_drinks": max_drinks, "for_two": not with.is_empty(), "how_many": with.size() + 1})
+		{"purpose": "order", "urgent": true, "title": _owner["title"], "max_mains": max_mains, "max_drinks": max_drinks, "for_two": not with.is_empty(), "how_many": with.size() + 1})
 	_typing_label.text = ""
 	if _closed():  # (the bar closed while it was waiting)
 		return
@@ -4190,7 +4198,7 @@ func _new_customer(arrived: String, ahead: bool = false, with: Dictionary = {}) 
 		gender = Groups.second_gender(str(with["kind"]), str(with["gender"]), randf(), randf())
 	var who: Dictionary = await _ai.ask_json(
 		Prompts.customer_name_messages(_night_day, arrived, _night_weather, taken, used, gender),
-		_validate_customer_name.bind(taken, gender), {"temperature": 1.0}, {"purpose": "customer_name", "taken": taken, "gender": gender})
+		_validate_customer_name.bind(taken, gender), {"temperature": 1.0}, {"purpose": "customer_name", "urgent": not ahead, "taken": taken, "gender": gender})
 	if _closed():  # (the bar closed while it was waiting)
 		return {}
 	var customer := {}
@@ -4206,7 +4214,7 @@ func _new_customer(arrived: String, ahead: bool = false, with: Dictionary = {}) 
 			Prompts.customer_messages(_night_day, arrived, _night_weather, false, str(who["name"]), str(who["gender"]), _jobs_tonight, _looks_tonight.slice(-VARIETY_LOOKS), look,
 				Groups.note(str(with["kind"]), str(with["name"])) if not with.is_empty() else ""),
 			_validate_customer_details.bind(str(look["age_range"])), {"temperature": 0.9},
-			{"purpose": "customer", "name": who["name"], "gender": who["gender"], "look": look})
+			{"purpose": "customer", "urgent": not ahead, "name": who["name"], "gender": who["gender"], "look": look})
 		if _closed():  # (the bar closed while it was waiting)
 			return {}
 	if not ahead:
@@ -4220,8 +4228,7 @@ func _new_customer(arrived: String, ahead: bool = false, with: Dictionary = {}) 
 	return customer
 
 
-## Whether to invent the next customer now: the owner's free (this comes after greeting,
-## settling up and a put-off reaction), the tent's open for new people, and there's nobody
+## Whether to invent the next customer now: the tent's open for new people, and there's nobody
 ## ready yet (or the one ready is too old to use).
 func _should_prepare() -> bool:
 	if not Hooks.prepare_customers or not _night_open or _last_orders or _closing_early or _clock >= _close_at():
@@ -4232,18 +4239,20 @@ func _should_prepare() -> bool:
 	return _prepared.is_empty()
 
 
-## Invents the next new customer ahead, while the owner's free: the same AI asks as when they
-## arrive, just not while they're standing at the tarp waiting.
+## Invents the next new customer ahead, in the background: the same AI asks as when they arrive,
+## just not while they're standing at the tarp waiting, and behind anyone who is (not urgent).
+## (It was an owner's turn, taken only when the owner had nothing else to do: with the real AI,
+## 94 of 475 newcomers came in ready, Stage 7, 6 Dec.)
 func _prepare_customer() -> void:
-	_owner_working = true
+	_preparing = true
 	var at := _clock
 	var customer := await _new_customer(NightRules.clock_text(int(_clock)), true)
+	_preparing = false
 	if _stopped:
 		return
 	if not customer.is_empty():
 		_prepared = {"customer": customer, "at": at}
 		_stats.prepared += 1
-	_task_done()
 
 
 ## The customer invented ahead, if there is one fit to come in now (not too old, and nobody

@@ -82,6 +82,33 @@ func test_two_asking_at_once_take_turns() -> void:
 	assert_int(made[1].asked.size()).is_equal(2)
 
 
+## The queue (Stage 7, 6 Dec): while one reply's coming, an urgent ask (a newcomer's order) goes
+## ahead of those that asked before it, and the rest keep the order they asked in; each turn's
+## wait is told (queued), for the stats.
+func test_an_urgent_ask_goes_ahead_in_the_queue() -> void:
+	var made := _ai_with([[true, "{\"x\": 2, \"who\": \"a\"}"], [true, "{\"x\": 2, \"who\": \"b\"}"], [true, "{\"x\": 2, \"who\": \"c\"}"], [true, "{\"x\": 2, \"who\": \"d\"}"]])
+	var waits: Array = []
+	made[0].queued.connect(func(purpose, seconds, urgent): waits.append([purpose, seconds, urgent]))
+	var got: Array = []
+	var ask := func(tag: String, urgent: bool) -> void:
+		var reply: Dictionary = await made[0].ask_json(MESSAGES, _wants_two, {}, {"purpose": tag, "urgent": urgent})
+		got.append([tag, str(reply.get("who", "none"))])
+	ask.call("chat", false)  # (its reply's coming: the others queue)
+	ask.call("chat 2", false)
+	ask.call("chat 3", false)
+	ask.call("order", true)
+	assert_array(made[0].queue_order()).is_equal([[1, 1], [1, 2], [0, 3]])
+	var start := Time.get_ticks_msec()
+	while got.size() < 4 and Time.get_ticks_msec() - start < 3000:
+		await get_tree().process_frame
+	assert_array(got).is_equal([["chat", "a"], ["order", "b"], ["chat 2", "c"], ["chat 3", "d"]])
+	assert_array(made[0].queue_order()).is_empty()
+	assert_int(waits.size()).is_equal(4)
+	assert_str(str(waits[1][0])).is_equal("order")
+	assert_bool(waits[1][2]).is_true()
+	assert_bool(waits[0][2]).is_false()
+
+
 func test_a_rejected_reply_goes_back_with_the_reason() -> void:
 	var made := _ai_with([[true, "not json at all"], [true, "{\"x\": 1}"], [true, "{\"x\": 2}"]])
 	var reply: Dictionary = await made[0].ask_json(MESSAGES, _wants_two, {}, {"purpose": "test"})

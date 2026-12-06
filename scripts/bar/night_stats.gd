@@ -141,6 +141,8 @@ var proper_greetings := 0
 var greeted_alongside := 0  # greeted while the owner's voice was busy with someone else (not waiting for it)
 var greet_waits: Array = []  # game minutes from arriving to the owner coming to greet them
 var serve_waits: Array = []  # game minutes from arriving to their first drinks on the table (AI thinking included)
+var queue_urgent: Array = []  # real seconds each urgent call to the AI (a newcomer's way in) waited for its turn (ai.gd _turn)
+var queue_rest: Array = []  # ...and every other call
 var owner_lines_each: Array = []  # for each customer who paid: lines in their chat with the owner
 
 # Talk
@@ -979,6 +981,18 @@ func table_games() -> Dictionary:
 	return games
 
 
+## A call to the AI got its turn after waiting this many real seconds behind the others (urgent:
+## a newcomer's way in, ahead of the rest: ai.gd _turn).
+func record_queue(seconds: float, urgent: bool) -> void:
+	(queue_urgent if urgent else queue_rest).append(seconds)
+
+
+## The AI's queue, for the stats panel: how long a newcomer's calls waited for their turn, and the rest.
+func queue_text() -> String:
+	return "The AI's queue: a newcomer's calls waited %.1fs on average (longest %.1f, %d calls) · the rest %.1fs (longest %.1f, %d calls)" % [
+		average(queue_urgent), longest(queue_urgent), queue_urgent.size(), average(queue_rest), longest(queue_rest), queue_rest.size()]
+
+
 func record_ai(seconds: float, problems: Array, ok: bool, purpose: String = "") -> void:
 	ai_calls += 1
 	ai_seconds.append(seconds)
@@ -1261,6 +1275,8 @@ func panel_text(seated: int, cooking: int) -> String:
 	lines.append("Invented ahead: %d (%d came in, %d too old or name taken)" % [prepared, prepared_used, prepared_stale])
 	lines.append("Wait for the owner: avg %d min, longest %d · greeted alongside a chat %d" % [roundi(average(greet_waits)), roundi(longest(greet_waits)), greeted_alongside])
 	lines.append("Wait for first drinks: avg %d min, longest %d" % [roundi(average(serve_waits)), roundi(longest(serve_waits))])
+	if not queue_urgent.is_empty() or not queue_rest.is_empty():
+		lines.append(queue_text())
 	if owner_lines_each.is_empty():
 		lines.append("Lines with the owner each: (nobody's left yet)")
 	else:
@@ -2071,6 +2087,8 @@ func summary(context: Dictionary) -> Dictionary:
 			"invented_ahead": {"invented": prepared, "came_in": prepared_used, "thrown_away": prepared_stale},
 			"greet_wait_minutes": {"average": average(greet_waits), "longest": longest(greet_waits)}, "greeted_alongside": greeted_alongside,
 			"first_drinks_wait_minutes": {"average": average(serve_waits), "longest": longest(serve_waits)},
+			"ai_queue_seconds": {"urgent": {"calls": queue_urgent.size(), "average": average(queue_urgent), "longest": longest(queue_urgent)},
+				"rest": {"calls": queue_rest.size(), "average": average(queue_rest), "longest": longest(queue_rest)}},
 			"owner_lines_each": {"average": average(owner_lines_each), "fewest": shortest(owner_lines_each), "most": longest(owner_lines_each)},
 		},
 		"talk": {

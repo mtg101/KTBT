@@ -20,6 +20,12 @@ func _stats(ram: float, rejected: int) -> NightStats:
 	stats.greet_waits = [2.0, 8.0]
 	stats.serve_waits = [5.0, 15.0]
 	stats.greeted_alongside = 1
+	stats.record_queue(1.0, true)
+	stats.record_queue(3.0, true)
+	stats.record_queue(4.0, false)
+	stats.prepared = 3
+	stats.prepared_used = 2
+	stats.prepared_stale = 1
 	stats.waiting_on_voice_seconds = 30.0
 	stats.real_seconds = 100.0
 	stats.arrived = 2
@@ -61,6 +67,14 @@ func test_the_batch_added_up_by_check() -> void:
 	assert_str(text).contains("7.0%, 14 of 200 calls; 2 given up on").contains("said too often 12 (30 Nov 214, 1.5% of calls; now 6.0%)")
 	# The owner's waits.
 	assert_str(text).contains("greeted after 5.0 min on average, longest 8; first drinks 10.0, longest 15").contains("waiting on the owner's voice 30%")
+	# ...and the AI's queue (Stage 7, 6 Dec): a newcomer's calls ahead of the rest; inventing ahead.
+	assert_str(text).contains("a newcomer's calls waited 2.0s for their turn on average (longest 3.0), the rest 4.0s (longest 4.0); invented ahead 6, came in 4, thrown away 2")
+	# A night from before the queue was counted still adds up.
+	var old_night := {"night": 3, "ratings": 6.0, "numbers": BatchRollup.numbers(_stats(400.0, 5), "", 0.38)}
+	for key in ["queue_urgent", "queue_rest", "prepared", "prepared_used", "prepared_stale"]:
+		old_night["numbers"].erase(key)
+	assert_str("
+".join(PackedStringArray(BatchRollup.lines([old_night])))).contains("invented ahead 0, came in 0, thrown away 0")
 	# The regulars: callbacks, the scores in bands, and those near the line one by one.
 	assert_str(text).contains("callbacks 4 (by meaning 2, turned down by meaning 2)").contains("threads opened 4, turned_down 2")
 	assert_str(text).contains("0.35-0.40: 0 / 2").contains("0.60-0.65: 2 / 0")

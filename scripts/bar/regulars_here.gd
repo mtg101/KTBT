@@ -350,7 +350,7 @@ func regular_tonight(regular: Dictionary, guest) -> Dictionary:
 	typing.call("%s is back..." % regular["name"])
 	var tonight: Dictionary = await night.ai.ask_json(
 		Prompts.regular_tonight_messages(night.day, guest.arrived, night.weather, customer),
-		_validate_regular_tonight, {"temperature": 0.9}, {"purpose": "regular_tonight", "name": regular["name"]})
+		_validate_regular_tonight, {"temperature": 0.9}, {"purpose": "regular_tonight", "urgent": true, "name": regular["name"]})
 	typing.call("")
 	if is_closed.call():  # (the bar closed while it was waiting)
 		return {}

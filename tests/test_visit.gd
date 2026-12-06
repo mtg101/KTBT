@@ -249,7 +249,8 @@ func test_the_next_customer_is_invented_ahead() -> void:
 	Hooks.prepare_customers = true
 	var runner := await _open_bar()
 	var scene = runner.scene()
-	# Nobody's in: the owner's free, so the next customer's invented before they arrive.
+	# The next customer's invented before they arrive, in the background (Stage 7, 6 Dec: it was the
+	# owner's turn, and with the real AI the owner seldom had one).
 	assert_bool(await _wait_until(func(): return not scene._prepared.is_empty())).override_failure_message("nobody was invented ahead").is_true()
 	var ahead := str(scene._prepared["customer"]["name"])
 	assert_str(_transcript(runner)).not_contains(ahead)  # (nothing shown: they're not here yet)
@@ -259,7 +260,7 @@ func test_the_next_customer_is_invented_ahead() -> void:
 	assert_str(str(scene._guests[0].customer["name"])).is_equal(ahead)
 	assert_int(scene._stats.prepared_used).is_equal(1)
 	# Too long waiting: from another hour, so thrown away and invented fresh.
-	scene._owner_working = true  # (so the owner doesn't invent another meanwhile)
+	Hooks.prepare_customers = false  # (so another isn't invented meanwhile)
 	scene._prepared = {"customer": {"name": "Old Name"}, "at": scene._clock - Visit.PREPARED_FRESH_MINUTES - 10.0}
 	assert_dict(scene._take_prepared()).is_empty()
 	assert_int(scene._stats.prepared_stale).is_equal(1)
@@ -267,7 +268,6 @@ func test_the_next_customer_is_invented_ahead() -> void:
 	scene._prepared = {"customer": {"name": ahead}, "at": scene._clock}
 	assert_dict(scene._take_prepared()).is_empty()
 	assert_int(scene._stats.prepared_stale).is_equal(2)
-	scene._owner_working = false
 
 
 func test_the_owner_moves_between_customers() -> void:
@@ -3492,6 +3492,31 @@ func test_someone_new_is_greeted_alongside_the_owners_chat() -> void:
 	scene._owner_working = false
 	assert_bool(await _wait_until(func(): return scene._attending == guest)).override_failure_message("the owner never came over").is_true()
 	_time_up(scene)
+	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
+
+
+## Stage 7 again (6 Dec): someone greeted alongside frees the door as they sit down, not once
+## they've ordered, so the next one in isn't kept waiting on the first's AI calls; and the owner
+## doesn't go over to them while their order's still coming.
+func test_the_door_is_free_while_someone_greeted_alongside_orders() -> void:
+	Hooks.greet_alongside = true
+	Hooks.stay_minutes_override = 600
+	var runner := await _open_bar()
+	var scene = runner.scene()
+	assert_bool(await _wait_until(func(): return not scene._owner_working)).is_true()
+	scene._owner_working = true  # (the owner's busy: in a chat, say)
+	Ai.canned_think_seconds = 0.3  # (their order takes a while)
+	scene._arrive(scene._clock)
+	assert_bool(await _wait_until(func(): return scene._guests.size() == 1)).override_failure_message("never sat down").is_true()
+	var guest = scene._guests[0]
+	assert_array(guest.first_order).is_empty()  # (still ordering)
+	assert_bool(scene._greeting_alongside).is_false()  # (the door's free for the next one)
+	assert_object(scene._left_alone_longest()).is_null()  # (nobody for the owner to go over to yet)
+	Ai.canned_think_seconds = 0.0
+	assert_bool(await _wait_until(func(): return not guest.first_order.is_empty())).override_failure_message("never ordered").is_true()
+	assert_object(scene._left_alone_longest()).is_same(guest)
+	_time_up(scene)
+	scene._owner_working = false
 	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
 
 

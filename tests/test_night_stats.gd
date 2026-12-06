@@ -703,3 +703,17 @@ func test_how_the_game_ran_fps_slow_frames_memory_errors_freezes_and_saves() -> 
 	assert_int(int(logged["errors"]["count"])).is_equal(2)
 	assert_float(float(logged["average_fps"])).is_equal_approx(stats.average_fps(), 0.01)
 	DebugLog._waiting = []
+
+
+## The AI's queue (Stage 7, 6 Dec): how long a newcomer's calls waited for their turn, and the
+## rest, on the stats panel and in the saved stats.
+func test_the_ais_queue() -> void:
+	var stats := NightStats.new()
+	assert_str(stats.panel_text(0, 0)).not_contains("The AI's queue")  # (no calls, no line)
+	stats.record_queue(0.5, true)
+	stats.record_queue(1.5, true)
+	stats.record_queue(3.0, false)
+	assert_str(stats.panel_text(0, 0)).contains("The AI's queue: a newcomer's calls waited 1.0s on average (longest 1.5, 2 calls) · the rest 3.0s (longest 3.0, 1 calls)")
+	var saved: Dictionary = stats.summary({})["people"]["ai_queue_seconds"]
+	assert_int(int(saved["urgent"]["calls"])).is_equal(2)
+	assert_float(float(saved["rest"]["longest"])).is_equal(3.0)
