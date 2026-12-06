@@ -4,15 +4,27 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-**The long run, overnight** (the user, 6 Dec: "you'll have at least 12 hours: plan how you'll use them, more important stuff earlier in case things go wrong"). Blocks in order of importance, each its own batch with its own summary, run one after another by a script outside Claude's session, each with a time limit (stopped if it hangs, and the next starts anyway); timings from the logs (a short real-AI night ~3 min, a whole one 5 to 14):
-1. **The main run:** 16 whole nights, real AI, `--faces=off --quick-screens`, minimized, carrying Jeong-hee-ne Pocha (3 to 4 h): every check in "Checks waiting on a long run" below but embeddings off, and the first real-AI nights of the AI's captions and requests, the 2am call and the piggyback.
-2. **Embeddings off:** 8 short nights on the same bar, `--embed=off` (30 min).
-3. **A new bar:** a season, 8 whole nights, real AI (1.5 h): making a bar and its founding regulars, and a first season with everything new in it.
-4. **Stills:** 2 whole nights on the new bar, `--stills=2`, in front (25 min; the user's asleep): the TV screens, 3am, the piggyback, the mouths, for Claude to look at.
-5. **Faces on:** 3 short nights on the new bar (about 1 h): Stage 3's casting photos (Q3, answered by there being time).
-6. **Soak:** canned AI, short nights, carrying a bar, till about hour 11: crashes, and memory creeping up.
-7. **Claude reads it all** and writes the findings and what to do into PLAN for the morning.
-- **To start it** (the user, at bedtime: Claude starts it, detached, so it outlives the chat): `tools/overnight.sh` (START-HERE's Overnight). Before: the PC left on, Ollama running and nothing else on the GPU, this chat left open for the write-up. The PC's kept awake by the script itself.
+**What the overnight run found** (6 Dec, 03:13 to 14:12; Claude's reading, for the user to decide on). 13 batches, 299 nights, no crash, no error, no hang, no freeze. The summaries are `logs/autoplay/2026-12-06_*` (each ends with "THE BATCH, ADDED UP"), the stills `logs/stills/2026-12-06_05-32-45/`. Most important first:
+
+1. **Memory leaks every night.** In every batch RAM climbs about 4.5 MB a night and video memory about 9.5 MB, steadily from first night to last (30 nights: +130 MB RAM, +290 MB video), with the real AI or the canned, faces on or off; each batch is a new game, starting again at about 360 and 180. Something made each night (likely textures: portraits, stickers, the TV cards, the replays' frames) is never freed, and a player who plays a season in one sitting carries it all. Also: the soak's slow frames grew batch by batch (53 to 190 per 30 nights) as the bar aged (night 14 to 230): still under 0.1%, but something grows with a bar's history (its save?).
+2. **The owner's the bottleneck, worse than 30 Nov** (Stage 7): greeted after 17.6 game minutes on average (longest 96) and a first drink after 40 (longest 120), against 6.8 and 11 then; the new bar's season the same (20.7 and 44.5). Waiting on the owner's voice is down (41% to 26%), so it's not the lines: about 19 customers a night, more than one owner serves.
+3. **More of the AI's lines thrown away, all "said too often"** (Stage 4): 16.7% of calls (30 Nov 6.7%); "said too often" 12.8% of calls on whole nights but 3 to 4.5% on short ones, so it grows as the night goes on. The 30 Nov problems are nearly gone: food that wasn't ordered 1.0% to 0.7%, Korean phrases 1.0% to 0.2%, food already served 0.6% to 0.1%.
+4. **The ratings run high with the real AI** (Stage 6): 10.4% on average over 16 nights with 8 hits (aim: 6 to 6.5%, a hit one night in 7 to 10); the new bar's first season 10.2%, 5 hits in 8; seasons go straight up (Jeong-hee-ne Pocha's 7 to the network, 8 "top"). The canned AI's nights sit at 4.4 to 6%.
+5. **The TV screens** (the stills, 2 nights at `--quick-screens`):
+   - the end card "오늘의 명장면" (tonight's best scene): its title's cut off behind the panel, and the page stays blank the whole time it's up ("The crew are running it") before the outtakes come (check at normal pace too);
+   - "Previously on…": the portrait sticker covers the caption's first letters ("K…ung-hee's"), and the reaction sticker the end of the quote;
+   - in the tent, speech bubbles at the top overlap when several talk at once (a full bar at 1-2am): hard to read.
+6. **The casting photos scored low** (Stage 3, faces on, 3 nights, a new bar): every regular's best 0.04 to 0.19, none over the 0.30 that's clean enough (1 Dec: 4 of 8 over 0.30). Look at the pictures before the next faces work.
+7. **The callback line holds at 0.38:** 19 callbacks kept, 35 turned down; every score over 0.40 kept, under 0.35 turned down. Of the 7 nearest the line, read by hand, one turned down was fair (0.35: an audit, then "the meeting was a disaster") and one kept was a word echo (0.42: "still going strong"). Leave it.
+8. **Embeddings earn their keep:** with them off, 25 callbacks in 8 short nights (against 10 in 16 whole ones with them), mostly one word echoed ("drown", "running", "at least"). Keep them on.
+- **Running well:** the AI 1.7 to 2.3 seconds a call, steady all night (the slowest once 69); 74 slow frames in 274,000, no hitches; every minimized night stayed off the screen.
+
+**Questions for the user:**
+- **Q1, what first?** Recommended: the leak (1), then the TV screens (5): both are bugs a player would meet; then Stage 7 (2), the biggest change to how a night plays.
+- **Q2, the leak:** find it by adding the live object and texture counts (Godot's `Performance` monitors) to each night's stats, then halving the suspects on short canned nights. Recommended: yes, as it's cheap and the soak shows it at once.
+- **Q3, "said too often":** read the late-night lines it throws away, then either let the check forget older lines (if the lines are fine) or tell the AI what's been said (if it really repeats). Recommended: read first, a night's notes.
+- **Q4, the ratings:** scale the real AI's down about a third, set by re-scoring these 24 real-AI nights. Recommended: yes, as the real AI is what players get; the canned AI's numbers don't count.
+- **Q5, the casting photos:** look at the pictures and the scores before deciding. Recommended: after Q1 to Q4, as faces are off by default.
 
 ## Future ideas and improvements
 
@@ -21,24 +33,16 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ### Checks waiting on a long run, parked
 
-Parked by the user on 3 Dec: no batch just for any one of these; when the user's ready, one long run (or two: the last needs embeddings off) checks them all, so fit it to them: real AI, carrying on a bar with regulars (Jeong-hee-ne Pocha has them), whole seasons for the ratings, `--faces=off --quick-screens`.
-
-**Reviewed 5 Dec, after PD controls 2-6, the voices, the refactor and the replays: all still to check, none overtaken.** The bar is `jeong-hee-ne-pocha-1796317382` (39 nights, 6 regulars; two newer bars share its name with 1 and 4 nights). Nothing built since feeds the ratings (a replay isn't one of `rules/ratings.gd`'s events), the callback line is still 0.38 (`rules/moments.gd`), picking again isn't built, and `embed_model` still turns embeddings off. Autoplay leaves Reading pauses off unless `--reading-pauses`, so the voices don't change the run. A minimized run draws nothing, so the recorder gets no frames: no replays or films in it (they're counted "no frames", harmless), and they aren't what it checks. The questions before it runs:
-- **Reading it:** the batch's summary (`logs/autoplay/`) ends with "THE BATCH, ADDED UP": each check below with its baseline, the callbacks' scores near the line listed one by one, and memory and the AI's speed night by night.
-
-- **Stage 6's ratings.** Stage 6 (ratings that mean something) is built (DEVLOG, 3 Dec). A first reading, from 8 real-AI nights run for threads (3 Dec, nights 21 to 28 of Jeong-hee-ne Pocha): 7.2, 8.5, 8.7, 6.7, 7.1, 8.0, 7.8 and 5.3%, an average of 7.4%, over the 6.5% aimed for, no hit; season 3 went up to the video channel (8.8%), season 4 stayed (7.1%). Too few to move the weights on; one more long run will say. The weights were set by re-scoring one real-AI season (10 nights, one bar). To see: an average about 6 to 6.5%, a hit (10%+) about one night in seven to ten, and a crew season off the phone stream in one (the views just over the 1,000 it needs, so a so-so season won't).
-- **The callback line (regulars who remember).** The 0.38 meaning line came from 34 callbacks read by hand; read the run's (the notes say each one's score, and the ones turned down) and move it if real ones are being turned down or wrong ones still count. The same run shows the 3 Dec memory work at work: the Moments line's "the same again" and "too alike to offer", facts "the same fact reworded", threads "turned down" (and their notes, for what the words still miss).
-- **Picking again later in the visit (regulars who remember, the last feature left; the memory book, picking, callbacks, the same moment not kept twice, facts and threads are in: DEVLOG, 3 Dec).** Moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Read from the run's notes whether the picks have gone stale by the time the talk gets there; only built if they have.
-- **Picking by words against by meaning (regulars who remember).** Its own run, with `embed_model=""`, to see what embeddings add; callbacks are counted by the word alone in that one, so compare the moments picked, not the callbacks.
+The overnight run (6 Dec) read the ratings, the callback line and picking by words: their findings are in Next stages. Still to read from its notes (`logs/debug/2026-12-06_*`):
+- **Picking again later in the visit (regulars who remember).** Moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Read whether the picks have gone stale by the time the talk gets there; only built if they have.
 
 ### The 30 Nov run's stages 4-8, parked
 
 Parked from Next stages on 2 Dec while the user decides what's next. From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 customers, 14,400 AI calls); each keeps its baseline from that run, so the next batch can show whether it worked. One stage per chat.
 
-Reviewed 5 Dec: all still open. The prompts have grown from what they were on 30 Nov (the PD's cards, leads, viewer requests), so the long run above gives Stage 4 and Stage 7 a fresh baseline first, and stands in for Stage 5's batch.
+The overnight run (6 Dec) gave Stage 4 and Stage 7 fresh numbers (Next stages, 2 and 3): those are the baselines now.
 
 - **Stage 4: fewer AI lines thrown away** (baseline: 6.7% rejected, 963 of 14,439; 39 given up on). Its prompt fixes are in (DEVLOG, 5 Dec): the long run reads the rejections against the 30 Nov baseline (said too often 214, food not ordered 148, Korean phrases 138, food already served 80, someone else's line new, and the smaller three: the teaser 8, the diary's names 7, titles 6; the stats' "wished for, then ordered" new).
-- **Stage 5: an autoplay batch to check stages 1-4** (and the new logging: errors, the AI's failures, saves and freezes in the notes, HOW IT RAN in the stats) (overnight), compared against the baselines above (and Stage 3's: on 1 Dec 4 of 8 regulars' casting photos all scored over 0.30; the stats now give each one's best), before the balance stages
 - **Stage 7: the owner's the bottleneck:**
   - a customer waits 6.8 minutes on average to be greeted (longest 32) and 11 for a first drink (longest 35); the owner's waiting on lines 41% of the night, and 16 of 20 greetings are quick ones
   - to look at: pouring and greeting not waiting on a line, a helper (a part-timer?) when it's busy (to see in the long run: someone new greeted alongside the owner's chat, a group welcomed once, one ordering for all; "greeted alongside a chat" in the stats)
