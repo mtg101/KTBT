@@ -39,10 +39,13 @@ summary_since() {
 # The bar a batch summary is about: its file name after the date and time (2026-12-06_0130_<bar id>.txt).
 bar_of() { basename "$1" .txt | cut -d_ -f3-; }
 
-# A block: its name, its limit in minutes, then the game's options after "--".
+# A block: its name, its limit in minutes, then the game's options after "--" (--in-front first for
+# one that needs the picture). The game starts through tools/launch_quietly.py: minimized and
+# unfocused from the start, never over the screen, and stopped at the limit.
 block() {
-	local name=$1 limit=$2
+	local name=$1 limit=$2 front=""
 	shift 2
+	[ "$1" = "--in-front" ] && { front="--in-front"; shift; }
 	local left=$(( (DEADLINE - $(date +%s)) / 60 ))
 	if [ "$left" -lt 5 ]; then
 		say "SKIPPED $name: out of time"
@@ -51,7 +54,7 @@ block() {
 	[ "$limit" -gt "$left" ] && limit=$left
 	local began=$(date +%s)
 	say "START $name (limit $limit min): $*"
-	timeout --kill-after=60 "${limit}m" "$GODOT" --path . --audio-driver Dummy -- "$@" >> "logs/overnight/${STAMP}_godot.txt" 2>&1
+	python tools/launch_quietly.py $front --limit "$limit" -- --path . --audio-driver Dummy -- "$@" >> "logs/overnight/${STAMP}_godot.txt" 2>&1
 	local code=$?
 	local took=$(( ($(date +%s) - began) / 60 ))
 	local summary
@@ -59,7 +62,7 @@ block() {
 	rm -f logs/autoplay/running.json  # (left behind if it was stopped)
 	case $code in
 		0) say "DONE $name in $took min. Summary: ${summary:-none written}" ;;
-		124|137) say "STOPPED $name at its limit ($took min): it ran over or hung. Summary so far: ${summary:-none written}" ;;
+		124) say "STOPPED $name at its limit ($took min): it ran over or hung. Summary so far: ${summary:-none written}" ;;
 		*) say "ENDED $name with exit $code after $took min (a crash, or the AI stopped). Summary: ${summary:-none written}" ;;
 	esac
 	LAST_SUMMARY="$summary"
@@ -118,7 +121,7 @@ block "3 A new bar: a season, 8 whole nights" 150 --autoplay=8 --faces=off --qui
 
 # 4. Stills: in front (nothing's drawn minimized), the screen kept on.
 awake display
-block "4 Stills: 2 whole nights, in front" 60 --autoplay=2 --autoplay-bar="$NEW_BAR" --faces=off --quick-screens --stills=2 \
+block "4 Stills: 2 whole nights, in front" 60 --in-front --autoplay=2 --autoplay-bar="$NEW_BAR" --faces=off --quick-screens --stills=2 \
 	--why="Overnight 4: stills every 2 seconds for Claude to look at: the TV screens, 3am, the piggyback, the mouths"
 awake
 

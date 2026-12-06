@@ -160,7 +160,14 @@ function StartBatch($arguments) {
 	if ($quick) { $godotArgs += '--quick-screens' }
 	if ($reading) { $godotArgs += '--reading-pauses' }
 	if ($why.Trim() -ne '') { $godotArgs += "`"--why=$($why.Trim())`"" }
-	Start-Process -FilePath $godot -ArgumentList $godotArgs -WorkingDirectory $Root | Out-Null
+	$godotArgs += '--minimized'  # (out of the way: the PC may be in use)
+	$python = Get-Command python -ErrorAction SilentlyContinue
+	if ($null -ne $python) {  # (tools\launch_quietly.py: minimized and unfocused from the start, never over the screen)
+		$launchArgs = @("`"$(Join-Path $PSScriptRoot 'launch_quietly.py')`"", '--') + $godotArgs
+		Start-Process -FilePath $python.Source -ArgumentList $launchArgs -WorkingDirectory $Root -WindowStyle Hidden | Out-Null
+	} else {
+		Start-Process -FilePath $godot -ArgumentList $godotArgs -WorkingDirectory $Root -WindowStyle Minimized | Out-Null
+	}
 	Note "started $nights nights"
 	$which = 'in a bar of its own'
 	if ($bar -ne '') { $which = "carrying on bar $bar" }
