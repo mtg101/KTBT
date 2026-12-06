@@ -1,6 +1,6 @@
 # KTBT: Start here
 
-The short version, for Claude Code picking the project up (it gets this through CLAUDE.md). Read this and PLAN.md's **Next stages**; open anything else only for the part you're touching. It's kept short on purpose: add a gotcha when one bites, and nothing else.
+The short version, for Claude Code picking the project up (it gets this through CLAUDE.md). Read this and the top of PLAN.md (where it's at, the tuning loop, what's next); open anything else only for the part you're touching. It's kept short on purpose: add a gotcha when one bites, and nothing else.
 
 ## What it is
 

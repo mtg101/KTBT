@@ -265,6 +265,7 @@ var pins_made := 0  # lines the PD pinned for the episode tonight...
 var pins_dropped := 0  # ...a fourth dropping the oldest
 var fave_tropes := {}  # the user's fave tropes heard in lines said (rules/fave_tropes.gd KINDS): kind -> lines
 var pins_from_bubbles := 0  # ...of them (and unpins), clicked on a speech bubble rather than the transcript's 📌
+var tags_lifted := 0  # name tags lifted clear of a neighbour's (people_view.gd keep_tags_apart: each time one goes from home to lifted)
 var pinned: Array = []  # ...and the ones kept at the end: {"speaker", "text"}
 var pin_bumps: Array = []  # ...each pin's bump on the minute line, by why it's worth keeping ("moment", "card", "camera", "ordinary": rules/pin_cut.gd)
 var night_cut := {}  # how tonight went out at 3am: {"by" ("writers"/"pd"), "how", "points", "pins", "worth_keeping", "yours_would_be", "writers"}
@@ -1302,6 +1303,7 @@ func panel_text(seated: int, cooking: int) -> String:
 	if not street.is_empty():
 		lines.append("Street: %s" % counts_text(street))
 	lines.append("Greetings: %d proper, %d quick" % [proper_greetings, quick_greetings])
+	lines.append("Name tags lifted clear of a neighbour's: %d" % tags_lifted)
 	lines.append("Invented ahead: %d (%d came in, %d too old or name taken)" % [prepared, prepared_used, prepared_stale])
 	lines.append("Wait for the owner: avg %d min, longest %d · greeted alongside a chat %d" % [roundi(average(greet_waits)), roundi(longest(greet_waits)), greeted_alongside])
 	lines.append("Wait for first drinks: avg %d min, longest %d" % [roundi(average(serve_waits)), roundi(longest(serve_waits))])
@@ -2113,7 +2115,7 @@ func summary(context: Dictionary) -> Dictionary:
 		"people": {
 			"arrived": arrived, "served": served, "walked_past": walked_past, "peak_seated": peak_seated, "closing_up": closing_up.duplicate(),
 			"average_seated": average_seated(), "two_or_more_percent": percent(together_seconds, real_seconds),
-			"quick_greetings": quick_greetings, "proper_greetings": proper_greetings,
+			"quick_greetings": quick_greetings, "proper_greetings": proper_greetings, "tags_lifted": tags_lifted,
 			"invented_ahead": {"invented": prepared, "came_in": prepared_used, "thrown_away": prepared_stale},
 			"greet_wait_minutes": {"average": average(greet_waits), "longest": longest(greet_waits)}, "greeted_alongside": greeted_alongside,
 			"first_drinks_wait_minutes": {"average": average(serve_waits), "longest": longest(serve_waits)},

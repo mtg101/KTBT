@@ -1895,6 +1895,7 @@ func _process(delta: float) -> void:
 		"open": _night_open, "minutes": int(_clock)})
 	_voices_here.spoken_follow_camera()
 	_voices_here.mouths()
+	_people_view.keep_tags_apart([_owner_node] + _guests.map(func(g): return g.node))  # (name tags clear of each other's)
 	if not _night_open or _stopped or _night.held:  # (held: a replay's on TV)
 		return
 	var seconds_per_minute := _scaled(REAL_SECONDS_PER_GAME_MINUTE)

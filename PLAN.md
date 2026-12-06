@@ -2,31 +2,72 @@
 
 What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when something's built, it moves to [DEVLOG.md](DEVLOG.md) (and how it works, to CONCEPT.md), and a part-built item keeps only what's still to do. AI quirks are in [LLM-TUNING.md](LLM-TUNING.md).
 
-## Next stages
+## Where it's at
 
-From the overnight run (6 Dec, 13 batches, 299 nights, no crash, error, hang or freeze; the summaries in `logs/autoplay/2026-12-06_*`). For its four biggest findings (the owner's bottleneck, the leak, the ratings running high, lines thrown away as said too often) see the DEVLOG, 6 Dec. What's left, in order:
+The main game is built. From here it's tuning: a long run (`tools/overnight.sh`), its numbers read, small fixes, and again, until new ideas come. The next real work is pretending to release it (below).
 
-1. **One AI call running on for minutes** (the Q3 check, 6 Dec): a captions call (the TV captions written ahead) ran 120 seconds in Ollama before the game gave up, every call queued behind it waited up to 100 seconds, and the batch stopped as the AI had stopped answering (overnight, the slowest call was once 69 seconds). Look at that call's prompt and reply length; perhaps a cap on its reply's length (Ollama's num_predict), or a shorter wait for calls nobody's standing at the tarp for.
-2. **Name tags run into each other** (the overnight stills): two people side by side (the owner behind the bar, a customer on the stool in front of her) get their tags on top of each other ("Choi 김성희 Kim Sung-hee"). To look at: tags stepping aside, as the bubbles do.
-3. **The casting photos scored low** (Stage 3; Q5 below): with faces on, every regular's best 0.04 to 0.19, none over the 0.30 that's clean enough (1 Dec: 4 of 8 over 0.30). Look at the pictures before the next faces work.
-4. **The next long run's checks** (each batch's summary adds them up night by night):
-   - **The ratings, stepped down** (Stage 6): aim 6 to 6.5% on average with a hit one night in 7 to 10, and seasons not going straight up the ladder (overnight: 10.4% with 8 hits in 16; Jeong-hee-ne Pocha's season 7 to the network). Re-scored, the 40 real-AI nights came to 6.4% with 4 hits; the audience carried over from last nights falls with them, so a little under that.
-   - **Lines thrown away** (Stage 4): no phrase named in the prompts now; 3 whole nights threw away 5.3% of calls, said too often 0.3% (overnight: 16.7% and 12.8%). Hold over many nights, and late in them?
-   - **What's left of the leak:** resources loaded from files still climbed about 10 a night (413 to 808 in 12 short canned nights) and memory as the night opens 2 to 3 MB a night (242 to 300 MB): do they level off (art and sounds loaded the first time something new happens)? And the soak's slow frames grew batch by batch (53 to 190 per 30 nights) as the bar aged (night 14 to 230): still under 0.1%, but something grows with a bar's history (its save?).
-   - **Customers invented ahead, thrown away** (Stage 7's leftover): 14 of 41 in 3 real-AI nights, too old (an hour) or their name taken.
-   - **Picking again later in the visit** (regulars who remember): moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Read whether the picks have gone stale by the time the talk gets there; only built if they have.
-- **Settled, nothing to do:** the callback line holds at 0.38 (every score over 0.40 kept, under 0.35 turned down; of the 7 nearest, read by hand, one turned down was fair and one kept was a word echo); embeddings earn their keep (with them off, callbacks were mostly one word echoed); the AI 1.7 to 2.3 seconds a call all night; every minimized night stayed off the screen.
+## The tuning loop
+
+What the last runs left to look at (the overnight run of 6 Dec, and the checks after it; what was fixed is in the DEVLOG):
+
+- **One AI call running on for minutes** (6 Dec): a captions call (the TV captions written ahead) ran 120 seconds in Ollama before the game gave up, every call queued behind it waited up to 100 seconds, and the batch stopped as the AI had stopped answering (overnight, the slowest call was once 69 seconds). Look at that call's prompt and reply length; perhaps a cap on its reply's length (Ollama's num_predict), or a shorter wait for calls nobody's standing at the tarp for.
+- **The name tags kept apart, to see on screen:** tested, but not yet looked at in the game: the next run with stills (it opens in front: when the user's away).
+- **The casting photos scored low** (Stage 3): with faces on, every regular's best 0.04 to 0.19, none over the 0.30 that's clean enough (1 Dec: 4 of 8 over 0.30). Look at the pictures before the next faces work (faces are off by default).
+- **The next long run's checks** (each batch's summary adds them up night by night):
+   - **The ratings, stepped down** (Stage 6): aim 6 to 6.5% on average with a hit one night in 7 to 10, and seasons not going straight up the ladder (overnight: 10.4% with 8 hits in 16). Re-scored, the 40 real-AI nights came to 6.4% with 4 hits; the audience carried over falls with them, so a little under that.
+   - **Lines thrown away** (Stage 4): 3 whole nights threw away 5.3% of calls, said too often 0.3% (overnight: 16.7% and 12.8%). Hold over many nights, and late in them?
+   - **What's left of the leak:** resources loaded from files still climbed about 10 a night (413 to 808 in 12 short canned nights) and memory as the night opens 2 to 3 MB a night: do they level off? And the soak's slow frames grew as the bar aged (53 to 190 per 30 nights, still under 0.1%): something grows with a bar's history (its save?).
+   - **Customers invented ahead, thrown away** (Stage 7): 14 of 41 in 3 real-AI nights, too old (an hour) or their name taken.
+   - **Picking again later in the visit** (regulars who remember): a card played on a regular, or a big moment, could pick their moments again (a card about an ex bringing back the break-up mid-visit). Read whether the picks have gone stale by the time the talk gets there; only built if they have.
+- **Settled, nothing to do:** the callback line holds at 0.38; embeddings earn their keep (with them off, callbacks were mostly one word echoed).
+
+## Next: pretending to release it
+
+On **itch.io** (the user's choice, 6 Dec): everything a real release needs, done as if for real, short of making it public. The page stays a **draft** (itch's default: only we and anyone with its secret link see it, and nobody can download it), or **restricted** if a tester or two should play it (download keys; never in itch's search or browse). Everything written for it lives in `docs/release/`, so it's reviewed like anything else.
+
+**Open about the AI, both ways, everywhere** (the user, 6 Dec). Two things to say plainly, not tucked away:
+- **Made with AI:** the code was written with an AI coding assistant (Claude Code), the faces and some art came from an image model, and an AI writes the customers' talk as you play. The pixel art drawn in code, the sounds (made from recipes) and the music arrangements to be checked one by one, so the page says only what's true of each.
+- **It needs AI tools to play:** an AI runs on your own PC: Ollama and a model of about 5 GB to download (the faces optional: ComfyUI and about 9 GB more), a graphics card with about 10 GB, or offline mode with the canned talk. Nothing's sent anywhere.
+
+Where it's said: the **first line** of the page's description (before any feature), itch's **Generative AI disclosure** (yes: graphics, text and dialogue, code; itch asks it of every project), the system requirements, the download's README, a game screen that checks for Ollama before the first night, every post (and each community's rules on AI read before posting: many subreddits ban AI-made work), and the trailer's end card.
+
+### The stages
+
+Claude's order, smallest and most telling first:
+
+1. **A test export** (Windows): Godot 4.7.2's export templates, a preset (`export_presets.cfg`), the binary-tokens option tried, ffmpeg beside it; the exported game run on this PC through a short autoplay batch, minimized. It shows what breaks outside the editor (paths into `res://`, the tools the game calls, where the logs go).
+2. **What a player's PC needs**, measured, not guessed: the game's memory and video memory from the night stats (about 400 MB and 200 MB), Ollama's model on the card (llama3.1 8B about 5.3 GB, the embeddings 0.7 GB), the voices on the CPU (about 900 MB), the faces (optional, ComfyUI and about 9 GB). Out of it, minimum and recommended specs, with offline mode as what runs anywhere.
+3. **The AI on a player's PC:** a screen before the first night that checks for Ollama and the model, and says plainly what to install and pull if they're missing (with offline mode one click away); the download's README says the same. NobodyWho (the model inside the game) a trial of its own after, as it'd change what a player downloads.
+4. **The licences for what ships:** each model's own (Llama 3.1's Community License: "Built with Llama" and its licence alongside; Ollama MIT; the faces' models thought Apache 2.0), ffmpeg's (GPL), the fonts', in LICENSE-ASSETS and the download; the source linked (GitHub).
+5. **Screenshots and the cover:**
+   - **A screenshot mode:** the PD's panels hidden at a key, so a still is just the tent.
+   - **Six moments at 1920 × 1080:** a full house in the rain, a TV caption mid-pop, a reaction ("충격!"), the 3am diary, the "Previously on…" card, the PD's desk mid-choice (one with the controls showing, so it's clear what you do).
+   - **The cover** at 630 × 500 (itch's 315:250; it's what shows in itch's lists, so the name readable at half size), and a banner for the page's top, from the title and loading art. Each image under 3 MB.
+   - Taken with `--stills` and `--ai=canned` or a real-AI night: it opens in front, so asked first or kept for when the user's away.
+6. **The videos:**
+   - **A trailer, 45 to 60 seconds**, as a K-drama teaser (the show's TV moments' look: letterboxed, title cards slammed in): the tarp going up, customers ducking in, captions popping, a big moment, the diary, the title card; one of our own arrangements under it and the game's stings. Ends on two cards: "The customers are written by an AI running on your PC" and the title.
+   - **Short clips, 10 to 20 seconds**, one moment each, also cut 9:16 for phones (the share video already makes clips: `bar/share.gd`, ffmpeg).
+   - **Two or three GIFs** for the page and posts (under the page's width, a few MB).
+   - Recorded from real nights (the recorder's frames need the window in front: asked first, or overnight), cut with ffmpeg by a script in `tools/` so it can be made again after the game changes. itch only embeds a video from YouTube or Vimeo, so for the pretend release the trailer stays a file (see the questions).
+7. **The page's words** (`docs/release/page.md`), then the page itself:
+   - **The pitch, one line**, the description opening with the AI (above), then what it is: a Korean tent bar at night, as a reality show; you're the PD, not the owner.
+   - **What you do**, as bullets: the camera, plant cards, write-ins, pins, the edit; regulars who remember you; Korean TV captions; the owner's 3am diary; seasons and ratings; Hangul explained on hover.
+   - **System requirements; how to install** (the game, then Ollama and the model, step by step); **offline mode**; **credits and licences** (GPL 3 code, CC BY-SA art and writing, the models'); **the source** on GitHub.
+   - **itch's fields:** classification Game, kind Downloadable, Windows, genre Simulation, about 10 tags (simulation, management, pixel art, Korean, AI, procedural, narrative, cozy, reality TV, Godot), the AI disclosure, free with donations allowed (as a pretend), its custom colours in the game's palette.
+   - First a mockup of the whole page (`docs/mockups/`, in itch's layout and the game's colours) to react to; then the real draft page on itch, filled in by the user (the account's theirs) from the reviewed words.
+8. **The upload:** `butler` (itch's command-line uploader) pushing the export to a `windows` channel (`butler push <folder> <user>/<game>:windows --userversion <version>`), so each new build only sends what changed. A `tools/release.py` that exports, zips the README and licences in, checks the version and pushes; `--dry-run` first (`butler push-preview`). The version from the game (the title screen shows it). Logging butler in (an itch API key) is the user's, once.
+9. **Social media, drafted not posted** (`docs/release/posts.md`): an itch devlog post for the launch; a thread for Bluesky and Mastodon (#gamedev #godot #ScreenshotSaturday); Reddit (r/godot's showcase, r/IndieDev, r/pixelart for the art; each one's AI rules first); short vertical clips for TikTok, YouTube Shorts and Instagram. A plan for the weeks around a launch: a few teasers before (a clip a week), launch day, a devlog after with what changed. Each post shows the AI line, or links to it.
+10. **A release checklist** (`docs/release/checklist.md`), gone through once for real: the tests pass, the export runs on this PC, the download's README and licences are in, the page reads right in the draft preview (desktop and phone), the screenshots and cover are in, the AI disclosure is set, the links work, a restricted key tried from a second account or browser. The last box, "make it public", stays unticked.
+11. **A first night for someone new** (after the page, or before if a tester's to play it): a guided first episode, the producer explaining one control per beat (the desk, cards, pins, spins, the edit suite). Mocked up first.
 
 **Questions for the user:**
-- **Q5, the casting photos:** look at the pictures and the scores before deciding. Recommended: after the name tags (2), as faces are off by default.
-- **The next long run:** when to run it (overnight, `tools/overnight.sh` with its blocks brought up to date for 4's checks). Recommended: next, with 1's fix if it's quick, so it reads the ratings, the leak and Stage 4's fix over many nights.
+- **An itch account:** do you have one, and is the page to be under it? Recommended: yes, your own account, the page left as a draft: it costs nothing, and it's the only way to see itch's real preview. Claude writes everything; you paste it in and log butler in.
+- **The name on the page:** "KTBT", "Korean Tent Bar Tropes", or a new one? Recommended: Korean Tent Bar Tropes, with KTBT as the short name: the letters alone say nothing in itch's lists.
+- **The trailer on YouTube or Vimeo:** itch only embeds those. Recommended: keep it a file for the pretend release, and upload it (unlisted) only when it's for real: putting it on YouTube is already publishing.
+- **Price:** recommended free with donations allowed: it's a pretend, and it suits an open-source game whose players have to install an AI.
+- **Where to start:** recommended, the test export (1): it's the smallest, and the rest builds on it. The page's words (7) can be drafted alongside, as they don't need the export.
 
-## Future ideas and improvements
-
-### Issues
-(none currently)
-
-### Pretending to release it
+### Notes for the release
 
 - **Less than 12gb gpu ram:**
   - we've been tuning for my 12gig 3080ti, but not everyone has that
@@ -39,12 +80,7 @@ From the overnight run (6 Dec, 13 batches, 299 nights, no crash, error, hang or 
   - as well as GPU we're also using lots of memory so we'll need to list that
   - plus the normal sort of required/recommended specs you see on Steam
 - **ffmpeg with the game when it's exported:** beside the game (`Share.ffmpeg_places` looks there first), its licence in LICENSE-ASSETS (GPL, as the game's code; `tools/get_ffmpeg.py` fetches BtbN's build for the editor).
-- **A store page we never make public?**
-  - can we sign up for Steam or itch.io and make a game page, and preview it
-  - then never actually publish?
-  - or maybe do for free?
-  - do stores allow GPL- & CC-based games?
-  - work out our options to start with
+- **A store page we never make public?** Answered (6 Dec): itch.io, the page left a draft (see the stages above).
 - **Local AI**
   - You need a GFX card to play this game - just you need it for AI not raytracing
   - Can we include the local AI models as part of the install?
@@ -68,9 +104,8 @@ From the overnight run (6 Dec, 13 batches, 299 nights, no crash, error, hang or 
   - **Being open, as KTBT is:** the code's GPL 3 and the art and writing CC BY-SA 4.0, so anyone may copy it, change it and even sell it, as long as they keep the same licences, say where it came from, and share their source. That's the deal, and it can't be taken back for what's already out. What stays yours: the name KTBT (licences don't grant trade marks), being the original, and anything you write later under another licence (as the copyright holder you can always release your own work differently too).
   - **For a store:** itch.io and Steam both take GPL games. Steam's own SDK (achievements, the overlay) isn't GPL, so a GPL game using it needs an exception written into its licence (several do): KTBT doesn't need it. Ship the source beside the game (the GitHub repo, linked) and the licence files in the download.
   - **Still to do:** an export preset (`export_presets.cfg`), a first test export and a run of it on this PC, with the binary-tokens option tried; ffmpeg beside it (above); each AI model's own licence checked for bundling (Ollama's MIT, the faces' models Apache 2.0, Llama 3.1's own Community License: it allows giving the model away, with "Built with Llama" and its licence alongside).
-- **A store page, as if for real:**
-  - **The overview:** a one-line pitch ("Coffee Talk with soju: a Korean tent bar where every customer is invented by an AI, and every night is an episode"), short and long descriptions, features as bullets (AI customers with memories, regulars who come back, Korean TV captions, the owner's diary, Hangul names, offline mode), tags.
-  - **Screenshots:** five or six moments at full resolution: a full house in the rain, a TV caption mid-pop, a reaction ("충격!"), the 3am diary, the "Previously on…" card, the title screen; perhaps a screenshot mode with the panels hidden.
-  - **A promo video:** a 30–60 second K-drama-teaser cut: the tarp going up, customers ducking in, captions popping, a big moment, the diary, the title card; Arirang (or another of our arrangements) under it, and the game's stings.
-  - **The rest:** a cover and a banner (from the title and loading art), a GIF or two, system requirements (an NVIDIA GPU with about 10GB, or offline mode), what the AI does and doesn't do (it runs on your machine; nothing's sent anywhere), credits, licences, a press kit.
-  - **Being open about the AI:** the page says plainly that a local AI model writes the characters and the game was built with AI help.
+
+## Future ideas and improvements
+
+### Issues
+(none currently)

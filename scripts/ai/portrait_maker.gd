@@ -1,5 +1,5 @@
 extends Node
-## Faces of their own (PLAN.md, Next stages): Godot driving the image model, FLUX.2 Klein 4B in
+## Faces of their own (DEVLOG, 1 Dec): Godot driving the image model, FLUX.2 Klein 4B in
 ## ComfyUI on this PC, as the helper does for the art (tools/autoplay_mcp.ps1): starting ComfyUI
 ## from its folder (the faces settings, ai/ai_settings.gd, or tools/comfyui_path.txt), filling
 ## tools/art/klein_api.json's prompt, seed and size, queueing it (/prompt), waiting for it

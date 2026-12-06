@@ -293,6 +293,7 @@ func _dress_in_pixels(person: Control, look: Dictionary, holding: String = "") -
 	var tag := person.get_node_or_null("Tag") as Control
 	if tag != null:
 		tag.position.y = TAG_Y + _drop(person)  # (a shorter person's name comes down with their head)
+		tag.set_meta("tag_lift", 0.0)  # (its new home: keep_tags_apart lifts it from here)
 	return true
 
 
@@ -371,6 +372,68 @@ func turn(person: Control, toward_us: bool) -> void:
 		var tag := person.get_node_or_null("Tag") as Control
 		if tag != null and back is PixelPerson:  # (seated in pixels, their head's lower: their name with it)
 			tag.position.y = TAG_Y + _drop(person) + (0.0 if toward_us else float(PeopleArt.SEATED_DOWN * PeopleArt.SCALE))
+			tag.set_meta("tag_lift", 0.0)
+
+
+## Name tags kept apart (the overnight stills, 6 Dec: the owner behind the bar and a customer on the
+## stool in front had their tags on top of each other, "Choi 김성희 Kim Sung-hee"). Working up from
+## the lowest tag on screen, one that would sit on a tag already placed is lifted just above it, so
+## the seated stay by their heads and whoever's behind them is lifted clear. Each frame, for
+## everyone in the tent (visit.gd). Counted: tags lifted (each time one goes from home to lifted).
+const TAG_GAP := 2.0  # between a lifted tag and the one under it, and how close side by side counts
+
+
+func keep_tags_apart(people: Array) -> void:
+	var tags: Array = []
+	var homes: Array = []
+	for person in people:
+		if not is_instance_valid(person) or not (person as CanvasItem).is_visible_in_tree():
+			continue
+		var tag := (person as Node).get_node_or_null("Tag") as Label
+		if tag == null or tag.text == "" or not tag.visible:
+			continue
+		var scale_y: float = tag.get_global_transform().get_scale().y
+		var lifted := float(tag.get_meta("tag_lift", 0.0))
+		var font := tag.get_theme_font("font")
+		var width: float = font.get_string_size(tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tag.get_theme_font_size("font_size")).x * tag.get_global_transform().get_scale().x
+		var box := tag.get_global_rect()
+		homes.append(Rect2(box.get_center().x - width / 2.0, box.position.y + lifted * scale_y, width, box.size.y))
+		tags.append([tag, scale_y])
+	var lifts := tag_lifts(homes, TAG_GAP)
+	for k in tags.size():
+		var tag: Label = tags[k][0]
+		var lift: float = float(lifts[k]) / maxf(float(tags[k][1]), 0.001)
+		var before := float(tag.get_meta("tag_lift", 0.0))
+		if is_equal_approx(lift, before):
+			continue
+		if before == 0.0 and night != null:
+			night.stats.tags_lifted += 1
+		tag.position.y += before - lift
+		tag.set_meta("tag_lift", lift)
+
+
+## How far up each tag goes (keep_tags_apart), from where their text sits at home (Rect2s, on
+## screen): 0 for most. Lowest first; a tag overlapping one already placed (side by side within
+## gap) is lifted till its bottom is gap above that one's top.
+static func tag_lifts(homes: Array, gap: float = TAG_GAP) -> Array:
+	var order := range(homes.size())
+	order.sort_custom(func(a, b): return homes[a].position.y > homes[b].position.y or (homes[a].position.y == homes[b].position.y and homes[a].position.x < homes[b].position.x))
+	var lifts: Array = []
+	lifts.resize(homes.size())
+	lifts.fill(0.0)
+	var placed: Array = []
+	for k in order:
+		var box: Rect2 = homes[k]
+		var moved := true
+		while moved:  # (lifted over one, it may now sit on another)
+			moved = false
+			for other: Rect2 in placed:
+				if box.grow_individual(gap, gap, gap, gap).intersects(other):
+					box.position.y = other.position.y - gap - box.size.y
+					moved = true
+		lifts[k] = homes[k].position.y - box.position.y
+		placed.append(box)
+	return lifts
 
 
 ## How far their head comes down from the tallest (on the stage): shorter people's, in pixels.

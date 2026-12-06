@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The long run, overnight (PLAN's Next stages): batches of autoplay nights one after another, most
+# The long run, overnight (PLAN's tuning loop): batches of autoplay nights one after another, most
 # important first, so a crash late on still leaves the early ones whole. Each block has a time
 # limit: one that runs over (or hangs) is stopped, and the next starts anyway. Every block writes
 # its own batch summary (logs/autoplay/, with the batch added up at its end); this script's own log,
