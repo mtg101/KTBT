@@ -91,6 +91,7 @@ const Story = preload("res://scripts/rules/story.gd")
 const Ratings = preload("res://scripts/rules/ratings.gd")
 const MinuteRatings = preload("res://scripts/rules/minute_ratings.gd")
 const ShowSeasons = preload("res://scripts/rules/show_seasons.gd")
+const BatchRollup = preload("res://scripts/rules/batch_rollup.gd")
 const Ladder = preload("res://scripts/rules/ladder.gd")
 const Channels = preload("res://scripts/rules/channels.gd")
 const SeasonPage = preload("res://scripts/ui/season_page.gd")
@@ -3132,7 +3133,9 @@ func _autoplay_next() -> void:
 		Game.bar["autoplay"] = true  # (its own bar: marked as a test bar on the title screen)
 		Game.save()
 	auto.night_done(_night_number, _night_visits, _ai.offline, _stats.rejected, _stats.gave_up, float(_three_am.night_ratings.get("rating", -1.0)),
-		"%s · %s%s" % [ShowSeasons.short_label(_show_place), str(_three_am.night_ratings.get("rung", _rung())), (" · " + ShowSeasons.log_text(_season_ended)) if not _season_ended.is_empty() else ""])
+		"%s · %s%s" % [ShowSeasons.short_label(_show_place), str(_three_am.night_ratings.get("rung", _rung())), (" · " + ShowSeasons.log_text(_season_ended)) if not _season_ended.is_empty() else ""],
+		BatchRollup.numbers(_stats, ShowSeasons.log_text(_season_ended) if not _season_ended.is_empty() else "",
+			Moments.callback_meaning(str(_ai.settings.get("embed_model", "")))))
 	var path: String = auto.save_summary(str(Game.bar.get("name", "")), str(Game.bar.get("id", "bar")))
 	if auto.from_command_line:
 		auto.write_running(str(Game.bar.get("name", "")))

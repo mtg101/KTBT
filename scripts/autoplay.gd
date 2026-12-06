@@ -24,6 +24,7 @@ extends RefCounted
 
 const NightStats = preload("res://scripts/bar/night_stats.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
+const BatchRollup = preload("res://scripts/rules/batch_rollup.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 
 ## How long the summary page stays up before the next night opens (to see it, if you look in).
@@ -213,11 +214,12 @@ static func in_game(how_many: int, bar: String) -> Variant:
 
 ## A night's done (logged and written up): note it. ratings: its TV ratings (Ratings.score), or -1;
 ## season: where it was in the show's seasons ("S1 · EP 8/8 · FINALE", and the verdict after a finale), or "".
-func night_done(night: int, customers: int, offline: bool, rejected: int, gave_up: int, ratings: float = -1.0, season: String = "") -> void:
+## numbers: the night's stats boiled down for the batch's rollup (BatchRollup.numbers).
+func night_done(night: int, customers: int, offline: bool, rejected: int, gave_up: int, ratings: float = -1.0, season: String = "", numbers: Dictionary = {}) -> void:
 	var now := Time.get_ticks_msec()
 	played.append({"night": night, "minutes": snappedf((now - _last_msec) / 60000.0, 0.1), "customers": customers, "offline": offline,
 		"rejected": rejected, "gave_up": gave_up, "errors": errors.count - _errors_before, "ratings": ratings, "season": season,
-		"done_at": Time.get_time_string_from_system()})
+		"done_at": Time.get_time_string_from_system(), "numbers": numbers})
 	under_way = {}
 	_last_msec = now
 	_errors_before = errors.count
@@ -291,6 +293,7 @@ func summary_text(bar_name: String) -> String:
 	lines.append("Altogether %.0f min. Errors: %d%s" % [minutes, errors.count, ":" if not errors.kept.is_empty() else "."])
 	for kept in errors.kept:
 		lines.append("  " + str(kept))
+	lines.append_array(BatchRollup.lines(played))
 	return "\n".join(PackedStringArray(lines)) + "\n"
 
 

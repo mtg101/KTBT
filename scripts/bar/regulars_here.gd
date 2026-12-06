@@ -216,6 +216,8 @@ func check_callback(guest, text: String, by_owner: bool, moments: Array, on_came
 	var moment: Dictionary = found["moment"]
 	if moment.is_empty():
 		night.stats.count_moment("not_by_meaning")
+		night.stats.callback_scores.append({"score": snappedf(float(found["score"]), 0.01), "kept": false,
+			"moment": Text.shorten(str(candidates[0]["text"]), 60), "line": Text.shorten(text, 60)})
 		DebugLog.say("Memory", "not a callback, by meaning (%.2f, under %.2f): %s's \"%s\" and \"%s\"" % [float(found["score"]), Moments.callback_meaning(model),
 			str(night.owner["name"]) if by_owner else str(guest.customer["name"]), Text.shorten(str(candidates[0]["text"]), 60), Text.shorten(text, 60)])
 		return
@@ -235,6 +237,8 @@ func check_callback(guest, text: String, by_owner: bool, moments: Array, on_came
 	var who := str(night.owner["name"]) if by_owner else str(guest.customer["name"])
 	if bool(found["by_meaning"]):
 		night.stats.count_moment("callback_by_meaning")
+		night.stats.callback_scores.append({"score": snappedf(float(found["score"]), 0.01), "kept": true,
+			"moment": Text.shorten(str(moment["text"]), 60), "line": Text.shorten(text, 60)})
 	DebugLog.say("Memory", "a callback%s%s: %s brought back night %d's \"%s\" with \"%s\"" % [" on camera" if on_camera else "",
 		(" (by meaning %.2f)" % float(found["score"])) if bool(found["by_meaning"]) else "", who, int(moment["night"]), Text.shorten(str(moment["text"]), 80), Text.shorten(text, 80)])
 	event.call("callback", {"name": str(guest.customer["name"]), "by_owner": by_owner, "on_camera": on_camera, "night_from": int(moment["night"])}, guest.node)

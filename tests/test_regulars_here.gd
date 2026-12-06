@@ -7,6 +7,7 @@ extends GdUnitTestSuite
 const RegularsHere = preload("res://scripts/bar/regulars_here.gd")
 const Night = preload("res://scripts/bar/night.gd")
 const NightEvents = preload("res://scripts/bar/night_events.gd")
+const Moments = preload("res://scripts/rules/moments.gd")
 
 var _bar_before := {}
 var _narrated: Array = []
@@ -72,3 +73,44 @@ func test_what_memories_leave_out() -> void:
 	var part := _part()
 	var not_facts: Array = part._not_facts()
 	assert_bool(not_facts.has("pd") and not_facts.has("mandu")).is_true()
+
+
+## A callback judged by meaning leaves its score in the stats, kept or turned down, with the
+## moment and the line, for the batch's rollup to read near the line (rules/batch_rollup.gd).
+func test_a_callbacks_score_by_meaning_is_kept_for_the_rollup() -> void:
+	var part := _part()
+	var ai: EmbedStub = auto_free(EmbedStub.new())
+	ai.settings = {"embed_model": "embeddinggemma"}
+	part.night.ai = ai
+	part.night.owner = {"name": "Kim Sung-ho"}
+	part.guests = func(): return []
+	part.is_closed = func(): return false
+	part.event = func(_kind, _facts, _about): pass
+	var guest := Guest.new()
+	var exam := {"text": "He confided about his exam worries.", "night": 2, "vector": Moments.pack(PackedFloat32Array([0, 1])), "vector_model": "embeddinggemma"}
+	ai.vector = PackedFloat32Array([0.3, -0.954])  # (far from it in meaning: turned down)
+	await part.check_callback(guest, "Your exam, how did it go?", false, [exam], false)
+	ai.vector = PackedFloat32Array([0.2, 0.98])  # (close: kept)
+	await part.check_callback(guest, "Your exam, how did it go?", false, [exam], false)
+	var scores: Array = part.night.stats.callback_scores
+	assert_int(scores.size()).is_equal(2)
+	assert_bool(scores[0]["kept"]).is_false()
+	assert_float(float(scores[0]["score"])).is_less(Moments.callback_meaning("embeddinggemma"))
+	assert_bool(scores[1]["kept"]).is_true()
+	assert_str(str(scores[1]["moment"])).contains("exam worries")
+	assert_str(str(scores[1]["line"])).contains("how did it go")
+
+
+## The AI, with embeddings that are whatever the test says.
+class EmbedStub extends "res://scripts/ai/ai.gd":
+	var vector := PackedFloat32Array()
+
+	func embed(_texts: Array, _kind: String = "") -> Array:
+		return [vector]
+
+
+## Someone at the counter, as much as a callback needs.
+class Guest:
+	var customer := {"name": "Lee Min-su", "regular_id": ""}
+	var called_back := false
+	var node: Control = null

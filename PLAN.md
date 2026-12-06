@@ -11,14 +11,12 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 ### Issues
 (none currently)
 
-#### Potential issues
-(none currently)
-
 ### Checks waiting on a long run, parked
 
 Parked by the user on 3 Dec: no batch just for any one of these; when the user's ready, one long run (or two: the last needs embeddings off) checks them all, so fit it to them: real AI, carrying on a bar with regulars (Jeong-hee-ne Pocha has them), whole seasons for the ratings, `--faces=off --quick-screens`.
 
 **Reviewed 5 Dec, after PD controls 2-6, the voices, the refactor and the replays: all still to check, none overtaken.** The bar is `jeong-hee-ne-pocha-1796317382` (39 nights, 6 regulars; two newer bars share its name with 1 and 4 nights). Nothing built since feeds the ratings (a replay isn't one of `rules/ratings.gd`'s events), the callback line is still 0.38 (`rules/moments.gd`), picking again isn't built, and `embed_model` still turns embeddings off. Autoplay leaves Reading pauses off unless `--reading-pauses`, so the voices don't change the run. A minimized run draws nothing, so the recorder gets no frames: no replays or films in it (they're counted "no frames", harmless), and they aren't what it checks. The questions before it runs:
+- **Reading it:** the batch's summary (`logs/autoplay/`) ends with "THE BATCH, ADDED UP": each check below with its baseline, the callbacks' scores near the line listed one by one, and memory and the AI's speed night by night.
 - **Q2: how long?** Recommended: 16 whole nights (two seasons) with the real AI, overnight, minimized, then the embeddings-off run as 8 short nights (`--hours=21-24`) on the same bar. Whole nights for the ratings and the owner's waits; two seasons so a crew season shows.
 - **Q3: Stage 3's casting-photo check (in the 30 Nov stage 5) left out?** Recommended: yes. It needs faces on, which would make the run hours longer; the faces have been reworked since (the portrait split, faces of their own), so it wants its own short faces-on check if it's still wanted.
 
@@ -39,32 +37,7 @@ Reviewed 5 Dec: all still open. The prompts have grown from what they were on 30
   - a customer waits 6.8 minutes on average to be greeted (longest 32) and 11 for a first drink (longest 35); the owner's waiting on lines 41% of the night, and 16 of 20 greetings are quick ones
   - to look at: pouring and greeting not waiting on a line, a helper (a part-timer?) when it's busy (to see in the long run: someone new greeted alongside the owner's chat, a group welcomed once, one ordering for all; "greeted alongside a chat" in the stats)
 
-### Ways of working
 
-How we work on KTBT. Claude Code does everything: planning, mockups, art, checking and building (before, the chat planned, drew and checked and Code built: DEVLOG has how).
-
-
-### Tech
-
-- **Picture quality** (later; the user, 5 Dec: from Potential issues): people's pictures have sometimes shown "dotted outlines", round the shoulders on the screens before the night (maybe before the proper faces had been made; no example yet). To look at:
-  - a local AI to check them: a small vision model through Ollama (Qwen2.5-VL or LLaVA, as More local AI's) looking at each portrait and person as it's made, and flagging speckled edges or stray dots, so they're found without the user spotting one;
-  - more cartoony people, or cleaning them up after ("fix them in post": an edge tidy in the split, `rules/portrait_split.gd`).
-- **What's the AI's and what's the game's** (reviewed 5 Dec; offline, the canned AI stands in for all of the AI's, mostly from the game's own words):
-  - **The AI's:** every spoken line (the owner's, each customer's, the chats'), the orders, the customers themselves (names, looks, why they came) and the owner, the bar's name and look, the cat's name, the menu and its changes and signatures, the memories and regulars, the Hangul for names, and at 3am the recap ("Previously on…"), the episode titles, the next-episode teaser, the diary, the customers' posts, the viewers' comments, the closing reason; the viewers' requests in the night, and some of the TV captions' English, written ahead each night (DEVLOG 5 Dec).
-  - **The game's, always:** the narration in the tent (arrivals, serving, paying, the cat, dozing, the call, the piggyback), the TV captions' Korean, and their English on the nights the AI doesn't write it, the PD's cards' moments and what happened, the leads on the desk, the 3am cheer, and a few set lines said aloud (the welcome to a pair or three, "Jal meogeosseumnida!" at the door, the counter's "Hwaiting!").
-  - What's left the game's is on purpose: the narration's the AI's facts (what happened), safer as the game's; the cards and leads are the game's own rules. Nothing more to hand over for now.
-- **The LLM inside the game: NobodyWho** (the user heard of it, 4 Dec): a Godot plugin that runs the model in the game itself through llama.cpp (GGUF models, as Ollama's are), so players wouldn't install and run Ollama alongside. It has embeddings too (the regulars' memories use Ollama's now). Licence EUPL-1.2, a weak copyleft: changes to the plugin itself must be shared, which sits with the game's GPL-3. To look at: whether it keeps up with what Ollama gives us (llama3.1:8b and the embeddings model on the GPU, a reply given up on and asked again, the warm-up as the title opens, the faces taking turns with it for the GPU), how it'd fit `ai/ollama_client.gd` (one client swapped for another, the canned AI still offline), and what a player's download becomes (the game plus a model file, no Ollama).
-
-### Richer play
-
-- **More local AI:**
-  - **The voices' last beat:** about half the lines wait 0.9 seconds for their voice (DEVLOG, 5 Dec), mostly the AI writing them. The next line could be written before this one's shown, so its voice starts sooner; but it risks a line that misses what just happened (a PD's card, someone at the door, the line before). Only if the pause starts to bother.
-  - Speech-to-text (Whisper, faster-whisper or whisper.cpp). The player could talk to NPCs out loud. It handles Korean as well as English, so it pairs well with the voice plan. It also helps with testing, because you can transcribe your own playthroughs.
-  - Small classifiers for emotion or sentiment. Tag each NPC line with a mood so you can drive portrait expressions, music shifts or relationship stats. Your LLM can do this too, but a dedicated small model is much faster and gives the same answer every time.
-  - Portrait animation (LivePortrait, SadTalker-style lip sync). Takes your ComfyUI portraits and makes them blink, nod or lip-sync to the TTS audio. Baking a few loops ahead of time is more practical than doing it live.
-  - Music and ambience (Stable Audio Open, MusicGen). Generate rain on the tarp, street noise and soju-clink loops, or short mood stingers. Again, generate them ahead of time rather than during play.
-  - Vision-language models (Qwen-VL, LLaVA via Ollama). These look at your generated images and check them: right number of fingers, no stray text or logos, matches the character sheet. That helps your "nothing private or branded" rule and could log a pass/fail per asset.
-  - Translation (NLLB, or just your LLM). Useful for the Korean-on-hover explanations, though a Korean morphological analyser like Kiwi isn't AI-heavy and is more reliable for breaking words down.
 
 ### Pretending to release it
 
@@ -73,7 +46,8 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
   - we can say 'min 10 gigs' or something reasonable (this is an AI driven game)
   - but it also has to not stutter things while running in the bg watching netflix on that 10gig card
   - the voices run on the CPU (Kokoro), so they cost the card nothing; on this PC they cost the game nothing (the trial, 3 Dec: 2.8× real time with Ollama writing, frame times unchanged, about 900 MB of RAM); a slower CPU still to see
-  - the faces' text encoder on a smaller card: on the CPU below 10.6 GB (`BOTH_ON_CARD_GB`: the card's size, then its free memory once Ollama's let go; DEVLOG 1 Dec), and what it costs a slower PC in time and RAM (below)
+  - the faces' text encoder on a smaller card: on the CPU below 10.6 GB (`BOTH_ON_CARD_GB`: the card's size, then its free memory once Ollama's let go; DEVLOG 1 Dec), and what it costs  a slower PC in time and RAM (below)
+  - **The LLM inside the game: NobodyWho** (the user heard of it, 4 Dec): a Godot plugin that runs the model in the game itself through llama.cpp (GGUF models, as Ollama's are), so players wouldn't install and run Ollama alongside. It has embeddings too (the regulars' memories use Ollama's now). Licence EUPL-1.2, a weak copyleft: changes to the plugin itself must be shared, which sits with the game's GPL-3. To look at: whether it keeps up with what Ollama gives us (llama3.1:8b and the embeddings model on the GPU, a reply given up on and asked again, the warm-up as the title opens, the faces taking turns with it for the GPU), how it'd fit `ai/ollama_client.gd` (one client swapped for another, the canned AI still offline), and what a player's download becomes (the game plus a model file, no Ollama).
 - **required system specs:**
   - as well as GPU we're also using lots of memory so we'll need to list that
   - plus the normal sort of required/recommended specs you see on Steam

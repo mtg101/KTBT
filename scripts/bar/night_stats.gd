@@ -195,6 +195,9 @@ var memories_failed := 0
 ## Moments.by_meaning), "not_by_meaning" (a shared word, but not close enough in meaning), "again" (the
 ## same as one kept, refreshed: Moments.same_as), "too_alike" (left out of tonight's picks as the same story), "embed_failed"
 var moment_counts := {}
+## Each callback judged by meaning (regulars_here.gd): {"score", "kept", "moment", "line"} (both shortened),
+## for the batch's rollup to read the scores near the line (rules/batch_rollup.gd) and move it on.
+var callback_scores: Array = []
 var threads := {}  # something coming up a regular mentioned: "opened", "asked", "closed", "dropped", "turned_down" (the words didn't take it as one) (and "between": mentioned to another regular) -> times
 var who_you_know := 0  # lines given who the speaker knows here (from their side) or what they've said about themselves
 var pair_memories := {}
@@ -2084,7 +2087,7 @@ func summary(context: Dictionary) -> Dictionary:
 			"on_the_books": regular_pulls.size(), "founding": founding_regulars, "in_tonight": regulars_in,
 			"became": became_regulars, "faded": faded_regulars, "pulls": regular_pulls.duplicate(),
 			"verdicts": verdicts.duplicate(), "memories_failed": memories_failed, "friendlier_moments": friendlier_moments,
-			"threads": threads.duplicate(), "moments": moment_counts.duplicate(), "pair_memories": pair_memories.duplicate(), "who_you_know": who_you_know, "closeness": closeness.duplicate(), "groups": groups.duplicate(), "facts_learned": facts_learned.duplicate(), "facts_heard": facts_heard.duplicate(), "facts_reworded": facts_reworded, "bonds": bonds.duplicate(),
+			"threads": threads.duplicate(), "moments": moment_counts.duplicate(), "callback_scores": callback_scores.duplicate(true), "pair_memories": pair_memories.duplicate(), "who_you_know": who_you_know, "closeness": closeness.duplicate(), "groups": groups.duplicate(), "facts_learned": facts_learned.duplicate(), "facts_heard": facts_heard.duplicate(), "facts_reworded": facts_reworded, "bonds": bonds.duplicate(),
 		},
 		"captions": {"shown": captions.duplicate(), "held_back": captions_held_back, "words": caption_words.duplicate(),
 			"reactions": {"asked": reactions_asked, "shown": reactions_shown.duplicate(), "from": moments_from.duplicate(true), "sizes": reaction_sizes.duplicate(), "none": reactions_none, "dropped": reactions_dropped, "put_off": reactions_put_off, "skipped": reactions_skipped}},
