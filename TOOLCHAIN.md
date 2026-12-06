@@ -216,7 +216,7 @@ That highlights `.gd`, `.tscn` and `project.godot` files straight away.
 
 ## 6a. Autoplay from your phone (optional)
 
-A batch of autoplay nights (README, "Autoplay") can be started by double-clicking `tools\autoplay.bat`. To let Claude start one when you're not at the PC (from the Claude app on your phone, in a chat linked to this PC), add the project's small helper, `tools\autoplay_mcp.ps1`, as a local MCP server in the Claude desktop app. It can do these things only: start a batch, say how one's going (and whether Ollama's answering), and stop one; ask ComfyUI for pictures for the art (section 6b); and import new or changed art and fonts (Godot's own `--import`, headless: section 6). No other programs, no general shell, and Ollama stays on `localhost`.
+A batch of autoplay nights (ABOUT.md, "Running it") can be started by double-clicking `tools\autoplay.bat`. To let Claude start one when you're not at the PC (from the Claude app on your phone, in a chat linked to this PC), add the project's small helper, `tools\autoplay_mcp.ps1`, as a local MCP server in the Claude desktop app. It can do these things only: start a batch, say how one's going (and whether Ollama's answering), and stop one; ask ComfyUI for pictures for the art (section 6b); and import new or changed art and fonts (Godot's own `--import`, headless: section 6). No other programs, no general shell, and Ollama stays on `localhost`.
 
 1. Put Godot's path in `tools\godot_path.txt` (one line, the full path of its `.exe`), if it isn't there already.
 2. **Quit the Claude desktop app completely** (right-click its tray icon, **Quit**: closing the window isn't enough). It rewrites its config file while it runs, so an edit made with it open can be lost.
