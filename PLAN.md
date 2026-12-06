@@ -44,10 +44,6 @@ Reviewed 5 Dec: all still open. The prompts have grown from what they were on 30
 How we work on KTBT. Claude Code does everything: planning, mockups, art, checking and building (before, the chat planned, drew and checked and Code built: DEVLOG has how).
 
 
-- **More Claude things:**
-  - **More skills, if they help:** "an autoplay batch" (fitting the options to what's checked: START-HERE's Autoplay batches), once the batches start again.
-  - **Claude seeing the game:** an autoplay option that uses the replay recorder (the clips for Share ▸) to save a still every half second or so over a stretch of the night, for Claude to look at: the picture (layout, overlaps, what's drawn over what, how the piggyback or a mouth looks) and the timing. Godot draws nothing minimized, so those runs open in front (said first). Recommended as the next of these: it's the one thing the tests and logs can't show.
-
 ### Tech
 
 - **Picture quality** (later; the user, 5 Dec: from Potential issues): people's pictures have sometimes shown "dotted outlines", round the shoulders on the screens before the night (maybe before the proper faces had been made; no example yet). To look at:
@@ -61,8 +57,6 @@ How we work on KTBT. Claude Code does everything: planning, mockups, art, checki
 
 ### Richer play
 
-- **Recordings instead of made-in-code sounds** 
-  - (once the made-in-code ones have settled how the sounds work, sound step 1's kit): CC0 recordings and real arrangements of the public-domain tunes (Kenney's packs, Musopen), each cue using a recording when there is one and its made-in-code sound otherwise; every file in LICENSE-ASSETS.md.
 - **More local AI:**
   - **The voices' last beat:** about half the lines wait 0.9 seconds for their voice (DEVLOG, 5 Dec), mostly the AI writing them. The next line could be written before this one's shown, so its voice starts sooner; but it risks a line that misses what just happened (a PD's card, someone at the door, the line before). Only if the pause starts to bother.
   - Speech-to-text (Whisper, faster-whisper or whisper.cpp). The player could talk to NPCs out loud. It handles Korean as well as English, so it pairs well with the voice plan. It also helps with testing, because you can transcribe your own playthroughs.

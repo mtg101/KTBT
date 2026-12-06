@@ -17,6 +17,7 @@ const ErrorNotes = preload("res://scripts/error_notes.gd")
 const Watchdog = preload("res://scripts/watchdog.gd")
 const Hooks = preload("res://scripts/test_hooks.gd")
 const Settings = preload("res://scripts/settings.gd")
+const Stills = preload("res://scripts/stills.gd")
 
 const TITLE_SCENE := "res://scenes/title.tscn"
 const VISIT_SCENE := "res://scenes/visit.tscn"
@@ -34,6 +35,7 @@ var requested_scene := ""
 var music: Music = null
 
 ## A batch of nights playing themselves (`-- --autoplay=10`: see autoplay.gd), or null.
+var stills: Stills = null  # stills of the window for Claude to look at (-- --stills), or null
 var autoplay: Autoplay = null
 
 ## The production meeting's choices for a new bar being made again (the PD recast the owner:
@@ -77,6 +79,13 @@ func _ready() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
 		Engine.max_fps = 60  # (nothing's drawn while it's minimized, so no screen to pace the loop)
 		DebugLog.say("Launch", "minimized (--minimized): out of the way, but nothing's drawn, so no snapshots or recorder frames")
+	if Stills.every_from(OS.get_cmdline_user_args()) > 0.0:  # (-- --stills: the window as it's drawn, every so often, for Claude)
+		stills = Stills.new()
+		if stills.begin(Stills.every_from(OS.get_cmdline_user_args()), starts_minimized(OS.get_cmdline_user_args(), DisplayServer.get_name())):
+			add_child(stills)
+		else:
+			stills.free()
+			stills = null
 	OS.add_logger(error_notes)
 	watchdog.start()
 	quiet_in_background = BackgroundQuiet.load_enabled()
