@@ -132,6 +132,35 @@ func test_previously_on_shows_who_each_beat_s_about_and_last_night_s_polaroids_o
 	assert_object(screen.find_child("RecapCardPhoto1", true, false)).is_not_null()
 
 
+## 6 Dec's stills: the last beat's zoom ran its first letters under the face, and the sticker
+## sat on the end of the quote. The words stay clear of both, at the zoom's biggest.
+func test_previously_on_keeps_the_words_clear_of_the_face_and_the_sticker() -> void:
+	var screen := RecapScreen.new()
+	screen.time_scale = 0.02
+	add_child(screen)
+	screen.play(["Ji-ho's gentle words offer a lifeline to her friend's battered soul, and the whole bar goes quiet."], "Will he come back?", 5, "Golmok Pocha", false,
+		{"people": {"Kim Ji-ho": "김지호"}, "moments": [{"who": "Kim Ji-ho", "mood": "warm", "caption": "HER STORIES ARE THE BEST"}],
+		"faces": {"Kim Ji-ho": FACE}, "quotes": [{"speaker": "Kim Ji-ho", "text": "Your aunt must be worried about you, what's really going on?"}],
+		"place": {"season": 1, "episode": 5}})
+	var face: Control = null
+	var sticker: Control = null
+	for _frame in 600:
+		await get_tree().process_frame
+		if not is_instance_valid(screen):
+			break
+		face = screen.find_child("RecapFace", true, false)
+		sticker = screen.find_child("RecapSticker", true, false)
+		if face != null and sticker != null and sticker.size.x > 0.0:
+			break
+	assert_bool(is_instance_valid(screen) and face != null and sticker != null).is_true()
+	var beat := screen.find_child("RecapBeat", true, false) as Label
+	var zoomed_left := beat.position.x + beat.size.x / 2.0 * (1.0 - RecapScreen.ZOOM_MOST)
+	assert_float(zoomed_left).is_greater(face.position.x + face.size.x + 10.0)  # (and its tilt)
+	var quote := screen.find_child("RecapQuote", true, false) as Label
+	assert_float(quote.position.x + quote.size.x).is_less(sticker.position.x)
+	await screen.finished
+
+
 func test_previously_on_from_before_faces_were_kept_has_none() -> void:
 	var screen := RecapScreen.new()
 	screen.time_scale = 0.02

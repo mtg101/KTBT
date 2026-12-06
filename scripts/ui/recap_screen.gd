@@ -74,6 +74,9 @@ var _face: Control  # the beat's person's polaroid, beside it
 var _film: FilmView  # last night's film of the beat's person, behind it (Stage 4's videos)
 var films_shown: Array = []  # whose films played behind the beats (full names, in order), for the stats and tests
 const FACE_AT := Vector2(70, 430)  # (left of the beat, clear of the sticker on the right)
+const BEAT_X := 420.0  # the beat's left edge (and its right's from the right): clear of the face at 1.3x
+const QUOTE_X := 450.0  # the quote's the same, clear of the sticker
+const STICKER_AT := Vector2(SIZE.x - 230, 760)  # last time's big moment, stuck on: the middle of its bottom edge
 const CARD_PHOTOS_AT := [Vector2(230, 330), Vector2(1540, 330)]  # (either side of the episode number)
 const CARD_TILTS := [-0.1, 0.09]
 var beat_faces: Array = []  # whose faces were shown beside the beats (full names, in order), for the stats and tests
@@ -150,9 +153,9 @@ func _init() -> void:
 
 	_subtitle = _label("", 54, CREAM, 16)
 	_subtitle.name = "RecapBeat"
-	# Narrower than the screen, so the triple zoom (up to 1.3x) keeps it on screen.
-	_subtitle.position = Vector2(240, 400)
-	_subtitle.size = Vector2(SIZE.x - 480, 300)
+	# Narrow enough that the triple zoom (up to 1.3x) keeps it clear of the face on its left (6 Dec's stills).
+	_subtitle.position = Vector2(BEAT_X, 400)
+	_subtitle.size = Vector2(SIZE.x - BEAT_X * 2, 300)
 	_subtitle.pivot_offset = _subtitle.size / 2
 	_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -161,8 +164,8 @@ func _init() -> void:
 	_stage.add_child(_subtitle)
 	_quote = _label("", 32, CREAM, 10)
 	_quote.name = "RecapQuote"
-	_quote.position = Vector2(240, 720)
-	_quote.size = Vector2(SIZE.x - 480, 90)
+	_quote.position = Vector2(QUOTE_X, 720)  # (ending before the sticker on its right: 6 Dec's stills)
+	_quote.size = Vector2(SIZE.x - QUOTE_X * 2, 90)
 	_quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_quote.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_quote.modulate.a = 0.0
@@ -531,7 +534,7 @@ func _show_who(beat: String, extras: Dictionary, with_face: bool = true) -> void
 			sticker.name = "RecapSticker"
 			sticker.time_scale = time_scale
 			sticker.stage_width = SIZE.x
-			sticker.at = Vector2(SIZE.x - 330, 760)
+			sticker.at = STICKER_AT
 			sticker.setup({"hangul": str(data["hangul"][0]), "english": str(moment.get("caption", ""))}, str(data["icon"]), Color(str(data["colour"])))
 			_stage.add_child(sticker)
 			sticker.pop(BEAT_SECONDS)

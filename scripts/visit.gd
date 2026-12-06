@@ -5721,6 +5721,8 @@ func _say_in_bubble(speaker: Variant, listener: Variant, to_label: String, to_co
 		longest = maxi(longest, page.length())
 	bubble.setup("→ %s" % to_label, to_colour, longest > Talk.BUBBLE_SHORT)
 	_bubbles_shown.append(bubble)
+	for k in _bubbles_shown.size():  # (the dimmed ones step aside for the newer: Bubble.clear_x)
+		_bubbles_shown[k].give_way_to = _bubbles_shown.slice(k + 1)
 	var total := 0.0
 	for page in pages:
 		total += _scaled(Talk.page_seconds(page))

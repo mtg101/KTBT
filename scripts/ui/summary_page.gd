@@ -38,6 +38,8 @@ var recast_button: Button
 var leave_button: Button
 
 
+const Z := 25  # over everything on the stage (the cat, name tags, bubbles, captions), under Options and the TV screens
+
 ## Lays the page out, its buttons hidden but another night's (screen: the window's size).
 func build(screen: Vector2) -> void:
 	name = "NightSummary"
@@ -45,7 +47,7 @@ func build(screen: Vector2) -> void:
 	size = Vector2(WIDTH, 0)
 	add_theme_stylebox_override("panel", PixelFrame.style(PixelFrame.PANEL))  # (a frame in pixels, as the stage: pixel_frame.gd)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	z_index = 25  # over everything on the stage (the cat, name tags, bubbles, captions), under Options
+	z_index = Z
 	visible = false
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 20)

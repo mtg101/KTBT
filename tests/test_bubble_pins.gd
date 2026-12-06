@@ -2,7 +2,8 @@ extends "res://tests/support/bar_test.gd"
 ## Tests for pinning a line from its speech bubble (chasing pins, 5 Dec: docs/mockups/pin-from-bubble.html):
 ## the bubble's 📌 and ring when hovered, the click, a pinned one tinted, a hovered one held
 ## till the mouse leaves (scripts/ui/bubble.gd); and in the tent, a talk line's bubble pinning
-## it as the transcript's 📌 does, counted (visit.gd's _pin_from_bubble, night_stats).
+## it as the transcript's 📌 does, counted (visit.gd's _pin_from_bubble, night_stats). And a
+## dimmed bubble stepping aside for a newer one (Bubble.clear_x).
 
 const SCENE := "res://scenes/visit.tscn"
 const TEST_SAVES := "user://test_saves_bubble_pins/"
@@ -108,3 +109,21 @@ func test_a_talk_line_pinned_from_its_bubble_in_the_tent() -> void:
 	for guest in scene._guests:
 		guest.stay_left = 0.0
 	assert_bool(await _wait_until(func(): return not scene.busy)).is_true()
+
+
+## 6 Dec's stills: neighbours' bubbles sat on each other. A dimmed one steps aside for a newer
+## one (Bubble.clear_x), and the newest stays over its speaker.
+func test_a_dimmed_bubble_steps_aside_for_a_newer_one() -> void:
+	var older := _bubble(-1, [], [])
+	var newer := _bubble(-1, [], [])  # (each over a speaker at the same place: one on the other)
+	older.dim()
+	older.give_way_to = [newer]
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var mine := Rect2(older._panel.position, older._panel.size)
+	var theirs := Rect2(newer._panel.position, newer._panel.size)
+	assert_bool(mine.intersects(theirs)).is_false()
+	assert_float(theirs.position.x).is_equal(440.0 - newer.width / 2)  # (the newest, over its speaker's head)
+	older.give_way_to = []  # (the newer one gone: back over its own speaker)
+	await get_tree().process_frame
+	assert_float(older._panel.position.x).is_equal(440.0 - older.width / 2)

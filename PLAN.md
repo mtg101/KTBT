@@ -10,17 +10,14 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 2. **The owner's the bottleneck, worse than 30 Nov** (Stage 7): greeted after 17.6 game minutes on average (longest 96) and a first drink after 40 (longest 120), against 6.8 and 11 then; the new bar's season the same (20.7 and 44.5). Waiting on the owner's voice is down (41% to 26%), so it's not the lines: about 19 customers a night, more than one owner serves.
 3. **More of the AI's lines thrown away, all "said too often"** (Stage 4): 16.7% of calls (30 Nov 6.7%); "said too often" 12.8% of calls on whole nights but 3 to 4.5% on short ones, so it grows as the night goes on. The 30 Nov problems are nearly gone: food that wasn't ordered 1.0% to 0.7%, Korean phrases 1.0% to 0.2%, food already served 0.6% to 0.1%.
 4. **The ratings run high with the real AI** (Stage 6): 10.4% on average over 16 nights with 8 hits (aim: 6 to 6.5%, a hit one night in 7 to 10); the new bar's first season 10.2%, 5 hits in 8; seasons go straight up (Jeong-hee-ne Pocha's 7 to the network, 8 "top"). The canned AI's nights sit at 4.4 to 6%.
-5. **The TV screens** (the stills, 2 nights at `--quick-screens`):
-   - the end card "오늘의 명장면" (tonight's best scene): its title's cut off behind the panel, and the page stays blank the whole time it's up ("The crew are running it") before the outtakes come (check at normal pace too);
-   - "Previously on…": the portrait sticker covers the caption's first letters ("K…ung-hee's"), and the reaction sticker the end of the quote;
-   - in the tent, speech bubbles at the top overlap when several talk at once (a full bar at 1-2am): hard to read.
+5. **Name tags run into each other** (the stills): two people side by side (the owner behind the bar, a customer on the stool in front of her) get their name tags on top of each other ("Choi 김성희 Kim Sung-hee"). To look at: tags stepping aside, as the bubbles do.
 6. **The casting photos scored low** (Stage 3, faces on, 3 nights, a new bar): every regular's best 0.04 to 0.19, none over the 0.30 that's clean enough (1 Dec: 4 of 8 over 0.30). Look at the pictures before the next faces work.
 7. **The callback line holds at 0.38:** 19 callbacks kept, 35 turned down; every score over 0.40 kept, under 0.35 turned down. Of the 7 nearest the line, read by hand, one turned down was fair (0.35: an audit, then "the meeting was a disaster") and one kept was a word echo (0.42: "still going strong"). Leave it.
 8. **Embeddings earn their keep:** with them off, 25 callbacks in 8 short nights (against 10 in 16 whole ones with them), mostly one word echoed ("drown", "running", "at least"). Keep them on.
 - **Running well:** the AI 1.7 to 2.3 seconds a call, steady all night (the slowest once 69); 74 slow frames in 274,000, no hitches; every minimized night stayed off the screen.
 
 **Questions for the user:**
-- **Q1, what first?** Recommended: the leak (1), then the TV screens (5): both are bugs a player would meet; then Stage 7 (2), the biggest change to how a night plays.
+- **The order (the user, 6 Dec):** the owner's bottleneck (2, Stage 7) next, then the leak (1, "not urgent") and the rest.
 - **Q2, the leak:** find it by adding the live object and texture counts (Godot's `Performance` monitors) to each night's stats, then halving the suspects on short canned nights. Recommended: yes, as it's cheap and the soak shows it at once.
 - **Q3, "said too often":** read the late-night lines it throws away, then either let the check forget older lines (if the lines are fine) or tell the AI what's been said (if it really repeats). Recommended: read first, a night's notes.
 - **Q4, the ratings:** scale the real AI's down about a third, set by re-scoring these 24 real-AI nights. Recommended: yes, as the real AI is what players get; the canned AI's numbers don't count.

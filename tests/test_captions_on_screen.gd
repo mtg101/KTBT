@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 const CaptionsOnScreen = preload("res://scripts/bar/captions_on_screen.gd")
 const Night = preload("res://scripts/bar/night.gd")
 const Hooks = preload("res://scripts/test_hooks.gd")
+const SummaryPage = preload("res://scripts/ui/summary_page.gd")
 
 var _lines: Array = []
 var _stings: Array = []
@@ -118,6 +119,8 @@ func test_the_end_card_is_a_zoom_with_its_title() -> void:
 	captions.zoom_layer = window
 	captions.end_card({"hangul": "충격!", "english": "SHE QUIT?!"}, "😱", "ff4f6d", "dun", [_face("Kim Ji-ho", "mood")], 4.5)
 	assert_str(str(captions.shown_zoom.name)).is_equal("EndCard")
+	assert_int(captions.shown_zoom.z_index).is_equal(CaptionsOnScreen.END_CARD_Z)
+	assert_int(CaptionsOnScreen.END_CARD_Z).is_greater(SummaryPage.Z)  # (over the diary page it opens on: 6 Dec's stills)
 	assert_bool(captions.shown.get_parent() == captions.shown_zoom).is_true()
 	assert_object(captions.shown.sticker).is_not_null()
 	var title := captions.shown_zoom.get_node("EndCardTitle")

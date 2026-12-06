@@ -13,6 +13,7 @@ extends Control
 const NARROW := 330.0
 const WIDE := 440.0  # for a long line, so it stays a few lines tall
 const ABOVE_HEAD := 36.0  # the bubble sits this far above the top of the speaker's head (over their name)
+const GIVE_WAY_GAP := 10.0  # between a dimmed bubble and a newer one it steps aside for
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const PAPER := Ktv.PAPER
 const INK := Ktv.INK
@@ -40,6 +41,7 @@ var is_pinned: Callable  # (pin_id) -> bool
 var hovered := false
 var pinned := false
 var going := false  # told to go (a newer line, or its time up): held while hovered, then gone
+var give_way_to: Array = []  # newer bubbles still up: this one (dimmed) steps aside so they don't sit on it
 var _fade_on_going := true
 var _dimmed := false
 var _style: StyleBoxFlat
@@ -237,14 +239,36 @@ func _let_go_of_listener() -> void:
 	_listener_tag = null
 
 
-## Over the speaker's head (kept on the stage), the tail down to them, and the line curving
-## from the bubble's edge nearest the listener down to the listener's head.
+## Where this bubble's panel can go, from x (its place over the speaker) at top: there, unless a
+## newer bubble's on it (give_way_to), then the nearest place beside one that's clear of them all,
+## on the stage (6 Dec's stills: neighbours' bubbles stacked on each other). None clear: x.
+func clear_x(x: float, top: float, height: float) -> float:
+	var others: Array = []
+	for newer in give_way_to:
+		if is_instance_valid(newer) and not newer.is_queued_for_deletion() and newer._panel != null:
+			others.append(Rect2(newer._panel.position, newer._panel.size))
+	var tries: Array = [x]
+	for rect in others:
+		tries.append(clampf(rect.position.x - width - GIVE_WAY_GAP, 6.0, stage_width - width - 6.0))
+		tries.append(clampf(rect.end.x + GIVE_WAY_GAP, 6.0, stage_width - width - 6.0))
+	tries.sort_custom(func(one: float, other: float) -> bool: return absf(one - x) < absf(other - x))
+	for t in tries:
+		var mine := Rect2(t, top, width, height)
+		if not others.any(func(rect: Rect2) -> bool: return rect.intersects(mine)):
+			return t
+	return x
+
+
+## Over the speaker's head (kept on the stage; aside if a newer bubble's there: clear_x), the
+## tail down to them, and the line curving from the bubble's edge nearest the listener down to
+## the listener's head.
 func _place() -> void:
 	var head := speaker.position + Vector2(40, 0)
 	var bottom := head.y - ABOVE_HEAD
 	var height := _panel.size.y
-	var x := clampf(head.x - width / 2, 6.0, stage_width - width - 6.0)
-	_panel.position = Vector2(x, maxf(4.0, bottom - height))
+	var top := maxf(4.0, bottom - height)
+	var x := clear_x(clampf(head.x - width / 2, 6.0, stage_width - width - 6.0), top, height)
+	_panel.position = Vector2(x, top)
 	var base_x := clampf(head.x, x + 18.0, x + width - 18.0)
 	var panel_bottom := _panel.position.y + height
 	_ring.position = _panel.position - Vector2(6, 6)

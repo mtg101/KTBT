@@ -20,6 +20,7 @@ const ZOOM_DIM := Color(0.04, 0.03, 0.1, 0.72)  # the zoom's window, behind the 
 const DebugLog = preload("res://scripts/debug_log.gd")
 const Text = preload("res://scripts/rules/text.gd")
 
+const END_CARD_Z := 30  # (3am's end card: over the summary page, 25, as the other TV screens; under the NG reel, 50)
 var night: Night  # tonight (its stats)
 var layer: Control  # TV captions, over everything
 var red_frame: Panel  # flashes round the tent for an emergency
@@ -146,6 +147,7 @@ func end_card(words: Dictionary, icon: String, colour: String, sound: String, fa
 	if not is_instance_valid(shown_zoom):
 		return
 	shown_zoom.name = "EndCard"
+	shown_zoom.z_index = END_CARD_Z  # (over the diary page it opens on: 6 Dec's stills had the page over it)
 	var title := VBoxContainer.new()
 	title.name = "EndCardTitle"
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
