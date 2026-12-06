@@ -81,6 +81,7 @@ func _ready() -> void:
 		DebugLog.say("Launch", "minimized (--minimized): out of the way, but nothing's drawn, so no snapshots or recorder frames")
 	if Stills.every_from(OS.get_cmdline_user_args()) > 0.0:  # (-- --stills: the window as it's drawn, every so often, for Claude)
 		stills = Stills.new()
+		stills.scale = 1.0 if Stills.full_from(OS.get_cmdline_user_args()) else Stills.SCALE
 		if stills.begin(Stills.every_from(OS.get_cmdline_user_args()), starts_minimized(OS.get_cmdline_user_args(), DisplayServer.get_name())):
 			add_child(stills)
 		else:

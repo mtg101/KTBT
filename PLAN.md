@@ -35,7 +35,11 @@ Where it's said: the **first line** of the page's description (before any featur
 
 Claude's order, smallest and most telling first:
 
-1. **A test export** (Windows): Godot 4.7.2's export templates, a preset (`export_presets.cfg`), the binary-tokens option tried, ffmpeg beside it; the exported game run on this PC through a short autoplay batch, minimized. It shows what breaks outside the editor (paths into `res://`, the tools the game calls, where the logs go).
+1. **The test export: what it left** (the first export ran a whole night, 6 Dec: DEVLOG):
+   - **The voices won't start in an export:** MOSS is found through `res://tools/moss_path.txt` and started with `res://tools/voices_server.py`, and neither is in the pack (nor would be on a player's PC). Not seen in the run, as voices only speak with Reading pauses on. Ship the server beside the game and find MOSS as Ollama is found (stage 3), or say the voices need it.
+   - **The faces the same:** ComfyUI's path is `res://tools/comfyui_path.txt` (the workflows are in the pack). Off by default, so it's stage 3's too.
+   - **The RAM reads 0 in a release build** (the night stats' peak RAM: Performance's static memory is only counted in debug builds). For stage 2's measuring: the process's own memory instead, or a debug export for test runs.
+   - **Tried still:** the binary tokens (on, `script_export_mode=2`) against plain scripts for load time; a video made by the exported game (ffmpeg beside it); the exported game on a PC without the tools (stage 3).
 2. **What a player's PC needs**, measured, not guessed: the game's memory and video memory from the night stats (about 400 MB and 200 MB), Ollama's model on the card (llama3.1 8B about 5.3 GB, the embeddings 0.7 GB), the voices on the CPU (about 900 MB), the faces (optional, ComfyUI and about 9 GB). Out of it, minimum and recommended specs, with offline mode as what runs anywhere.
 3. **The AI on a player's PC:** a screen before the first night that checks for Ollama and the model, and says plainly what to install and pull if they're missing (with offline mode one click away); the download's README says the same. NobodyWho (the model inside the game) a trial of its own after, as it'd change what a player downloads.
 4. **The licences for what ships:** each model's own (Llama 3.1's Community License: "Built with Llama" and its licence alongside; Ollama MIT; the faces' models thought Apache 2.0), ffmpeg's (GPL), the fonts', in LICENSE-ASSETS and the download; the source linked (GitHub).
@@ -48,24 +52,19 @@ Claude's order, smallest and most telling first:
    - **A trailer, 45 to 60 seconds**, as a K-drama teaser (the show's TV moments' look: letterboxed, title cards slammed in): the tarp going up, customers ducking in, captions popping, a big moment, the diary, the title card; one of our own arrangements under it and the game's stings. Ends on two cards: "The customers are written by an AI running on your PC" and the title.
    - **Short clips, 10 to 20 seconds**, one moment each, also cut 9:16 for phones (the share video already makes clips: `bar/share.gd`, ffmpeg).
    - **Two or three GIFs** for the page and posts (under the page's width, a few MB).
-   - Recorded from real nights (the recorder's frames need the window in front: asked first, or overnight), cut with ffmpeg by a script in `tools/` so it can be made again after the game changes. itch only embeds a video from YouTube or Vimeo, so for the pretend release the trailer stays a file (see the questions).
-7. **The page's words** (`docs/release/page.md`), then the page itself:
-   - **The pitch, one line**, the description opening with the AI (above), then what it is: a Korean tent bar at night, as a reality show; you're the PD, not the owner.
-   - **What you do**, as bullets: the camera, plant cards, write-ins, pins, the edit; regulars who remember you; Korean TV captions; the owner's 3am diary; seasons and ratings; Hangul explained on hover.
-   - **System requirements; how to install** (the game, then Ollama and the model, step by step); **offline mode**; **credits and licences** (GPL 3 code, CC BY-SA art and writing, the models'); **the source** on GitHub.
-   - **itch's fields:** classification Game, kind Downloadable, Windows, genre Simulation, about 10 tags (simulation, management, pixel art, Korean, AI, procedural, narrative, cozy, reality TV, Godot), the AI disclosure, free with donations allowed (as a pretend), its custom colours in the game's palette.
-   - First a mockup of the whole page (`docs/mockups/`, in itch's layout and the game's colours) to react to; then the real draft page on itch, filled in by the user (the account's theirs) from the reviewed words.
-8. **The upload:** `butler` (itch's command-line uploader) pushing the export to a `windows` channel (`butler push <folder> <user>/<game>:windows --userversion <version>`), so each new build only sends what changed. A `tools/release.py` that exports, zips the README and licences in, checks the version and pushes; `--dry-run` first (`butler push-preview`). The version from the game (the title screen shows it). Logging butler in (an itch API key) is the user's, once.
+   - Recorded from real nights (the recorder's frames need the window in front: asked first, or overnight), cut with ffmpeg by a script in `tools/` so it can be made again after the game changes. itch only embeds a video from YouTube or Vimeo: it goes on the user's channel, unlisted.
+7. **The page's words:** written (`docs/release/page.md`, with the install steps and the theme; pasted into the draft page by the user, 6 Dec), the banner and background made (`tools/art/itch_art.py`). Left: the banner again from a full-size still, and the requirements once stage 2 has measured them.
+8. **The upload:** `tools/release.py` exports, packs and pushes with butler (ARCHITECTURE). The first build is on the draft page (6 Dec). Left: the version shown in the game (the title screen) as it is in the README.
 9. **Social media, drafted not posted** (`docs/release/posts.md`): an itch devlog post for the launch; a thread for Bluesky and Mastodon (#gamedev #godot #ScreenshotSaturday); Reddit (r/godot's showcase, r/IndieDev, r/pixelart for the art; each one's AI rules first); short vertical clips for TikTok, YouTube Shorts and Instagram. A plan for the weeks around a launch: a few teasers before (a clip a week), launch day, a devlog after with what changed. Each post shows the AI line, or links to it.
 10. **A release checklist** (`docs/release/checklist.md`), gone through once for real: the tests pass, the export runs on this PC, the download's README and licences are in, the page reads right in the draft preview (desktop and phone), the screenshots and cover are in, the AI disclosure is set, the links work, a restricted key tried from a second account or browser. The last box, "make it public", stays unticked.
 11. **A first night for someone new** (after the page, or before if a tester's to play it): a guided first episode, the producer explaining one control per beat (the desk, cards, pins, spins, the edit suite). Mocked up first.
 
-**Questions for the user:**
-- **An itch account:** do you have one, and is the page to be under it? Recommended: yes, your own account, the page left as a draft: it costs nothing, and it's the only way to see itch's real preview. Claude writes everything; you paste it in and log butler in.
-- **The name on the page:** "KTBT", "Korean Tent Bar Tropes", or a new one? Recommended: Korean Tent Bar Tropes, with KTBT as the short name: the letters alone say nothing in itch's lists.
-- **The trailer on YouTube or Vimeo:** itch only embeds those. Recommended: keep it a file for the pretend release, and upload it (unlisted) only when it's for real: putting it on YouTube is already publishing.
-- **Price:** recommended free with donations allowed: it's a pretend, and it suits an open-source game whose players have to install an AI.
-- **Where to start:** recommended, the test export (1): it's the smallest, and the rest builds on it. The page's words (7) can be drafted alongside, as they don't need the export.
+**Settled with the user (6 Dec):**
+- **The itch account:** the user's own (made at itch.io/register), the page a draft under it; Claude writes everything, the user pastes it in and logs butler in.
+- **The name on the page:** Korean Tent Bar Tropes, with KTBT as the short name. The page is made (a draft, its address `ktbt`; the account and page for butler in `tools/itch_target.txt`, not in git, as `godot_path.txt`).
+- **The trailer:** on the user's YouTube channel (itch embeds it from there), uploaded by the user, unlisted until a real release.
+- **Price:** free, donations allowed.
+- **First:** the test export (1); the page's words can be drafted alongside.
 
 ### Notes for the release
 

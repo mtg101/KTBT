@@ -11,6 +11,7 @@ seconds and says on one line whether it stayed out of the way.
 
   python tools/launch_quietly.py [--limit MINUTES] -- <Godot's arguments>
   python tools/launch_quietly.py --in-front ...   (the picture's needed: --stills; opens in front)
+  python tools/launch_quietly.py --program build/windows/KTBT.exe -- ...   (the exported game, not the editor's Godot)
 
 Godot's arguments as on its own command line (--path . ... -- --autoplay=2 --minimized ...).
 --limit stops the game when it runs over, exit 124 (as `timeout`); otherwise the game's exit.
@@ -113,18 +114,20 @@ def main() -> int:
 	parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 	parser.add_argument("--in-front", action="store_true", help="a plain window, in front: for a run that needs the picture (--stills)")
 	parser.add_argument("--limit", type=float, default=0.0, help="minutes before the game's stopped (exit 124)")
+	parser.add_argument("--program", default="", help="what to start instead of the editor's Godot (tools/godot_path.txt): an exported game")
 	parser.add_argument("godot_args", nargs=argparse.REMAINDER)
 	options = parser.parse_args()
+	program = os.path.abspath(options.program) if options.program != "" else godot_path()
 	rest = options.godot_args[1:] if options.godot_args[:1] == ["--"] else options.godot_args
 	if options.in_front:
-		process = subprocess.Popen([godot_path()] + rest)
+		process = subprocess.Popen([program] + rest)
 		print("launch_quietly: in front, as asked (the picture's needed)", file=sys.stderr, flush=True)
 	else:
 		info = subprocess.STARTUPINFO()
 		info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
 		info.wShowWindow = SW_SHOWMINNOACTIVE
 		before = user32.GetForegroundWindow()
-		process = subprocess.Popen([godot_path(), "--position", "%d,%d" % OFF_SCREEN] + rest, startupinfo=info)
+		process = subprocess.Popen([program, "--position", "%d,%d" % OFF_SCREEN] + rest, startupinfo=info)
 		print("launch_quietly: %s" % watch(process, before), file=sys.stderr, flush=True)
 	try:
 		return process.wait(timeout=options.limit * 60 if options.limit > 0 else None)

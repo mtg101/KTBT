@@ -14,6 +14,23 @@ func test_how_often_the_command_line_asks() -> void:
 	assert_float(Stills.every_from(PackedStringArray(["--stills=0"]))).is_equal(Stills.SHORTEST)
 
 
+func test_full_size_when_asked() -> void:
+	assert_bool(Stills.full_from(PackedStringArray(["--stills=3", "--stills-full"]))).is_true()
+	assert_bool(Stills.full_from(PackedStringArray(["--stills"]))).is_false()
+	var into := "user://test_stills_full/"
+	_clear(into)
+	var stills := Stills.new()
+	stills.scale = 1.0
+	assert_bool(stills.start_saving(into)).is_true()
+	var image := Image.create(192, 108, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.2, 0.4, 0.6))
+	stills.add_still(image, null, "Title")
+	stills.finish()
+	stills.free()
+	assert_int(Image.load_from_file(into + "00001_title.png").get_width()).is_equal(192)  # (its own size)
+	_clear(into)
+
+
 func test_the_stills_names() -> void:
 	assert_str(Stills.still_name(7, 21 * 60 + 34, "Visit")).is_equal("00007_21-34.png")
 	assert_str(Stills.still_name(12, null, "Title")).is_equal("00012_title.png")

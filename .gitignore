@@ -39,3 +39,12 @@ __pycache__/
 
 # ffmpeg for Share's videos (python tools/get_ffmpeg.py fetches it: about 150 MB)
 /ffmpeg/
+
+# Exported builds (export_presets.cfg)
+/build/
+# This account's itch.io page, for butler (user/game)
+/tools/itch_target.txt
+# butler, itch.io's uploader (tools/release.py), downloaded
+/tools/butler/
+# The itch description with the source link filled in (tools/release.py --page)
+/docs/release/page.html

@@ -10,6 +10,8 @@ extends Node
 ## says so: a run with stills opens in front. Saved on a thread of its own, in order, so it doesn't
 ## hitch what it's watching; at the end (the game quitting) what's queued is saved and the last
 ## sheet made, however few. Noted in the launch's and the night's notes (Kind "Stills").
+## --stills-full saves them at the window's own size (1920 x 1080), for the store page's screenshots
+## and cover (docs/release/): a few MB each, so with a longer gap (--stills=3).
 
 const DebugLog = preload("res://scripts/debug_log.gd")
 
@@ -22,6 +24,7 @@ const THUMB := Vector2i(480, 270)  # each still on a sheet (a sheet's 1920 x 108
 const MOST := 1200  # stills a run, at most (10 minutes at two a second: a few hundred MB)
 
 var every := EVERY
+var scale := SCALE  # (1.0 with --stills-full)
 var folder := ""
 var taken := 0
 var _wait := 0.0
@@ -47,6 +50,11 @@ static func every_from(args: PackedStringArray) -> float:
 				return EVERY
 			return maxf(text.to_float(), SHORTEST)
 	return 0.0
+
+
+## Whether the command line asks for full-size stills (--stills-full).
+static func full_from(args: PackedStringArray) -> bool:
+	return args.has("--stills-full")
 
 
 ## A still's file name: in order, then the night's clock ("21-34") or the screen's name.
@@ -84,7 +92,7 @@ func begin(seconds: float, minimized: bool) -> bool:
 	if not start_saving(base + Time.get_datetime_string_from_system(false, true).replace(":", "-").replace(" ", "_") + "/"):
 		DebugLog.say("Stills", "not taken: couldn't make %s" % ProjectSettings.globalize_path(folder))
 		return false
-	DebugLog.say("Stills", "one every %.1f s into %s (at most %d; a contact sheet every %d)" % [every, ProjectSettings.globalize_path(folder), MOST, SHEET_OF])
+	DebugLog.say("Stills", "one every %.1f s%s into %s (at most %d; a contact sheet every %d)" % [every, ", full size" if scale >= 1.0 else "", ProjectSettings.globalize_path(folder), MOST, SHEET_OF])
 	return true
 
 
@@ -160,7 +168,7 @@ func finish() -> void:
 	DebugLog.say("Stills", "%d taken, %d contact sheets, in %s" % [taken, _sheets, ProjectSettings.globalize_path(folder)])
 
 
-## The saving thread: each still at half size, in order, and a sheet each SHEET_OF.
+## The saving thread: each still at its scale (half, or full), in order, and a sheet each SHEET_OF.
 func _saving() -> void:
 	while true:
 		_ready_to_save.wait()
@@ -174,7 +182,8 @@ func _saving() -> void:
 		if next.is_empty():
 			continue
 		var small: Image = next[0]
-		small.resize(int(small.get_width() * SCALE), int(small.get_height() * SCALE), Image.INTERPOLATE_BILINEAR)
+		if scale < 1.0:
+			small.resize(int(small.get_width() * scale), int(small.get_height() * scale), Image.INTERPOLATE_BILINEAR)
 		small.save_png(next[1])
 		_smalls.append(small)
 		if _smalls.size() >= SHEET_OF:
