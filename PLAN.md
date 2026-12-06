@@ -4,44 +4,27 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-**What the overnight run found** (6 Dec, 03:13 to 14:12; Claude's reading, for the user to decide on). 13 batches, 299 nights, no crash, no error, no hang, no freeze. The summaries are `logs/autoplay/2026-12-06_*` (each ends with "THE BATCH, ADDED UP"), the stills `logs/stills/2026-12-06_05-32-45/`. Most important first:
+From the overnight run (6 Dec, 13 batches, 299 nights, no crash, error, hang or freeze; the summaries in `logs/autoplay/2026-12-06_*`). For its three biggest findings (the owner's bottleneck, the leak, the ratings running high) see the DEVLOG, 6 Dec. What's left, in order:
 
-1. **Memory leaks every night.** In every batch RAM climbs about 4.5 MB a night and video memory about 9.5 MB, steadily from first night to last (30 nights: +130 MB RAM, +290 MB video), with the real AI or the canned, faces on or off; each batch is a new game, starting again at about 360 and 180. Something made each night (likely textures: portraits, stickers, the TV cards, the replays' frames) is never freed, and a player who plays a season in one sitting carries it all. Also: the soak's slow frames grew batch by batch (53 to 190 per 30 nights) as the bar aged (night 14 to 230): still under 0.1%, but something grows with a bar's history (its save?).
-2. **Customers invented ahead, thrown away** (Stage 7's leftover; the bottleneck itself is fixed, DEVLOG 6 Dec): to see in the next long run, as a third of the customers invented ahead are thrown away (41 invented, 24 came in, 14 thrown away in 3 nights): too old (an hour) or their name taken.
-3. **More of the AI's lines thrown away, all "said too often"** (Stage 4): 16.7% of calls (30 Nov 6.7%); "said too often" 12.8% of calls on whole nights but 3 to 4.5% on short ones, so it grows as the night goes on. The 30 Nov problems are nearly gone: food that wasn't ordered 1.0% to 0.7%, Korean phrases 1.0% to 0.2%, food already served 0.6% to 0.1%.
-4. **The ratings run high with the real AI** (Stage 6): 10.4% on average over 16 nights with 8 hits (aim: 6 to 6.5%, a hit one night in 7 to 10); the new bar's first season 10.2%, 5 hits in 8; seasons go straight up (Jeong-hee-ne Pocha's 7 to the network, 8 "top"). The canned AI's nights sit at 4.4 to 6%.
-5. **Name tags run into each other** (the stills): two people side by side (the owner behind the bar, a customer on the stool in front of her) get their name tags on top of each other ("Choi 김성희 Kim Sung-hee"). To look at: tags stepping aside, as the bubbles do.
-6. **The casting photos scored low** (Stage 3, faces on, 3 nights, a new bar): every regular's best 0.04 to 0.19, none over the 0.30 that's clean enough (1 Dec: 4 of 8 over 0.30). Look at the pictures before the next faces work.
-7. **The callback line holds at 0.38:** 19 callbacks kept, 35 turned down; every score over 0.40 kept, under 0.35 turned down. Of the 7 nearest the line, read by hand, one turned down was fair (0.35: an audit, then "the meeting was a disaster") and one kept was a word echo (0.42: "still going strong"). Leave it.
-8. **Embeddings earn their keep:** with them off, 25 callbacks in 8 short nights (against 10 in 16 whole ones with them), mostly one word echoed ("drown", "running", "at least"). Keep them on.
-- **Running well:** the AI 1.7 to 2.3 seconds a call, steady all night (the slowest once 69); 74 slow frames in 274,000, no hitches; every minimized night stayed off the screen.
+1. **Fewer AI lines thrown away: "said too often"** (Stage 4; Q3 below). 16.7% of the real AI's calls were thrown away overnight (30 Nov: 6.7%), nearly all "said too often": 12.8% of calls on whole nights but 3 to 4.5% on short ones, so it grows as the night goes on. The rest are down from 30 Nov (food that wasn't ordered 1.0% to 0.7%, Korean phrases 1.0% to 0.2%, food already served 0.6% to 0.1%). The batch's summary keeps 30 Nov's numbers as the baseline (said too often 214, food not ordered 148, Korean phrases 138, food already served 80, of 14,439 calls).
+2. **Name tags run into each other** (the overnight stills): two people side by side (the owner behind the bar, a customer on the stool in front of her) get their tags on top of each other ("Choi 김성희 Kim Sung-hee"). To look at: tags stepping aside, as the bubbles do.
+3. **The casting photos scored low** (Stage 3; Q5 below): with faces on, every regular's best 0.04 to 0.19, none over the 0.30 that's clean enough (1 Dec: 4 of 8 over 0.30). Look at the pictures before the next faces work.
+4. **The next long run's checks** (each batch's summary adds them up night by night):
+   - **The ratings, stepped down** (Stage 6): aim 6 to 6.5% on average with a hit one night in 7 to 10, and seasons not going straight up the ladder (overnight: 10.4% with 8 hits in 16; Jeong-hee-ne Pocha's season 7 to the network). Re-scored, the 40 real-AI nights came to 6.4% with 4 hits; the audience carried over from last nights falls with them, so a little under that.
+   - **What's left of the leak:** resources loaded from files still climbed about 10 a night (413 to 808 in 12 short canned nights) and memory as the night opens 2 to 3 MB a night (242 to 300 MB): do they level off (art and sounds loaded the first time something new happens)? And the soak's slow frames grew batch by batch (53 to 190 per 30 nights) as the bar aged (night 14 to 230): still under 0.1%, but something grows with a bar's history (its save?).
+   - **Customers invented ahead, thrown away** (Stage 7's leftover): 14 of 41 in 3 real-AI nights, too old (an hour) or their name taken.
+   - **Picking again later in the visit** (regulars who remember): moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Read whether the picks have gone stale by the time the talk gets there; only built if they have.
+- **Settled, nothing to do:** the callback line holds at 0.38 (every score over 0.40 kept, under 0.35 turned down; of the 7 nearest, read by hand, one turned down was fair and one kept was a word echo); embeddings earn their keep (with them off, callbacks were mostly one word echoed); the AI 1.7 to 2.3 seconds a call all night; every minimized night stayed off the screen.
 
 **Questions for the user:**
-- **The order (the user, 6 Dec):** the owner's bottleneck (2, Stage 7: done), then the leak (1, "not urgent") and the rest.
-- **Q2, the leak:** find it by adding the live object and texture counts (Godot's `Performance` monitors) to each night's stats, then halving the suspects on short canned nights. Recommended: yes, as it's cheap and the soak shows it at once.
-- **Q3, "said too often":** read the late-night lines it throws away, then either let the check forget older lines (if the lines are fine) or tell the AI what's been said (if it really repeats). Recommended: read first, a night's notes.
-- **Q4, the ratings:** scale the real AI's down about a third, set by re-scoring these 24 real-AI nights. Recommended: yes, as the real AI is what players get; the canned AI's numbers don't count.
-- **Q5, the casting photos:** look at the pictures and the scores before deciding. Recommended: after Q1 to Q4, as faces are off by default.
+- **Q3, "said too often":** read the late-night lines it throws away, then either let the check forget older lines (if the lines are fine) or tell the AI what's been said (if it really repeats). Recommended: read first, a night's notes, as the fix depends on which it is.
+- **Q5, the casting photos:** look at the pictures and the scores before deciding. Recommended: after 1 and 2, as faces are off by default.
+- **The next long run:** when to run it (overnight, `tools/overnight.sh` with its blocks brought up to date for 4's checks). Recommended: after 1, so it reads Stage 4's fix too.
 
 ## Future ideas and improvements
 
 ### Issues
 (none currently)
-
-### Checks waiting on a long run, parked
-
-The overnight run (6 Dec) read the ratings, the callback line and picking by words: their findings are in Next stages. Still to read from its notes (`logs/debug/2026-12-06_*`):
-- **Picking again later in the visit (regulars who remember).** Moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Read whether the picks have gone stale by the time the talk gets there; only built if they have.
-
-### The 30 Nov run's stages 4-8, parked
-
-Parked from Next stages on 2 Dec while the user decides what's next. From Claude's review of the Haneul Pocha batch (30 Nov, 46 of 64 nights, ~1,000 customers, 14,400 AI calls); each keeps its baseline from that run, so the next batch can show whether it worked. One stage per chat.
-
-The overnight run (6 Dec) gave Stage 4 fresh numbers (Next stages, 3): those are the baselines now.
-
-- **Stage 4: fewer AI lines thrown away** (baseline: 6.7% rejected, 963 of 14,439; 39 given up on). Its prompt fixes are in (DEVLOG, 5 Dec): the long run reads the rejections against the 30 Nov baseline (said too often 214, food not ordered 148, Korean phrases 138, food already served 80, someone else's line new, and the smaller three: the teaser 8, the diary's names 7, titles 6; the stats' "wished for, then ordered" new).
-
-
 
 ### Pretending to release it
 

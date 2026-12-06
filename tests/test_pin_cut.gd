@@ -74,8 +74,9 @@ func test_the_writers_cut_is_steady_and_yours_a_bet_on_your_pins() -> void:
 
 
 func test_the_cut_is_a_part_of_tonights_rating() -> void:
-	var with_cut := Ratings.score([], {"cut_points": 1.3, "cut_words": "your cut (2 of 3 pins worth keeping)"}, 0.5)
-	var without := Ratings.score([], {}, 0.5)
+	var night := {"peak_points": 0.5, "cards_taken_up": 3, "recent": [9.5, 9.5]}  # (off the floor: Ratings.STEP_DOWN)
+	var with_cut := Ratings.score([{"kind": "cliffhanger_answered", "at": 1200}], night.merged({"cut_points": 1.3, "cut_words": "your cut (2 of 3 pins worth keeping)"}), 0.5)
+	var without := Ratings.score([{"kind": "cliffhanger_answered", "at": 1200}], night, 0.5)
 	assert_float(float(with_cut["rating"])).is_equal_approx(float(without["rating"]) + 1.3, 0.05)
 	assert_bool(with_cut["parts"].any(func(p): return str(p[0]).contains("your cut"))).is_true()
 

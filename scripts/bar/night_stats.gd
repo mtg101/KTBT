@@ -10,6 +10,7 @@ const Text = preload("res://scripts/rules/text.gd")
 const Outtakes = preload("res://scripts/rules/outtakes.gd")
 const Talk = preload("res://scripts/rules/talk.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
+const PeopleArt = preload("res://scripts/ui/people_art.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
 const Menu = preload("res://scripts/rules/menu.gd")
 const Captions = preload("res://scripts/rules/captions.gd")
@@ -241,9 +242,10 @@ const HITCH_SECONDS := 1.0
 ## "frames", "seconds" (real time in them), "slow" (frames over SLOW_FRAME_MS), "worst_ms",
 ## "hitches", "peak_ram_mb" (the game's own memory: Performance's static memory), "peak_vram_mb";
 ## "errors" (error_notes.gd tonight(): {"count", "kept", "repeated"}), "freezes" and
-## "longest_freeze" (watchdog.gd), "saves" (Game.save_counts: "ok", "failed", "longest_ms").
+## "longest_freeze" (watchdog.gd), "saves" (Game.save_counts: "ok", "failed", "longest_ms");
+## "counts": what's alive, as the night opens and as it ends ({"open": {...}, "close": {...}}: count_alive).
 var ran := {"frames": 0, "seconds": 0.0, "slow": 0, "worst_ms": 0.0, "hitches": 0, "peak_ram_mb": 0.0, "peak_vram_mb": 0.0,
-	"errors": {}, "freezes": 0, "longest_freeze": 0.0, "saves": {}}
+	"errors": {}, "freezes": 0, "longest_freeze": 0.0, "saves": {}, "counts": {}}
 
 # The AI
 var ai_calls := 0
@@ -1033,6 +1035,32 @@ func record_frame(delta: float, ram_mb: float = -1.0, vram_mb: float = -1.0) -> 
 		ran["peak_vram_mb"] = maxf(float(ran["peak_vram_mb"]), snappedf(vram, 0.1))
 
 
+## What's alive right now, from Godot's monitors (the leak, 6 Dec: memory climbed about 4.5 MB a
+## night and video memory 9.5, every batch; each night's a new scene, so whatever grows from one
+## night's opening to the next is held from outside it). when: "open" or "close". alive: tests give
+## their own.
+func count_alive(when: String, alive: Dictionary = {}) -> void:
+	if alive.is_empty():
+		alive = {"objects": int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+			"resources": int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
+			"nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+			"orphan_nodes": int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+			"ram_mb": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1),
+			"vram_mb": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
+			"texture_mb": snappedf(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, 0.1),
+			"buffer_mb": snappedf(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0, 0.1),
+			"people_pictures": PeopleArt.pictures_kept()}
+	ran["counts"][when] = alive
+
+
+## A count_alive line for HOW IT RAN.
+static func alive_text(alive: Dictionary) -> String:
+	return "objects %d, resources %d, nodes %d (orphans %d), memory %.0f MB, video %.0f MB (textures %.0f, buffers %.0f), people's pictures kept %d" % [
+		int(alive.get("objects", 0)), int(alive.get("resources", 0)), int(alive.get("nodes", 0)), int(alive.get("orphan_nodes", 0)),
+		float(alive.get("ram_mb", 0.0)), float(alive.get("vram_mb", 0.0)), float(alive.get("texture_mb", 0.0)), float(alive.get("buffer_mb", 0.0)),
+		int(alive.get("people_pictures", 0))]
+
+
 func average_fps() -> float:
 	return snappedf(int(ran["frames"]) / float(ran["seconds"]), 0.1) if float(ran["seconds"]) > 0.0 else 0.0
 
@@ -1042,6 +1070,9 @@ func ran_lines() -> PackedStringArray:
 	var lines := PackedStringArray()
 	lines.append("Frames %d · avg %.0f fps · over %d ms %d · worst %.0f ms · hitches (over %.0fs) %d" % [int(ran["frames"]), average_fps(), int(SLOW_FRAME_MS), int(ran["slow"]), float(ran["worst_ms"]), HITCH_SECONDS, int(ran["hitches"])])
 	lines.append("Memory at most %.0f MB · video memory %.0f MB" % [float(ran["peak_ram_mb"]), float(ran["peak_vram_mb"])])
+	for when in ["open", "close"]:
+		if ran["counts"].has(when):
+			lines.append("Alive as the night %s: %s" % ["opened" if when == "open" else "ended", alive_text(ran["counts"][when])])
 	lines.append("Freezes (still for %.0fs or more) %d%s" % [Watchdog.FROZEN_SECONDS, int(ran["freezes"]), (", longest %.0fs" % float(ran["longest_freeze"])) if int(ran["freezes"]) > 0 else ""])
 	var errors: Dictionary = ran.get("errors", {})
 	lines.append("Errors %d%s" % [int(errors.get("count", 0)), (": " + " · ".join(PackedStringArray(errors.get("kept", []).slice(0, 3)))) if not errors.get("kept", []).is_empty() else ""])

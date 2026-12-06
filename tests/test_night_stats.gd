@@ -717,3 +717,18 @@ func test_the_ais_queue() -> void:
 	var saved: Dictionary = stats.summary({})["people"]["ai_queue_seconds"]
 	assert_int(int(saved["urgent"]["calls"])).is_equal(2)
 	assert_float(float(saved["rest"]["longest"])).is_equal(3.0)
+
+
+## The leak (6 Dec): what's alive as the night opens and ends, in HOW IT RAN and the saved stats;
+## Godot's own monitors when nothing's given.
+func test_whats_alive_as_the_night_opens_and_ends() -> void:
+	var stats := NightStats.new()
+	stats.count_alive("open", {"objects": 100, "resources": 40, "nodes": 30, "orphan_nodes": 2, "ram_mb": 360.0, "vram_mb": 180.0, "texture_mb": 120.0, "buffer_mb": 20.0})
+	assert_str("
+".join(stats.ran_lines())).contains("Alive as the night opened: objects 100, resources 40, nodes 30 (orphans 2), memory 360 MB, video 180 MB (textures 120, buffers 20)").not_contains("as the night ended")
+	stats.count_alive("close")
+	assert_int(int(stats.ran["counts"]["close"]["objects"])).is_greater(0)
+	assert_str("
+".join(stats.ran_lines())).contains("Alive as the night ended: objects ")
+	assert_int(int(stats.summary({})["ran"]["counts"]["open"]["resources"])).is_equal(40)
+

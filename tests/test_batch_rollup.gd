@@ -44,6 +44,10 @@ func _stats(ram: float, rejected: int) -> NightStats:
 	return stats
 
 
+func _alive(objects: int, textures: float) -> Dictionary:
+	return {"objects": objects, "resources": 50, "nodes": 30, "orphan_nodes": 0, "ram_mb": 360.0, "vram_mb": 180.0, "texture_mb": textures, "buffer_mb": 20.0}
+
+
 func _nights() -> Array:
 	return [{"night": 1, "ratings": 6.0, "numbers": BatchRollup.numbers(_stats(400.0, 5), "", 0.38)},
 		{"night": 2, "ratings": 11.0, "numbers": BatchRollup.numbers(_stats(460.0, 9), "S1 ended: renewed", 0.38)}]
@@ -81,6 +85,15 @@ func test_the_batch_added_up_by_check() -> void:
 	assert_str(text).contains("0.36 turned down (night 1): \"his exam worries\" / \"how did the exam go?\"")
 	assert_str(text).not_contains("0.61 kept")  # (far from the line: only in its band)
 	# How it ran: memory night by night, the climb.
+	# ...and what's alive as each night opens, count by count (the leak, 6 Dec); with fewer than two
+	# nights that have it (nights from before), no lines.
+	assert_str(text).not_contains("alive as each night opens")
+	var nights := _nights()
+	nights[0]["numbers"]["alive_open"] = _alive(1000, 120.0)
+	nights[1]["numbers"]["alive_open"] = _alive(1250, 129.5)
+	var alive := "
+".join(PackedStringArray(BatchRollup.lines(nights)))
+	assert_str(alive).contains("objects: 1000, 1250 (first to last +250)").contains("texture_mb: 120, 130 (first to last +10)").contains("resources: 50, 50 (first to last +0)")
 	assert_str(text).contains("peak RAM MB: 400, 460 (first to last +60)").contains("slow frames 20 of 2000 (1%), hitches 4")
 
 

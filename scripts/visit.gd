@@ -1337,6 +1337,7 @@ func _notification(what: int) -> void:
 		_ask_before_quitting("window")
 	elif what == NOTIFICATION_EXIT_TREE:
 		get_tree().set_auto_accept_quit(true)
+		PeopleArt.forget_pictures()  # (tonight's looks: the next night draws its own; the leak, 6 Dec)
 
 
 ## Whether there's a night to lose by quitting now: the bar's open, or tonight's over but still
@@ -1845,6 +1846,7 @@ func _start_night() -> void:
 	_attending = null
 	_owner_stunned = ""
 	_night_open = true
+	_stats.count_alive("open")  # (what's alive as it opens: the leak, compared night to night)
 	_night_written = false
 	_update_desk()
 	_next_arrival = _clock + NightRules.next_arrival_gap(int(_clock), randf(), _busier)
@@ -3693,6 +3695,7 @@ func _hand_in_how_it_ran() -> void:
 	var freezes: Dictionary = Game.watchdog.tonight()
 	_stats.ran["freezes"] = int(freezes["freezes"])
 	_stats.ran["longest_freeze"] = float(freezes["longest"])
+	_stats.count_alive("close")
 
 
 ## Writes tonight's log (stats/ in the user data folder).

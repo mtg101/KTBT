@@ -3961,3 +3961,35 @@ func test_the_minute_ratings_in_the_top_bar() -> void:
 	scene._three_am.rate_night()
 	assert_bool(scene._three_am.night_ratings["parts"].any(func(p): return str(p[0]).begins_with("the peak minute"))).is_true()
 	assert_str(scene._stats.minute_ratings_text()).contains("bumps 3")
+
+
+## The leak (6 Dec: every batch's memory climbed night after night, about 650 objects a night alive
+## from outside the scene): once the tent's scene is gone, nothing it made is still alive: its
+## parts, tonight's Night, the guests. (Resources are left out: the art's caches keep those.)
+func test_a_closed_bar_leaves_nothing_behind() -> void:
+	Hooks.stay_minutes_override = 600
+	var scene = (load(SCENE) as PackedScene).instantiate()
+	add_child(scene)
+	assert_bool(await _wait_until(func(): return not scene.busy and not scene._owner.is_empty())).override_failure_message("the owner never arrived").is_true()
+	scene._arrive(scene._clock)
+	assert_bool(await _wait_until(func(): return scene._guests.size() == 1 and not scene._guests[0].first_order.is_empty())).override_failure_message("nobody came in").is_true()
+	var alive := {}
+	for property in scene.get_property_list():
+		var value = scene.get(str(property["name"]))
+		if str(property["name"]) == "multiplayer":  # (the tree's own)
+			continue
+		if value is RefCounted and not value is Resource:
+			alive[str(property["name"])] = weakref(value)
+		elif value is Array:
+			for k in value.size():
+				if value[k] is RefCounted and not value[k] is Resource:
+					alive["%s[%d]" % [property["name"], k]] = weakref(value[k])
+	assert_int(alive.size()).is_greater(10)
+	remove_child(scene)
+	scene.queue_free()
+	scene = null
+	for _frame in 5:
+		await get_tree().process_frame
+	var kept: Array = alive.keys().filter(func(key): return alive[key].get_ref() != null)
+	assert_int(PeopleArt.pictures_kept()).is_equal(0)  # (tonight's looks' pictures forgotten too)
+	assert_array(kept).override_failure_message("still alive after the scene went: %s" % ", ".join(PackedStringArray(kept))).is_empty()

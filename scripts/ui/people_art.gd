@@ -234,6 +234,21 @@ static func walk_frames(picture: Texture2D) -> Array:
 	return frames
 
 
+## Forget the pictures drawn for people's looks (as the tent's scene goes: the leak, 6 Dec; each
+## night's newcomers and passers-by have looks of their own, and every view, stride and portrait
+## of each was kept for the whole run, about 600 pictures a night). The layers read from the art
+## stay: drawing a look again is quick.
+static func forget_pictures() -> void:
+	_cache = {}
+	_walks = {}
+	_portraits = {}
+
+
+## How many pictures are kept now (drawn people, walking frames, portraits), for the night's counts.
+static func pictures_kept() -> int:
+	return _cache.size() + _walks.size() + _portraits.size()
+
+
 ## Forget the pictures made (after the art changes).
 static func reset() -> void:
 	_cache = {}

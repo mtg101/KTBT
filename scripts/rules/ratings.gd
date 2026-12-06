@@ -20,6 +20,12 @@ const NightRules = preload("res://scripts/rules/night_rules.gd")
 ## night about 5 to 6%, a hit about one in six, earned.
 const BASE := 1.0  # every episode airs to someone
 const LOWEST := 0.8  # and never quite nobody
+## Every night's rating stepped down this much (Stage 6, 6 Dec): 40 real-AI nights averaged 8.9%
+## with a hit 11 nights in 40, against an aim of 6 to 6.5% and a hit one night in 7 to 10. Re-scored
+## (tools: their stats' ratings_text, parts and luck), a step of 2.5 gave 6.4% and 4 hits; scaling
+## the parts down instead brought the average right but squashed the best nights (at two thirds,
+## one hit in 40). The canned AI's nights, which ran 4.4 to 6%, aren't what's tuned for.
+const STEP_DOWN := 2.5
 
 ## Each big moment (a TV reaction shown) is worth a little less than the one before.
 const MOMENT := 0.9  # (Stage 6: from 1.2, with the mood mix and the peak minute, for a hit about one night in seven)
@@ -159,7 +165,7 @@ static func score(events: Array, context: Dictionary = {}, roll: float = 0.5) ->
 		parts.append(["last nights' audience" if carried > 0.0 else "an audience drifting away", carried])
 	parts.sort_custom(func(a, b): return float(a[1]) > float(b[1]))
 	var luck := (clampf(roll, 0.0, 1.0) - 0.5) * LUCK
-	var total := BASE + luck
+	var total := BASE - STEP_DOWN + luck
 	for part in parts:
 		total += float(part[1])
 	var rating := snappedf(maxf(total, LOWEST), 0.1)

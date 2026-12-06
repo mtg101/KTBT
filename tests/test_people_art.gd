@@ -373,3 +373,18 @@ func test_talking_facing_us_their_mouth_moves_and_from_behind_they_bob() -> void
 		heights[back._upper.position.y] = true
 	assert_int(heights.size()).is_greater(1)
 	view.talking(person, false)
+
+
+## The leak (6 Dec): the pictures drawn for tonight's looks are forgotten as the tent's scene goes
+## (each night's newcomers and passers-by brought new ones, kept for the whole run); drawn again
+## afresh when wanted, the same.
+func test_tonights_pictures_are_forgotten() -> void:
+	PeopleArt.reset()
+	var made := PeopleArt.texture(STUDENT, "front")
+	PeopleArt.walk_frames(made)
+	assert_int(PeopleArt.pictures_kept()).is_equal(2)
+	PeopleArt.forget_pictures()
+	assert_int(PeopleArt.pictures_kept()).is_equal(0)
+	var again := PeopleArt.texture(STUDENT, "front")
+	assert_object(again).is_not_same(made)
+	assert_bool(again.get_image().get_data() == made.get_image().get_data()).is_true()

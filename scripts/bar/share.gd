@@ -46,7 +46,14 @@ var ffmpeg: Callable = func() -> String:
 func _init() -> void:
 	capture = _draw_off_screen
 	opener = _open_folder
-	video.capture = func(frame: Control, room: Vector2i) -> Image: return await capture.call(frame, room)
+	# A method, not a lambda: a lambda here holds this part, which holds the video maker that holds
+	# the lambda, so none of them was ever freed, nor tonight's Night with its stats and events (the
+	# leak, 6 Dec: memory climbing every night of every batch).
+	video.capture = _capture_for_video
+
+
+func _capture_for_video(frame: Control, room: Vector2i) -> Image:
+	return await capture.call(frame, room)
 
 
 func _count(what: String, by: int = 1) -> void:

@@ -92,8 +92,9 @@ func test_tomorrows_rating_gets_a_little_for_straight_more_for_bait_less_for_bai
 	assert_float(float(NextTime.points([{"teaser": "bait"}, {}, {}, {"teaser": "bait"}])["points"])).is_equal(NextTime.BAIT_AGAIN)
 	assert_float(float(NextTime.points([{"teaser": "bait"}, {}, {}, {}, {"teaser": "bait"}])["points"])).is_equal(NextTime.BAIT)  # (four nights back: forgotten)
 	var paid := NextTime.points([{"teaser": "bait"}, {"teaser": "bait"}])
-	var rated := Ratings.score([], {"teaser_points": paid["points"], "teaser_words": paid["words"]}, 0.5)
-	var plain := Ratings.score([], {}, 0.5)
+	var night := {"peak_points": 0.5, "cards_taken_up": 3, "cut_points": 0.9, "recent": [9.5, 9.5]}  # (off the floor: Ratings.STEP_DOWN)
+	var rated := Ratings.score([{"kind": "cliffhanger_answered", "at": 1200}], night.merged({"teaser_points": paid["points"], "teaser_words": paid["words"]}), 0.5)
+	var plain := Ratings.score([{"kind": "cliffhanger_answered", "at": 1200}], night, 0.5)
 	assert_float(float(rated["rating"])).is_less(float(plain["rating"]))
 	assert_bool(rated["parts"].any(func(p): return str(p[0]).contains(NextTime.BAITED))).is_true()
 

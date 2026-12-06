@@ -36,6 +36,7 @@ static func numbers(stats: NightStats, season_end: String = "", meaning_line: fl
 		"waiting_on_voice": stats.waiting_on_voice_seconds, "real_seconds": stats.real_seconds, "arrived": stats.arrived,
 		"moments": stats.moment_counts.duplicate(), "facts_reworded": stats.facts_reworded, "threads": stats.threads.duplicate(),
 		"callback_scores": stats.callback_scores.duplicate(true),
+		"alive_open": stats.ran.get("counts", {}).get("open", {}).duplicate(),
 		"peak_ram_mb": float(stats.ran.get("peak_ram_mb", 0.0)), "peak_vram_mb": float(stats.ran.get("peak_vram_mb", 0.0)),
 		"hitches": int(stats.ran.get("hitches", 0)), "slow_frames": int(stats.ran.get("slow", 0)), "frames": int(stats.ran.get("frames", 0)),
 		"freezes": int(stats.ran.get("freezes", 0)), "longest_freeze": float(stats.ran.get("longest_freeze", 0.0)), "season_end": season_end, "meaning_line": meaning_line}
@@ -210,4 +211,20 @@ static func _how_it_ran(nights: Array) -> Array:
 		"  peak RAM MB: %s (first to last %+d)" % [", ".join(PackedStringArray(ram.map(func(v): return str(v)))), int(ram[-1]) - int(ram[0])],
 		"  peak VRAM MB: %s (first to last %+d)" % [", ".join(PackedStringArray(vram.map(func(v): return str(v)))), int(vram[-1]) - int(vram[0])],
 		"  the AI's seconds a call, average/slowest 5%%: %s; the slowest call %.1f" % [", ".join(PackedStringArray(ai)), slowest],
-		"  slow frames %d of %d (%d%%), hitches %d, freezes %d (longest %.1f s)" % [slow, frames, NightStats.percent(slow, frames), hitches, freezes, longest_freeze]]
+		"  slow frames %d of %d (%d%%), hitches %d, freezes %d (longest %.1f s)" % [slow, frames, NightStats.percent(slow, frames), hitches, freezes, longest_freeze]] + _alive(nights)
+
+
+## What's alive as each night opens (NightStats.count_alive), each count night by night with its
+## climb first to last: whichever climbs with the memory is what leaks. None from before 6 Dec.
+const ALIVE_KEYS := ["objects", "resources", "nodes", "orphan_nodes", "ram_mb", "texture_mb", "buffer_mb", "people_pictures"]
+
+
+static func _alive(nights: Array) -> Array:
+	var opens: Array = nights.map(func(night): return night["numbers"].get("alive_open", {})).filter(func(a): return not a.is_empty())
+	if opens.size() < 2:
+		return []
+	var out := ["  alive as each night opens (a count that climbs with the memory is what leaks):"]
+	for key in ALIVE_KEYS:
+		var values: Array = opens.map(func(a): return roundi(float(a.get(key, 0))))
+		out.append("    %s: %s (first to last %+d)" % [key, ", ".join(PackedStringArray(values.map(func(v): return str(v)))), int(values[-1]) - int(values[0])])
+	return out
