@@ -168,19 +168,13 @@ static func reaction_note(topic: String) -> String:
 	return "This bit of talk was meant to be light (%s): if something in it landed, it's more likely funny, warm, sweet or awkward than sad." % about.get_slice(":", 0)
 
 
-## The model's own stock turns of phrase, the most sent back on 30 Nov (Stage 4: "you look like
-## you've…" 41, "a long day" 24, "try to eat" 20): in every line's direction from the start of the
-## night, not only once they're worn out.
-const STOCK_TURNS := ["you look like you've…", "a long day", "try to eat"]
-
-
-## For a line's direction: the turns of phrase already said tonight (NightStats.worn_out, from
-## WORN_SOON), and the stock ones (STOCK_TURNS). (One night, four people were "drowning my sorrows".)
-static func worn_out_note(phrases: Array) -> String:
-	var stock := "Everyone leans on %s: find their own words instead." % ", ".join(PackedStringArray(STOCK_TURNS.map(func(p): return "«%s»" % p)))
-	if phrases.is_empty():
-		return stock
-	return "Already said tonight, so if it comes up, say it another way: %s. %s" % [", ".join(PackedStringArray(phrases.map(func(p): return "«%s»" % p))), stock]
+## In every line's direction: their own words, with no phrase named. (Stage 4, 6 Dec: naming the
+## model's stock turns as ones to avoid, and every phrase said twice tonight, planted them: of 635
+## lines sent back as said too often in 25 real-AI nights, 540 were the three named in every prompt,
+## "you look like you've…" alone 363, against 85 for the three on 30 Nov, before they were named.
+## A small model says what it's shown, even in a "don't". The check still sends back a phrase said
+## too often, naming it then, for that one retry: NightStats.worn_out_in.)
+const OWN_WORDS := "Find words of their own for this person and this moment, as they'd really say it, not a stock line anyone could say."
 
 
 ## Saying they'd like something not on the table ("we should get soju", "I could go for some

@@ -40,13 +40,15 @@ func test_a_quiet_one_drawn_into_a_chat_keeps_it_short() -> void:
 	assert_str(Talk.QUIET_IN_A_CHAT % "Oh Seong-jun").contains("Oh Seong-jun keeps to themselves").contains("briefly")
 
 
-func test_lines_are_asked_to_say_worn_out_phrases_another_way() -> void:
+## Stage 4 (6 Dec): every line's asked for their own words, and no phrase is named in it, not even
+## one worn out tonight (naming them planted them: the check's retry names it, then).
+func test_lines_are_asked_for_their_own_words_naming_no_phrase() -> void:
 	var night := Night.new()
 	var guest := Someone.new()
-	assert_str(str(Conversation.owner_line(night, guest, 2, false, false)["direction"])).not_contains("Already said a lot")
 	for _k in 3:
 		night.stats.record_line("Just drowning my sorrows, you know.")
-	assert_str(str(Conversation.owner_line(night, guest, 2, false, false)["direction"])).contains("«drown my sorrow»")
+	var direction := str(Conversation.owner_line(night, guest, 2, false, false)["direction"])
+	assert_str(direction).contains(Talk.OWN_WORDS).not_contains("drown").not_contains("«")
 
 
 func test_the_owners_line_is_given_its_moments_once() -> void:

@@ -1076,8 +1076,9 @@ func test_turns_of_phrase_count_however_theyre_said() -> void:
 	assert_array(Text.phrases_in("Still drowning your sorrows, then?")).contains(["drown my sorrow"])
 	assert_array(Text.phrases_in("I'll have a bowl of rice, please.", {"rice": true, "bowl": true})).is_empty()  # (an order, not a cliché)
 	assert_array(Text.phrases_in("Is it going to be okay?")).is_empty()  # (all ordinary words)
-	assert_str(Talk.worn_out_note([])).contains("«a long day»")  # (the stock turns, from the start)
-	assert_str(Talk.worn_out_note(["drown my sorrow"])).contains("«drown my sorrow»").contains("another way").contains("«try to eat»")
+	# Every line's direction asks for their own words, naming no phrase (Stage 4, 6 Dec: naming the
+	# stock turns to avoid planted them, 540 of 635 sent back).
+	assert_str(Talk.OWN_WORDS).contains("their own").not_contains("«").not_contains("long day").not_contains("look like")
 
 
 ## Stage 4 (fewer AI lines thrown away; 30 Nov: said too often 214, food not ordered 148, Korean
@@ -1102,7 +1103,9 @@ func test_fewer_lines_thrown_away() -> void:
 	stats.record_line("Can't talk right now, I'm trying to drown my sorrows.")
 	stats.record_line("You're trying to drown your sorrows?", ["Kang Yoon-ah"])
 	assert_array(stats.worn_out()).is_empty()  # (not sent back yet...)
-	assert_array(stats.worn_out(5, stats.WORN_SOON)).contains(["drown my sorrow"])  # (...but warned of)
+	assert_array(stats.worn_out(5, 2)).contains(["drown my sorrow"])  # (...but counted)
+	stats.record_line("Drowning my sorrows again, Imo.")
+	assert_str(stats.worn_out_in("Still drowning your sorrows?")).is_equal("drown my sorrow")  # (the third time: sent back, named then)
 	# A wish for something not on the table: let through, and it's what they order next.
 	assert_array(Talk.wished_for("We should get some soju, Imo, it's that kind of night.", ["beer", "pajeon"])).is_equal(["soju"])
 	assert_str(Talk.validate_line({"line": "We should get some soju, Imo, it's that kind of night."}, "Kim Min-ji", "", ["beer", "pajeon"])).is_empty()

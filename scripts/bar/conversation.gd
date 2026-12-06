@@ -96,7 +96,7 @@ static func owner_line(night: Night, guest: Variant, line: int, late: bool, wet:
 			hint = "crew_sound"
 	if used_steer:
 		CardSlots.use_steer(guest)
-	direction = (direction + " " + Talk.worn_out_note(night.stats.worn_out(5, night.stats.WORN_SOON))).strip_edges()
+	direction = (direction + " " + Talk.OWN_WORDS).strip_edges()  # (no phrase named: Talk.OWN_WORDS)
 	if thread_now and hint == "":
 		hint = "thread"
 	return {"direction": direction, "hint": hint, "opener": opener}
@@ -186,7 +186,7 @@ static func chat_line(night: Night, chat: Variant, speaker: String, addressee: S
 		CardSlots.use_steer(chat)
 	if speaking != null and "company" in speaking and str(speaking.company) == "quiet":
 		direction = (direction + " " + Talk.QUIET_IN_A_CHAT % speaker).strip_edges()
-	direction = (direction + " " + Talk.worn_out_note(night.stats.worn_out(5, night.stats.WORN_SOON))).strip_edges()
+	direction = (direction + " " + Talk.OWN_WORDS).strip_edges()  # (no phrase named: Talk.OWN_WORDS)
 	return {"direction": direction, "hint": hint, "moment_term": moment_term, "game": game}
 
 

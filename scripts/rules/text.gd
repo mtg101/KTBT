@@ -29,6 +29,10 @@ static func problem_kind(problem: String) -> String:
 		return "food already served"
 	if p.contains("said a lot tonight"):
 		return "said too often"
+	if p.contains("content setting is"):
+		return "the content setting"  # (swearing on a Family show, say: "other" until 6 Dec)
+	if p.contains("it doesn't say who"):
+		return "viewer requests"
 	if p.contains("keep to what they've said"):
 		return "contradicts what they've said"
 	if p.contains("never how they look"):

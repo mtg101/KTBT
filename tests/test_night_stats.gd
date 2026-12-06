@@ -417,6 +417,8 @@ func test_phrases_said_too_often_are_counted() -> void:
 	assert_str(stats.worn_out_in("Drowning your sorrows again, Imo?")).is_equal("drown my sorrow")
 	assert_str(stats.worn_out_in("Another long day, then.")).is_empty()
 	assert_str(Text.problem_kind("the line says «drown my sorrow», and that's been said a lot tonight already: say it another way")).is_equal("said too often")
+	assert_str(Text.problem_kind("the line says \"hell\": the show's content setting is Family, so no swearing at all, not even mild: say it another way")).is_equal("the content setting")
+	assert_str(Text.problem_kind("it doesn't say who: Jeong-hee (\"show mandu behind the counter now\")")).is_equal("viewer requests")
 	assert_array(stats.summary({})["talk"]["worn_out"]).contains([["drown my sorrow", 3]])
 	# Asked twice and still said: let through rather than the chat given up (counted).
 	stats.worn_let_through = 1

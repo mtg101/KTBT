@@ -4,22 +4,22 @@ What's left to build for [KTBT](CONCEPT.md). Only what's left goes here: when so
 
 ## Next stages
 
-From the overnight run (6 Dec, 13 batches, 299 nights, no crash, error, hang or freeze; the summaries in `logs/autoplay/2026-12-06_*`). For its three biggest findings (the owner's bottleneck, the leak, the ratings running high) see the DEVLOG, 6 Dec. What's left, in order:
+From the overnight run (6 Dec, 13 batches, 299 nights, no crash, error, hang or freeze; the summaries in `logs/autoplay/2026-12-06_*`). For its four biggest findings (the owner's bottleneck, the leak, the ratings running high, lines thrown away as said too often) see the DEVLOG, 6 Dec. What's left, in order:
 
-1. **Fewer AI lines thrown away: "said too often"** (Stage 4; Q3 below). 16.7% of the real AI's calls were thrown away overnight (30 Nov: 6.7%), nearly all "said too often": 12.8% of calls on whole nights but 3 to 4.5% on short ones, so it grows as the night goes on. The rest are down from 30 Nov (food that wasn't ordered 1.0% to 0.7%, Korean phrases 1.0% to 0.2%, food already served 0.6% to 0.1%). The batch's summary keeps 30 Nov's numbers as the baseline (said too often 214, food not ordered 148, Korean phrases 138, food already served 80, of 14,439 calls).
+1. **One AI call running on for minutes** (the Q3 check, 6 Dec): a captions call (the TV captions written ahead) ran 120 seconds in Ollama before the game gave up, every call queued behind it waited up to 100 seconds, and the batch stopped as the AI had stopped answering (overnight, the slowest call was once 69 seconds). Look at that call's prompt and reply length; perhaps a cap on its reply's length (Ollama's num_predict), or a shorter wait for calls nobody's standing at the tarp for.
 2. **Name tags run into each other** (the overnight stills): two people side by side (the owner behind the bar, a customer on the stool in front of her) get their tags on top of each other ("Choi 김성희 Kim Sung-hee"). To look at: tags stepping aside, as the bubbles do.
 3. **The casting photos scored low** (Stage 3; Q5 below): with faces on, every regular's best 0.04 to 0.19, none over the 0.30 that's clean enough (1 Dec: 4 of 8 over 0.30). Look at the pictures before the next faces work.
 4. **The next long run's checks** (each batch's summary adds them up night by night):
    - **The ratings, stepped down** (Stage 6): aim 6 to 6.5% on average with a hit one night in 7 to 10, and seasons not going straight up the ladder (overnight: 10.4% with 8 hits in 16; Jeong-hee-ne Pocha's season 7 to the network). Re-scored, the 40 real-AI nights came to 6.4% with 4 hits; the audience carried over from last nights falls with them, so a little under that.
+   - **Lines thrown away** (Stage 4): no phrase named in the prompts now; 3 whole nights threw away 5.3% of calls, said too often 0.3% (overnight: 16.7% and 12.8%). Hold over many nights, and late in them?
    - **What's left of the leak:** resources loaded from files still climbed about 10 a night (413 to 808 in 12 short canned nights) and memory as the night opens 2 to 3 MB a night (242 to 300 MB): do they level off (art and sounds loaded the first time something new happens)? And the soak's slow frames grew batch by batch (53 to 190 per 30 nights) as the bar aged (night 14 to 230): still under 0.1%, but something grows with a bar's history (its save?).
    - **Customers invented ahead, thrown away** (Stage 7's leftover): 14 of 41 in 3 real-AI nights, too old (an hour) or their name taken.
    - **Picking again later in the visit** (regulars who remember): moments are picked as a regular sits down; a card played on them or a big moment could pick again, so a card about an ex brings back the break-up mid-visit. Read whether the picks have gone stale by the time the talk gets there; only built if they have.
 - **Settled, nothing to do:** the callback line holds at 0.38 (every score over 0.40 kept, under 0.35 turned down; of the 7 nearest, read by hand, one turned down was fair and one kept was a word echo); embeddings earn their keep (with them off, callbacks were mostly one word echoed); the AI 1.7 to 2.3 seconds a call all night; every minimized night stayed off the screen.
 
 **Questions for the user:**
-- **Q3, "said too often":** read the late-night lines it throws away, then either let the check forget older lines (if the lines are fine) or tell the AI what's been said (if it really repeats). Recommended: read first, a night's notes, as the fix depends on which it is.
-- **Q5, the casting photos:** look at the pictures and the scores before deciding. Recommended: after 1 and 2, as faces are off by default.
-- **The next long run:** when to run it (overnight, `tools/overnight.sh` with its blocks brought up to date for 4's checks). Recommended: after 1, so it reads Stage 4's fix too.
+- **Q5, the casting photos:** look at the pictures and the scores before deciding. Recommended: after the name tags (2), as faces are off by default.
+- **The next long run:** when to run it (overnight, `tools/overnight.sh` with its blocks brought up to date for 4's checks). Recommended: next, with 1's fix if it's quick, so it reads the ratings, the leak and Stage 4's fix over many nights.
 
 ## Future ideas and improvements
 

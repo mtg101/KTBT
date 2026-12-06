@@ -154,7 +154,6 @@ var chats_drawn_in := 0  # ...of them, a quiet customer drawn in by a chatty one
 var phrases := {}  # three-word turns of phrase said tonight -> how many lines (Text.phrases_in)
 var _known_words := {}  # every word of the Korean the game knows (the menu among it): never part of a turn of phrase
 const WORN_OUT := 3  # said in this many lines, a phrase is worn out: a line saying it again is sent back
-const WORN_SOON := 2  # ...and in this many, the next lines are asked to say it another way (Stage 4: warned only at WORN_OUT, 214 lines were sent back on 30 Nov)
 var topics := {}  # what the game steered talk to: "owner: food", "chat: food_fight" -> how many spells
 var owner_joins := 0
 var customer_joins := 0
@@ -483,7 +482,7 @@ func worn_out_in(line: String, names: Array = []) -> String:
 	return ""
 
 
-## The phrases said in WORN_OUT lines or more tonight (or at: WORN_SOON, for the warning), most first (at most most).
+## The phrases said in WORN_OUT lines or more tonight (or at), most first (at most most).
 func worn_out(most: int = 5, at: int = WORN_OUT) -> Array:
 	var keys := phrases.keys().filter(func(k): return int(phrases[k]) >= at)
 	keys.sort_custom(func(a, b): return int(phrases[a]) > int(phrases[b]) or (int(phrases[a]) == int(phrases[b]) and str(a) < str(b)))
