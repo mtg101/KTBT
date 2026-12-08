@@ -10,7 +10,7 @@ Pretending to release it on itch.io, done as if for real short of making it publ
 2. [PC requirements, measured](#2-pc-requirements-measured): the listed numbers checked on a smaller card.
 3. [The licences](#3-the-licences): each model's, ffmpeg's and the fonts' in the download.
 4. [Putting out v0.1.0](#4-putting-out-v010): its GitHub release, the build on itch as 0.1.0, a devlog post, and payments for donations.
-5. [The itch page's look](#5-the-itch-pages-look): the banner's title, the background that repeats as you scroll, the theme's colours; done with v0.1.0.
+5. [Moving footage](#5-moving-footage): if wanted, real footage of a night for the trailer.
 6. [Social media](#6-social-media): the posts drafted, not posted.
 7. [The release checklist](#7-the-release-checklist): gone through once for real.
 8. [A first night for someone new](#8-a-first-night-for-someone-new): a guided first episode.
@@ -42,13 +42,9 @@ The version's in the game (8 Dec: the title screen and the menu, from project.go
 - **A devlog post on itch** for the release (the user, 8 Dec): itch's own Devlog tab on the page, drafted from CHANGELOG's v0.1.0 notes and `docs/release/posts.md`'s launch post; posted when the release is.
 - **Payments, for donations** (the user, 8 Dec): "$0 or donate" needs payments set up on the account first (RELEASE.md). itch's account settings: Payment, a PayPal or Stripe account to be paid out to, and itch's tax form; then the page's pricing from "No payments" to "$0 or donate", and itch's revenue share (10% by default, any amount down to 0) chosen. **Question:** collected by itch and paid out later, or paid straight to you? *Recommended: collected by itch, paid out to PayPal*: the simplest to set up, and itch handles the sales tax; yours to do, as it's your account and your details.
 
-### 5. The itch page's look
+### 5. Moving footage
 
-Seen on the draft (8 Dec, the user), to put right when v0.1.0 goes out:
-- **The banner's title is blocky:** `tools/art/itch_art.py` draws it in the pixel font (Galmuri) and scales it up, as the trailer's cards were. **Question:** redraw it smooth, as the trailer's cards now are (Malgun Gothic, gold, a soft shadow)? *Recommended: yes*: it matches the game's own screens and the trailer, and the pixel look stays in the picture under it.
-- **The background repeats as you scroll:** its Repeat is set to Both, so it tiles down the page, the street over and over. itch's theme editor has Repeat, Align and a **Fixed** box (the user's screenshot, 8 Dec): Fixed keeps it still behind the page as it scrolls. **Question:** Repeat off and Fixed ticked, with the picture remade so its edges fade into the page's colour? *Recommended: yes*: the street stays put at the screen's foot as you read, as on a 1080-high screen it fills it; on a taller one the faded edge meets the plain colour with no seam. (`itch_art.py` makes it; RELEASE.md's step 23 then says which settings.)
-- **The theme's colours aren't RELEASE.md's:** the editor shows BG `#5a0f0f`, BG 2 `#000000`, Text `#ffffff`, Link `#0484d1` (itch's own, it seems), not step 20's navy, cream and gold. Set them again (and the More options ones) and save. The font's Lato now (the user, 8 Dec).
-- **If wanted, with it:** real moving footage of a night for the trailer (ffmpeg's window capture sees Godot's Vulkan window as black, so the desktop captured at the window's place instead).
+If wanted: real moving footage of a night for the trailer (ffmpeg's window capture sees Godot's Vulkan window as black, so the desktop captured at the window's place instead). The itch page's look is done (8 Dec: the DEVLOG).
 
 ### 6. Social media
 

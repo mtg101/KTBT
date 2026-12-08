@@ -117,13 +117,13 @@ Click **Edit theme** at the top of the page (when viewing it), then:
 - BG 2: `#1a1b33` (the text's column: the tent in shadow)
 - Text: `#efe6d2` (the speech bubbles' paper)
 - Link: `#f2c14a` (the sign's yellow)
-- Under More options: Button `#c8443a` (the tarp's red), Button text `#fff5e6`, Border `#2a2b45`.
-- Font: **Lato**, size **Medium**. Screenshots: **Sidebar**.
+- Under the colours' More options: Headers `#f2c14a` (the sign's yellow, as the links), Buttons `#c8443a` (the tarp's red), BG2 Alpha left full. (No button text or border colour on itch's form.)
+- Font: **Lato**, size **Large**. Screenshots: **Auto**.
 
 ## Theme: banner [image]
 
-itch/banner.png | 960 × 316 | The title over a real night at the bar (made by tools/art/itch_art.py).
+itch/banner.png | 960 × 329 | The title, smooth, over a real night at the bar (made by tools/art/itch_art.py). Align: Center.
 
 ## Theme: background [image]
 
-itch/background.png | 1920 × 1080 | The street at night, dimmed. If itch offers: no repeat, at the bottom, fixed.
+itch/background.png | 1920 × 1080 | The street at night, dimmed, its edges fading into the BG colour (#0f1020). Repeat: off. Align: Center. Fixed: ticked.

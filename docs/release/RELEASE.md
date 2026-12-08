@@ -63,10 +63,10 @@ Every field of itch's **Edit game** page, top to bottom, and what's in it. The w
 ### Edit theme
 
 19. **View page**, then **Edit theme** at the top.
-20. **Colours:** BG `#0f1020`, BG 2 `#1a1b33`, Text `#efe6d2`, Link `#f2c14a`. Under **More options…**: Button `#c8443a`, Button text `#fff5e6`, Border `#2a2b45`.
-21. **Font:** Lato. **Size:** Medium. **Screenshots:** Sidebar.
-22. **Banner:** [banner.png](itch/banner.png), 960 × 316: the title over a rainy night at the bar.
-23. **Background:** [background.png](itch/background.png), 1920 × 1080: the street at night, dimmed; no repeat, at the bottom, fixed.
+20. **Colours:** BG `#0f1020`, BG 2 `#1a1b33`, Text `#efe6d2`, Link `#f2c14a`. Under the colours' **More options…** (the form's fields, 8 Dec): Headers `#f2c14a`, Buttons `#c8443a`, BG2 Alpha left full. Under the text's **More options…**: Header font, Default font.
+21. **Font:** Lato. **Size:** Large. **Screenshots:** Auto.
+22. **Banner:** [banner.png](itch/banner.png), 960 × 329: the title (smooth, as the game's screens) over a rainy night at the bar. **Align:** Center.
+23. **Background:** [background.png](itch/background.png), 1920 × 1080: the street at night, dimmed, its edges fading into the BG colour. **Repeat:** off (not Both). **Align:** Center. **Fixed:** ticked (it stays put as the page scrolls).
 24. **Save.**
 
 The pictures are made by `tools/art/itch_art.py` from the game's stills (`--still` for the banner, `--cover`, `--shots`; the autoplay crew's badge painted out); the GitHub README shows the banner and four of the screenshots too.
