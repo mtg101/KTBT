@@ -16,6 +16,7 @@ The first version anyone else can play: early access, still being tuned. Windows
 - Cut the episode at 3am and see how the ratings land; seasons of eight episodes, from a phone stream up to network TV.
 - Every Korean word explained on hover.
 - Let the crew run it: nights that play themselves while you watch.
+- The title screen says what the game is, with your latest bars in a corner to open with a click, and All bars for the rest, their details, diaries and deleting.
 - The PD's desk has a camera board beside the sound effects: call a replay, a freeze frame, the triple replay, the reaction box or 동공지진 (the pupil earthquake) on whoever the camera's on, from the buttons or keys A S D F G.
 
 **What your PC needs:** Windows 10 or 11 (64-bit), 16 GB of RAM and an NVIDIA graphics card with 10 GB for the AI (32 GB and 12 GB recommended), and 7 GB of disk. Offline mode runs on any 64-bit Windows PC.

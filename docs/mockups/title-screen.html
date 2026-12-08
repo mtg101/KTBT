@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KTBT mockup: the title screen, with the latest bars and All bars</title>
+<!-- A layout mockup, drawn in Claude Code (8 Dec 2026), from the user's note: "saves are too wide... the saves mask the popups happening, there's no actual overview of the game... maybe the most recent 5 saves are shown in the lower right, just names/owners listed, so you can quickly launch a bar. But then there's a way to go into the full view to see more details and delete old saves". Two screens, one above the other: the title screen, then All bars over it. The backdrop is drawn in CSS here, standing in for the loading screen's (its rays, ribbons, stars and the tent, with its captions popping). Hover the Korean for its meaning, and the rows for their hover cards. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&amp;display=swap">
+<style>
+body{margin:0;background:#14132a;font-family:'Noto Sans KR',system-ui,sans-serif;color:#fff4e0}
+.screen{position:relative;width:1920px;height:1080px;overflow:hidden;
+  background:radial-gradient(circle at 50% 45%,#2a2050 0,#1c1840 35%,#14132a 75%)}
+.rays{position:absolute;inset:0;background:repeating-conic-gradient(from 0deg at 50% 45%,rgba(255,255,255,.045) 0 6deg,transparent 6deg 15deg)}
+.ribbon{position:absolute;width:70px;height:520px;transform:rotate(38deg)}
+.star{position:absolute;color:#ffd27f;font-size:26px}
+.tent{position:absolute;left:640px;top:520px;width:640px;height:330px}
+.tent .roof{height:90px;background:repeating-linear-gradient(90deg,#e8833a 0 60px,#fff4e0 60px 120px);clip-path:polygon(6% 100%,94% 100%,100% 0,0 0);opacity:.75}
+.tent .body{height:240px;background:rgba(60,30,40,.65);border:3px solid rgba(255,126,182,.25);border-top:0}
+.tent .sign{position:absolute;left:220px;top:110px;width:200px;height:44px;background:#e8833a;color:#14132a;font-weight:900;font-size:26px;text-align:center;line-height:44px;opacity:.85}
+.pop{position:absolute;font-weight:900;color:#fff4e0;-webkit-text-stroke:2px #14132a;paint-order:stroke;transform:rotate(-6deg)}
+.pop small{display:block;font-size:20px;color:#ffd27f;-webkit-text-stroke:0;transform:none}
+.standby{position:absolute;left:200px;top:76px;background:rgba(232,131,58,.8);color:#fff4e0;border-radius:6px;padding:4px 12px;font-size:22px}
+.menu{position:absolute;right:16px;top:44px;background:#1e1c36;border-radius:4px;padding:8px 18px;font-size:17px}
+.logo{position:absolute;left:150px;top:170px;width:620px}
+.logo h1{margin:0;font-size:150px;line-height:1;font-weight:900;color:#fff4e0;background:#d65a92;display:inline-block;padding:6px 34px;border-radius:24px;box-shadow:8px 10px 0 #14132a}
+.logo h2{margin:22px 0 0;font-size:34px;color:#ffd27f;-webkit-text-stroke:1px #14132a}
+.overview{position:absolute;left:60px;bottom:60px;width:470px;box-sizing:border-box;background:rgba(20,19,42,.86);border:2px solid #3a3760;border-radius:10px;padding:14px 16px;font-size:18px;line-height:1.5}
+.overview p{margin:0 0 10px}
+.overview ul{margin:0;padding:0;list-style:none}
+.overview li{margin:6px 0;color:#d8d5ee}
+.overview li b{color:#fff4e0}
+.new{position:absolute;right:60px;bottom:520px;width:470px;height:72px;background:#e8833a;color:#14132a;border-radius:8px;font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #8a4a1c}
+.version{position:absolute;left:400px;top:1000px;font-size:15px;color:#a9a6c2;text-decoration:underline}
+.recent{position:absolute;right:60px;bottom:70px;width:470px;background:rgba(20,19,42,.86);border:2px solid #3a3760;border-radius:10px;padding:14px 16px 12px}
+.recent h3{margin:0 0 8px;font-size:20px;color:#e8833a;font-weight:700}
+.row{background:#2b2848;border-radius:5px;padding:7px 12px;margin-bottom:6px;cursor:pointer}
+.row:hover{background:#3a3760;outline:1px solid #e8833a}
+.row .n{font-size:18px;color:#fff4e0}
+.row .o{font-size:14px;color:#a9a6c2}
+.row .t{float:right;font-size:13px;color:#a9a6c2;margin-top:3px}
+.all{display:block;text-align:right;margin-top:8px;font-size:17px;color:#ffd27f}
+.note{position:absolute;background:#fff4e0;color:#14132a;font-size:14px;line-height:1.35;padding:7px 10px;border-radius:4px;box-shadow:0 2px 0 rgba(0,0,0,.35);max-width:380px;z-index:5}
+.num{display:inline-block;background:#ff7eb6;color:#14132a;font-size:12px;font-weight:700;border-radius:50%;width:18px;height:18px;text-align:center;line-height:18px;margin-right:5px}
+/* All bars */
+.dim{display:none}
+.dialog{position:absolute;right:60px;bottom:60px;width:1080px;height:790px;background:rgba(20,19,42,.9);border:2px solid #3a3760;border-radius:10px;box-sizing:border-box;padding:16px}
+.dialog h3{margin:0;font-size:22px;color:#e8833a}
+.dialog .sub{font-size:16px;color:#a9a6c2;margin:4px 0 16px}
+.tools{position:absolute;right:16px;bottom:10px;display:flex;gap:10px}
+.btn{background:#2b2848;border:1px solid #4a4770;border-radius:5px;padding:7px 16px;font-size:16px;color:#d8d5ee}
+.btn.on{border-color:#e8833a;color:#fff4e0}
+.list{height:640px;overflow:hidden;display:flex;flex-direction:column;gap:8px}
+.bar{display:flex;gap:12px;align-items:stretch}
+.bar .info{flex:1;background:#2b2848;border-radius:6px;padding:9px 14px}
+.bar .info .n{font-size:19px}
+.bar .info .n span{color:#a9a6c2;font-size:16px}
+.bar .info .d{font-size:15px;color:#a9a6c2;line-height:1.45}
+.bar .info .d b{color:#d8d5ee;font-weight:400}
+.bar .side{display:flex;flex-direction:column;gap:6px;width:120px}
+.bar .side .btn{text-align:center;flex:1;display:flex;align-items:center;justify-content:center}
+.bar .side .sure{border-color:#e8833a;color:#e8833a}
+.tag{display:inline-block;font-size:12px;border:1px solid #7ee8c8;color:#7ee8c8;border-radius:3px;padding:0 5px;margin-left:6px;vertical-align:2px}
+.scroll{position:absolute;right:16px;top:150px;width:6px;height:300px;background:#4a4770;border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- 1. The title screen -->
+<div class="screen">
+  <div class="rays"></div>
+  <div class="ribbon" style="left:60px;top:-120px;background:#d65a92;opacity:.6"></div>
+  <div class="ribbon" style="left:150px;top:-160px;background:#ffd27f;opacity:.5"></div>
+  <div class="ribbon" style="left:1720px;top:720px;background:#7ee8c8;opacity:.5"></div>
+  <div class="ribbon" style="left:1810px;top:700px;background:#e8833a;opacity:.5"></div>
+  <div class="star" style="left:950px;top:90px;font-size:44px">✦</div>
+  <div class="star" style="left:1600px;top:150px;color:#7ee8c8">✦</div>
+  <div class="star" style="left:840px;top:330px;color:#ff7eb6">♥</div>
+  <div class="tent"><div class="roof"></div><div class="body"></div><div class="sign" title="포장마차 (pojangmacha): a tent bar">포장마차</div></div>
+  <div class="pop" style="left:930px;top:210px;font-size:64px" title="어서오세요 (eoseo oseyo): welcome!">어서오세요!<small>WELCOME!</small></div>
+  <div class="pop" style="left:1290px;top:380px;font-size:52px;transform:rotate(5deg)" title="한 턱 쏜다 (han teok sonda): this one's on me!">한 턱 쏜다!<small>THIS ONE'S ON ME!</small></div>
+  <div class="standby" title="방송 준비중 (bangsong junbijung): getting ready to broadcast">● 방송 준비중 · STANDBY</div>
+  <div class="menu">☰ Menu (Esc)</div>
+
+  <div class="logo"><h1>KTBT</h1><h2>Korean Tent Bar Tropes</h2></div>
+
+  <div class="overview"><h3 style="margin:0 0 6px;font-size:20px;color:#e8833a">Be the PD of your own tent bar show</h3>
+    <p>A <span title="포장마차 (pojangmacha): a tent bar on the street, open all night">pojangmacha</span>, a Korean tent bar, on a Seoul side street, 6pm to 3am, as a reality show. The owner and every customer are made up as you play.</p>
+    <ul>
+      <li>🎥 <b>Point the camera</b> at whoever's worth watching</li>
+      <li>🃏 <b>Play plant cards</b>: a phone rings, the rain comes, a round on them</li>
+      <li>✂ <b>Cut the episode</b> at 3am, and see how the ratings land</li>
+    </ul>
+  </div>
+  <div class="new">New bar</div>
+  <div class="version" title="Released 8 December 2026. Click for its notes.">v0.1.0 · early access</div>
+
+  <div class="recent">
+    <h3>Your bars</h3>
+    <div class="row" title="Haneul Pokcha (Sky View Tent): Kim Sung-joon (Ajusshi) · 1 night, 19 visits, 2 regulars · season 1 on a phone stream, 1 of 8 aired · last played today, 12:15. Click to open it."><span class="t">today</span><div class="n">Haneul Pokcha</div><div class="o">Kim Sung-joon (Ajusshi)</div></div>
+    <div class="row"><span class="t">6 Dec</span><div class="n">SaePocha <span class="tag">the crew's</span></div><div class="o">Kim Jae-ho (Ajusshi)</div></div>
+    <div class="row"><span class="t">6 Dec</span><div class="n">Jeong-hee-ne Pocha</div><div class="o">Han Jeong-hee (Ajumma)</div></div>
+    <div class="row"><span class="t">6 Dec</span><div class="n">Sung-eui Pocha</div><div class="o">Kim Sung-hee (Ajumma)</div></div>
+    <div class="row"><span class="t">6 Dec</span><div class="n">Young-ja-ne Pocha</div><div class="o">Choi Young-ja (Ajumma)</div></div>
+    <span class="all">All bars (8) ▸</span>
+  </div>
+
+  <div class="note" style="left:760px;top:600px;max-width:360px"><span class="num">1</span><b>The backdrop shows again:</b> the tent and its captions popping either side, no longer under a big card. the pitch panel sits in the lower left, mirroring Your bars (the user, 8 Dec: in the middle it went over the tent's roof): the pitch (the itch page's), three lines on how it plays, and the version; <b>New bar</b> sits over Your bars (the user, 8 Dec).</div>
+  <div class="note" style="left:1020px;top:770px;max-width:340px"><span class="num">2</span><b>Your bars:</b> the five played last, newest first, each its name and owner and when (today, or the day). Click one to open it; its hover card has the rest (nights, regulars, the season). With none yet, it says so: "Start a new one, and its owner and name are invented for you."</div>
+</div>
+
+<!-- 2. All bars: Your bars grown from its corner -->
+<div class="screen">
+  <div class="rays"></div>
+  <div class="logo"><h1>KTBT</h1><h2>Korean Tent Bar Tropes</h2></div>
+  <div class="new" style="bottom:866px">New bar</div>
+  <div class="dim"></div>
+  <div class="dialog">
+    <h3>All bars</h3>
+    <div class="sub">8 bars, last played first. Click one to open it.</div>
+    <div class="tools"><span class="all" style="margin:0">◂ Back (Esc)</span></div>
+    <div class="list">
+      <div class="bar"><div class="info"><div class="n">Haneul Pokcha <span>(Sky View Tent)</span></div>
+        <div class="d"><b>Kim Sung-joon (Ajusshi)</b> · 1 night, 19 visits, 2 regulars · last played today, 12:15<br>Season 1 on a phone stream (@haneulpokchalive), 1 of 8 aired</div></div>
+        <div class="side"><span class="btn">📖 Diary</span><span class="btn">Delete</span></div></div>
+      <div class="bar"><div class="info"><div class="n">SaePocha <span>(Summer Tent)</span><span class="tag">the crew's</span></div>
+        <div class="d"><b>Kim Jae-ho (Ajusshi)</b> · 1 night, 10 visits, 3 regulars · last played 6 Dec, 21:13<br>Season 1 on a phone stream (@taeunnieevident), 1 of 8 aired · played by the crew (autoplay)</div></div>
+        <div class="side"><span class="btn">📖 Diary</span><span class="btn sure">Sure?</span></div></div>
+      <div class="bar"><div class="info"><div class="n">Jeong-hee-ne Pocha <span>(Jeong-hee's family's tent)</span></div>
+        <div class="d"><b>Han Jeong-hee (Ajumma)</b> · 70 nights, 814 visits, 11 regulars · last played 6 Dec, 18:48<br>Season 10 on network TV (Heaven's View TV), 6 of 8 aired · before: @jiwoo_pocha_live (S1-3), Sky TV (S4-7)</div></div>
+        <div class="side"><span class="btn">📖 Diary</span><span class="btn">Delete</span></div></div>
+      <div class="bar"><div class="info"><div class="n">Sung-eui Pocha <span>(My Husband's Place)</span></div>
+        <div class="d"><b>Kim Sung-hee (Ajumma)</b> · 278 nights, 2181 visits, 3 regulars · last played 6 Dec, 18:04<br>Season 31 on network TV (Moonlight TV 2), 2 of 8 aired · before: @sungeuipocha_nunnie (S1), Starlight Broadcasting (S2-4), …</div></div>
+        <div class="side"><span class="btn">📖 Diary</span><span class="btn">Delete</span></div></div>
+      <div class="bar"><div class="info"><div class="n">Young-ja-ne Pocha <span>(Young-ja's family's tent)</span></div>
+        <div class="d"><b>Choi Young-ja (Ajumma)</b> · 0 nights, 2 visits, 2 regulars · last played 6 Dec, 02:46<br>Season 1 on a phone stream (@jiwoo_pocha_live), 0 of 8 aired</div></div>
+        <div class="side"><span class="btn" style="opacity:.4">📖 Diary</span><span class="btn">Delete</span></div></div>
+      <div class="bar"><div class="info"><div class="n">Sarang Pocha <span>(Love Tent)</span></div>
+        <div class="d"><b>Lee Mi-ran (Ajumma)</b> · 3 nights, 41 visits, 4 regulars · last played 5 Dec, 23:10<br>Season 1 on a phone stream (@sarangpocha_live), 3 of 8 aired</div></div>
+        <div class="side"><span class="btn">📖 Diary</span><span class="btn">Delete</span></div></div>
+    </div>
+    <div class="scroll"></div>
+  </div>
+  <div class="note" style="left:150px;top:470px;max-width:520px"><span class="num">3</span><b>All bars</b> (from "All bars ▸": Your bars grows from its corner, up and left, rather than popping up; the user, 8 Dec): every bar with all its details, wrapped onto two lines so nothing runs off the side; each row opens it, 📖 Diary reads the owner's diary, Delete asks again ("Sure?") as now. Scrolls when they don't all fit. ◂ Back or Esc shrinks it back to the five.</div>
+  <div class="note" style="left:150px;top:640px;max-width:520px"><span class="num">4</span>The crew's test bars (autoplay) tagged <span class="tag" style="color:#14132a;border-color:#14132a">the crew's</span>, in both lists.</div>
+</div>
+</body>
+</html>

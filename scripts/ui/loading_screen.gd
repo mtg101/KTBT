@@ -92,7 +92,7 @@ func _ready() -> void:
 	add_child(reel)
 	if backdrop:
 		reel.lines = TITLE_LINES
-		reel.areas = [Rect2(190, 260, 50, 640), Rect2(1680, 260, 50, 640)]  # either side of the menu
+		reel.areas = [Rect2(1010, 250, 130, 230)]  # (their bottom middle: above the tent, between the title screen's overview on the left and New bar and Your bars on the right; 8 Dec, they popped under them)
 	else:
 		reel.lines = REOPEN_LINES if reopening else LINES
 		reel.popped.connect(func(english: String): caption_popped.emit(english))
@@ -546,8 +546,14 @@ static func channel_text(the_bar: Dictionary) -> String:
 
 
 ## Twinkling four-point stars and little hearts round the title.
+## The title screen's sparkles: none on its logo (top left, to x 620 and y 460), the pitch panel (lower left) or New bar and Your bars (lower right).
+const BACKDROP_SPARKLES := [Vector2(740, 150), Vector2(1600, 130), Vector2(800, 430), Vector2(1680, 400), Vector2(1260, 160), Vector2(1330, 470), Vector2(960, 80)]
+
+
 func _build_sparkles() -> void:
 	var spots := [Vector2(330, 150), Vector2(1600, 130), Vector2(250, 380), Vector2(1680, 400), Vector2(560, 470), Vector2(1380, 480), Vector2(960, 80)]
+	if backdrop:  # (the title screen's: clear of its logo and its corner panels; 8 Dec, one twinkled under its "Korean Tent Bar Tropes")
+		spots = BACKDROP_SPARKLES
 	for k in spots.size():
 		var sparkle := Node2D.new()
 		sparkle.position = spots[k]

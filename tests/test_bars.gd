@@ -22,6 +22,7 @@ const Captions = preload("res://scripts/rules/captions.gd")
 const PeopleArt = preload("res://scripts/ui/people_art.gd")
 const Art = preload("res://scripts/ui/art.gd")
 const Version = preload("res://scripts/rules/version.gd")
+const AllBars = preload("res://scripts/ui/all_bars.gd")
 
 const TITLE := "res://scenes/title.tscn"
 const VISIT := "res://scenes/visit.tscn"
@@ -75,12 +76,70 @@ func _run_one_visit(runner: GdUnitSceneRunner) -> void:
 	assert_bool(done).override_failure_message("the visit never finished").is_true()
 
 
+## All bars ▸ (or ◂ Back) clicked on the title screen, and Your bars grown (or shrunk) before
+## anything in it's clicked (it moves as it grows).
+func _all_bars(runner: GdUnitSceneRunner, opening := true) -> void:
+	await _click(runner, runner.find_child("AllBarsButton"))
+	var panel := runner.find_child("YourBars") as Control
+	assert_bool(await _wait_until(func(): return (panel.size.x >= 1000.0) if opening else (panel.size.x < 600.0), 3000)).is_true()
+	for k in 3:
+		await get_tree().process_frame
+
+
 # --- The title screen ----------------------------------------------------------------------
 
 func test_title_says_when_there_are_no_bars() -> void:
 	var runner := scene_runner(TITLE)
 	assert_object(runner.find_child("NoBars")).is_not_null()
-	assert_object(runner.find_child("Bar0")).is_null()
+	assert_object(runner.find_child("Recent0")).is_null()
+	assert_bool((runner.find_child("AllBarsButton") as Button).visible).is_false()
+
+
+## The title screen (8 Dec: docs/mockups/title-screen.html): the backdrop with nothing big over
+## it, the logo and what the game is on the left, New bar over Your bars in the lower right; All
+## bars growing Your bars bigger, from its corner (the user: "rather than popping up").
+func test_title_says_what_the_game_is_and_keeps_its_bars_in_a_corner() -> void:
+	for k in 7:
+		_saved_bar("Pocha %d" % k, k, 1000 + k)
+	var runner := scene_runner(TITLE)
+	await get_tree().process_frame
+	var overview := runner.find_child("TitleOverviewText") as RichTextLabel
+	assert_str(overview.get_parsed_text()).contains("reality show").contains("Point the camera").contains("Play plant cards").contains("Cut the episode")
+	var panel := runner.find_child("YourBars") as Control
+	var left := runner.find_child("TitleLeft") as Control
+	assert_float(panel.get_global_rect().position.x).is_greater(960.0)  # (the right half)
+	assert_float(panel.get_global_rect().end.y).is_less_equal(1080.0)
+	assert_float(panel.get_global_rect().position.y).is_greater(540.0)  # (the lower half)
+	assert_float(left.get_global_rect().end.x).is_less(panel.get_global_rect().position.x)
+	var new_button := runner.find_child("NewBarButton") as Control
+	assert_bool((runner.find_child("TitleRight") as Control).is_ancestor_of(new_button)).is_true()
+	assert_float(new_button.get_global_rect().end.y).is_less_equal(panel.get_global_rect().position.y)  # (above Your bars)
+	var corner := panel.get_global_rect().end
+	assert_object(runner.find_child("Recent4")).is_not_null()  # five, the latest
+	assert_object(runner.find_child("Recent5")).is_null()
+	assert_str((runner.find_child("Recent0") as Button).text).starts_with("Pocha 6\n").contains("Kim Sung-ho (Ajusshi)")
+	assert_str((runner.find_child("AllBarsButton") as Button).text).is_equal("All bars (7) ▸")
+	# All bars: Your bars grown from its corner, every one in it with its details; Esc shrinks it
+	# back (not the menu), then Esc's the menu's again.
+	await _all_bars(runner)
+	assert_object(runner.find_child("Bar6", true, false)).is_not_null()
+	assert_bool(panel.is_ancestor_of(runner.find_child("AllBars", true, false))).is_true()
+	assert_bool((runner.find_child("RecentBars") as Control).visible).is_false()
+	assert_bool(await _wait_until(func(): return panel.size.x >= 1000.0 and panel.size.y >= 700.0, 3000)).override_failure_message("Your bars didn't grow").is_true()
+	assert_vector(panel.get_global_rect().end).is_equal_approx(corner, Vector2(2, 2))  # (from its corner)
+	assert_float(panel.get_global_rect().position.x).is_greater(left.get_global_rect().end.x)
+	assert_float(panel.get_global_rect().position.x).is_greater((runner.find_child("TitleOverview") as Control).get_global_rect().end.x)
+	assert_float(panel.get_global_rect().position.y).is_greater_equal(0.0)
+	assert_float(new_button.get_global_rect().position.y).is_greater_equal(0.0)  # (New bar still on screen, above it)
+	await _esc()
+	assert_bool(await _wait_until(func(): return runner.find_child("AllBars", true, false) == null, 3000)).is_true()
+	assert_bool(await _wait_until(func(): return panel.size.x < 600.0, 3000)).override_failure_message("Your bars didn't shrink back").is_true()
+	await get_tree().process_frame
+	assert_vector(panel.get_global_rect().end).is_equal_approx(corner, Vector2(2, 2))
+	assert_bool((runner.find_child("Recent0") as Control).visible).is_true()
+	assert_bool((runner.find_child("OptionsPanel") as Control).visible).is_false()
+	await _esc()
+	assert_bool((runner.find_child("OptionsPanel") as Control).visible).is_true()
 
 
 
@@ -90,7 +149,7 @@ func test_title_shows_the_version_under_the_bars() -> void:
 	assert_object(tag).is_not_null()
 	assert_str(tag.text).is_equal(Version.label())
 	assert_str(tag.tooltip_text).contains(Version.released_words())
-	assert_object(tag.get_parent()).is_equal(runner.find_child("BarList").get_parent().get_parent())  # (the card's column)
+	assert_bool((runner.find_child("TitleOverview") as Control).is_ancestor_of(tag)).is_true()  # (at the foot of the pitch panel)
 
 
 func test_title_has_the_menu_cut_down_by_esc_and_its_button() -> void:
@@ -146,13 +205,15 @@ func test_title_lists_saved_bars_newest_first() -> void:
 	var runner := scene_runner(TITLE)
 	assert_array(DebugLog.printed).contains(["Title: the title screen: 2 bars saved"])
 	DebugLog.everything_to_console = false
-	var first := runner.find_child("Bar0") as Button
-	var second := runner.find_child("Bar1") as Button
-	assert_str(first.text).contains("Sarang Pocha")
-	assert_str(first.text).contains("Kim Sung-ho (Ajusshi)")
-	assert_str(first.text).contains("34 visits")
+	var first := runner.find_child("Recent0") as Button
+	assert_str(first.text).contains("Sarang Pocha").contains("Kim Sung-ho (Ajusshi)")
+	assert_str(first.tooltip_text).contains("34 visits")  # (the rest on its hover card)
+	assert_str((runner.find_child("Recent1") as Button).text).contains("Golmok Pocha")
+	await _click(runner, runner.find_child("AllBarsButton"))  # All bars: the same order, all the details
+	first = runner.find_child("Bar0", true, false) as Button
+	assert_str(first.text).contains("Sarang Pocha").contains("Kim Sung-ho (Ajusshi)").contains("34 visits")
 	assert_str(first.text).not_contains("₩")  # (takings aren't kept: 19 Nov)
-	assert_str(second.text).contains("Golmok Pocha")
+	assert_str((runner.find_child("Bar1", true, false) as Button).text).contains("Golmok Pocha")
 
 
 func test_title_shows_nights_and_visits() -> void:
@@ -163,8 +224,10 @@ func test_title_shows_nights_and_visits() -> void:
 	bar["show"]["aired"] = 3
 	SaveStore.save_bar(bar)
 	var runner := scene_runner(TITLE)
-	assert_str((runner.find_child("Bar0") as Button).text).contains("3 nights, 1 visit")
-	assert_str((runner.find_child("Bar0") as Button).text).contains("season 2 on a phone stream, 3 of 8 aired")  # (where the show's got to)
+	await _all_bars(runner)
+	assert_str((runner.find_child("Bar0", true, false) as Button).text).contains("3 nights, 1 visit")
+	assert_str((runner.find_child("Bar0", true, false) as Button).text).contains("Season 2 on a phone stream, 3 of 8 aired")  # (where the show's got to)
+	assert_str((runner.find_child("Recent0") as Button).tooltip_text).contains("Season 2 on a phone stream")
 
 
 func test_a_bars_diary_can_be_read_from_the_title() -> void:
@@ -174,8 +237,9 @@ func test_a_bars_diary_can_be_read_from_the_title() -> void:
 		SaveStore.record_diary(bar, {"night": night, "episode": night, "season": 1, "season_episode": night, "day": "Friday", "weather": "rain", "text": "Night %d was a night." % night, "stamp": "soju"})
 	SaveStore.save_bar(bar)
 	var runner := scene_runner(TITLE)
-	assert_object(runner.find_child("Diary1", true, false)).is_null()  # the older bar (listed second) has none
-	await _click(runner, runner.find_child("Diary0"))
+	await _all_bars(runner)
+	assert_bool((runner.find_child("Diary1", true, false) as Button).disabled).is_true()  # the older bar (listed second) has none
+	await _click(runner, runner.find_child("Diary0", true, false))
 	var book = runner.find_child("DiaryBook", true, false)
 	assert_object(book).is_not_null()
 	assert_int(book.showing_night()).is_equal(3)  # opens at the latest
@@ -194,14 +258,18 @@ func test_deleting_a_bar_takes_two_clicks() -> void:
 	_saved_bar("Golmok Pocha", 12, 1000)
 	_saved_bar("Sarang Pocha", 34, 2000)
 	var runner := scene_runner(TITLE)
-	await _click(runner, runner.find_child("Delete0"))
+	await _all_bars(runner)
+	await _click(runner, runner.find_child("Delete0", true, false))
 	# One click only asks: nothing's gone yet.
-	assert_bool(await _wait_until(func(): return (runner.find_child("Delete0") as Button).text == "Sure?", 3000)).is_true()
+	assert_bool(await _wait_until(func(): return (runner.find_child("Delete0", true, false) as Button).text == "Sure?", 3000)).is_true()
 	assert_int(SaveStore.list_bars().size()).is_equal(2)
-	await _click(runner, runner.find_child("Delete0"))
+	await _click(runner, runner.find_child("Delete0", true, false))
 	assert_bool(await _wait_until(func(): return SaveStore.list_bars().size() == 1, 3000)).override_failure_message("the bar wasn't deleted").is_true()
 	assert_str(str(SaveStore.list_bars()[0]["name"])).is_equal("Golmok Pocha")
-	assert_bool(await _wait_until(func(): return (runner.find_child("Bar0") as Button).text.contains("Golmok Pocha"), 3000)).is_true()
+	assert_bool(await _wait_until(func(): return (runner.find_child("Bar0", true, false) as Button).text.contains("Golmok Pocha"), 3000)).is_true()
+	await _all_bars(runner, false)  # ◂ Back: the five latest without it too
+	assert_bool(await _wait_until(func(): return (runner.find_child("Recent0") as Button).text.contains("Golmok Pocha"), 3000)).is_true()
+	assert_object(runner.find_child("Recent1")).is_null()
 
 
 func test_new_bar_button_starts_a_new_bar() -> void:
@@ -215,7 +283,7 @@ func test_new_bar_button_starts_a_new_bar() -> void:
 func test_clicking_a_saved_bar_opens_it() -> void:
 	var saved := _saved_bar("Byeolbit Pocha", 20)
 	var runner := scene_runner(TITLE)
-	await _click(runner, runner.find_child("Bar0"))
+	await _click(runner, runner.find_child("Recent0"))
 	assert_bool(await _wait_for_scene(VISIT)).override_failure_message("clicking the bar didn't ask for the visit scene").is_true()
 	assert_str(str(Game.bar.get("id", ""))).is_equal(saved["id"])
 	assert_int(int(Game.bar["visits"])).is_equal(20)
@@ -1250,3 +1318,59 @@ func test_a_bars_menu_changes_slowly() -> void:
 	Game.bar = SaveStore.load_bar(bar["id"])
 	await _open_visit()
 	assert_int(SaveStore.load_bar(bar["id"])["menu_changes"].size()).is_equal(1)
+
+
+func test_the_short_lists_day_and_hover() -> void:
+	var now := 1_800_000_000
+	assert_str(AllBars.day(now - 60, now)).is_equal("today")
+	assert_str(AllBars.day(now - 3 * 86400, now)).is_not_equal("today").contains(" ")
+	assert_str(AllBars.day(0, now)).is_empty()
+	var bar := SaveStore.new_bar("Golmok Pocha", "Alley Tent", OWNER_DATA)
+	bar["autoplay"] = true
+	assert_str(AllBars.short(bar)).is_equal("Golmok Pocha\nKim Sung-ho (Ajusshi)")
+	assert_str(AllBars.details(bar)).contains("the crew's")
+	assert_str(str(AllBars.card(bar)["subtitle"])).contains("the crew's")
+
+
+func test_the_titles_tv_captions_pop_clear_of_its_columns() -> void:
+	# (8 Dec: the backdrop's captions popped under the overview and Your bars.) Each of the title's
+	# lines, at each corner of where they may pop, clear of the overview, New bar and Your bars; and
+	# none while All bars has Your bars grown.
+	for k in 7:
+		_saved_bar("Pocha %d" % k, k, 1000 + k)
+	var runner := scene_runner(TITLE)
+	await get_tree().process_frame
+	var reel := runner.find_child("CaptionReel") as Control
+	reel.process_mode = Node.PROCESS_MODE_DISABLED  # (popped by hand here)
+	var keep_clear := [runner.find_child("TitleOverview"), runner.find_child("NewBarButton"), runner.find_child("YourBars")]
+	var about := (runner.find_child("TitleOverview") as Control).get_global_rect()
+	assert_float(about.end.x).is_less(960.0 - 410.0)  # (clear of the tent's roof, 820 wide in the middle: 8 Dec, it went over it)
+	var bars := (runner.find_child("YourBars") as Control).get_global_rect()
+	assert_float(about.position.x).is_equal_approx(1920.0 - bars.end.x, 1.0)  # (Your bars, mirrored)
+	assert_float(about.end.y).is_equal_approx(bars.end.y, 1.0)
+	assert_float(about.size.x).is_equal_approx(bars.size.x, 1.0)
+	# The backdrop's sparkles (26 across at most) off the logo and the corner panels (8 Dec: one twinkled under the subtitle).
+	for spot in LoadingScreen.BACKDROP_SPARKLES:
+		for each in ["TitleLeft", "TitleOverview", "TitleRight"]:
+			assert_bool((runner.find_child(each) as Control).get_global_rect().grow(20).has_point(spot)).override_failure_message("a sparkle at %s, on %s" % [spot, each]).is_false()
+	var area: Rect2 = reel.areas[0]
+	for line in reel.lines:
+		for corner in [area.position, area.position + Vector2(area.size.x, 0), area.end, area.position + Vector2(0, area.size.y)]:
+			var caption = load("res://scripts/ui/caption.gd").new()
+			caption.stage_width = 1920.0
+			caption.at = corner
+			caption.setup({"hangul": str(line[0]), "english": str(line[1])}, str(line[2]), Color(str(line[3])))
+			reel.add_child(caption)
+			caption.pop(5.0)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var box := Rect2(reel.global_position + caption.position - caption.size * 0.02, caption.size * 1.04)  # (popped full size, and its throb: it starts small)
+			assert_float(box.size.x).is_greater(100.0)  # (drawn: a real caption, measured)
+			for other in keep_clear:
+				assert_bool(box.intersects((other as Control).get_global_rect())).override_failure_message("%s at %s, %s, over %s at %s" % [line[0], corner, box, other.name, (other as Control).get_global_rect()]).is_false()
+			reel.remove_child(caption)
+			caption.queue_free()
+	await _all_bars(runner)
+	assert_bool(reel.visible).is_false()
+	await _all_bars(runner, false)
+	assert_bool(reel.visible).is_true()

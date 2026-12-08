@@ -90,7 +90,7 @@ The bar runs itself; you play its PD. Talking to customers yourself comes later.
 | `scripts/error_notes.gd` | Godot's errors, always: each in the night's notes as it happens, counted for its stats (a `Logger` the `Game` autoload adds at launch) |
 | `scripts/pipeline_test.gd` | Pipeline test logic |
 | `scripts/test_hooks.gd` | Every test hook in one place (the game only reads them) |
-| `scripts/title.gd` | Title screen logic |
+| `scripts/title.gd` | The title screen: what the game is, New bar, the five latest bars, All bars (`ui/all_bars.gd`) |
 | `scripts/watchdog.gd` | The freeze watchdog: a thread of its own noting when the game hasn't moved for 10 seconds (with what it was last doing) and when it's back |
 | `scripts/visit.gd` | The bar's night: new or saved bar, the clock and its loop, arrivals, what the owner does next, orders, asking the AI for each line, stays, bills, the night summary and autosave, putting the parts in `scripts/bar/` together |
 | `docs/mockups/` | Mockups of screens, each a plain HTML page and a picture of it: drawn before a screen's built, for the user to react to (PLAN says which stage each is for), then kept as the agreed design its code and tests point to (`.gdignore` keeps Godot out) |
