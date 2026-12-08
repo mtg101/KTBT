@@ -44,7 +44,7 @@ Download it from [itch.io](https://mtg101.itch.io/ktbt?secret=aX1S2afsqir5sNKy0I
 
 ## Building it
 
-Godot 4.7, GDScript. Set up the toolchain with [TOOLCHAIN.md](TOOLCHAIN.md), open the project in Godot and press F5; [ABOUT.md](ABOUT.md#running-it) has the rest (offline mode, the AI settings, autoplay). There are 1408 automated tests: `python tools/run_tests.py` ([TESTS.md](TESTS.md)).
+Godot 4.7, GDScript. Set up the toolchain with [TOOLCHAIN.md](TOOLCHAIN.md), open the project in Godot and press F5; [ABOUT.md](ABOUT.md#running-it) has the rest (offline mode, the AI settings, autoplay). There are 1413 automated tests: `python tools/run_tests.py` ([TESTS.md](TESTS.md)).
 
 ## Documents
 

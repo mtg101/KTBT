@@ -37,6 +37,7 @@ const BgmDesk = preload("res://scripts/bar/bgm_desk.gd")
 const MinuteGraph = preload("res://scripts/ui/minute_graph.gd")
 const HoverCard = preload("res://scripts/ui/hover_card.gd")
 const Soundboard = preload("res://scripts/bar/soundboard.gd")
+const CameraBoard = preload("res://scripts/bar/camera_board.gd")
 const EditSuite = preload("res://scripts/ui/edit_suite.gd")
 const Guests = preload("res://scripts/rules/guests.gd")
 const Autopilot = preload("res://scripts/bar/autopilot.gd")
@@ -321,7 +322,8 @@ var _said: Array:  # the lines said, as said: {"id", "speaker", "text", "at", "n
 		_night.said = value
 var _minute_peak_heard := 0  # (the minute ratings' peak last chimed for: a new one chimes)
 var _bgm: BgmDesk  # the PD's BGM 선곡 on the desk, across its bottom (scripts/bar/bgm_desk.gd)
-var _soundboard: Soundboard  # the PD's soundboard (효과음) on the desk, beside the pins (scripts/bar/soundboard.gd)
+var _soundboard: Soundboard  # the PD's soundboard (효과음) on the desk, beside the camera board (scripts/bar/soundboard.gd)
+var _camera_board: CameraBoard  # the PD's camera board (카메라: the replay and the camera's tricks) on the desk (scripts/bar/camera_board.gd)
 var _pd: PdDesk  # the PD's desk: tonight's hand, the writing box, the edit, the REC corner (scripts/bar/pd_desk.gd)
 var _planted_regular := ""  # the regular the PD rang tonight, until they're in (their id)
 var _booking: Dictionary:  # the PD's booking for the coming night (the edit suite's, or the meeting's: Guests), until the night opens
@@ -603,7 +605,7 @@ var _stats_tabs: HFlowContainer  # the left panel's tabs (bar/stats_panel.gd)
 var _stats_sections: HFlowContainer  # ...and under them, on the Stats tab, a button for each section of the stats, and All
 var _stats_view: StatsPanel  # what the stats panel shows, in its tabs (scripts/bar/stats_panel.gd)
 var _log_panel: PanelContainer
-var _camera_slot: HBoxContainer  # the top bar's place for ● REC and ▶ 리플레이 (ui/top_bar.gd)
+var _camera_slot: HBoxContainer  # the top bar's place for ● REC (ui/top_bar.gd)
 var _moment_label: HoverCard  # the top bar's middle line: "S2 · EP 4/10 · Thu 14 Nov · 11:42pm · ☂ · ▶ 1×" (NightRules.moment_line), its hover a card (NightRules.moment_card)
 var _moment_card_for := ""  # ...what its card was last made from (it's only remade when that changes: this runs every frame)
 var _moment_icon := ""  # ...and the weather icon it last showed
@@ -637,7 +639,7 @@ var _regulars_here := RegularsHere.new(_night, _scenery_dice)  # the regulars: w
 var _ratings_dice := RandomNumberGenerator.new()
 var _snaps: Snapshots  # tonight's snapshots of the stage, for the customers' posts (bar/snapshots.gd)
 var _recorder: Recorder  # the stage's last 8 seconds, for the replays (bar/recorder.gd)
-var _replays: ReplaysPart  # the instant replays on TV, and the desk's ▶ 리플레이 (bar/replays.gd)
+var _replays: ReplaysPart  # the instant replays on TV, and the desk's camera board's (bar/replays.gd)
 var _share: SharePart  # Share ▸: a replay's or a clip's still saved, branded, to post (bar/share.gd)
 var _moments: MomentsPart  # the side panel's ▶ Moments: tonight's replays and the kept clips, to share (bar/tonights_moments.gd)
 var _films: FilmsPart  # the night's films, cut as lines are said, kept at 3am for what the show uses (bar/films.gd)
@@ -2712,7 +2714,8 @@ func _snap_aim(aim: String, who: String) -> Variant:
 	return guest.node.get_global_rect().get_center()
 
 
-## The instant replays (bar/replays.gd): what they need of the tent, and ▶ 리플레이 beside ● REC in the top bar.
+## The instant replays (bar/replays.gd): what they need of the tent, and the desk's camera board
+## (bar/camera_board.gd: the replay and the camera's tricks, beside the soundboard).
 func _wire_replays() -> void:
 	_replays = ReplaysPart.new()
 	_replays.night = _night
@@ -2734,7 +2737,10 @@ func _wire_replays() -> void:
 	_replays.scaled = _scaled
 	_replays.autopilot = func(): return _autopilot
 	_replays.cat_at = func(): return _snap_aim("cat", "")
-	_pd.add_to_corner(_replays.make_button())
+	_camera_board = CameraBoard.new()
+	_camera_board.hover_seen = _desk_hovered
+	_camera_board.setup(_replays)
+	_pd.camera_slot.add_child(_camera_board)
 
 
 ## Share ▸ (bar/share.gd): on the replay screen and on 3am's clips.
@@ -3214,6 +3220,9 @@ func _update_crew() -> void:
 	if _soundboard != null and _soundboard.crew_running != running:
 		_soundboard.crew_running = running
 		_soundboard.refresh()
+	if _camera_board != null and _camera_board.crew_running != running:
+		_camera_board.crew_running = running
+		_camera_board.refresh()
 	if _pd != null and _pd.crew_running != running:
 		_pd.crew_running = running
 		if running:
@@ -3845,6 +3854,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if key != null and key.pressed and not key.echo and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed) and _soundboard != null and Game.autoplay == null and _soundboard.by_key(key.keycode):
 		get_viewport().set_input_as_handled()  # (Q, W, E, R: the soundboard; a write-in or the search being typed in keeps its keys)
+		return
+	if key != null and key.pressed and not key.echo and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed) and _camera_board != null and Game.autoplay == null and _camera_board.by_key(key.keycode):
+		get_viewport().set_input_as_handled()  # (A, S, D, F, G: the camera board, under them)
 		return
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_F and key.ctrl_pressed and _stats_view != null and not _transcript_view.is_visible_in_tree():
 		_stats_view.show_tab(StatsPanel.TRANSCRIPT)  # (Ctrl+F from another tab: back to the transcript, to search it)
@@ -7138,7 +7150,7 @@ func _build_ui() -> void:
 	_bgm.hover_seen = _desk_hovered
 	_bgm.setup(_music)
 	_pd.bgm_slot.add_child(_bgm)
-	_soundboard = Soundboard.new()  # (효과음: beside the pins)
+	_soundboard = Soundboard.new()  # (효과음: beside the camera board)
 	_soundboard.hover_seen = _desk_hovered
 	_soundboard.setup(_ambience, _night)
 	_pd.sound_slot.add_child(_soundboard)

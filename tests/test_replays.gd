@@ -130,7 +130,7 @@ func test_the_line_under_it_on_one_row() -> void:
 
 
 func test_its_korean_explained() -> void:
-	for words in [Replays.TITLE, "×0.5 슬로우", ReplaysPart.BUTTON] + Replays.MWOYA:
+	for words in [Replays.TITLE, "×0.5 슬로우", "카메라"] + Replays.MWOYA:
 		assert_str(Glossary.hangul_tips(str(words))).not_contains("Korean, in Hangul")
 
 
@@ -200,22 +200,56 @@ func test_too_soon_too_many_too_small_or_no_frames_none() -> void:
 	assert_bool(empty.night.held).is_false()
 
 
-func test_the_desk_s_button_then_a_minute_s_wait() -> void:
+func test_the_desk_s_replay_then_a_minute_s_wait_for_them_all() -> void:
 	var part := _part(_recorder(120))
-	var button := part.make_button()
-	auto_free(button)
-	assert_str(button.text).is_equal(ReplaysPart.BUTTON)
+	assert_str(part.desk_refusal("replay")).is_empty()
 	assert_bool(part.desk_press()).is_true()  # (nobody followed: whoever spoke last, the owner)
 	assert_str(str(_events[0][1]["how"])).is_equal("desk")
+	assert_str(str(_events[0][1]["trope"])).is_equal("replay")
 	assert_str(str(_events[0][1]["who"])).is_equal("Park Mi-sook")
 	assert_str(part.playing.line.text).is_equal("THE OWNER «Good for you.»")
-	assert_bool(button.disabled).is_true()
-	assert_str(button.text).starts_with("▶ 0:")
+	assert_str(part.desk_refusal("freeze")).is_equal("waiting")
+	assert_int(part.wait_left()).is_greater(0)
 	part.playing.end(true)
 	assert_bool(part.night.held).is_false()
 	assert_int(int(part.night.stats.replays["skipped"])).is_equal(1)
-	assert_bool(part.desk_press()).is_false()  # (still waiting)
+	assert_bool(part.desk_press("pd", "triple")).is_false()  # (one wait for them all)
 	assert_int(int(part.night.stats.replays["waiting"])).is_equal(1)
+	part._desk_ready_ms = 0  # (the minute up)
+	assert_int(part.wait_left()).is_equal(0)
+	assert_bool(part.desk_press("pd", "freeze")).is_true()
+	assert_str(str(_events[1][1]["trope"])).is_equal("freeze")
+	assert_int(int(part.night.stats.replays["freeze"])).is_equal(1)
+	part.playing.end(false)
+
+
+## The camera board's other tricks (8 Dec): on whoever the camera's on, the reaction's box on
+## whoever they've been talking with, the pupil earthquake only on the owner's face.
+func test_the_desk_s_tricks_need_a_face_or_a_listener() -> void:
+	var part := _part(_recorder(120))
+	part.camera_who = func(): return "Kim Ji-ho"
+	var facts := part.desk_facts("Kim Ji-ho")
+	assert_str(str(facts["said"])).is_equal("I quit today.")
+	assert_array(facts["with"]).is_equal(["Park Mi-sook"])
+	assert_str(part.desk_refusal("pupil")).is_equal("no_face")  # (a customer: their back's to the camera)
+	assert_str(part.desk_refusal("reaction")).is_equal("no_listener")  # (the owner's not on stage)
+	assert_str(part.desk_refusal("rewind")).is_equal("no_such")  # (the show's own)
+	assert_bool(part.desk_press("pd", "pupil")).is_false()
+	assert_int(int(part.night.stats.replays["desk_no_face"])).is_equal(1)
+	part.aim = func(who: String) -> Variant: return Vector2(24 + (300 if who == "Kim Ji-ho" else 400), 141 + 150)  # (both on stage)
+	assert_str(part.desk_refusal("reaction")).is_empty()
+	assert_bool(part.desk_press("pd", "reaction")).is_true()
+	assert_str(str(_events[0][1]["trope"])).is_equal("reaction")
+	assert_str(_lines[0]).contains("the owner's face in the corner")
+	assert_str(part.desk_refusal("replay")).is_equal("waiting")
+	part.playing.end(false)
+	var owner_part := _part(_recorder(120))
+	owner_part.aim = part.aim
+	owner_part.camera_who = func(): return "Park Mi-sook"
+	assert_str(owner_part.desk_refusal("pupil")).is_empty()
+	assert_bool(owner_part.desk_press("pd", "pupil")).is_true()
+	assert_str(str(_events[1][1]["trope"])).is_equal("pupil")
+	owner_part.playing.end(false)
 
 
 func test_the_crew_have_the_desk() -> void:

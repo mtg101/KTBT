@@ -55,6 +55,12 @@ const TROPES := {
 ## Seconds of frames each plays (before slowing).
 const TROPE_SECONDS := {"replay": AUTO_SECONDS, "triple": AUTO_SECONDS, "first_bite": 2.0, "bite_triple": 2.0, "freeze": 2.0,
 	"reaction": AUTO_SECONDS, "rewind": 2.5, "cctv": 4.0, "cookie": 3.0, "pupil": 1.0, "reveal": AUTO_SECONDS}
+## The PD's camera board on the desk (8 Dec, the user: the replay moved down from the top bar,
+## with a few more of the camera's tricks beside it: docs/mockups/desk-camera.html): these, in
+## order, on A S D F G (bar/camera_board.gd), on whoever the camera's on; one wait (DESK_WAIT)
+## after any of them. The rest stay the show's own (the first bite, CCTV, the rewind, the reveal).
+const DESK_TROPES := ["replay", "freeze", "triple", "reaction", "pupil"]
+const DESK_LABELS := {"replay": "Replay", "freeze": "Freeze", "triple": "Triple", "reaction": "React", "pupil": "Pupil quake"}
 const TROPE_GAP := 60.0  # real seconds between any two the show plays by itself (one at a time, never two in a minute); the PD's button aside
 const MOST_EACH := 2  # first bites, bill-fight freezes and CCTVs a night, each
 const BITE_SPEED := 1.0 / 3.0  # the first bite: a third of the speed (8 frames a second: the cooking shows' stutter)
@@ -107,6 +113,12 @@ static func auto_refusal(facts: Dictionary, played: int, last_at: float, now: fl
 	if last_at >= 0.0 and now - last_at < AUTO_GAP:
 		return "too_soon"
 	return ""
+
+
+## How many seconds of frames a trope called from the desk takes: the replay its DESK_SECONDS (a
+## line and its reaction), the others their own.
+static func desk_seconds(trope: String) -> float:
+	return DESK_SECONDS if trope == "replay" else float(TROPE_SECONDS.get(trope, DESK_SECONDS))
 
 
 ## Whether a big moment gets the triple replay: a shock, or the biggest a moment can be.

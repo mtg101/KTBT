@@ -104,3 +104,7 @@ What the last runs left to look at (the overnight run of 6 Dec, and the checks a
 
 ### Issues
 (none currently)
+
+### The download
+- **The songs compressed** (the user, 8 Dec: compression's fine for a game). About 30 MB of the 49 MB pack is the songs (Arirang, Doraji, the classical pieces) as plain WAV samples; compressed they'd be a few MB. They're rendered from recipes like every sound (`tools/export_sounds.gd`), so either import the songs compressed (Godot's QOA) or render them to Ogg Vorbis, and `test_sound_files.gd` then checks them against the recipe within a tolerance rather than sample for sample. The short sounds stay plain WAV. ffmpeg stays the full build (the user, 8 Dec).
+- **An installer** in place of the zip, one day: one that puts the game in place, adds a Start menu entry and an uninstaller, and could help set up Ollama and its model (today the players' README walks them through it).

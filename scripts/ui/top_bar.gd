@@ -3,7 +3,7 @@ extends HBoxContainer
 ## so canned characters are never mistaken for the AI), the moment line (its hover a card of the
 ## night's facts), tonight's 시청률 (its hover, and a click: the side panel's The show), the
 ## minute-by-minute line beside it, Try again (only if the owner couldn't be invented), and room for
-## the menu's own button. The camera's slot after the name: ● REC and ▶ 리플레이 (bar/pd_desk.gd's
+## the menu's own button. The camera's slot after the name: ● REC (bar/pd_desk.gd's
 ## build_rec; the user, 5 Dec: "in the top bar between the pocha name and the live details"). It builds itself; the tent's scene fills it in and answers it; the crew's
 ## badge goes on the end (ui/crew_controls.gd). (Built out of visit.gd's _build_ui: see DEVLOG.md,
 ## 5 December 2026.)
@@ -22,7 +22,7 @@ signal try_again_pressed
 
 var title_label: Label
 var mode_label: Label
-var camera_slot: HBoxContainer  # ● REC and ▶ 리플레이, after the name (the moment line moves right to make room)
+var camera_slot: HBoxContainer  # ● REC, after the name (the moment line moves right to make room)
 var moment_label: HoverCard  # "S2 · EP 4/10 · Thu 14 Nov · 11:42pm · ☂ · ▶ 1×" (NightRules.moment_line)
 var ratings_label: HoverCard  # 시청률: tonight's so far, the final at 3am, or last time's
 var minutes_graph: MinuteGraph

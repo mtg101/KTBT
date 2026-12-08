@@ -49,7 +49,7 @@ func next_id() -> int:
 
 
 ## A replay that's played (aired: the replay screen's aired(), its "id"), kept to share later;
-## by_itself: it wasn't the PD's ▶ 리플레이.
+## by_itself: it wasn't one the PD called from the desk's camera board.
 func keep(aired: Dictionary, by_itself: bool) -> void:
 	if (aired.get("beats", []) as Array).is_empty():
 		return

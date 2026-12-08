@@ -14,6 +14,7 @@ const DebugLog = preload("res://scripts/debug_log.gd")
 const PixelLight = preload("res://scripts/ui/pixel_light.gd")
 const Seasons = preload("res://scripts/rules/seasons.gd")
 const Visit = preload("res://scripts/visit.gd")
+const PdDesk = preload("res://scripts/bar/pd_desk.gd")
 const PeopleView = preload("res://scripts/bar/people_view.gd")
 const PdCamera = preload("res://scripts/bar/camera.gd")
 const Plants = preload("res://scripts/rules/plants.gd")
@@ -526,16 +527,21 @@ func test_the_panels_under_the_tent() -> void:
 	assert_bool(transcript_view.visible).is_true()
 	assert_str(scene._stats_view.tab).is_equal("TRANSCRIPT")
 	# The desk, top to bottom: the status strip, the cards (the edit and the write-in over them),
-	# the pins beside the soundboard, the BGM picks across the bottom; the minute line's in the
-	# top bar, not on the desk too (29 Nov: shown twice).
+	# the pins' strip under them (the edit and the write-in over it too), the camera board beside
+	# the soundboard, the BGM picks across the bottom (8 Dec); the minute line's in the top bar, not on the desk too (29 Nov: shown twice).
 	await get_tree().process_frame
 	var strip := runner.find_child("PdDeskText") as RichTextLabel
 	var card_area := runner.find_child("PdCardArea") as Control
 	var sound_row := runner.find_child("PdSoundRow") as Control
 	assert_float(strip.global_position.y).is_less(card_area.global_position.y)
 	assert_float(card_area.global_position.y).is_less(sound_row.global_position.y)
+	var pins_strip := runner.find_child("PdPins") as Control
+	assert_bool(card_area.is_ancestor_of(pins_strip)).is_true()
+	assert_float(pins_strip.global_position.y).is_less(sound_row.global_position.y)
 	assert_float(sound_row.global_position.y).is_less(scene._bgm.global_position.y)
 	assert_bool(sound_row.is_ancestor_of(scene._soundboard)).is_true()
+	assert_bool(sound_row.is_ancestor_of(scene._camera_board)).is_true()
+	assert_float(scene._camera_board.global_position.x).is_less(scene._soundboard.global_position.x)
 	assert_bool(card_area.is_ancestor_of(runner.find_child("PlantCards"))).is_true()
 	assert_object(runner.find_child("PdMinutesGraph")).is_null()
 	assert_object(runner.find_child("PdDeskScroll")).is_null()  # (no scrolling: 29 Nov)
@@ -578,14 +584,18 @@ func test_the_panels_under_the_tent() -> void:
 	await get_tree().process_frame
 	assert_int(scene._pd.cards.get_child_count()).is_equal(9)
 	assert_bool(scene._pd.played_chip.visible).is_true()
-	# All the space used: the cards' three rows fill what's left of the desk (29 Nov), and the
-	# pins are two by two ("Pinned 3/3" and three lines) beside the soundboard's two by two.
+	# The cards one line each (8 Dec: shorter, for the camera board), the pins a strip of their
+	# own ("Pinned 3/3" and three lines), the camera board's three to a row beside the
+	# soundboard's two by two, as tall as it.
 	var grid: Control = scene._pd.cards
-	assert_float(grid.global_position.y + grid.size.y).is_equal_approx(card_area.global_position.y + card_area.size.y, 2.0)
 	var a_card := grid.get_child(0) as Control
-	assert_float(a_card.size.y).override_failure_message("cards only %dpx tall" % a_card.size.y).is_greater_equal(48.0)
-	assert_int((runner.find_child("PdPins") as GridContainer).columns).is_equal(2)
+	assert_float(a_card.size.y).override_failure_message("cards %dpx tall" % a_card.size.y).is_equal_approx(PdDesk.CARD_HEIGHT, 1.0)
+	assert_float(grid.global_position.y + grid.size.y).is_less_equal(card_area.global_position.y + card_area.size.y)
+	assert_bool(pins_strip is HBoxContainer).is_true()
+	assert_int(pins_strip.get_child_count()).is_equal(1 + PdDesk.MAX_PINS)
 	assert_int(scene._soundboard.buttons.columns).is_equal(2)
+	assert_int(scene._camera_board.buttons.columns).is_equal(3)
+	assert_float(scene._camera_board.size.y).is_equal_approx(scene._soundboard.size.y, 2.0)
 	var fit: Dictionary = scene._pd.fit()
 	assert_float(float(fit["needs"])).override_failure_message("the desk needs %dpx of its %dpx" % [fit["needs"], fit["room"]]).is_less_equal(float(fit["room"]))
 	assert_float(scene._bgm.global_position.y).override_failure_message("the worst case moved the BGM picks").is_equal_approx(bgm_at, 0.5)
@@ -1440,7 +1450,7 @@ func test_q_w_e_r_play_the_soundboard() -> void:
 	assert_str(scene._stats.panel_text(0, 0)).contains("by key 1")
 
 
-## The desk's ▶ 리플레이 (bar/replays.gd), beside the soundboard's heading: pressed, the recorder's
+## The desk's replay (bar/replays.gd, on the camera board since 8 Dec: bar/camera_board.gd): pressed, the recorder's
 ## last seconds on TV over the tent (frames made up: headless there's no screen to record), the
 ## night held while it plays (the clock stops), then on again; an event, the minute line's bump,
 ## counted and in the transcript; a minute's wait before the next.
@@ -1451,9 +1461,10 @@ func test_the_desks_replay_holds_the_night() -> void:
 	_crowd(scene, 1)
 	assert_bool(await _wait_until(func(): return scene._guests.size() == 1)).is_true()
 	var guest = scene._guests[0]
-	var button: Button = scene.find_child("PdReplay", true, false)
+	var button: Button = scene.find_child("Vfx_replay", true, false)
 	assert_object(button).is_not_null()
-	assert_object(button.get_parent().find_child("CameraRec", false, false)).is_not_null()  # (beside ● REC, not the sound effects)
+	assert_bool((scene.find_child("PdDesk", true, false) as Control).is_ancestor_of(button)).is_true()  # (on the desk, with the PD's other controls)
+	assert_object(scene.find_child("PdReplay", true, false)).is_null()  # (not in the top bar any more)
 	for k in 96:
 		var image := Image.create(624, 127, false, Image.FORMAT_RGB8)
 		image.fill(Color(k / 96.0, 0.3, 0.3))

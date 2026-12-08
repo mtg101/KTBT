@@ -28,9 +28,11 @@ const CAMERA_RED := Color("ff4f6d")  # the camera's REC (the shock caption's red
 const KIND_COLOURS := {"event": Ktv.MINT, "write": Ktv.PINK, "sponsor": Ktv.YELLOW}  # (the cards' stripes)
 const KIND_STRIPES := {"event": "mint", "write": "pink", "sponsor": "yellow"}  # (... and their hover cards', HoverCard.STRIPES)
 const CARD_COLUMNS := 3  # the cards, three to a row
+const CARD_HEIGHT := 40.0  # ... each one line, this tall (8 Dec: shorter, to make room for the camera board)
 const STRIP_HEIGHT := 26.0  # the status strip: one line
 const LEADS_HEIGHT := 20.0  # the leads under it: one smaller line (the worst-case desk has a few pixels to spare)
 const MAX_PINS := 3  # lines kept for the episode a night ("Previously on…" is three things): a fourth drops the oldest
+const PINS_HEADING := 190.0  # (the pins' strip: "📌 Pinned 0/3  📌 a line", then the three)
 const PIN_MOST := 30  # (a pinned line on the desk, cut short: one line, so the desk doesn't jump as pins come and go)
 const CAMERA_MOST := 34  # (who the camera's on, cut short: one line)
 const REQUEST_MOST := 36  # (a viewer's request, cut short: one line with the leads)
@@ -91,7 +93,8 @@ var cards: GridContainer  # tonight's cards still to play, three to a row
 var played_chip: HoverButton  # ... the played ones, folded: "✓ Played: 2"
 var pins_text: RichTextLabel  # "Pinned 1/3"
 var pin_rows: Array = []  # ... a row each (HoverButton)
-var sound_slot: VBoxContainer  # beside the pins: the soundboard goes in it (bar/soundboard.gd)
+var camera_slot: VBoxContainer  # under the cards: the camera board goes in it (bar/camera_board.gd)
+var sound_slot: VBoxContainer  # beside it: the soundboard goes in it (bar/soundboard.gd)
 var bgm_slot: VBoxContainer  # across the bottom: the BGM picks go in it (bar/bgm_desk.gd)
 var hover_seen: Callable  # (what): a desk hover card opened (NightStats.desk_hovered)
 var room_height := 0.0  # how tall the tent gives the desk (its panel, frame and all: visit.gd _layout_panels)
@@ -107,7 +110,7 @@ var edit_tween: Tween
 var edit_pulse: Tween  # ... its frame pulsing while it's up
 var edit_seconds := 0.0  # ... how long it's up for
 var rec: Label  # "● REC" and who, in the stage's top corner
-var camera_corner: HBoxContainer  # the camera's place in the top bar: REC, and ▶ 리플레이 beside it
+var camera_corner: HBoxContainer  # the camera's place in the top bar: REC (▶ 리플레이 was beside it till 8 Dec: it's on the desk's camera board now)
 
 
 func _init(tonight: Night) -> void:
@@ -118,9 +121,10 @@ func _init(tonight: Night) -> void:
 
 ## The desk's insides, in its panel (the right half under the tent), all on screen at once, never
 ## scrolling (29 Nov: "don't want to miss a cue"): a status strip across the top (who the camera's
-## on, the cards to play and when the next is dealt); tonight's cards in a 3-wide
-## grid, the edit and the write-in floating over them when they're up (so nothing under them
-## moves); the pins beside the soundboard; and the BGM picks across the bottom. Every row is the
+## on, the cards to play and when the next is dealt); tonight's cards in a 3-wide grid, one line
+## each (CARD_HEIGHT), the edit and the write-in floating over them when they're up (so nothing
+## under them moves); the pins, a strip of their own under the cards (the edit and the write-in
+## over them too); the camera board beside the soundboard, made alike; and the BGM picks across the bottom (8 Dec: docs/mockups/desk-camera.html). Every row is the
 ## same height whatever's in it, so nothing jumps as the night goes on.
 func build(desk: PanelContainer) -> void:
 	panel = desk
@@ -172,7 +176,7 @@ func build(desk: PanelContainer) -> void:
 	cards = GridContainer.new()
 	cards.name = "PlantCards"
 	cards.columns = CARD_COLUMNS
-	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL  # (its three rows share whatever height the desk has left: all the space used, 29 Nov)
+	cards.size_flags_vertical = Control.SIZE_FILL  # (three rows of CARD_HEIGHT; what the desk has left under them is the edit's and the write-in's)
 	cards.add_theme_constant_override("h_separation", 8)
 	cards.add_theme_constant_override("v_separation", 6)
 	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -183,7 +187,7 @@ func build(desk: PanelContainer) -> void:
 	played_chip.focus_mode = Control.FOCUS_NONE
 	played_chip.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	played_chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	played_chip.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	played_chip.custom_minimum_size = Vector2(0, CARD_HEIGHT)
 	played_chip.add_theme_font_size_override("font_size", 15)
 	played_chip.add_theme_color_override("font_color", Ktv.MUTED)
 	played_chip.visible = false
@@ -279,20 +283,27 @@ func build(desk: PanelContainer) -> void:
 	edit_buttons.add_theme_constant_override("separation", 6)
 	edit_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	edit_inside.add_child(edit_buttons)
-	var sound_row := HBoxContainer.new()  # the pins, beside the soundboard
+	var sound_row := HBoxContainer.new()  # the camera board beside the soundboard, alike (8 Dec, the user: "sfx and vfx panels should look similar")
 	sound_row.name = "PdSoundRow"
 	sound_row.add_theme_constant_override("separation", 20)
 	sound_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(sound_row)
-	var pins_box := GridContainer.new()  # two by two: "Pinned N/3", then the three pins
+	camera_slot = VBoxContainer.new()  # (the camera board goes in it: bar/camera_board.gd)
+	camera_slot.name = "PdCameraSlot"
+	camera_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	camera_slot.size_flags_stretch_ratio = 1.5  # (three to a row, to the soundboard's two)
+	camera_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sound_row.add_child(camera_slot)
+	sound_slot = VBoxContainer.new()  # (the soundboard goes in it: bar/soundboard.gd)
+	sound_slot.name = "PdSoundSlot"
+	sound_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sound_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sound_row.add_child(sound_slot)
+	var pins_box := HBoxContainer.new()  # the pins, a strip of their own under the cards: "Pinned N/3", then the three
 	pins_box.name = "PdPins"
-	pins_box.columns = 2
-	pins_box.add_theme_constant_override("h_separation", 8)
-	pins_box.add_theme_constant_override("v_separation", 4)
-	pins_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pins_box.size_flags_stretch_ratio = 1.8
+	pins_box.add_theme_constant_override("separation", 8)
 	pins_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sound_row.add_child(pins_box)
+	card_column.add_child(pins_box)  # (with the cards, under the edit and the write-in while they're up: the desk's worst case fits)
 	pins_text = RichTextLabel.new()
 	pins_text.name = "PdPinsText"
 	pins_text.bbcode_enabled = true
@@ -302,10 +313,10 @@ func build(desk: PanelContainer) -> void:
 	pins_text.clip_contents = true
 	pins_text.add_theme_font_size_override("normal_font_size", 16)
 	pins_text.add_theme_font_size_override("bold_font_size", 16)
-	pins_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pins_text.custom_minimum_size = Vector2(PINS_HEADING, 0)
 	pins_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pins_box.add_child(pins_text)
-	for k in MAX_PINS:  # (a row for each, empty or not: the same height whatever's pinned)
+	for k in MAX_PINS:  # (a place for each, empty or not: the same whatever's pinned)
 		var row := HoverButton.new()
 		row.name = "Pin_%d" % k
 		row.flat = true
@@ -314,17 +325,11 @@ func build(desk: PanelContainer) -> void:
 		row.clip_text = true
 		row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		row.add_theme_font_size_override("font_size", 15)
 		row.pressed.connect(_pin_pressed.bind(k))
 		row.shown.connect(func(): _hovered("pin"))
 		pins_box.add_child(row)
 		pin_rows.append(row)
-	sound_slot = VBoxContainer.new()  # (the soundboard goes in it: bar/soundboard.gd)
-	sound_slot.name = "PdSoundSlot"
-	sound_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sound_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sound_row.add_child(sound_slot)
 	bgm_slot = VBoxContainer.new()  # (the BGM picks go in it, across the bottom: bar/bgm_desk.gd)
 	bgm_slot.name = "PdBgmSlot"
 	bgm_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -403,8 +408,7 @@ func _on_link(meta: Variant) -> void:
 		link.call(meta)
 
 
-## "● REC" in the top bar, after the bar's name (slot: ui/top_bar.gd's camera_slot), with ▶ 리플레이
-## beside it; never hidden. (On the stage's corner till 5 Dec: the user, "they should be in the top bar".)
+## "● REC" in the top bar, after the bar's name (slot: ui/top_bar.gd's camera_slot); never hidden. (On the stage's corner till 5 Dec: the user, "they should be in the top bar".)
 func build_rec(slot: Control) -> void:
 	camera_corner = HBoxContainer.new()
 	camera_corner.name = "CameraCorner"
@@ -417,13 +421,6 @@ func build_rec(slot: Control) -> void:
 	rec.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	rec.visible = false
 	camera_corner.add_child(rec)
-
-
-## Something beside ● REC in the top bar (the desk's ▶ 리플레이: bar/replays.gd): the
-## camera's own, so it's plainly about what the camera's on.
-func add_to_corner(control: Control) -> void:
-	if camera_corner != null:
-		camera_corner.add_child(control)
 
 
 # --- Tonight's hand --------------------------------------------------------------------------
@@ -738,7 +735,7 @@ func _refresh_cards() -> void:
 			button.clip_text = true
 			button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			button.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			button.custom_minimum_size = Vector2(0, CARD_HEIGHT)  # (one line: its name; the rest's on its hover)
 			button.add_theme_font_size_override("font_size", 17)
 			button.pressed.connect(press.bind(str(card)))
 			button.gui_input.connect(_card_clicked.bind(str(card)))
@@ -750,7 +747,7 @@ func _refresh_cards() -> void:
 			gap.name = "CardGap_%d" % k
 			gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			gap.custom_minimum_size = Vector2(0, CARD_HEIGHT)
 			cards.add_child(gap)
 		cards.move_child(played_chip, -1)  # (always last)
 	var right_now: Dictionary = now.call()
@@ -1051,7 +1048,7 @@ func air_edit(k: int, timed_out: bool = false) -> void:
 func show_rec(who: String, tip: String) -> void:
 	if rec == null:
 		return
-	rec.text = "● REC  %s" % who if who != "" else "● REC"  # (always up: the show's always rolling, and ▶ 리플레이 sits beside it; 5 Dec)
+	rec.text = "● REC  %s" % who if who != "" else "● REC"  # (always up: the show's always rolling, 5 Dec)
 	rec.visible = true
 	rec.tooltip_text = tip if tip != "" else Text.tip("The show's camera is on the wide shot: click someone to follow them.")
 

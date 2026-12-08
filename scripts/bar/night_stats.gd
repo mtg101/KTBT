@@ -739,14 +739,14 @@ func desk_hovered(what: String) -> void:
 
 
 ## THE PD's line for the desk: "Desk: fits (the most it needed 488px of 499px) · hovers opened:
-## cards 3 · played 0 · pins 1 · BGM 2 · soundboard 0".
+## cards 3 · played 0 · pins 1 · BGM 2 · soundboard 0 · camera 1".
 func desk_text() -> String:
 	var hovers: Dictionary = desk.get("hovers", {})
 	var fits := "not measured"
 	if desk.has("room"):
 		fits = "%s (the most it needed %dpx of %dpx)" % ["fits" if int(desk.get("over", 0)) == 0 else "DIDN'T FIT %d times" % int(desk["over"]), roundi(float(desk["needs"])), roundi(float(desk["room"]))]
-	return "Desk: %s · hovers opened: cards %d · played %d · pins %d · BGM %d · soundboard %d" % [fits, int(hovers.get("card", 0)), int(hovers.get("played", 0)),
-		int(hovers.get("pin", 0)), int(hovers.get("bgm", 0)), int(hovers.get("sfx", 0))]
+	return "Desk: %s · hovers opened: cards %d · played %d · pins %d · BGM %d · soundboard %d · camera %d" % [fits, int(hovers.get("card", 0)), int(hovers.get("played", 0)),
+		int(hovers.get("pin", 0)), int(hovers.get("bgm", 0)), int(hovers.get("sfx", 0)), int(hovers.get("vfx", 0))]
 
 
 ## A weather icon shown on the middle line (the icon -> the weather's words).
@@ -2001,13 +2001,14 @@ func heard_text() -> String:
 
 
 ## The replays, for the summary: "Replays: 3 (by itself 2, the PD's 1, the crew's 0; triple 1, skipped 0),
-## the night held 19 s · none: no frames 0, too many 1, too soon 0, the button waiting 2".
+## the night held 19 s · none: no frames 0, too many 1, too soon 0, the desk waiting 2, no face 0, no listener 0 · by key 1".
 func replays_text() -> String:
 	var r := replays
 	var played := int(r.get("auto", 0)) + int(r.get("desk", 0)) + int(r.get("crew", 0))
-	return "Replays: %d (by itself %d, the PD's %d, the crew's %d; triple %d, skipped %d), the night held %.0f s · none: no frames %d, too many %d, too soon %d, the button waiting %d" % [played,
+	return "Replays: %d (by itself %d, the PD's %d, the crew's %d; triple %d, skipped %d), the night held %.0f s · none: no frames %d, too many %d, too soon %d, the desk waiting %d, no face %d, no listener %d · by key %d" % [played,
 		int(r.get("auto", 0)), int(r.get("desk", 0)), int(r.get("crew", 0)), int(r.get("triple", 0)), int(r.get("skipped", 0)), int(r.get("held_ms", 0)) / 1000.0,
-		int(r.get("no_frames", 0)), int(r.get("too_many", 0)), int(r.get("too_soon", 0)), int(r.get("waiting", 0))] + tropes_text()
+		int(r.get("no_frames", 0)), int(r.get("too_many", 0)), int(r.get("too_soon", 0)), int(r.get("waiting", 0)), int(r.get("desk_no_face", 0)), int(r.get("desk_no_listener", 0)),
+		int(r.get("keys", 0))] + tropes_text()
 
 
 ## The NG outtakes, for the summary: "Outtakes: 2 shown at 3am of 5 bloopers kept (skipped)", or "none".

@@ -15,7 +15,7 @@ func test_the_number_is_project_godots() -> void:
 func test_the_changelogs_newest_entry_is_this_version() -> void:
 	# A new version: its number in project.godot, RELEASED and STAGE, and CHANGELOG's top entry.
 	var changelog := FileAccess.get_file_as_string("res://CHANGELOG.md")
-	var first := RegEx.create_from_string("(?m)^## (.+)$").search(changelog)
+	var first := RegEx.create_from_string("(?m)^## ([^\r\n]+)").search(changelog)  # (not its line end: a Windows checkout has \r\n)
 	assert_object(first).is_not_null()
 	assert_str(first.get_string(1)).is_equal("v%s: %s (%s)" % [Version.number(), Version.STAGE, Version.released_words()])
 

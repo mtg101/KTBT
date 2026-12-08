@@ -2,9 +2,10 @@ extends RefCounted
 ## The instant replays (다시 보기): a big moment played again on TV, slowed and close, from the
 ## recorder's frames (bar/recorder.gd), over the tent with the night held while it plays (the clock
 ## and the talk wait: night.held). By itself after a big moment's caption (a shock, or the biggest,
-## as the triple replay), 3 at most a night; and when the PD presses ▶ 리플레이 (beside ● REC in
-## the top bar: the last 4 seconds, on whoever the camera's on), then a minute's wait. The crew's
-## PD in a batch presses it now and then (autopilot.gd replay_due). The rules are in
+## as the triple replay), 3 at most a night; and when the PD calls one from the desk's camera board
+## (bar/camera_board.gd, 8 Dec: the replay, a freeze, the triple, the reaction box or the pupil
+## earthquake, on whoever the camera's on), then a minute's wait for them all. The crew's PD in a
+## batch calls one now and then (autopilot.gd replay_due). The rules are in
 ## rules/replays.gd, the screen ui/replay_screen.gd. Each one's an event ("replay": the minute line's
 ## small bump, the timeline), counted (night.stats.replays), logged and in the transcript. No frames
 ## (headless, as the tests run, or the night just opened): none, counted.
@@ -23,14 +24,9 @@ const Recorder = preload("res://scripts/bar/recorder.gd")
 const Captions = preload("res://scripts/rules/captions.gd")
 const Names = preload("res://scripts/rules/names.gd")
 const NightRules = preload("res://scripts/rules/night_rules.gd")
-const HoverButton = preload("res://scripts/ui/hover_button.gd")
-const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const Censor = preload("res://scripts/rules/censor.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 
-const BUTTON := "▶ 리플레이"
-const ABOUT := "리플레이 (ripeullei): replay. Plays the last 4 seconds again on TV, slowed and close on whoever the camera's following (or whoever spoke last), with the night held while it plays. Then a minute before the next."
-const CREW_HAS_IT := "The crew are at the desk (Let the crew run it): stop them from the menu to call one yourself."
 
 var night: Night
 var host: Control  # the tent's scene: the screen goes over it
@@ -45,7 +41,6 @@ var sting: Callable  # (sound): a sound over the tent
 var scaled: Callable = func(seconds: float) -> float: return seconds  # the tent's time scale (tests)
 var autopilot: Callable = func(): return null  # () -> the crew's PD, or null
 var cat_at: Callable = func(): return null  # () -> the cat's spot on the window (Vector2), or null (not on stage)
-var button: HoverButton  # ▶ 리플레이 on the desk
 var playing: ReplayScreen  # the replay on screen, or null
 var share := Callable()  # (aired): Share ▸ on the replay screen (bar/share.gd), if wired
 var moment_id: Callable = func() -> int: return 0  # () -> a new replay's id (bar/tonights_moments.gd's)
@@ -201,29 +196,77 @@ func _shown(who: String) -> String:
 	return Names.given_name(who)
 
 
-## The desk's button pressed, by the PD ("pd") or the crew ("crew"): the last DESK_SECONDS on
-## whoever the camera's on (or whoever spoke last). False if it can't go: the crew have the desk,
-## it's still waiting, one's playing, or there are no frames.
-func desk_press(by: String = "pd") -> bool:
-	if by == "pd" and autopilot.call() != null:
-		DebugLog.say("Replay", "the desk's replay not played: the crew have the desk")
+## One of the camera board's tropes (Replays.DESK_TROPES: bar/camera_board.gd) called, by the PD
+## ("pd") or the crew ("crew"): the last seconds on whoever the camera's on (or whoever spoke
+## last). False if it can't go (desk_refusal: the crew have the desk, still waiting, one's
+## playing, no face or no listener for it) or there are no frames. Then a wait for them all.
+func desk_press(by: String = "pd", trope: String = "replay") -> bool:
+	var refusal := desk_refusal(trope, by)
+	if refusal != "":
+		_count("waiting" if refusal == "waiting" else "desk_" + refusal)
+		DebugLog.say("Replay", "the desk's %s not played: %s" % [trope, DESK_REFUSALS.get(refusal, refusal)])
 		return false
-	if Time.get_ticks_msec() < _desk_ready_ms:
-		_count("waiting")
+	var who := desk_who()
+	if not play("crew" if by == "crew" else "desk", who, desk_facts(who), Replays.desk_seconds(trope), trope):
 		return false
+	_desk_ready_ms = Time.get_ticks_msec() + int(scaled.call(Replays.DESK_WAIT) * 1000.0)
+	return true
+
+
+## Why the desk's trope can't be called now ("" if it can): "crew" (they have the desk: a
+## player's press), "waiting" (DESK_WAIT after the last), "playing" (one's on), "no_face" (the
+## pupil earthquake: the camera's not on the owner, on stage), "no_listener" (the reaction:
+## nobody's been talking with them), "no_such" (not one of the desk's).
+func desk_refusal(trope: String, by: String = "pd") -> String:
+	if not Replays.DESK_TROPES.has(trope):
+		return "no_such"
+	if by != "crew" and autopilot.call() != null:
+		return "crew"
+	if wait_left() > 0:
+		return "waiting"
+	if playing != null and is_instance_valid(playing):
+		return "playing"
+	var who := desk_who()
+	if trope == "pupil" and not _faces_us(who):
+		return "no_face"
+	if trope == "reaction" and _listener(desk_facts(who)) == "":
+		return "no_listener"
+	return ""
+
+
+const DESK_REFUSALS := {"crew": "the crew have the desk", "waiting": "still waiting", "playing": "one's on TV now",
+	"no_face": "the camera's not on the owner's face (the customers have their backs to it)", "no_listener": "nobody's been talking with them",
+	"no_such": "not one of the desk's"}
+
+
+## Whole seconds till the desk's tropes are back (0: ready).
+func wait_left() -> int:
+	return maxi(0, ceili((_desk_ready_ms - Time.get_ticks_msec()) / 1000.0))
+
+
+## Who the desk's trope is on: whoever the camera's following, or else whoever spoke last.
+func desk_who() -> String:
 	var who: String = camera_who.call()
 	if who == "" and not night.said.is_empty():
 		who = str(night.said[-1].get("speaker", ""))
+	return who
+
+
+## What the desk's trope knows of them: their last line ("said") and who they've been talking with
+## lately ("with": the others in the last DESK_LINES lines, latest first, for the reaction's box).
+func desk_facts(who: String) -> Dictionary:
 	var said := ""
-	for i in range(night.said.size() - 1, -1, -1):
-		if str(night.said[i].get("speaker", "")) == who:
+	var with: Array = []
+	for i in range(night.said.size() - 1, maxi(-1, night.said.size() - 1 - DESK_LINES), -1):
+		var speaker := str(night.said[i].get("speaker", ""))
+		if speaker == who and said == "":
 			said = str(night.said[i].get("text", ""))
-			break
-	if not play("crew" if by == "crew" else "desk", who, {"who": who, "said": said}, Replays.DESK_SECONDS):
-		return false
-	_desk_ready_ms = Time.get_ticks_msec() + int(scaled.call(Replays.DESK_WAIT) * 1000.0)
-	refresh()
-	return true
+		elif speaker != who and speaker != "" and not with.has(speaker):
+			with.append(speaker)
+	return {"who": who, "said": said, "with": with}
+
+
+const DESK_LINES := 8  # the lines looked back over for who they've been talking with
 
 
 ## Plays a replay (how: "auto", "desk" or "crew") of the last seconds, on who, the night held
@@ -464,54 +507,14 @@ func _done(skipped: bool, from: int) -> void:
 	DebugLog.say("Replay", "done%s: the night carries on" % (" (skipped)" if skipped else ""))
 
 
-## ▶ 리플레이 in the top bar, beside ● REC (the user, 5 Dec: by the sound effects it read as one): its hover, greyed while it waits
-## (counting down) or the crew have the desk. A timer of its own keeps it up to date, and lets the
-## crew's PD press it now and then.
-func make_button() -> HoverButton:
-	button = HoverButton.new()
-	button.name = "PdReplay"
-	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 14)
-	button.custom_minimum_size = Vector2(118, 0)
-	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for state in ["normal", "hover", "pressed", "disabled"]:  # (slim: no taller than REC beside it)
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color("2a2848") if state != "hover" else Color("3a3760")
-		style.border_color = Ktv.YELLOW if state != "disabled" else Color("4a4770")
-		style.set_border_width_all(1)
-		style.set_corner_radius_all(3)
-		style.content_margin_left = 8
-		style.content_margin_right = 8
-		style.content_margin_top = 0
-		style.content_margin_bottom = 0
-		button.add_theme_stylebox_override(state, style)
-	button.add_theme_color_override("font_color", Ktv.YELLOW)
-	button.add_theme_color_override("font_hover_color", Ktv.YELLOW)
-	button.add_theme_color_override("font_disabled_color", Ktv.MUTED)
-	button.pressed.connect(desk_press)
-	var timer := Timer.new()
-	timer.wait_time = 1.0
-	timer.autostart = true
-	timer.timeout.connect(_tick)
-	button.add_child(timer)
-	refresh()
-	return button
-
-
-func _tick() -> void:
+## Each second (the camera board's timer): now and then the crew's PD calls one of the desk's
+## tropes, whichever can go (the replay most). True if they did.
+func tick() -> bool:
 	var crew: Variant = autopilot.call()
-	if crew != null and night.events != null and crew.has_method("replay_due") and crew.replay_due(clock.call()):
-		desk_press("crew")
-	refresh()
-
-
-## The button as it is now.
-func refresh() -> void:
-	if button == null or not is_instance_valid(button):
-		return
-	var wait := maxi(0, ceili((_desk_ready_ms - Time.get_ticks_msec()) / 1000.0))
-	var crew := autopilot.call() != null
-	button.text = BUTTON if wait == 0 else "▶ %d:%02d" % [floori(wait / 60.0), wait % 60]
-	button.disabled = wait > 0 or crew
-	button.set_card({"title": "Replay", "subtitle": ABOUT.trim_prefix("리플레이 (ripeullei): replay. "), "stripe": "yellow",
-		"note": ("Ready again in %d seconds." % wait if wait > 0 else "Click to play it.") + ("\n" + CREW_HAS_IT if crew else "")})
+	if crew == null or night.events == null or not crew.has_method("replay_due") or not crew.replay_due(clock.call()):
+		return false
+	var choices: Array = Replays.DESK_TROPES.filter(func(each): return desk_refusal(str(each), "crew") == "")
+	if choices.is_empty():
+		return false
+	var picked: String = "replay" if choices.has("replay") and randf() < 0.5 else str(choices[randi() % choices.size()])
+	return desk_press("crew", picked)

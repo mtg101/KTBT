@@ -191,6 +191,7 @@ const MEANINGS := {
 	"딩동댕": "dingdongdaeng: ding ding ding! (the quiz show's right-answer chime)",
 	"띠로리": "ttirori: wah wah wahhh (the sad trombone: a flop, a let-down)",
 	"효과음": "hyogwaeum: sound effects",
+	"카메라": "kamera: the camera (on the desk: the camera's tricks, the replay and the rest)",
 	"휘잉~": "hwiing~: whoosh (the wind blowing through an awkward moment)",
 	"멘붕": "menbung: a mental meltdown (slang, from 멘탈 붕괴, mental collapse)",
 	"영혼 가출": "yeonghon gachul: the soul's run away from home (wiped out)",
