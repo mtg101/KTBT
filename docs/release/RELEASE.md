@@ -11,8 +11,14 @@ The release as it stands: where everything is, what's on the itch.io page and wh
 | **Editing it** | itch.io › Dashboard › Korean Tent Bar Tropes › **Edit game** (the theme: **View page**, then **Edit theme**) |
 | **The trailer** | https://youtu.be/_BlR9lDSKo4, on your YouTube channel (public), shown on the itch page |
 | **The source** | https://github.com/mtg101/KTBT |
-| **The download on itch** | butler's `windows` channel: build #2620142, version `2026-12-06-ec753da+changes` (6 Dec) |
+| **The download on itch** | butler's `windows` channel: build #2620142, version `2026-12-06-ec753da+changes` (6 Dec; before versions: the next push is 0.1.0) |
 | **butler** (itch's uploader) | `tools/butler/butler.exe`, logged in to your itch account once by hand; the page it uploads to in `tools/itch_target.txt` (neither is in git) |
+
+## Versions
+
+The version is project.godot's (`application/config/version`): **v0.1.0, early access** (8 December 2026). Every version's release notes are in [CHANGELOG.md](../../CHANGELOG.md), newest first, and each one's on GitHub's Releases page too (https://github.com/mtg101/KTBT/releases), its tag `v<number>`. The game shows its version under the title screen's bars and at the foot of the menu; hovering says when it was released, clicking opens its GitHub release. `tools/release.py` stamps it on the download (the README's "Version 0.1.0 (the day, the commit)") and gives butler the number.
+
+A new version: the number in project.godot, `RELEASED` and `STAGE` in `scripts/rules/version.gd`, its notes at the top of CHANGELOG.md (`test_version.gd` checks the three agree), then the GitHub release and the build pushed.
 
 ## Decided
 

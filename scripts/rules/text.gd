@@ -271,6 +271,24 @@ static func tip(text: String, width: int = TIP_WIDTH) -> String:
 	return "\n".join(lines)
 
 
+## Text.tip's wrapping undone (a hover card wraps its words itself), its own line breaks kept: a
+## break is tip's when the next word wouldn't have fitted on the line before it.
+static func unwrap(text: String, width: int = TIP_WIDTH) -> String:
+	var lines := text.split("
+")
+	var out := ""
+	for k in lines.size():
+		if k == 0:
+			out = lines[k]
+			continue
+		var before := lines[k - 1]
+		var first_word := lines[k].split(" ", false)[0] if lines[k].strip_edges() != "" else ""
+		var wrapped := first_word != "" and before.length() + 1 + first_word.length() > width
+		out += (" " if wrapped else "
+") + lines[k]
+	return out
+
+
 ## Text broken onto lines of at most this many characters, at spaces (a word longer than that
 ## gets a line of its own). For tooltips, which don't wrap by themselves.
 static func wrap(text: String, width: int) -> String:

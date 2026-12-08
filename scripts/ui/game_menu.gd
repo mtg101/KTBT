@@ -17,6 +17,7 @@ const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const PixelFrame = preload("res://scripts/ui/pixel_frame.gd")
 const Text = preload("res://scripts/rules/text.gd")
 const OptionsMenu = preload("res://scripts/ui/options_menu.gd")
+const VersionTag = preload("res://scripts/ui/version_tag.gd")
 
 ## Opened or closed (Esc, Resume, a click outside, the screen's own button): before it's sized, so a
 ## screen can show or hide its own Commands first.
@@ -108,6 +109,9 @@ func build(screen_size: Vector2, place: String) -> void:
 	options_section.name = "Options"
 	options = OptionsMenu.new()
 	options.build(options_section, LABEL_WIDTH)
+	var version := VersionTag.make(15)  # the version, at the foot (hover: when; click: the notes)
+	version.name = "MenuVersion"
+	column.add_child(version)
 	button = Button.new()
 	button.name = "OptionsButton"
 	button.text = "☰ Menu (Esc)"

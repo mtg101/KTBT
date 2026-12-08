@@ -18,6 +18,7 @@ const Watchdog = preload("res://scripts/watchdog.gd")
 const Hooks = preload("res://scripts/test_hooks.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Stills = preload("res://scripts/stills.gd")
+const Hovers = preload("res://scripts/ui/hovers.gd")
 
 const TITLE_SCENE := "res://scenes/title.tscn"
 const VISIT_SCENE := "res://scenes/visit.tscn"
@@ -87,6 +88,9 @@ func _ready() -> void:
 		else:
 			stills.free()
 			stills = null
+	var hovers := Hovers.new()  # every hover drawn as a card (Godot's plain tooltip is off: project.godot)
+	hovers.name = "Hovers"
+	add_child(hovers)
 	OS.add_logger(error_notes)
 	watchdog.start()
 	quiet_in_background = BackgroundQuiet.load_enabled()

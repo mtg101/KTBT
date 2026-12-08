@@ -126,7 +126,7 @@ func test_a_reaction_face_is_painted_onto_their_own_colours_with_its_own_tears()
 
 func test_the_hover_shows_their_face_beside_the_words() -> void:
 	var hover: PortraitHover = auto_free(PortraitHover.new())
-	assert_object(hover._make_custom_tooltip("Min-ji, 24")).is_null()  # (no portrait: the plain tooltip)
+	assert_object(hover._make_custom_tooltip("Min-ji, 24")).is_null()  # (no portrait: ui/hovers.gd draws its words as a card)
 	hover.portrait = PeopleArt.portrait(STUDENT, "w_20s_long_glasses")
 	var shown := [0]
 	hover.shown.connect(func(): shown[0] += 1)
@@ -135,7 +135,7 @@ func test_the_hover_shows_their_face_beside_the_words() -> void:
 	var face := tip.get_node("Portrait") as TextureRect
 	assert_vector(face.custom_minimum_size).is_equal(Vector2(PeopleArt.PORTRAIT_SIZE * PortraitHover.SCALE))
 	assert_int(face.texture_filter).is_equal(CanvasItem.TEXTURE_FILTER_NEAREST)  # (pixels, never smoothed)
-	assert_str((tip.get_node("Words") as Label).text).is_equal("Min-ji, 24")
+	assert_str((tip.get_node("Words").find_child("HoverCardTitle", true, false) as Label).text).is_equal("Min-ji, 24")  # (a card, as every hover: 8 Dec)
 	assert_int(shown[0]).is_equal(1)
 
 

@@ -8,7 +8,7 @@
 The export is Godot's, headless, from export_presets.cfg's "Windows Desktop" preset. Beside the game go
 ffmpeg (the share clips), the licences and the players' README (docs/release/README.txt, its {version}
 and {source} filled in: the source from git's remote, so no account's written into the repo). The version
-is the day and the commit (with "+changes" if anything's not committed). butler is itch's uploader, in
+is the game's (project.godot, as the game shows it), with the day and the commit it was built from. butler is itch's uploader, in
 tools/butler/ (not in git); it's logged in once by hand (tools\\butler\\butler.exe login). The page,
 user/game, is the one line of tools/itch_target.txt (not in git). The page stays as it is: a draft page
 stays a draft, and nobody can download from it.
@@ -38,8 +38,12 @@ def git(*args: str) -> str:
 
 
 def version() -> str:
+	"""The game's version (project.godot's application/config/version, as the game shows it), then the
+	day and commit it was built from ("+changes" if anything's not committed): "0.1.0 (2026-12-08, 5584ad6)"."""
+	with open(os.path.join(ROOT, "project.godot"), encoding="utf-8") as f:
+		number = re.search(r'^config/version="([^"]+)"', f.read(), re.M).group(1)
 	changed = git("status", "--porcelain", "--untracked-files=no") != ""
-	return "%s-%s%s" % (datetime.date.today().isoformat(), git("rev-parse", "--short", "HEAD"), "+changes" if changed else "")
+	return "%s (%s, %s%s)" % (number, datetime.date.today().isoformat(), git("rev-parse", "--short", "HEAD"), "+changes" if changed else "")
 
 
 def source_link() -> str:
@@ -83,7 +87,7 @@ def push(ver: str) -> int:
 		sys.exit("release: no tools/itch_target.txt (one line: user/game)")
 	target = "%s:%s" % (read_line(target_file), CHANNEL)
 	print("Pushing to %s with butler..." % target, flush=True)
-	code = subprocess.run([BUTLER, "push", BUILD, target, "--userversion", ver]).returncode
+	code = subprocess.run([BUTLER, "push", BUILD, target, "--userversion", ver.split(" ")[0]]).returncode
 	if code == 0:
 		subprocess.run([BUTLER, "status", target])
 	return code

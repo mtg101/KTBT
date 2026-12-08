@@ -36,11 +36,10 @@ func _make_custom_tooltip(for_text: String) -> Object:
 		return _with_card()
 	if portrait == null or for_text == "":
 		return null  # (the plain tooltip)
-	var row := _row()
-	var words := Label.new()
+	var row := _row()  # (their face beside a card of the hover's words: every hover's a card, 8 Dec)
+	var words := HoverCard.build(HoverCard.from_words("", for_text))
 	words.name = "Words"
-	words.theme_type_variation = "TooltipLabel"  # (looking like every other tooltip)
-	words.text = for_text
+	row.tree_entered.connect(func(): HoverCard.solid_ground(row, Ktv.ORANGE))
 	row.add_child(words)
 	shown.emit()
 	return row

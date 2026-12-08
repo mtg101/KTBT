@@ -21,6 +21,7 @@ const PortraitRules = preload("res://scripts/rules/portraits.gd")
 const Captions = preload("res://scripts/rules/captions.gd")
 const PeopleArt = preload("res://scripts/ui/people_art.gd")
 const Art = preload("res://scripts/ui/art.gd")
+const Version = preload("res://scripts/rules/version.gd")
 
 const TITLE := "res://scenes/title.tscn"
 const VISIT := "res://scenes/visit.tscn"
@@ -81,6 +82,15 @@ func test_title_says_when_there_are_no_bars() -> void:
 	assert_object(runner.find_child("NoBars")).is_not_null()
 	assert_object(runner.find_child("Bar0")).is_null()
 
+
+
+func test_title_shows_the_version_under_the_bars() -> void:
+	var runner := scene_runner(TITLE)
+	var tag := runner.find_child("VersionTag") as LinkButton  # (the menu has its own, MenuVersion)
+	assert_object(tag).is_not_null()
+	assert_str(tag.text).is_equal(Version.label())
+	assert_str(tag.tooltip_text).contains(Version.released_words())
+	assert_object(tag.get_parent()).is_equal(runner.find_child("BarList").get_parent().get_parent())  # (the card's column)
 
 
 func test_title_has_the_menu_cut_down_by_esc_and_its_button() -> void:

@@ -114,6 +114,45 @@ static func build(data: Dictionary) -> Control:
 	return box
 
 
+## Put a card on any control (a Button, a CheckBox, a LinkButton...): kept as its "hover_card"
+## meta, which ui/hovers.gd draws; its tooltip_text the same card in plain words (the tests and
+## the crew read it, and it's what makes the control hovered at all).
+static func attach(control: Control, data: Dictionary) -> void:
+	control.set_meta("hover_card", data)
+	control.tooltip_text = Text.tip(Text.card_text(data))
+
+
+## A card from a plain hover's words, so no hover is ever a block of text (8 Dec): the control's
+## own words as its heading (a button's label, a Hangul word, a tick box's name) and the hover's
+## words under it; with none, or as long as the hover, the hover's first sentence as the heading
+## and the rest under it.
+static func from_words(heading: String, words: String) -> Dictionary:
+	var said := Text.unwrap(words.strip_edges())  # (Text.tip's wrapping undone: the card wraps its words)
+	var title := heading.strip_edges()
+	if title.length() > HEADING_MOST or title.contains("\n") or title == said:
+		title = ""
+	var note := said
+	if title == "":
+		var cut := _first_break(said)
+		title = said if cut < 0 else said.substr(0, cut)
+		note = "" if cut < 0 else said.substr(cut + 1).strip_edges()
+		title = title.strip_edges().trim_suffix(".").trim_suffix(":")
+	return {"title": title.replace("\n", " "), "note": note, "stripe": "orange"}
+
+
+const HEADING_MOST := 40  # (a control's words longer than this aren't a heading: a bubble's line)
+
+
+## Where a hover's first sentence ends (". ", ": ", "? ", "! " or a new line), or -1.
+static func _first_break(said: String) -> int:
+	var best := -1
+	for mark in [". ", ": ", "? ", "! ", "\n"]:
+		var at := said.find(mark)
+		if at >= 0 and (best < 0 or at < best):
+			best = at
+	return best
+
+
 ## The tooltip's panel round a card, solid: Godot puts the card in a popup panel of its own
 ## (a Window) whose look is the theme's see-through TooltipPanel; this one gets its own.
 static func solid_ground(drawn: Control, edge: Color) -> void:

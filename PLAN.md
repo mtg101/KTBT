@@ -9,7 +9,7 @@ Pretending to release it on itch.io, done as if for real short of making it publ
 1. [The AI on a player's PC](#1-the-ai-on-a-players-pc): a screen that checks for Ollama; the voices and faces in an export.
 2. [PC requirements, measured](#2-pc-requirements-measured): the listed numbers checked on a smaller card.
 3. [The licences](#3-the-licences): each model's, ffmpeg's and the fonts' in the download.
-4. [The version in the game](#4-the-version-in-the-game): on the title screen, as in the README.
+4. [Putting out v0.1.0](#4-putting-out-v010): its GitHub release, and the build on itch as 0.1.0.
 5. [The trailer's sound](#5-the-trailers-sound): the video's fine for now; the sound fixed later.
 6. [Social media](#6-social-media): the posts drafted, not posted.
 7. [The release checklist](#7-the-release-checklist): gone through once for real.
@@ -33,9 +33,12 @@ The minimum and recommended specs are listed (RELEASE.md's page, the download's 
 
 Each model's own (Llama 3.1's Community License: "Built with Llama" and its licence alongside; Ollama MIT; the faces' models thought Apache 2.0), ffmpeg's (GPL), the fonts', in LICENSE-ASSETS and the download.
 
-### 4. The version in the game
+### 4. Putting out v0.1.0
 
-The version shown on the title screen, as release.py writes it in the README (`2026-12-06-ec753da`: the day and commit).
+The version's in the game (8 Dec: the title screen and the menu, from project.godot) with its notes in CHANGELOG.md. Left, each changing something outside the repo, so on the user's say-so:
+- **The GitHub release:** a tag `v0.1.0` on the commit that has it, and a release with CHANGELOG's notes (`gh release create v0.1.0 --title "v0.1.0: early access" --notes-file <the entry>`); the game's version links to it, and it 404s until it's there.
+- **The build on itch as 0.1.0:** `python tools/release.py` pushes it, butler's version `0.1.0` (the one there now is `2026-12-06-ec753da+changes`).
+- **itch's release status:** "In development" now; itch's own list has no "early access", so it stays, with the version saying it.
 
 ### 5. The trailer's sound
 

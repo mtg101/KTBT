@@ -18,6 +18,7 @@ extends Control
 ## length and the content setting can change; the rest belong to the bar, shown locked.
 
 const Ladder = preload("res://scripts/rules/ladder.gd")
+const HoverCard = preload("res://scripts/ui/hover_card.gd")
 const Text = preload("res://scripts/rules/text.gd")
 const Glossary = preload("res://scripts/rules/glossary.gd")
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
@@ -239,7 +240,7 @@ func _add_more() -> void:
 	var content := _small_panel("ContentPanel", 2, width, "CONTENT SETTING", "How far the show goes.")
 	_add_radios(content, "content", ContentSetting.ORDER.map(func(id): return [id, ContentSetting.name_of(id)]), false, "")
 	for pair in _picks["content"]:
-		(pair[1] as CheckBox).tooltip_text = Text.tip(ContentSetting.hover(str(pair[0])))
+		HoverCard.attach(pair[1] as CheckBox, ContentSetting.card(str(pair[0])))
 	var rect := Rect2(MORE_RECT.position + Vector2(0, SMALL_HEIGHT + 12), Vector2(MORE_RECT.size.x, MORE_RECT.size.y - SMALL_HEIGHT - 12))
 	var box := _panel("OwnerBarPanel", rect)
 	box.add_child(_heading("THE OWNER & THE BAR", 20))

@@ -7207,7 +7207,7 @@ func _update_age_badge() -> void:
 	style.border_color = Ktv.INK
 	style.set_border_width_all(2)
 	_age_badge.add_theme_stylebox_override("normal", style)
-	_age_badge.tooltip_text = Text.tip(ContentSetting.hover(level))
+	HoverCard.attach(_age_badge, ContentSetting.card(level))
 
 
 

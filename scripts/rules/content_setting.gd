@@ -61,7 +61,15 @@ static func badge(id: String) -> String:
 	return "%d%s+" % [int(LEVELS[of(id)]["age"]), BADGE_HANGUL]
 
 
-## The badge's hover: what it is and what the level means.
+## The badge's hover card (ui/hover_card.gd): the rating, the setting and what it means.
+static func card(id: String) -> Dictionary:
+	var data: Dictionary = LEVELS[of(id)]
+	return {"title": "%s · %s" % [badge(id), data["name"]], "subtitle": "Korean TV's age rating, in the corner", "stripe": {"family": "mint", "standard": "yellow", "late_night": "pink"}.get(of(id), "yellow"),
+		"rows": [["Rated", "for %d and over (세, se: years old)" % int(data["age"])], ["Setting", "the show's content setting, %s" % data["name"]]],
+		"note": str(data["about"])}
+
+
+## The badge's hover as one line (the setting's drop-down list's items).
 static func hover(id: String) -> String:
 	var data: Dictionary = LEVELS[of(id)]
 	return "%s: rated for %d and over, as Korean TV shows it in the corner. The show's content setting is %s. %s" % [badge(id), int(data["age"]), data["name"], data["about"]]

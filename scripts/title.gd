@@ -12,6 +12,7 @@ const Menu = preload("res://scripts/rules/menu.gd")
 const DiaryBook = preload("res://scripts/ui/diary_book.gd")
 const DebugLog = preload("res://scripts/debug_log.gd")
 const GameMenu = preload("res://scripts/ui/game_menu.gd")
+const VersionTag = preload("res://scripts/ui/version_tag.gd")
 
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const ACCENT := Ktv.ORANGE
@@ -242,6 +243,8 @@ func _build_ui() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 10)
 	scroll.add_child(_list)
+
+	col.add_child(VersionTag.make())  # the version, under the bars (hover: when; click: the notes)
 
 	# The menu (Esc, or its button top right), over the card, keeping itself last for the clicks.
 	_menu = GameMenu.new()
