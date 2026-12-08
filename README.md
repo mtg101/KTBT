@@ -4,7 +4,7 @@
 
 **A Korean tent bar at night, as a reality show.** An AI on your own PC invents every customer and writes everything they say; you're the producer of the show filming it.
 
-[**Play it on itch.io**](https://mtg101.itch.io/ktbt) (the page is a draft for now) 路 [**Watch the trailer**](https://youtu.be/_BlR9lDSKo4) 路 [**Everything in detail**](ABOUT.md)
+[**Preview the itch.io page**](https://mtg101.itch.io/ktbt?secret=aX1S2afsqir5sNKy0IPLVxUT8rU) (a draft for now: this is its preview link) 路 [**Watch the trailer**](https://youtu.be/_BlR9lDSKo4) 路 [**Everything in detail**](ABOUT.md)
 
 [![The trailer](https://img.youtube.com/vi/_BlR9lDSKo4/hqdefault.jpg)](https://youtu.be/_BlR9lDSKo4)
 
@@ -40,7 +40,7 @@ It's 6pm on a Seoul side street. The tarp goes up, and a pojangmacha (韽灔毵堨
 
 Offline mode (pre-written customers, no AI) runs on any 64-bit Windows PC with 4 GB and a Vulkan or DirectX 12 card. The faces are optional: ComfyUI and 9 GB more.
 
-Download it from [itch.io](https://mtg101.itch.io/ktbt) (Windows), install Ollama, and pull the two models (`ollama pull llama3.1:8b`, `ollama pull embeddinggemma`): the page's install instructions go step by step.
+Download it from [itch.io](https://mtg101.itch.io/ktbt?secret=aX1S2afsqir5sNKy0IPLVxUT8rU) (Windows; the page is a draft, so through its preview link for now), install Ollama, and pull the two models (`ollama pull llama3.1:8b`, `ollama pull embeddinggemma`): the page's install instructions go step by step.
 
 ## Building it
 
@@ -53,6 +53,7 @@ Godot 4.7, GDScript. Set up the toolchain with [TOOLCHAIN.md](TOOLCHAIN.md), ope
 | [ABOUT.md](ABOUT.md) | Everything in detail: what's in the game, running it, the files, the AI usage, the credits |
 | [CONCEPT.md](CONCEPT.md) | The game concept, characters, K-drama style guide, saving and loading |
 | [PLAN.md](PLAN.md) | What's next |
+| [docs/release/RELEASE.md](docs/release/RELEASE.md) | The release in one place: the itch.io page and everything on it, the download, the trailer, the socials |
 | [DEVLOG.md](DEVLOG.md) | A dated record of what's been done and why |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the code is laid out, and which file does what |
 | [TOOLCHAIN.md](TOOLCHAIN.md) | Setting up Godot, Ollama and the local model on Windows |

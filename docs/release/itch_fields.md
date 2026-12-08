@@ -1,6 +1,6 @@
 # The itch.io page's wording, field by field
 
-The wording for KTBT's itch.io page, one section per field of itch's **Edit game** page, in its order: where the words are edited. `python tools/release.py --page` writes each field that's pasted into a file of its own in `docs/release/itch/`; the steps to fill the page in, linking to them, are [itchio_page.md](itchio_page.md). Each heading's bracket says what kind of field it is: [text] plain, [rich] formatted, [set] a choice, [image] a picture. `{source}` becomes the GitHub link.
+The wording for KTBT's itch.io page, one section per field of itch's **Edit game** page, in its order: where the words are edited. `python tools/release.py --page` writes each field that's pasted into a file of its own in `docs/release/itch/`; everything else about the release, with the page piece by piece, is [RELEASE.md](RELEASE.md). Each heading's bracket says what kind of field it is: [text] plain, [rich] formatted, [set] a choice, [image] a picture. `{source}` becomes the GitHub link.
 
 ## Title [text]
 
@@ -108,7 +108,7 @@ https://youtu.be/_BlR9lDSKo4
 
 ## Screenshots [image]
 
-itch/screenshot_1.png to screenshot_5.png | 960 × 540 | From the overnight stills, half size: to redo at full size.
+itch/screenshot_1.png to screenshot_5.png | 1920 × 1080 | From a new bar's first night, full size (7 Dec): what each shows is in RELEASE.md.
 
 ## Theme: colours [set]
 
