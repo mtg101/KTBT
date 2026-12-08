@@ -2,6 +2,10 @@
 
 A running record of what we've done on KTBT and why, newest first. What's coming next is in [PLAN.md](PLAN.md), and AI quirks are in [LLM-TUNING.md](LLM-TUNING.md).
 
+## 7 December 2026
+
+- **The trailer again, from a real night at full size** (the scheduled 6am run, okayed by the user on 6 Dec). Once the overnight run had finished, a new bar's first night ran in front (real AI, `--stills-full`, about 7 minutes): its 134 full-size stills give the bar opening (the owner's and the cat's cards, "the first episode"), captions with faces ("비상!", "한 턱 쏜다!"), the first bite replayed, the outtakes, the next-episode card and the 3am diary. ffmpeg recording the window came out black (gdigrab can't see Godot's Vulkan window), so `tools/trailer.py` cuts 49 seconds from the stills, letterboxed or whole, with two of the game's own shared clips for movement, the music looped under it all. The page's five screenshots are now those full-size stills, the crew's badge painted out (`itch_art.py`'s `without_badge`); the banner stays the rainy one. 1394 tests.
+
 ## 6 December 2026
 
 - **Releasing it first in PLAN, and the PC's requirements listed** (the user: "releasing it is now first in plan", "and we need pc requirements listed!"). PLAN opens with the release's eleven steps, each a line with where it's at, linking to its own heading below; the tuning loop and the ideas follow. The requirements, minimum and recommended (16 GB and a 10 GB NVIDIA card, or 32 GB and 12 GB), offline mode's and the faces', are on the itch page's words, the download's README and the GitHub README's table, worked out from the night stats and this PC; measuring them on a smaller card is PLAN's step 2. 1394 tests.

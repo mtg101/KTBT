@@ -88,6 +88,19 @@ def cover(still_path: str) -> Image.Image:
 	return still.crop(box).resize((630, 500), Image.LANCZOS)
 
 
+CREW_BADGE = (280, 10, 564, 54)  # "CREW RUNNING · NIGHT 1 OF 1" in the top bar of a 1920 x 1080 still (autoplay's, not a player's)
+
+
+def without_badge(still: Image.Image) -> Image.Image:
+	"""The autoplay crew's badge painted out with the top bar's own colour, when it's there (its green)."""
+	k = still.width / 1920.0
+	box = tuple(round(v * k) for v in CREW_BADGE)
+	r, g, b = still.getpixel((box[0] + round(8 * k), (box[1] + box[3]) // 2))
+	if g > 150 and g > r + 40:
+		still.paste(still.getpixel((box[0] - round(8 * k), box[1] + 2)), box)
+	return still
+
+
 def main() -> None:
 	parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 	parser.add_argument("--still", required=True, help="a still of a night (logs/stills/...), for the banner's stage")
@@ -104,7 +117,7 @@ def main() -> None:
 		cover(options.cover).save(os.path.join(options.out, "cover.png"))
 		print("wrote cover.png (630 x 500)")
 	for i, shot in enumerate(options.shots):
-		Image.open(shot).convert("RGB").save(os.path.join(options.out, "screenshot_%d.png" % (i + 1)))
+		without_badge(Image.open(shot).convert("RGB")).save(os.path.join(options.out, "screenshot_%d.png" % (i + 1)))
 	if options.shots:
 		print("wrote %d screenshots" % len(options.shots))
 

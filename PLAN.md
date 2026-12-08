@@ -10,8 +10,8 @@ Pretending to release it on itch.io, done as if for real short of making it publ
 2. [PC requirements](#2-pc-requirements): listed (page, README); measuring them still to do.
 3. [The AI on a player's PC](#3-the-ai-on-a-players-pc): a screen that checks for Ollama.
 4. [The licences](#4-the-licences): each model's, ffmpeg's and the fonts' licences in the download.
-5. [Screenshots and the cover](#5-screenshots-and-the-cover): cover and five screenshots made; a screenshot mode left.
-6. [The videos](#6-the-videos): a stand-in on YouTube; the real trailer after 6am.
+5. [Screenshots and the cover](#5-screenshots-and-the-cover): cover and five full-size screenshots made; a screenshot mode left.
+6. [The videos](#6-the-videos): the new 49-second trailer cut, for the user to upload to YouTube; vertical clips for posts left.
 7. [The page's words](#7-the-pages-words): written and on the draft page.
 8. [The upload](#8-the-upload): the first build up with butler; the version on the title screen left.
 9. [Social media](#9-social-media): posts drafted, not posted.
@@ -67,11 +67,12 @@ Each model's own (Llama 3.1's Community License: "Built with Llama" and its lice
 - **A screenshot mode:** the PD's panels hidden at a key, so a still is just the tent.
 - **Six moments at 1920 × 1080:** a full house in the rain, a TV caption mid-pop, a reaction ("충격!"), the 3am diary, the "Previously on…" card, the PD's desk mid-choice (one with the controls showing, so it's clear what you do).
 - **The cover** at 630 × 500 (itch's 315:250; it's what shows in itch's lists, so the name readable at half size), and a banner for the page's top, from the title and loading art. Each image under 3 MB.
+- Five screenshots at 1920 × 1080 from a new bar's first night (7 Dec: two big moments with faces, the first bite replayed, the outtakes, the 3am diary; the crew's badge painted out by `itch_art.py`). Left of the six: a full house in the rain and the PD's desk mid-choice, and the "Previously on…" card (a second night's).
 - Taken with `--stills` and `--ai=canned` or a real-AI night: it opens in front, so asked first or kept for when the user's away.
 
 ### 6. The videos
 
-A 41-second stand-in made (`tools/trailer.py`, from the overnight stills and the four clips the game had shared), on YouTube (public, 6 Dec: https://youtu.be/_BlR9lDSKo4) and the itch page. Left: **the real trailer**, from a night recorded at full size: one real-AI night in front (ffmpeg recording the window, and `--stills-full`), then the same script with its SHOTS from that night. It opens in front, so while the user's away; the PC's busy with another session's overnight run until about 6am (6 Dec), so after that. Then short vertical clips for posts.
+The trailer, 49 seconds (7 Dec): `tools/trailer.py` cut from a new bar's first night (real AI, its stills at full size) and two clips the game shared, in `build/trailer/ktbt_trailer.mp4`. Left: **the user uploads it to YouTube** in place of the stand-in (https://youtu.be/_BlR9lDSKo4), and its link goes in `itch_fields.md`'s trailer field (`python tools/release.py --page`) and the README. Moving pictures of the night are still only the game's own shared clips: ffmpeg's window capture (gdigrab) records Godot's Vulkan window as black, so a recording needs the desktop captured instead (`-i desktop` with the window's place), or the game's own recorder. Then short vertical clips for posts.
 
 ### 7. The page's words
 

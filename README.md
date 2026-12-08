@@ -25,8 +25,8 @@ It's 6pm on a Seoul side street. The tarp goes up, and a pojangmacha (포장마�
 
 | | |
 |---|---|
-| ![The cat picks its butler](docs/release/itch/screenshot_1.png) | ![Paying up in the rain](docs/release/itch/screenshot_2.png) |
-| ![The first bite, replayed](docs/release/itch/screenshot_3.png) | ![The outtakes](docs/release/itch/screenshot_5.png) |
+| ![A big moment: the owner's caption and face](docs/release/itch/screenshot_1.png) | ![A regular buys the whole counter a round](docs/release/itch/screenshot_2.png) |
+| ![The first bite, replayed](docs/release/itch/screenshot_3.png) | ![The owner's 3am diary](docs/release/itch/screenshot_5.png) |
 
 ## Playing it
 

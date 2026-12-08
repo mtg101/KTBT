@@ -5,8 +5,9 @@ so a new cut is a new list; ffmpeg does the work (the game's own, in ffmpeg/), n
 
     python tools/trailer.py [--out build/trailer/ktbt_trailer.mp4]
 
-The stand-in (6 Dec) is cut from the overnight stills (half size) and the four clips the game shared;
-the real one from a night recorded at full size.
+The stand-in (6 Dec) was cut from the overnight stills (half size); this one (7 Dec) from a new bar's first
+night, real AI, its stills at full size (ffmpeg's window capture saw only black: Godot draws with Vulkan),
+with two of the clips the game shared for movement.
 """
 import argparse
 import os
@@ -29,28 +30,41 @@ PINK = (242, 137, 154)
 STAGE_HALF = (12, 30, 948, 258)  # the stage in a half-size still (960 x 540)
 MUSIC = "ganggangsullae"  # (sounds/<name>.wav: the game's own arrangement, 40 seconds)
 
-STILLS = "logs/stills/2026-12-06_05-32-45"
+STILLS = "logs/stills/2026-12-07_06-07-40"  # (a new bar's first night, real AI, full size: 7 Dec)
 SHARED = "logs/shared/Jeong-hee-ne Pocha S1E5 - Yeong-seon, the first bite/Jeong-hee-ne Pocha S1E5 - Yeong-seon, the first bite.mp4"
 RECORDER = "logs/recorder/shared/Byeolbit Pocha S1E5 - Ji-ho, the %s/Byeolbit Pocha S1E5 - Ji-ho, the %s.mp4"
+
+
+def still_no(n: int) -> str:
+	"""Still number n of the night (its file named by number, then the time or the screen)."""
+	folder = os.path.join(ROOT, STILLS)
+	return STILLS + "/" + next(f for f in sorted(os.listdir(folder)) if f.startswith("%05d_" % n) and f.endswith(".png"))
+
 
 # Each shot: (kind, what, seconds, sting at its start or "").
 #   title: a still shown whole, the picture slowly pushed in;  card: lines of text (gold first, then paper)
 #   stage: stills (first, last) in order, the stage cut out and letterboxed;  still: a still shown whole
 #   clip: (file, from second)
 SHOTS = [
-	("title", STILLS + "/00001_visit.png", 3.0, "open_tarp"),
+	("title", still_no(1), 3.0, "open_tarp"),
 	("card", ["Every night is an episode.", "포장마차 · 6pm to 3am"], 2.2, "tv_dugeun"),
-	("stage", (STILLS, 228, 234), 3.5, "rain"),
-	("clip", (SHARED, 0.8), 4.0, "whoosh"),
+	("still", still_no(2), 2.2, "screen_stamp"),
+	("still", still_no(3), 2.0, "screen_stamp"),
+	("still", still_no(43), 2.2, "whoosh"),
+	("stage", (STILLS, 45, 50), 3.5, "rain"),
 	("card", ["You don't run the bar.", "You're the show's PD."], 2.4, "tv_dugeun"),
-	("still", STILLS + "/00216_22-26.png", 3.0, "screen_stamp"),
-	("clip", (RECORDER % ("triple replay", "triple replay"), 0.0), 4.0, "whoosh"),
-	("clip", (RECORDER % ("freeze", "freeze"), 0.3), 3.5, ""),
+	("stage", (STILLS, 49, 49), 1.8, "screen_stamp"),
+	("stage", (STILLS, 57, 57), 1.8, "screen_stamp"),
+	("stage", (STILLS, 60, 60), 1.8, "screen_stamp"),
+	("stage", (STILLS, 61, 61), 1.8, "screen_stamp"),
+	("still", still_no(51), 2.6, "whoosh"),
+	("clip", (RECORDER % ("triple replay", "triple replay"), 0.0), 3.5, "whoosh"),
+	("clip", (RECORDER % ("freeze", "freeze"), 0.3), 3.0, ""),
 	("card", ["Every customer, every word:", "written by an AI on your own PC."], 3.2, "tv_dugeun"),
-	("still", STILLS + "/00296_visit.png", 2.6, "whoosh"),
-	("still", STILLS + "/00150_visit.png", 2.4, "screen_stamp"),
-	("clip", (RECORDER % ("reaction", "reaction"), 0.0), 3.0, "tv_kaching"),
-	("end", STILLS + "/00001_visit.png", 4.5, "tv_fanfare"),
+	("still", still_no(84), 2.4, "whoosh"),
+	("still", still_no(81), 2.2, "tv_kaching"),
+	("still", still_no(97), 3.0, "screen_stamp"),
+	("end", still_no(1), 4.5, "tv_fanfare"),
 ]
 
 
@@ -164,7 +178,7 @@ def main() -> None:
 		picture = os.path.join(work, "picture.mp4")
 		run(["-f", "concat", "-safe", "0", "-i", listing, "-vf", "fps=%d,format=yuv420p" % FPS, "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-an", picture])  # (re-encoded: copying scrambled the shots' times)
 		# The sound: the music under it all, fading out at the end, and each shot's sting at its start.
-		inputs = ["-i", picture, "-i", os.path.join(ROOT, "sounds", MUSIC + ".wav")]
+		inputs = ["-i", picture, "-stream_loop", "-1", "-i", os.path.join(ROOT, "sounds", MUSIC + ".wav")]  # (looped: the cut may run past the music)
 		mix = ["[1:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:%.3f,afade=t=out:st=%.3f:d=2.5,volume=0.55[m]" % (at, at - 2.5)]  # (padded: the music may be shorter than the cut)
 		for j, (sting, when) in enumerate(stings):
 			inputs += ["-i", os.path.join(ROOT, "sounds", sting + ".wav")]
