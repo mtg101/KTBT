@@ -26,7 +26,7 @@ A new version: the number in project.godot, `RELEASED` and `STAGE` in `scripts/r
 
 - **itch.io, your own account**, the page a draft until it's for real. Claude writes everything; you paste it in and log butler in.
 - **The name:** Korean Tent Bar Tropes, with KTBT as the short name; the page's address `ktbt`.
-- **Free:** No payments for now ("$0 or donate" needs payments set up on the account first).
+- **Free, with donations** (8 Dec): "$0 or Donate", the payments collected by itch.io and paid out to PayPal; itch's share left at 10%. Set up on the account (Publisher › Get started, the tax interview, Seller settings).
 - **The trailer on your YouTube**, uploaded by you; itch shows it from there.
 - **Open about the AI, both ways, everywhere:** that AI was used to make it (the code, the faces and some of the art, the voices), and that it needs AI tools on your own PC to play (Ollama and about 6 GB of models, or offline mode). It's said in the description's first line, itch's AI disclosure and statement, the PC requirements, the install instructions, the download's README, the trailer's end card, and every post.
 
@@ -39,7 +39,7 @@ Every field of itch's **Edit game** page, top to bottom, and what's in it. The w
 1. **Title:** Korean Tent Bar Tropes.
 2. **Short description or tagline:** [01_short_description.txt](itch/01_short_description.txt).
 3. **Classification:** Games. **Kind of project:** Downloadable. **Release status:** In development.
-4. **Pricing:** No payments.
+4. **Pricing:** $0 or Donate.
 5. **Uploads:** the `windows` channel's zip (from butler). Its display name (**Change display name**): [02_upload_display_name.txt](itch/02_upload_display_name.txt). Executable, Windows ticked.
 6. **Cover image** (top right): [cover.png](itch/cover.png), 630 × 500: the title screen.
 7. **Gameplay video or trailer:** [07_trailer_link.txt](itch/07_trailer_link.txt) (the YouTube link).

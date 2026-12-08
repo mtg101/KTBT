@@ -9,7 +9,7 @@ Pretending to release it on itch.io, done as if for real short of making it publ
 1. [The AI on a player's PC](#1-the-ai-on-a-players-pc): a screen that checks for Ollama; the voices and faces in an export.
 2. [PC requirements, measured](#2-pc-requirements-measured): the listed numbers checked on a smaller card.
 3. [The licences](#3-the-licences): each model's, ffmpeg's and the fonts' in the download.
-4. [Putting out v0.1.0](#4-putting-out-v010): its GitHub release, the build on itch as 0.1.0, a devlog post, and payments for donations.
+4. [Putting out v0.1.0](#4-putting-out-v010): its GitHub release, the build on itch as 0.1.0, and a devlog post.
 5. [Moving footage](#5-moving-footage): if wanted, real footage of a night for the trailer.
 6. [Social media](#6-social-media): the posts drafted, not posted.
 7. [The release checklist](#7-the-release-checklist): gone through once for real.
@@ -40,7 +40,6 @@ The version's in the game (8 Dec: the title screen and the menu, from project.go
 - **The build on itch as 0.1.0:** `python tools/release.py` pushes it, butler's version `0.1.0` (the one there now is `2026-12-06-ec753da+changes`).
 - **itch's release status:** "In development" now; itch's own list has no "early access", so it stays, with the version saying it.
 - **A devlog post on itch** for the release (the user, 8 Dec): itch's own Devlog tab on the page, drafted from CHANGELOG's v0.1.0 notes and `docs/release/posts.md`'s launch post; posted when the release is.
-- **Payments, for donations** (the user, 8 Dec): "$0 or donate" needs payments set up on the account first (RELEASE.md). itch's account settings: Payment, a PayPal or Stripe account to be paid out to, and itch's tax form; then the page's pricing from "No payments" to "$0 or donate", and itch's revenue share (10% by default, any amount down to 0) chosen. **Question:** collected by itch and paid out later, or paid straight to you? *Recommended: collected by itch, paid out to PayPal*: the simplest to set up, and itch handles the sales tax; yours to do, as it's your account and your details.
 
 ### 5. Moving footage
 

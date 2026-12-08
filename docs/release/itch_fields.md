@@ -15,7 +15,7 @@ A Korean tent bar at night, as a reality show. An AI on your own PC invents ever
 - Classification: **Games**
 - Kind of project: **Downloadable**
 - Release status: **In development**
-- Pricing: **No payments** ("$0 or donate" needs payments set up on the account first: itch warns of it)
+- Pricing: **$0 or Donate** (payments set up on the account, 8 Dec: collected by itch.io, paid out to PayPal)
 
 ## Uploads: the Windows file's display name [text]
 
