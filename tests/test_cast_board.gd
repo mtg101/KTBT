@@ -87,11 +87,17 @@ func test_the_board_stands_clear_of_the_tent_its_words_in_their_slots() -> void:
 		assert_float(at.end.y).is_less(960.0)  # (the status band)
 		assert_bool(CastBoard.SLOTS_AREA.grow(1).encloses(at)).is_true()
 		assert_bool((slot as Control).clip_contents).is_true()
+		assert_int((slot as Control).mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)  # (hovered, a slot shows its card)
 	board.reveal(CastCards.regular_card({"name": "Kim Dae-ho", "age": 44, "job": "a very senior finance and operations manager", "look": {}}, MENU))
 	assert_bool(await _wait(func(): return not board.busy())).is_true()
 	await get_tree().create_timer(CastBoard.SHRINK + 0.1).timeout
 	var short := board.find_child("CastSlot4", true, false).find_child("SlotShort", true, false) as Label
 	assert_int(short.text_overrun_behavior).is_equal(TextServer.OVERRUN_TRIM_ELLIPSIS)
+	# The bar opening: the slots let the mouse through to the left panel under them (8 Dec: a click
+	# on the stats panel's PEOPLE landed on a slot as the loading screen went)
+	board.stand_down()
+	for slot in board.find_child("CastSlots", true, false).get_children():
+		assert_int((slot as Control).mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
 	assert_float(short.size.x).is_less_equal(CastBoard.SLOT_SIZE.x - 8)  # (its trim set before its size: after, it kept the text's whole width and cut nothing; 8 Dec's stills)
 	# The loading screen's captions keep off the board (its left area goes; the right and the top stay)
 	var loading: LoadingScreen = auto_free(LoadingScreen.new())

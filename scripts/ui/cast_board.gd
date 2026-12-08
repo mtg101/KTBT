@@ -84,6 +84,19 @@ func reveal(card: Dictionary) -> void:
 		_left = minf(_left, 0.2)  # (a new one cuts meeting the cast short)
 
 
+## The bar's opening (visit.gd _end_loading): the slots stop catching the mouse, and a card shown
+## on hover goes. The loading screen lets clicks through to the bar under it as it goes on air
+## and fades, and the slots, left of the tent, sit over the left panel (8 Dec: a click on the
+## stats panel's PEOPLE landed on a slot).
+func stand_down() -> void:
+	if _row != null:
+		for slot in _row.get_children():
+			(slot as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if is_instance_valid(_hovering):
+		_hovering.queue_free()
+	_hovering = null
+
+
 ## Whether a card's up, or waiting (the tests).
 func busy() -> bool:
 	return _showing != null or not _queue.is_empty()

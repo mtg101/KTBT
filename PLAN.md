@@ -43,7 +43,7 @@ The version's in the game (8 Dec: the title screen and the menu, from project.go
 
 ### 5. Moving footage
 
-If wanted: real moving footage of a night for the trailer (ffmpeg's window capture sees Godot's Vulkan window as black, so the desktop captured at the window's place instead). The itch page's look is done (8 Dec: the DEVLOG).
+If wanted: real moving footage of a night for the trailer (ffmpeg's window capture sees Godot's Vulkan window as black, so the desktop captured at the window's place instead).
 
 ### 6. Social media
 
@@ -108,6 +108,10 @@ What the last runs left to look at (the overnight run of 6 Dec, and the checks a
 
 ### The title screen
 - **Its backdrop in the style of the real bars** (the user, 8 Dec: "in the future we should consider making the opening screen gfx in the style of the real in-game bars"). The title screen and the loading screen draw their own simple tent in code (`ui/loading_screen.gd`: flat shapes, rays, sparkles), not the pixel art of the bars you play (`tools/art/tent.py`, the street, the people, lit by the light shader). Draw it as a real bar instead: a tent and street in the game's pixel art, perhaps the last bar played or a made-up one, its bulbs lit, people at the counter, keeping the layout as it is now (the logo top left, the pitch lower left, New bar and Your bars lower right, the TV captions above the tent).
+
+### Other platforms
+- **A Linux release** (the user, 8 Dec: "Linux release is a future item"). Godot exports it from this project, and the tests already run on Linux (GitHub's). To do: a Linux export preset; `tools/release.py` packing and pushing a `linux` channel beside `windows`; the faces (ComfyUI started through `cmd.exe` and a `.bat`, its memory watched with PowerShell, its Windows `python_embeded`: `ai/portrait_maker.gd`) and the voices (MOSS from a Windows path) said to be Windows-only on the page till reworked; ffmpeg found as the system's (`ffmpeg`, not `ffmpeg.exe`: `bar/share.gd`); Ollama's own Linux install in the page's instructions; and a night played on a real Linux PC before it goes up.
+- **No Mac release** (decided, 8 Dec): see RELEASE.md's Decided.
 
 ### The download
 - **The songs compressed** (the user, 8 Dec: compression's fine for a game). About 30 MB of the 49 MB pack is the songs (Arirang, Doraji, the classical pieces) as plain WAV samples; compressed they'd be a few MB. They're rendered from recipes like every sound (`tools/export_sounds.gd`), so either import the songs compressed (Godot's QOA) or render them to Ogg Vorbis, and `test_sound_files.gd` then checks them against the recipe within a tolerance rather than sample for sample. The short sounds stay plain WAV. ffmpeg stays the full build (the user, 8 Dec).

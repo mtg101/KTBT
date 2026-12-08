@@ -24,6 +24,7 @@ A new version: the number in project.godot, `RELEASED` and `STAGE` in `scripts/r
 
 ## Decided
 
+- **Windows now, Linux later, no Mac** (8 Dec). Linux is a future item (PLAN's Future ideas: Other platforms). macOS is off the table: an app that isn't notarized by Apple opens only after a warning the player has to get past (right-click › Open), and notarizing needs a paid Apple Developer account ($99 a year); there's no Mac here to test on either. Godot could export it, so it can be looked at again if that changes.
 - **itch.io, your own account**, the page a draft until it's for real. Claude writes everything; you paste it in and log butler in.
 - **The name:** Korean Tent Bar Tropes, with KTBT as the short name; the page's address `ktbt`.
 - **Free, with donations** (8 Dec): "$0 or Donate", the payments collected by itch.io and paid out to PayPal; itch's share left at 10%. Set up on the account (Publisher › Get started, the tax interview, Seller settings).

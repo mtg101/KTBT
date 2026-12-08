@@ -946,6 +946,8 @@ func _cast_step(step: String) -> void:
 func _end_loading(on_air := true) -> void:
 	if _loading == null or not _loading.visible or _loading.on_air:
 		return
+	if on_air and _cast_board != null and is_instance_valid(_cast_board):
+		_cast_board.stand_down()  # (its slots off the mouse: the bar's under them now)
 	if on_air:
 		_loading.go_on_air()
 		_ambience.cue("tv_bell", 1.0, 0.0, "on air")  # (a boxing bell's ding-ding: we're on, under Effects)
