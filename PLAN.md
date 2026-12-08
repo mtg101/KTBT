@@ -35,7 +35,7 @@ Each model's own (Llama 3.1's Community License: "Built with Llama" and its lice
 
 ### 4. Putting out v0.1.0
 
-The version's in the game (8 Dec: the title screen and the menu, from project.godot) with its notes in CHANGELOG.md. Left, each changing something outside the repo, so on the user's say-so:
+The version's in the game (8 Dec: the title screen and the menu, from project.godot) with its notes in CHANGELOG.md. Held (the user, 8 Dec: "not yet - I've got some more bits to fix this morning"): fixes before it goes out go into v0.1.0's notes, and its `RELEASED` day becomes the day it does. Then, each changing something outside the repo, so on the user's say-so:
 - **The GitHub release:** a tag `v0.1.0` on the commit that has it, and a release with CHANGELOG's notes (`gh release create v0.1.0 --title "v0.1.0: early access" --notes-file <the entry>`); the game's version links to it, and it 404s until it's there.
 - **The build on itch as 0.1.0:** `python tools/release.py` pushes it, butler's version `0.1.0` (the one there now is `2026-12-06-ec753da+changes`).
 - **itch's release status:** "In development" now; itch's own list has no "early access", so it stays, with the version saying it.

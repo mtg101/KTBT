@@ -18,6 +18,8 @@ The release as it stands: where everything is, what's on the itch.io page and wh
 
 The version is project.godot's (`application/config/version`): **v0.1.0, early access** (8 December 2026). Every version's release notes are in [CHANGELOG.md](../../CHANGELOG.md), newest first, and each one's on GitHub's Releases page too (https://github.com/mtg101/KTBT/releases), its tag `v<number>`. The game shows its version under the title screen's bars and at the foot of the menu; hovering says when it was released, clicking opens its GitHub release. `tools/release.py` stamps it on the download (the README's "Version 0.1.0 (the day, the commit)") and gives butler the number.
 
+**Numbering** (the user, 8 Dec): `0.minor.fix`. The first number stays 0 (probably for good); the second goes up when a version has new features (the third back to 0: 0.2.0); the third for a version that's only fixes (0.1.1). Until a version's put out, what's done goes into its notes as they stand (v0.1.0's take this morning's fixes), and `RELEASED` is the day it actually goes out. Once out, the next change starts the next number.
+
 A new version: the number in project.godot, `RELEASED` and `STAGE` in `scripts/rules/version.gd`, its notes at the top of CHANGELOG.md (`test_version.gd` checks the three agree), then the GitHub release and the build pushed.
 
 ## Decided
