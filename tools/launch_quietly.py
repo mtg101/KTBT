@@ -10,6 +10,7 @@ ignore the minimized start, and it pulls a window placed off the screens back on
 seconds and says on one line whether it stayed out of the way.
 
   python tools/launch_quietly.py [--limit MINUTES] -- <Godot's arguments>
+  python tools/launch_quietly.py --behind ...     (the picture's needed, but the user's window stays in front)
   python tools/launch_quietly.py --in-front ...   (the picture's needed: --stills; opens in front)
   python tools/launch_quietly.py --program build/windows/KTBT.exe -- ...   (the exported game, not the editor's Godot)
 
@@ -27,6 +28,7 @@ import time
 OFF_SCREEN = (20000, 20000)  # (Godot pulls it back to a screen's far corner: there if it's ever restored)
 WATCH_SECONDS = 20.0  # (the window's first seconds: the splash, loading, the game minimizing itself)
 SW_SHOWMINNOACTIVE = 7
+SW_SHOWNOACTIVATE = 4  # (--behind: a plain window, on a screen, not made the one in front)
 
 user32 = ctypes.windll.user32
 user32.GetForegroundWindow.restype = wt.HWND
@@ -113,6 +115,7 @@ def watch(process, before) -> str:
 def main() -> int:
 	parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 	parser.add_argument("--in-front", action="store_true", help="a plain window, in front: for a run that needs the picture (--stills)")
+	parser.add_argument("--behind", action="store_true", help="a plain window on a screen, but not brought forward, the focus handed back: for a run that needs the picture (--stills: drawn from the game's own render, so another window over it doesn't matter) while the user's window stays in front")
 	parser.add_argument("--limit", type=float, default=0.0, help="minutes before the game's stopped (exit 124)")
 	parser.add_argument("--program", default="", help="what to start instead of the editor's Godot (tools/godot_path.txt): an exported game")
 	parser.add_argument("godot_args", nargs=argparse.REMAINDER)
@@ -122,6 +125,13 @@ def main() -> int:
 	if options.in_front:
 		process = subprocess.Popen([program] + rest)
 		print("launch_quietly: in front, as asked (the picture's needed)", file=sys.stderr, flush=True)
+	elif options.behind:
+		info = subprocess.STARTUPINFO()
+		info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+		info.wShowWindow = SW_SHOWNOACTIVATE
+		before = user32.GetForegroundWindow()
+		process = subprocess.Popen([program] + rest, startupinfo=info)
+		print("launch_quietly: behind, on a screen (%s)" % watch(process, before), file=sys.stderr, flush=True)
 	else:
 		info = subprocess.STARTUPINFO()
 		info.dwFlags |= subprocess.STARTF_USESHOWWINDOW

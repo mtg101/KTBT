@@ -1177,6 +1177,30 @@ func test_closing_the_window_with_the_bar_open_asks_first() -> void:
 	assert_int(int(scene._stats.quit_asked["quit_now"])).is_equal(1)
 
 
+func test_quitting_while_a_new_bar_is_made_asks_first() -> void:
+	var runner := scene_runner(VISIT)
+	var scene = runner.scene()
+	assert_bool(await _wait_until(func(): return scene._making_bar())).override_failure_message("never making a bar").is_true()
+	# 8 Dec, the user: quitting while the bar was made just quit, the minutes making it thrown away.
+	(runner.find_child("QuitButton") as Button).pressed.emit()
+	var dialog := runner.find_child("MakingDialog", true, false) as ConfirmationDialog
+	assert_object(dialog).is_not_null()
+	assert_bool(dialog.visible).is_true()
+	assert_str(dialog.dialog_text).contains("still casting").contains("saved as far as it's got")
+	assert_str(dialog.get_cancel_button().text).is_equal("Keep making it")  # (Esc keeps it going)
+	assert_bool((runner.find_child("ExitDialog", true, false) == null)).is_true()  # (not the open bar's question)
+	assert_str(str(Game.requested_scene)).is_not_equal("quit")
+	dialog.canceled.emit()  # Keep making it: nothing happens
+	assert_str(str(Game.requested_scene)).is_not_equal("quit")
+	scene._notification(NOTIFICATION_WM_CLOSE_REQUEST)  # the window's ✕ asks the same
+	if scene._making_bar():
+		assert_bool(dialog.visible).is_true()
+		dialog.confirmed.emit()  # Quit now
+		assert_str(str(Game.requested_scene)).is_equal("quit")
+		assert_int(int(scene._stats.quit_asked["kept_playing"])).is_equal(1)
+		assert_int(int(scene._stats.quit_asked["quit_now"])).is_equal(1)
+
+
 func test_close_up_then_quit_counts_the_night_first() -> void:
 	var runner := await _open_visit()
 	var scene = runner.scene()

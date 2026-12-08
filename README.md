@@ -4,9 +4,9 @@
 
 **A Korean tent bar at night, as a reality show.** An AI on your own PC invents every customer and writes everything they say; you're the producer of the show filming it.
 
-[**Preview the itch.io page**](https://mtg101.itch.io/ktbt?secret=aX1S2afsqir5sNKy0IPLVxUT8rU) (a draft for now: this is its preview link) · [**Watch the trailer**](https://youtu.be/_BlR9lDSKo4) · [**Everything in detail**](ABOUT.md)
+[**Preview the itch.io page**](https://mtg101.itch.io/ktbt?secret=aX1S2afsqir5sNKy0IPLVxUT8rU) (a draft for now: this is its preview link) · [**Watch the trailer**](https://youtu.be/qlis-Cl-lgQ) · [**Everything in detail**](ABOUT.md)
 
-[![The trailer](https://img.youtube.com/vi/_BlR9lDSKo4/hqdefault.jpg)](https://youtu.be/_BlR9lDSKo4)
+[![The trailer](https://img.youtube.com/vi/qlis-Cl-lgQ/hqdefault.jpg)](https://youtu.be/qlis-Cl-lgQ)
 
 ## Made with AI, played with AI
 
@@ -44,7 +44,7 @@ Download it from [itch.io](https://mtg101.itch.io/ktbt?secret=aX1S2afsqir5sNKy0I
 
 ## Building it
 
-Godot 4.7, GDScript. Set up the toolchain with [TOOLCHAIN.md](TOOLCHAIN.md), open the project in Godot and press F5; [ABOUT.md](ABOUT.md#running-it) has the rest (offline mode, the AI settings, autoplay). There are 1416 automated tests: `python tools/run_tests.py` ([TESTS.md](TESTS.md)).
+Godot 4.7, GDScript. Set up the toolchain with [TOOLCHAIN.md](TOOLCHAIN.md), open the project in Godot and press F5; [ABOUT.md](ABOUT.md#running-it) has the rest (offline mode, the AI settings, autoplay). There are 1418 automated tests: `python tools/run_tests.py` ([TESTS.md](TESTS.md)).
 
 ## Documents
 

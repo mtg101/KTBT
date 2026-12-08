@@ -4,6 +4,8 @@ extends Control
 ## K-drama or variety-show title card, over the bar's own tent glowing in the night.
 
 const SIZE := Vector2(1920, 1080)
+const STEP_IN_AT := Vector2(1400, 972)  # Step in: right of the tent (it ends at 1370), in the band under the floor (from 960)
+const STEP_IN_WIDTH := 500.0  # (a long one wraps to two lines, still in the band)
 const Ktv = preload("res://scripts/ui/ktv_style.gd")
 const TARP := Ktv.ORANGE
 const CREAM := Ktv.CREAM
@@ -99,8 +101,8 @@ func _ready() -> void:
 		reel.areas = [Rect2(80, 520, 420, 380), Rect2(1420, 520, 420, 380), Rect2(560, 470, 800, 60)]
 	_status = Label.new()
 	_status.name = "LoadingStatus"
-	_status.position = Vector2(0, 1010)
-	_status.size = Vector2(SIZE.x, 40)
+	_status.position = Vector2(SIZE.x - STEP_IN_AT.x + 20, 1010)  # (centred, clear of Step in on its right)
+	_status.size = Vector2(2 * STEP_IN_AT.x - SIZE.x - 40, 40)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # (never off the screen)
 	_status.clip_text = true
@@ -109,6 +111,18 @@ func _ready() -> void:
 	_status.text = status
 	_status.visible = not backdrop
 	add_child(_status)
+
+
+## Something of the screen's own drawn on it (a new bar's cast board, ui/cast_board.gd): the
+## crew's captions pop up only where they'll stay clear of it (8 Dec).
+func keep_clear(area: Rect2) -> void:
+	if _reel == null:
+		return
+	var left := []
+	for each in _reel.areas:
+		if not (each as Rect2).grow_individual(300, 200, 300, 0).intersects(area):  # (a caption stands above its spot, and spreads either side)
+			left.append(each)
+	_reel.areas = left
 
 
 ## The step a new bar's on now (visit.gd, as each is done: "sign", "cat", "tarp", "menu",
@@ -616,9 +630,16 @@ func show_step_in(text: String, button_name: String = "LoadingStepIn") -> Button
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 22)
 	button.add_theme_color_override("font_color", Color("ff4f6d"))
-	button.position = Vector2(SIZE.x - 760, 950)
-	button.custom_minimum_size = Vector2(720, 48)
-	button.size = Vector2(720, 48)
+	button.custom_minimum_size = Vector2(STEP_IN_WIDTH, 44)
+	# In the band at the foot, right of the tent (over its stools and the floor's edge it looked
+	# off; 8 Dec, the user): held by the screen's right edge, so a long one grows leftwards, never off it.
+	button.anchor_left = 1.0
+	button.anchor_right = 1.0
+	button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	button.offset_left = STEP_IN_AT.x - SIZE.x
+	button.offset_right = STEP_IN_AT.x + STEP_IN_WIDTH - SIZE.x
+	button.offset_top = STEP_IN_AT.y
+	button.offset_bottom = STEP_IN_AT.y + 44
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # (a long one wraps, rather than running off the screen)
 	add_child(button)
 	return button

@@ -67,7 +67,52 @@ func test_the_board_has_a_slot_for_each_thing_that_ll_be_made() -> void:
 	assert_array(CastCards.slots_for(false, 0, false)).is_equal(["owner", "sign", "cat"])  # (no menus, no regulars, no faces)
 	var board := _board()
 	assert_int(board.find_child("CastSlots", true, false).get_child_count()).is_equal(6)
-	assert_str((board.find_child("CastSlot5", true, false).find_child("SlotWaiting", true, false) as Label).text).contains("섭외 중")
+	var slot := board.find_child("CastSlot5", true, false)
+	var waiting := slot.find_child("SlotWaiting", true, false) as Label
+	assert_str(waiting.text).contains("섭외 중")
+	# A slot still waiting stands on a ground of its own, words readable (8 Dec: the tent's counter showed through)
+	var ground := ((slot as Control).get_theme_stylebox("panel") as StyleBoxFlat).bg_color
+	assert_float(ground.a).is_greater(0.9)
+	assert_bool(waiting.get_theme_color("font_color") == CastBoard.Ktv.MUTED).is_true()
+
+
+## 8 Dec (the user: a row over the tent's counter looked off, words ran out of the boxes).
+func test_the_board_stands_clear_of_the_tent_its_words_in_their_slots() -> void:
+	var board := _board()
+	board.set_slots(CastCards.slots_for(true, 2, true))  # (the most: seven)
+	await get_tree().process_frame
+	for slot in board.find_child("CastSlots", true, false).get_children():
+		var at := Rect2((slot as Control).global_position, (slot as Control).size)
+		assert_float(at.end.x).is_less(540.0)  # (the tent's roof starts at 558)
+		assert_float(at.end.y).is_less(960.0)  # (the status band)
+		assert_bool(CastBoard.SLOTS_AREA.grow(1).encloses(at)).is_true()
+		assert_bool((slot as Control).clip_contents).is_true()
+	board.reveal(CastCards.regular_card({"name": "Kim Dae-ho", "age": 44, "job": "a very senior finance and operations manager", "look": {}}, MENU))
+	assert_bool(await _wait(func(): return not board.busy())).is_true()
+	await get_tree().create_timer(CastBoard.SHRINK + 0.1).timeout
+	var short := board.find_child("CastSlot4", true, false).find_child("SlotShort", true, false) as Label
+	assert_int(short.text_overrun_behavior).is_equal(TextServer.OVERRUN_TRIM_ELLIPSIS)
+	assert_float(short.size.x).is_less_equal(CastBoard.SLOT_SIZE.x - 8)  # (its trim set before its size: after, it kept the text's whole width and cut nothing; 8 Dec's stills)
+	# The loading screen's captions keep off the board (its left area goes; the right and the top stay)
+	var loading: LoadingScreen = auto_free(LoadingScreen.new())
+	add_child(loading)
+	var reel := loading.find_child("CaptionReel", true, false)
+	loading.keep_clear(CastBoard.SLOTS_AREA)
+	assert_int(reel.areas.size()).is_equal(2)
+	for spot in reel.areas:
+		assert_bool((spot as Rect2).intersects(CastBoard.SLOTS_AREA)).is_false()
+	# Step in (the PD sets up the show) in the band at the foot, right of the tent, the status line clear of it
+	var step_in := loading.show_step_in("📋  The PD sets up the show…  (Enter)", "LoadingSetUp")
+	await get_tree().process_frame
+	var button := Rect2(step_in.position, step_in.size)
+	assert_float(button.position.x).is_greater(1370.0)  # (the tent ends at 1370)
+	assert_float(button.position.y).is_greater(960.0)  # (the floor's edge)
+	assert_bool(Rect2(Vector2.ZERO, LoadingScreen.SIZE).encloses(button)).is_true()
+	var status := loading.find_child("LoadingStatus", true, false) as Control
+	assert_bool(Rect2(status.position, status.size).intersects(button)).is_false()
+	var long_one := loading.show_step_in("✂  The writers are cutting Episode 12…  Step in as the PD (Enter)")
+	await get_tree().process_frame
+	assert_float(long_one.position.y + long_one.size.y).is_less_equal(LoadingScreen.SIZE.y)  # (two lines, still on the screen)
 
 
 func test_cards_slammed_in_one_at_a_time_then_onto_their_slots() -> void:

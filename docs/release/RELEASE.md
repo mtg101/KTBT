@@ -9,7 +9,7 @@ The release as it stands: where everything is, what's on the itch.io page and wh
 | **The itch.io page** | https://mtg101.itch.io/ktbt: a **draft**, so at this address only you see it, logged in to itch; anyone else gets "not found" |
 | **Its preview link** (itch's secret URL for a draft) | https://mtg101.itch.io/ktbt?secret=aX1S2afsqir5sNKy0IPLVxUT8rU: anyone with it sees the page; it's the link in the GitHub README |
 | **Editing it** | itch.io › Dashboard › Korean Tent Bar Tropes › **Edit game** (the theme: **View page**, then **Edit theme**) |
-| **The trailer** | https://youtu.be/_BlR9lDSKo4, on your YouTube channel (public), shown on the itch page |
+| **The trailer** | https://youtu.be/qlis-Cl-lgQ, on your YouTube channel (public), shown on the itch page |
 | **The source** | https://github.com/mtg101/KTBT |
 | **The download on itch** | butler's `windows` channel: build #2620142, version `2026-12-06-ec753da+changes` (6 Dec; before versions: the next push is 0.1.0) |
 | **butler** (itch's uploader) | `tools/butler/butler.exe`, logged in to your itch account once by hand; the page it uploads to in `tools/itch_target.txt` (neither is in git) |
@@ -84,7 +84,7 @@ A new build goes up on the same `windows` channel, so the page keeps its display
 
 ## The trailer
 
-49 seconds, `build/trailer/ktbt_trailer.mp4` (not in git), cut by `python tools/trailer.py` from a real night's full-size stills and two clips the game shared, the game's Ganggangsullae under it. On YouTube at the link above. Its sound wants fixing (PLAN).
+49 seconds, `build/trailer/ktbt_trailer.mp4` (not in git), cut by `python tools/trailer.py` from a real night's full-size stills and two clips the game shared, the game's Ganggangsullae under it. On YouTube at the link above. Its sound was fixed on 8 Dec (the rain's hiss, the stings too loud, the music jumping back, brought to -14 LUFS): the new cut's to go up in place of the one there (PLAN).
 
 ## Socials
 

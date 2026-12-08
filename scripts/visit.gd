@@ -473,6 +473,7 @@ var _sound_toggle: CheckBox
 var _music: Music  # Arirang, now and then
 var _loading: LoadingScreen  # the loading screen while a bar is set up (a new one, or reopened)
 var _cast_board: CastBoard  # ...and on it, a new bar's casting reveals (ui/cast_board.gd)
+var _making_dialog: ConfirmationDialog  # quitting while a new bar's made: asked first (_ask_while_making)
 var _weather_turns := WeatherTurnsPart.new()  # tonight's weather turning, once at most (bar/weather_turns.gd)
 const WEATHER_FADE := 6.0  # real seconds the weather's picture takes to fade across
 var _loading_note := ""  # what it's waiting on when the typing label says nothing ("Previously on…")
@@ -912,6 +913,7 @@ func _wire_cast_board() -> void:
 	_cast_board = CastBoard.new()
 	_loading.add_child(_cast_board)
 	_cast_board.set_slots(CastCards.slots_for(Hooks.bar_menus, 2 if Hooks.founding_regulars else 0, _faces.why_no_faces() == ""))
+	_loading.keep_clear(CastBoard.SLOTS_AREA)
 	_loading.working_on("owner")
 
 
@@ -1361,6 +1363,9 @@ func _ask_before_quitting(from: String) -> void:
 		_options_button.button_pressed = false
 		_crew.ask_quit(_crew_tonight_to_finish())
 		return
+	if _making_bar() and Game.autoplay == null:
+		_ask_while_making(from)
+		return
 	if not _night_to_lose() or Game.autoplay != null:
 		DebugLog.say("Menu", "Quitting (%s): nothing open tonight to lose" % from if not _night_to_lose() else "Quitting (%s) while the crew are running a batch: no question" % from)
 		_quit_now()
@@ -1393,6 +1398,37 @@ func _ask_before_quitting(from: String) -> void:
 		_exit_dialog.dialog_text = "%s's still writing up tonight. Wait for it, then quit, or quit now (the bar's saved, but the write-up may be cut short)?" % _owner_display()
 	_options_button.button_pressed = false
 	_exit_dialog.popup_centered()
+
+
+## A new bar still being made (the casting on the loading screen, before the night opens).
+func _making_bar() -> bool:
+	return not _stopped and _cast_board != null and is_instance_valid(_cast_board) and _loading != null and _loading.visible and not _night_open
+
+
+## Quitting while a new bar's made: asked first (8 Dec, the user: a click on Quit game threw away
+## the minutes spent making it). Keep making it, or quit now (saved as far as it's got).
+func _ask_while_making(from: String) -> void:
+	_stats.record_quit("asked")
+	DebugLog.say("Menu", "Quitting (%s) while the bar's being made: asking first" % from)
+	if _making_dialog == null:
+		_making_dialog = ConfirmationDialog.new()
+		_making_dialog.name = "MakingDialog"
+		_making_dialog.title = "The bar's still being made"
+		_making_dialog.dialog_autowrap = true
+		_making_dialog.min_size = Vector2i(560, 0)
+		_making_dialog.dialog_text = "The crew are still casting the show and putting up the tent. Keep going, or quit now (the bar's saved as far as it's got)?"
+		_making_dialog.ok_button_text = "Quit now"
+		_making_dialog.cancel_button_text = "Keep making it"  # (Esc, or the dialog's ✕: kept going)
+		_making_dialog.confirmed.connect(func():
+			_stats.record_quit("quit_now")
+			DebugLog.say("Menu", "Quitting now, while the bar was being made")
+			_quit_now())
+		_making_dialog.canceled.connect(func():
+			_stats.record_quit("kept_playing")
+			DebugLog.say("Menu", "Quitting: kept making the bar"))
+		add_child(_making_dialog)
+	_options_button.button_pressed = false
+	_making_dialog.popup_centered()
 
 
 ## The quit question answered, while the crew run it (crew_controls.gd's): after tonight (their

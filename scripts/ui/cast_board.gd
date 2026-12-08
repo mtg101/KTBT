@@ -17,8 +17,11 @@ const DebugLog = preload("res://scripts/debug_log.gd")
 const CARD_SIZE := Vector2(800, 440)
 const CARD_AT := Vector2(560, 330)  # (over the tent, under the title)
 const SLOT_SIZE := Vector2(142, 112)
-const SLOTS_AT := Vector2(64, 818)  # (left of Step in)
+const SLOTS_AT := Vector2(64, 590)  # (a grid left of the tent, its roof at x 558, ending above the status band at 960: a row over its counter looked off; 8 Dec, the user)
+const SLOT_COLUMNS := 3
+const SLOTS_AREA := Rect2(SLOTS_AT, Vector2(3 * 142 + 2 * 10, 3 * 112 + 2 * 10))  # (the loading screen keeps its captions off it: keep_clear)
 const SLOT_GAP := 10.0
+const WAITING_GROUND := Color(0.08, 0.075, 0.165, 0.94)  # an empty slot's (the filled ones are the panels' own)
 const SLAM := 0.22  # seconds the card takes to land
 const SHRINK := 0.4  # ...and to shrink onto its slot
 
@@ -36,7 +39,7 @@ var _left := 0.0  # seconds before it goes
 var _quiet := 0.0  # seconds with nothing new
 var _again := -1  # the slot last met again
 var _hovering: Control  # a slot's card shown on hover
-var _row: HBoxContainer
+var _row: GridContainer
 
 
 func _ready() -> void:
@@ -52,11 +55,15 @@ func set_slots(kinds: Array) -> void:
 	for _k in slots:
 		cards.append({})
 	if _row != null:
+		remove_child(_row)  # (first: the new one's named CastSlots too)
 		_row.queue_free()
-	_row = HBoxContainer.new()
+	var grid := GridContainer.new()
+	grid.columns = SLOT_COLUMNS
+	grid.add_theme_constant_override("h_separation", int(SLOT_GAP))
+	grid.add_theme_constant_override("v_separation", int(SLOT_GAP))
+	_row = grid
 	_row.name = "CastSlots"
 	_row.position = SLOTS_AT
-	_row.add_theme_constant_override("separation", int(SLOT_GAP))
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_row)
 	for k in slots.size():
@@ -261,9 +268,13 @@ static func _tag_meaning(tag: String) -> String:
 	return "%s (%s)" % [tag, meanings.get(tag, "")]
 
 
-func _label(label_name: String, text: String, font_size: int, colour: Color, wraps: bool = false) -> Label:
+## trims: a slot's, cut with … at its width (set before the text: a label measures its text as
+## it's given it, and kept that whole width after, cutting nothing; 8 Dec's stills).
+func _label(label_name: String, text: String, font_size: int, colour: Color, wraps: bool = false, trims: bool = false) -> Label:
 	var label := Label.new()
 	label.name = label_name
+	if trims:
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", font_size)
@@ -314,20 +325,21 @@ func _slot_view(k: int) -> Control:
 	slot.custom_minimum_size = SLOT_SIZE
 	slot.size = SLOT_SIZE
 	slot.mouse_filter = Control.MOUSE_FILTER_STOP
+	slot.clip_contents = true  # (nothing written past its edge: a long menu line or job showed outside it; 8 Dec)
 	slot.mouse_entered.connect(_hover.bind(k, true))
 	slot.mouse_exited.connect(_hover.bind(k, false))
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0, 0, 0, 0)
+	style.bg_color = WAITING_GROUND  # (solid: the row's over the tent's counter, which showed through; 8 Dec, the user)
 	style.border_color = Color("4a4770")
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(6)
 	slot.add_theme_stylebox_override("panel", style)
 	var kind := str(slots[k])
 	var tags: Array = CastCards.TAGS.get(kind, ["", "", "", ""])
-	var tag := _label("SlotTag", "%s · %s" % [tags[2], tags[3]], 11, Color("6a6790"))
+	var tag := _label("SlotTag", "%s · %s" % [tags[2], tags[3]], 11, Ktv.MUTED)
 	tag.position = Vector2(6, 2)
 	slot.add_child(tag)
-	var waiting := _label("SlotWaiting", "?\n섭외 중… casting", 12, Color("6a6790"))
+	var waiting := _label("SlotWaiting", "?\n섭외 중… casting", 12, Ktv.MUTED)
 	waiting.tooltip_text = Text.tip("섭외 중 (seobwe jung): casting, being booked")
 	waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	waiting.position = Vector2(0, 34)
@@ -376,23 +388,20 @@ func _fill(slot: Control, k: int) -> void:
 		shown.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(shown)
 	elif str(card.get("big", "")) != "":
-		var big := _label("SlotBig", str(card["big"]), 20 if not str(card["big"]).contains("\n") else 11, Color("ff9a4f"))
+		var big := _label("SlotBig", str(card["big"]), 20 if not str(card["big"]).contains("\n") else 11, Color("ff9a4f"), false, true)  # (trimmed with …: hovered, the card has it all)
 		big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		big.position = Vector2(0, 22)
 		big.size = Vector2(SLOT_SIZE.x, 46)
-		big.clip_text = true
 		slot.add_child(big)
-	var name_label := _label("SlotName", str(card["name"]), 13, Ktv.CREAM)
+	var name_label := _label("SlotName", str(card["name"]), 13, Ktv.CREAM, false, true)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.position = Vector2(4, 72)
 	name_label.size = Vector2(SLOT_SIZE.x - 8, 18)
-	name_label.clip_text = true
 	slot.add_child(name_label)
-	var short := _label("SlotShort", str(card.get("short", "")), 11, Ktv.MUTED)
+	var short := _label("SlotShort", str(card.get("short", "")), 11, Ktv.MUTED, false, true)
 	short.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	short.position = Vector2(4, 90)
 	short.size = Vector2(SLOT_SIZE.x - 8, 16)
-	short.clip_text = true
 	slot.add_child(short)
 
 
